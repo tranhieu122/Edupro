@@ -26,6 +26,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -49,6 +50,71 @@ class PublicPagesRenderingTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Test
+    void homePageRendersCourseraCoursesTracks() throws Exception {
+        com.hieu.edurepo.entity.Course c = new com.hieu.edurepo.entity.Course();
+        c.setTitle("Phát triển phần mềm với Java Enterprise");
+        c.setSlug("phat-trien-phan-mem-voi-java-enterprise");
+        c.setAuthorName("Amazon Partner");
+        c.setShortDescription("Khóa học thực chiến về Java và Cloud.");
+        c.setStatus(com.hieu.edurepo.enums.CourseStatus.PUBLISHED);
+        courseRepository.save(c);
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("public/home"))
+                .andExpect(model().attributeExists("featuredSlides"))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("Phát triển Java cho kỹ sư phần mềm")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("Phát triển phần mềm với Java Enterprise")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("Amazon Partner")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("Hiển thị thêm 8")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("aria-roledescription=\"carousel\"")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("aria-label=\"Tài liệu và khóa học nổi bật\"")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("aria-label=\"Khám phá tài liệu\"")));
+    }
+
+    @Test
+    void headerDisplaysTaiLieuInsteadOfHocLieu() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("aria-label=\"Khám phá tài liệu\"")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("href=\"/repository\" data-nav-link")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("Tài liệu")));
+    }
+
+    @Test
+    void featuredShowcaseCarouselRendersWithBothCourseAndDocument() throws Exception {
+        com.hieu.edurepo.entity.Course c = new com.hieu.edurepo.entity.Course();
+        c.setTitle("Khóa học DevOps Thực chiến");
+        c.setSlug("khoa-hoc-devops-thuc-chien");
+        c.setAuthorName("DevOps Lead");
+        c.setStatus(com.hieu.edurepo.enums.CourseStatus.PUBLISHED);
+        courseRepository.save(c);
+
+        Document d = new Document();
+        d.setTitle("Tài liệu Kiến trúc Microservices");
+        d.setAuthorName("Kiến trúc sư");
+        d.setFileName("microservices.pdf");
+        d.setFileType("application/pdf");
+        d.setStatus(DocumentStatus.PUBLISHED);
+        d.setViewCount(5000L);
+        d.setDownloadCount(1200L);
+        documentRepository.save(d);
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("public/home"))
+                .andExpect(model().attributeExists("featuredSlides"))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("aria-roledescription=\"carousel\"")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("aria-label=\"Tài liệu và khóa học nổi bật\"")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("aria-label=\"Nội dung trước\"")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("aria-label=\"Nội dung tiếp theo\"")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("Bắt đầu học")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("Xem tài liệu ngay")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("/courses/khoa-hoc-devops-thuc-chien")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("/repository/" + d.getId())));
+    }
 
     @Test
     void publicPagesRenderWithPublishedDocument() throws Exception {
@@ -114,6 +180,11 @@ class PublicPagesRenderingTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("auth/access-denied"))
                 .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("error-shell")));
+
+        mockMvc.perform(get("/api/search/suggestions").param("keyword", "kiểm thử"))
+                .andExpect(status().isOk())
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("documents")))
+                .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("categories")));
     }
 
     @Test
@@ -254,5 +325,73 @@ class PublicPagesRenderingTest {
                 .andExpect(redirectedUrl("/repository/" + savedSubmittedDocument.getId()));
         assertEquals(DocumentStatus.PUBLISHED,
                 documentRepository.findById(savedSubmittedDocument.getId()).orElseThrow().getStatus());
+
+        mockMvc.perform(get("/courses"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("courses/index"));
+    }
+
+    @Autowired
+    private com.hieu.edurepo.repository.CourseRepository courseRepository;
+
+    @Autowired
+    private com.hieu.edurepo.repository.CourseModuleRepository moduleRepository;
+
+    @Autowired
+    private com.hieu.edurepo.repository.CourseLessonRepository lessonRepository;
+
+    @Autowired
+    private com.hieu.edurepo.repository.CourseReviewRepository reviewRepository;
+
+    @Test
+    void courseDetailPageRendersSuccessfully() throws Exception {
+        Role userRole = roleRepository.findByName(RoleName.USER).orElseGet(() -> {
+            Role r = new Role();
+            r.setName(RoleName.USER);
+            return roleRepository.save(r);
+        });
+
+        User user = new User();
+        user.setUsername("course-test-student");
+        user.setFullName("Học Viên Kiểm Thử");
+        user.setEmail("student-test@example.com");
+        user.setPassword("encoded-pass");
+        user.setRoles(Set.of(userRole));
+        user = userRepository.save(user);
+
+        com.hieu.edurepo.entity.Course course = new com.hieu.edurepo.entity.Course();
+        course.setTitle("Khóa học kiểm thử giao diện");
+        course.setSlug("khoa-hoc-kiem-thu-giao-dien");
+        course.setShortDescription("Mô tả ngắn kiểm thử");
+        course.setDescription("Mô tả chi tiết kiểm thử giao diện");
+        course.setStatus(com.hieu.edurepo.enums.CourseStatus.PUBLISHED);
+        course.setLevel(com.hieu.edurepo.enums.CourseLevel.BEGINNER);
+        course.setDurationHours(10);
+        course.setCreatedBy(user);
+        course = courseRepository.save(course);
+
+        com.hieu.edurepo.entity.CourseModule module = new com.hieu.edurepo.entity.CourseModule();
+        module.setCourse(course);
+        module.setTitle("Chương 1 kiểm thử");
+        module = moduleRepository.save(module);
+
+        com.hieu.edurepo.entity.CourseLesson lesson = new com.hieu.edurepo.entity.CourseLesson();
+        lesson.setModule(module);
+        lesson.setTitle("Bài 1 kiểm thử");
+        lesson.setLessonType(com.hieu.edurepo.enums.LessonType.READING);
+        lesson.setPreviewAllowed(true);
+        lessonRepository.save(lesson);
+
+        com.hieu.edurepo.entity.CourseReview review = new com.hieu.edurepo.entity.CourseReview(course, user, 5, "Khóa học rất tốt");
+        reviewRepository.save(review);
+
+        mockMvc.perform(get("/courses/" + course.getSlug()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("courses/detail"));
+
+        mockMvc.perform(get("/courses/" + course.getId() + "/learn/" + lesson.getId())
+                        .with(user(CustomUserPrincipal.from(user))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("courses/learn"));
     }
 }

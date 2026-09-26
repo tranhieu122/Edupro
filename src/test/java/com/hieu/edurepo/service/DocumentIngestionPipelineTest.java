@@ -306,7 +306,9 @@ class DocumentIngestionPipelineTest {
         assertEquals(101L, s.chunkId());
         assertEquals(5, s.pageNumber());
         assertEquals("3. Spring Security", s.sectionTitle());
-        assertEquals("/repository/42", s.detailUrl());
+        assertTrue(s.detailUrl().startsWith("/repository/42"));
+        assertTrue(s.detailUrl().contains("page=5"));
+        assertTrue(s.detailUrl().contains("chunkId=101"));
         assertFalse(s.snippet().isBlank());
     }
 }

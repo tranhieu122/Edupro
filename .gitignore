@@ -76,3 +76,7 @@ application-secret.yaml
 ### Local Tools & Binaries (Tesseract, etc.) ###
 tools/
 !tools/README.md
+
+### Scratch & Temp Workspace ###
+scratch/
+

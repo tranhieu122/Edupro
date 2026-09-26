@@ -2,19 +2,26 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
-<header class="site-header" th:fragment="header">
+<header class="site-header coursera-header" th:fragment="header">
     <a class="skip-link" href="#main-content">Bỏ qua điều hướng</a>
 
-    <div class="topbar">
-        <a class="brand" th:href="@{/}" aria-label="EduRepo - Về trang chủ">
-            <span class="brand-mark" aria-hidden="true">
-                <span class="brand-mark-book"></span>
-            </span>
-            <span class="brand-copy">
-                <strong>EduRepo</strong>
-                <small>Thư viện học liệu số</small>
-            </span>
-        </a>
+    <div class="topbar coursera-topbar">
+        <!-- Logo & Khám phá dropdown (Coursera-Inspired) -->
+        <div class="coursera-brand-wrap">
+            <a class="brand brand-coursera" th:href="@{/}" aria-label="EduRepo - Về trang chủ">
+                <span class="coursera-logo-text">edurepo</span>
+            </a>
+
+            <!-- Khám phá button with chevron -->
+            <div class="coursera-explore-dropdown">
+                <a th:href="@{/repository#categories}" class="coursera-explore-trigger" aria-label="Khám phá tài liệu">
+                    <span>Khám phá</span>
+                    <svg viewBox="0 0 16 16" fill="currentColor" width="12" height="12" class="coursera-chevron-svg" aria-hidden="true">
+                        <path d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
 
         <button class="nav-toggle icon-button" type="button"
                 aria-controls="primary-navigation" aria-expanded="false"
@@ -23,16 +30,19 @@
             <span class="sr-only">Mở menu điều hướng</span>
         </button>
 
-        <nav class="topnav" id="primary-navigation" aria-label="Điều hướng chính" data-primary-nav>
-            <a th:href="@{/}" data-nav-link>
-                <span class="nav-dot" aria-hidden="true"></span>
-                Trang chủ
-            </a>
-            <a th:href="@{/repository}" data-nav-link>
-                Kho học liệu
-            </a>
+        <!-- Navigation Links (Việc học của tôi, Tài liệu...) -->
+        <nav class="topnav coursera-topnav" id="primary-navigation" aria-label="Điều hướng chính" data-primary-nav>
             <a sec:authorize="isAuthenticated()" th:href="@{/library}" data-nav-link>
                 Thư viện của tôi
+            </a>
+            <a th:href="@{/repository}" data-nav-link>
+                Tài liệu
+            </a>
+            <a th:href="@{/courses}" data-nav-link>
+                Khóa học
+            </a>
+            <a sec:authorize="isAuthenticated()" th:href="@{/my-courses}" data-nav-link>
+                Khóa học của tôi
             </a>
             <a sec:authorize="hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/documents/new}" data-nav-link>
                 Nộp tài liệu
@@ -45,20 +55,46 @@
             </a>
         </nav>
 
-        <div class="header-actions">
-            <time class="header-context header-current-time"
-                  th:attr="datetime=${currentDateTime},title=${'Múi giờ ' + appZoneId}"
-                  th:text="${currentDateTimeText}">01/01/2026 00:00</time>
-            <span class="header-trust" sec:authorize="isAnonymous()">
-                <span class="status-pulse" aria-hidden="true"></span>
-                Kho học liệu mở
-            </span>
-            <details class="live-updates" sec:authorize="isAuthenticated()" data-realtime th:attr="data-stream-url=@{/events/stream},data-snapshot-url=@{/events/snapshot},data-avatar-url=@{/profile/avatar},data-login-url=@{/login(expired)},data-documents-url=@{/documents},data-review-url=@{/reviews/pending},data-review-detail-url=@{/reviews},data-notifications-url=@{/notifications},data-csrf-token=${_csrf.token},data-csrf-header=${_csrf.headerName}">
-                <summary class="live-trigger" aria-label="Mở cập nhật của bạn">
-                    <span class="live-trigger-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><i class="live-connection-dot"></i></span>
-                    <span class="live-trigger-label">Cập nhật</span>
+        <!-- Coursera Pill Search: "Bạn muốn học gì?" with blue circular button -->
+        <div class="coursera-search-container">
+            <form th:action="@{/repository}" method="get" class="coursera-search-pill" role="search">
+                <input type="search" name="keyword" class="coursera-search-input" placeholder="Bạn muốn học gì?" aria-label="Tìm kiếm học liệu" autocomplete="off">
+                <button type="submit" class="coursera-search-circle-btn" aria-label="Tìm kiếm">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </button>
+            </form>
+        </div>
+
+        <!-- Right side actions: [✦ EduBot] [🌐 Danh mục] [🔔 Thông báo] [Avatar / Đăng nhập] -->
+        <div class="header-actions coursera-header-actions">
+            <!-- ✦ AI Assistant (EduBot) -->
+            <button class="coursera-action-btn coursera-ai-sparkle-btn" type="button" data-assistant-open title="Mở trợ lý EduBot AI" aria-label="Mở trợ lý EduBot AI">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20" aria-hidden="true">
+                    <path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"/>
+                    <path d="M19 15L20.2 17.8L23 19L20.2 20.2L19 23L17.8 20.2L15 19L17.8 17.8L19 15Z" opacity="0.85"/>
+                </svg>
+            </button>
+
+            <!-- 🌐 Danh mục / Lĩnh vực -->
+            <a th:href="@{/repository#categories}" class="coursera-action-btn coursera-globe-btn" title="Khám phá theo lĩnh vực" aria-label="Khám phá theo lĩnh vực">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="2" y1="12" x2="22" y2="12"></line>
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+            </a>
+
+            <!-- 🔔 Notification Bell (Live updates) -->
+            <details class="live-updates coursera-notifications" sec:authorize="isAuthenticated()" data-realtime th:attr="data-stream-url=@{/events/stream},data-snapshot-url=@{/events/snapshot},data-avatar-url=@{/profile/avatar},data-login-url=@{/login(expired)},data-documents-url=@{/documents},data-review-url=@{/reviews/pending},data-review-detail-url=@{/reviews},data-notifications-url=@{/notifications},data-csrf-token=${_csrf.token},data-csrf-header=${_csrf.headerName}">
+                <summary class="coursera-action-btn live-trigger" aria-label="Mở cập nhật của bạn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
                     <span class="notification-count" data-notification-count hidden></span>
-                    <svg class="live-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg>
                 </summary>
                 <div class="live-panel">
                     <div class="live-panel-heading">
@@ -77,18 +113,24 @@
                     <a class="live-queue-link" th:href="@{/reviews/pending}" data-live-queue hidden></a>
                 </div>
             </details>
-            <a class="button button-sm header-login" sec:authorize="isAnonymous()" th:href="@{/login}"
-               aria-label="Đăng nhập">
-                <span class="header-login-label">Đăng nhập</span>
-                <span aria-hidden="true">→</span>
-            </a>
 
+            <!-- Khách: Đăng nhập & Tham gia miễn phí (Coursera Style) -->
+            <div class="coursera-auth-actions" sec:authorize="isAnonymous()">
+                <a class="coursera-login-link" th:href="@{/login}">Đăng nhập</a>
+                <a class="coursera-join-btn" th:href="@{/register}">Tham gia miễn phí</a>
+            </div>
+
+            <!-- Người dùng đã đăng nhập: Avatar tròn xanh chữ trắng (như logo (T) PLUS trên Coursera) -->
             <div class="account-menu" sec:authorize="isAuthenticated()" data-account-menu>
-                <button class="account-summary" type="button" data-account-toggle aria-expanded="false" aria-controls="account-menu-panel">
-                    <span class="account-avatar" aria-hidden="true"><img data-account-avatar th:src="@{/profile/avatar}" alt="" width="36" height="36"></span><span class="account-copy"><small>Tài khoản</small><strong data-account-name th:if="${currentAccount != null}" th:text="${currentAccount.fullName}"></strong><strong th:if="${currentAccount == null}" sec:authentication="name">Tài khoản</strong></span><span class="account-caret" aria-hidden="true">⌄</span>
+                <button class="coursera-user-badge-btn" type="button" data-account-toggle aria-expanded="false" aria-controls="account-menu-panel" aria-label="Mở menu tài khoản">
+                    <span class="coursera-avatar-ring">
+                        <span class="coursera-avatar-char" th:text="${currentAccount != null && !#strings.isEmpty(currentAccount.fullName) ? #strings.substring(currentAccount.fullName,0,1).toUpperCase() : 'U'}">T</span>
+                    </span>
+                    <span class="coursera-plus-pill">EDU</span>
                 </button>
                 <div class="account-menu-panel" id="account-menu-panel" data-account-panel hidden>
-                    <p>Không gian cá nhân</p><a th:href="@{/dashboard}">Bảng điều khiển <span>→</span></a>
+                    <p>Không gian cá nhân</p>
+                    <a th:href="@{/dashboard}">Bảng điều khiển <span>→</span></a>
                     <a th:href="@{/profile}">Hồ sơ cá nhân <span>→</span></a>
                     <a th:href="@{/library}">Thư viện của tôi <span>→</span></a>
                     <a th:href="@{/notifications}">Thông báo <span>→</span></a>

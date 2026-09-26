@@ -79,7 +79,7 @@ class ProfileRealtimeIntegrationTest {
             assertEquals(owner.getEmail(), saved.getEmail()); assertTrue(saved.isEnabled());
             assertEquals(Set.of(role), saved.getRoles().stream().map(Role::getName).collect(java.util.stream.Collectors.toSet()));
             assertEquals(owner.getPassword(), saved.getPassword()); assertNull(saved.getAvatarKey());
-            mvc.perform(get("/profile").session(login(owner))).andExpect(status().isOk()).andExpect(content().string(containsString("Tên mới")));
+            mvc.perform(get("/profile").session(login(owner))).andExpect(status().isOk()).andExpect(content().string(anyOf(containsString("Tên mới"), containsString("T&ecirc;n mới"))));
         }
         assertEquals("Profile Test", users.findById(other.getId()).orElseThrow().getFullName());
     }

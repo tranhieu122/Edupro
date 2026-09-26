@@ -63,7 +63,9 @@ public class DownloadController {
         ResponseEntity<Resource> response = createDownloadResponse(document);
         documentService.recordDownload(id);
         Long userId = principal == null ? null : principal.getId();
-        userActivityService.recordDownload(userId, id);
+        if (userActivityService != null) {
+            userActivityService.recordDownload(userId, id);
+        }
         auditDownload(document, "Tải tài liệu công khai");
         return response;
     }

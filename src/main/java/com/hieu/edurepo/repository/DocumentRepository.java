@@ -112,6 +112,10 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
 
     List<Document> findTop8ByStatusOrderByDownloadCountDescViewCountDescPublishedAtDesc(DocumentStatus status);
 
+    @EntityGraph(attributePaths = {"category", "department", "createdBy"})
+    @Query("select d from Document d where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED order by d.viewCount desc, d.downloadCount desc")
+    List<Document> findTopPublishedByViews(Pageable pageable);
+
     @Query("select coalesce(sum(d.viewCount), 0) from Document d")
     long sumViewCount();
 

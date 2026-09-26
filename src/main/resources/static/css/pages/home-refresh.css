@@ -1,92 +1,853 @@
-/* Homepage only: no search, preview or trust-strip selectors leak into the repository. */
-.home-page .home-hero { grid-template-columns: minmax(0, 1.25fr) minmax(300px, .8fr); min-height: 0; padding: 64px max(24px, calc((100vw - 1200px) / 2)); gap: clamp(32px, 5vw, 72px); overflow: visible; background: #f7f9f3; border-bottom: 1px solid #e3e9dd; }
-.home-page .home-hero::before, .home-page .home-hero::after { display: none; }
-.home-page .home-hero-copy { min-width: 0; }
-.home-page .home-eyebrow { margin-bottom: 16px; color: #739071; font-size: .62rem; font-weight: 600; letter-spacing: .1em; }
-.home-page .home-eyebrow::before { width: 6px; height: 6px; border-radius: 50%; background: #749974; }
-.home-page .home-hero h1 { font-size: clamp(2rem, 3.7vw, 3.25rem); line-height: 1.18; letter-spacing: -.04em; font-weight: 650; color: #293f2e; }
-.home-page .home-hero h1 span { color: #62835c; }
-.home-page .home-hero-copy > p { max-width: 530px; margin: 20px 0 0; color: #7b8875; font-size: .9rem; line-height: 1.8; }
-.home-page .hero-search { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 26px; padding: 6px 6px 6px 18px; border: 1px solid #d6e0ce; border-radius: 9px; background: #fff; box-shadow: 0 4px 12px #203d2205; }
-.home-page .hero-search-icon { position: relative; width: 15px; height: 15px; flex: 0 0 15px; border: 1.5px solid #8c9e82; border-radius: 50%; }
-.home-page .hero-search-icon::after { content: ""; position: absolute; right: -5px; bottom: -3px; width: 6px; height: 1.5px; background: #8c9e82; transform: rotate(45deg); }
-.home-page .hero-search input { flex: 1 1 0; width: 0; min-width: 0; height: 42px; padding: 0 0 0 6px; border: 0; background: transparent; font-size: .8rem; box-shadow: none; }
-.home-page .hero-search:focus-within { border-color: #8dae81; box-shadow: 0 0 0 3px #72916a18; }
-.home-page .hero-search input:focus { outline: 0; }
-.home-page .hero-search button { width: auto; flex: 0 0 auto; height: 42px; min-height: 42px; padding: 0 15px; border-radius: 6px; background: #356343; font-size: .77rem; white-space: nowrap; box-shadow: none; }
-.home-page .hero-quick-links { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; color: #94a089; font-size: .68rem; }
-.home-page .hero-quick-links a { color: #6e8561; text-decoration: underline; text-underline-offset: 3px; }
-.home-page .home-actions { margin-top: 24px; gap: 10px; }
-.home-page .home-actions .button { min-height: 38px; padding: 9px 12px; font-size: .75rem; border: 1px solid #d5dfcf; background: transparent; color: #607856; box-shadow: none; }
-.home-page .home-actions .button:hover { background: #edf3e7; }
-.home-page .home-stats { display: flex; flex-wrap: wrap; gap: 24px; margin: 28px 0 0; padding-top: 20px; border-top: 1px solid #e0e7d7; }
-.home-page .home-stats dt { color: #4e6745; font-size: 1.15rem; font-weight: 650; }
-.home-page .home-stats dd { margin: 3px 0 0; color: #8c9981; font-size: .65rem; }
-.home-reading-panel { min-width: 0; padding: 26px; border: 1px solid #e0e7d7; border-radius: 14px; background: #fffef9; box-shadow: 0 8px 24px #25342005; }
-.home-reading-heading { display: flex; align-items: center; justify-content: space-between; color: #9b9d7e; font-size: .58rem; font-weight: 600; letter-spacing: .1em; }
-.home-reading-mark { font-size: 1.4rem; font-weight: 400; }
-.home-reading-panel h2 { margin: 20px 0 12px; color: #5c6749; font-size: 1.5rem; font-weight: 550; line-height: 1.4; letter-spacing: -.03em; }
-.home-reading-panel > p { color: #959b83; font-size: .74rem; line-height: 1.7; }
-.home-reading-list { margin-top: 20px; }
-.home-reading-item { display: flex; align-items: center; gap: 12px; padding: 15px 0; border-top: 1px solid #edeee3; }
-.home-reading-file { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 42px; border: 1px solid #e6e9dc; border-radius: 6px; background: #f5f6ee; color: #8a9575; }
-.home-reading-file svg { width: 21px; height: 21px; }
-.home-reading-copy { flex: 1; min-width: 0; display: grid; gap: 4px; }
-.home-reading-copy strong { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: #5a674c; font-size: .76rem; font-weight: 600; }
-.home-reading-copy small { color: #9ba38b; font-size: .64rem; }
-.home-reading-arrow { color: #a4af8e; }
-.home-reading-item:hover .home-reading-copy strong { color: #326443; }
-.home-reading-footer { display: flex; justify-content: space-between; margin-top: 16px; padding-top: 16px; border-top: 1px solid #e8ecdf; color: #7e8e6a; font-size: .71rem; }
-.home-reading-empty { padding: 20px 0; }
-.home-page .trust-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 36px; padding: 18px 24px; border-bottom: 1px solid #e8ede5; background: #fff; }
-.home-page .trust-strip p { display: flex; gap: 8px; align-items: center; margin: 0; color: #84917c; font-size: .71rem; }
-.home-page .trust-strip p span { color: #6c946a; }
-.home-page .home-section { padding: 44px max(24px, calc((100vw - 1200px) / 2)); }
-.home-page .home-section-heading { gap: 20px; margin-bottom: 24px; }
-.home-page .home-section-heading h2, .home-page .home-values h2 { font-size: clamp(1.4rem, 2.3vw, 1.8rem); letter-spacing: -.025em; font-weight: 600; }
-.home-page .section-eyebrow { color: #8fa084; font-size: .59rem; font-weight: 600; letter-spacing: .1em; }
-.home-page .section-eyebrow::before { display: none; }
-.home-page .home-section-heading p { max-width: 350px; font-size: .78rem; color: #8c9983; }
-.home-page .home-action-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-.home-page .home-action-card { min-height: 168px; padding: 20px; border: 1px solid #e2e8df; border-radius: 10px; background: #fff; }
-.home-page .home-action-card:hover, .home-page .topic-card:hover { box-shadow: none; transform: none; border-color: #b5c8ac; }
-.home-page .action-icon { width: 34px; height: 34px; margin-bottom: 16px; border-radius: 8px; font-size: 1rem; }
-.home-page .home-action-card h3 { font-size: .88rem; }
-.home-page .home-action-card p { font-size: .75rem; color: #8b9781; }
-.home-page .topic-card { min-height: 90px; grid-template-columns: 34px minmax(0, 1fr) auto; padding: 16px; border-radius: 10px; }
-.home-page .topic-symbol { width: 32px; height: 32px; border-radius: 7px; background: #eff4e9; color: #8aa077; }
-.home-page .topic-card h3 { font-size: .81rem; }
-.home-page .topic-card p { font-size: .69rem; }
-.home-page .featured-section { background: #f6f8f2; }
-.home-page .featured-document { border: 1px solid #e1e8da; border-radius: 12px; box-shadow: none; }
-.home-page .document-cover { min-height: 110px; background: #e6eddd; color: #7b9265; }
-.home-page .document-cover i { color: #8ba477; }
-.home-page .featured-content h3 { font-size: .94rem; }
-.home-page .featured-meta, .home-page .featured-author { font-size: .73rem; }
-.home-page .home-values { padding: 44px max(24px, calc((100vw - 1200px) / 2)); }
-.home-page .value-grid h3 { font-size: .9rem; }
-.home-page .value-grid p { font-size: .8rem; }
-.home-page .contribution-cta { padding: 34px max(24px, calc((100vw - 1200px) / 2)); border-top: 1px solid #e3eade; background: #eef4e8; color: #526c43; }
-.home-page .contribution-cta h2 { color: #526c43; font-size: 1.45rem; max-width: 600px; }
-.home-page .contribution-cta p { color: #8a9b7b; font-size: .8rem; }
-.home-page .contribution-cta .button { border: 1px solid #c7d5be; color: #638051; font-size: .78rem; }
-@media (max-width: 950px) {
-    .home-page .home-hero { grid-template-columns: 1fr; padding-block: 40px; }
-    .home-page .home-hero-copy { max-width: 700px; }
-    .home-reading-panel { max-width: none; }
-    .home-reading-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+/*
+ * EduRepo Home Refresh CSS.
+ * Coursera-Style Homepage Topic Tracks & 4-Card Collections
+ * Matches exact Coursera design pattern (Image 1 & Image 2)
+ */
+
+.home-courses-tracks-section {
+    padding: clamp(3rem, 5vw, 4.5rem) 0;
+    background-color: transparent;
+    border-top: none;
 }
-@media (max-width: 620px) {
-    .home-page .home-hero { padding: 30px 18px; gap: 28px; }
-    .home-page .home-hero h1 { font-size: 2rem; }
-    .home-page .hero-search { gap: 8px; padding-left: 12px; }
-    .home-page .hero-search button { padding-inline: 10px; }
-    .home-page .hero-search button span { display: none; }
-    .home-page .home-stats { gap: 16px; }
-    .home-page .home-section, .home-page .home-values { padding: 32px 18px; }
-    .home-page .home-action-grid, .home-page .topic-grid, .home-page .featured-grid { grid-template-columns: 1fr; }
-    .home-page .home-action-card { min-height: 140px; }
-    .home-page .contribution-cta { padding: 28px 18px; }
-    .home-page .home-section-heading p { text-align: left; }
-    .home-reading-panel { padding: 20px; }
+
+.coursera-track-block {
+    margin-bottom: 3.5rem;
 }
+
+.coursera-track-block:last-child {
+    margin-bottom: 0;
+}
+
+.coursera-track-header {
+    margin-bottom: 1.5rem;
+}
+
+.coursera-track-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.015em;
+    margin: 0;
+}
+
+/* 4-Card Grid Row */
+.coursera-track-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+    margin-bottom: 1.75rem;
+}
+
+@media (max-width: 1024px) {
+    .coursera-track-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.25rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .coursera-track-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+}
+
+/* Card Container */
+.coursera-course-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    text-decoration: none;
+}
+
+.coursera-course-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 24px -4px rgba(0, 0, 0, 0.08);
+    border-color: #cbd5e1;
+}
+
+/* Card Thumbnail */
+.coursera-card-thumb-wrap {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    overflow: hidden;
+    background-color: #f1f5f9;
+}
+
+.coursera-card-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+}
+
+.coursera-course-card:hover .coursera-card-thumb {
+    transform: scale(1.03);
+}
+
+/* Card Content */
+.coursera-card-content {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+}
+
+/* Partner / Institution Row */
+.coursera-card-partner-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.coursera-partner-badge {
+    height: 22px;
+    padding: 0 7px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #f8fafc;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #0056d2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+    text-transform: uppercase;
+}
+
+.coursera-partner-name {
+    font-size: 0.8rem;
+    color: #334155;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Course Title (2-line clamp) */
+.coursera-card-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.35;
+    margin: 0 0 10px 0;
+    min-height: 2.6rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.coursera-card-title a {
+    color: #0f172a !important;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.coursera-card-title a:hover {
+    color: #0056d2 !important;
+}
+
+/* Meta Bottom: Type & New Tag */
+.coursera-card-bottom {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.coursera-card-type {
+    font-size: 0.8rem;
+    color: #64748b;
+    font-weight: 400;
+}
+
+.coursera-tag-new {
+    font-size: 0.725rem;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    border-radius: 9999px;
+    padding: 1px 8px;
+    font-weight: 500;
+    display: inline-block;
+    background: transparent;
+}
+
+/* Collection Action Button (Hiển thị thêm / Xem tất cả) */
+.coursera-track-action {
+    display: flex;
+    align-items: center;
+}
+
+.coursera-action-pill-btn {
+    display: inline-block;
+    padding: 0.55rem 1.35rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0056d2;
+    background-color: #ffffff;
+    border: 1.5px solid #0056d2;
+    border-radius: 9999px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.coursera-action-pill-btn:hover {
+    background-color: #f0f7ff;
+    color: #00419e;
+    border-color: #00419e;
+}
+
+/* ==========================================================================
+   FEATURED SHOWCASE CAROUSEL — Coursera Signature Multi-Card Peek Slider
+   Compact Scale (200px Height) Exactly Matching Coursera Screenshot
+   ========================================================================== */
+
+.home-featured-showcase {
+    padding: 1rem 0 0.5rem;
+    background: transparent;
+    border-bottom: none;
+}
+
+.featured-carousel-wrapper {
+    position: relative;
+    outline: none;
+}
+
+.featured-carousel-wrapper:focus-visible {
+    box-shadow: 0 0 0 3px #bfdbfe;
+    border-radius: 16px;
+}
+
+/* Viewport acts as pure overflow window without container borders */
+.featured-carousel-viewport {
+    overflow: hidden;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 2px 0 6px;
+}
+
+.featured-carousel-track {
+    display: flex;
+    gap: 1rem;
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
+}
+
+/* Multi-Card Peek Slider: ~46% width per slide so 2 cards show + 3rd peeks in */
+.featured-slide {
+    flex: 0 0 clamp(280px, calc(46% - 8px), 485px);
+    min-width: 280px;
+    height: 250px;
+    max-height: 250px;
+    box-sizing: border-box;
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+
+.featured-slide:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+}
+
+.featured-slide-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.95fr;
+    gap: 0;
+    align-items: stretch;
+    height: 100%;
+    min-height: 250px;
+}
+
+.featured-slide-left {
+    padding: 1.25rem 1.15rem 1.25rem 1.35rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.featured-slide-right {
+    display: flex;
+    height: 100%;
+    min-height: 100%;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+/* ==========================================================================
+   THEME DARK: Coursera Black Card (Courses / AI - Exact match screenshot 1)
+   ========================================================================== */
+.featured-slide.theme-dark {
+    background: #000000;
+    background: linear-gradient(135deg, #050811 0%, #000000 65%, #080d1a 100%);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.featured-slide.theme-dark .featured-slide-title,
+.featured-slide.theme-dark .featured-slide-title a {
+    color: #ffffff;
+}
+
+.featured-slide.theme-dark .featured-slide-desc {
+    color: #cbd5e1;
+}
+
+/* White Pill Button on Dark Card */
+.featured-cta-button.btn-pill-dark {
+    background: #ffffff;
+    color: #0056d2;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.featured-cta-button.btn-pill-dark:hover {
+    background: #f1f5f9;
+    color: #00419e;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(255, 255, 255, 0.2);
+}
+
+/* ==========================================================================
+   THEME LIGHT: Coursera Warm Ivory Card (Documents / Microsoft - Exact match screenshot 2)
+   ========================================================================== */
+.featured-slide.theme-light {
+    background: #faf5ed;
+    background: linear-gradient(135deg, #fffcf7 0%, #faf5ed 65%, #f6ece0 100%);
+    color: #0f172a;
+    border: 1px solid #ebdccb;
+}
+
+.featured-slide.theme-light .featured-slide-title,
+.featured-slide.theme-light .featured-slide-title a {
+    color: #0f172a;
+}
+
+.featured-slide.theme-light .featured-slide-desc {
+    color: #475569;
+}
+
+/* Royal Blue Pill Button on Light Card */
+.featured-cta-button.btn-pill-light {
+    background: #0056d2;
+    color: #ffffff;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0, 86, 210, 0.2);
+}
+
+.featured-cta-button.btn-pill-light:hover {
+    background: #00419e;
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(0, 86, 210, 0.3);
+}
+
+/* ==========================================================================
+   KICKER ROW & BRANDING (Coursera Style)
+   ========================================================================== */
+.featured-kicker-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 0.3rem;
+}
+
+.coursera-partner-icon {
+    display: inline-flex;
+    align-items: center;
+}
+
+.coursera-partner-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #475569;
+}
+
+/* ==========================================================================
+   CARD TYPOGRAPHY
+   ========================================================================== */
+.featured-slide-title {
+    font-size: clamp(1rem, 1.15vw, 1.22rem);
+    font-weight: 750;
+    line-height: 1.24;
+    margin: 0 0 0.35rem;
+    letter-spacing: -0.015em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.featured-slide-title a {
+    text-decoration: none;
+    transition: opacity 0.15s ease;
+}
+
+.featured-slide-title a:hover {
+    opacity: 0.85;
+}
+
+.featured-slide-desc {
+    font-size: 0.8125rem;
+    line-height: 1.38;
+    margin: 0 0 0.75rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    opacity: 0.88;
+}
+
+.featured-slide-cta {
+    display: flex;
+    align-items: center;
+    margin-top: auto;
+}
+
+.featured-cta-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 6px 16px;
+    font-weight: 700;
+    font-size: 0.8125rem;
+    border-radius: 9999px;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    width: fit-content;
+    transition: all 0.2s ease;
+}
+
+.featured-cta-button .cta-arrow-svg {
+    width: 12px;
+    height: 12px;
+    transition: transform 0.2s ease;
+}
+
+.featured-cta-button:hover .cta-arrow-svg {
+    transform: translateX(3px);
+}
+
+/* ==========================================================================
+   FEATURED MATERIAL COVER (FULL-BOX ACADEMIC ARTIFACT)
+   Displays actual course/document materials filling 100% of the right box
+   ========================================================================== */
+.featured-cover-anchor {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    text-decoration: none;
+    overflow: hidden;
+    position: relative;
+}
+
+/* 1. Real Uploaded Thumbnail / Cover Image (Full bleed) */
+.material-cover-image {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+}
+
+.material-img-full {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.featured-cover-anchor:hover .material-img-full {
+    transform: scale(1.05);
+}
+
+.material-overlay-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+}
+
+.badge-type-pill {
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgba(0, 86, 210, 0.92);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    backdrop-filter: blur(4px);
+}
+
+/* 2. Structured Academic Material Canvas (Fills 100% of box when no image) */
+.material-academic-canvas {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1.2rem 1.25rem;
+    position: relative;
+    overflow: hidden;
+    text-decoration: none;
+}
+
+/* Canvas Themes */
+.material-academic-canvas.canvas-course {
+    background: #091e3a;
+    background-image: 
+        radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.25) 0%, transparent 55%),
+        radial-gradient(circle at 15% 85%, rgba(99, 102, 241, 0.18) 0%, transparent 50%),
+        linear-gradient(135deg, #071930 0%, #0d2c52 50%, #153e70 100%);
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.material-academic-canvas.canvas-doc {
+    background: #0a2540;
+    background-image: 
+        radial-gradient(circle at 85% 15%, rgba(45, 212, 191, 0.22) 0%, transparent 55%),
+        radial-gradient(circle at 15% 85%, rgba(59, 130, 246, 0.18) 0%, transparent 50%),
+        linear-gradient(135deg, #081d33 0%, #0e335b 50%, #184c82 100%);
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.canvas-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    z-index: 2;
+}
+
+.canvas-type-tag {
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2.5px 7.5px;
+    border-radius: 4px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.canvas-course .canvas-type-tag {
+    background: #0056d2;
+    color: #ffffff;
+}
+
+.canvas-doc .canvas-type-tag {
+    background: #0d9488;
+    color: #ffffff;
+}
+
+.canvas-brand-tag {
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.canvas-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    margin: 0.4rem 0;
+    z-index: 2;
+}
+
+.canvas-icon-halo {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+}
+
+.featured-cover-anchor:hover .canvas-icon-halo {
+    transform: scale(1.1);
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.canvas-svg {
+    width: 26px;
+    height: 26px;
+    color: #ffffff;
+}
+
+.canvas-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    z-index: 2;
+}
+
+.canvas-category {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #93c5fd;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+}
+
+.canvas-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.28;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* ==========================================================================
+   NAVIGATION & BOTTOM-LEFT INDICATORS (Exact Match Image 1)
+   Horizontal layout: Rounded Capsule Pills + Circular Dots
+   ========================================================================== */
+.featured-carousel-nav {
+    all: unset !important;
+    position: absolute !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    border-radius: 50% !important;
+    background-color: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14) !important;
+    box-sizing: border-box !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    z-index: 10 !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, visibility 0.2s ease !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+}
+
+.featured-carousel-nav.prev-nav {
+    left: -19px !important;
+}
+
+.featured-carousel-nav.next-nav {
+    right: -19px !important;
+}
+
+.featured-carousel-nav svg {
+    width: 18px !important;
+    height: 18px !important;
+    stroke: #0f172a !important;
+    stroke-width: 2.5 !important;
+    display: block !important;
+    flex-shrink: 0 !important;
+    color: #0f172a !important;
+}
+
+/* Hover: light tint, NO transform/scale movement */
+.featured-carousel-nav:hover:not(:disabled):not(.is-disabled) {
+    background-color: #f8fafc !important;
+    border-color: #94a3b8 !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2) !important;
+    color: #0056d2 !important;
+    transform: translateY(-50%) !important;
+}
+
+.featured-carousel-nav:hover:not(:disabled):not(.is-disabled) svg {
+    stroke: #0056d2 !important;
+    color: #0056d2 !important;
+}
+
+/* Active / Click: STAYS IN PLACE! No translation, no jump, no scaling! */
+.featured-carousel-nav:active:not(:disabled):not(.is-disabled) {
+    transform: translateY(-50%) !important;
+    background-color: #f1f5f9 !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16) !important;
+}
+
+/* Focus */
+.featured-carousel-nav:focus-visible {
+    transform: translateY(-50%) !important;
+    outline: 2px solid #0056d2 !important;
+    outline-offset: 2px !important;
+}
+
+.featured-carousel-dots {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    gap: 6px !important;
+    margin-top: 0.65rem !important;
+    padding: 0 !important;
+    padding-left: 2px !important;
+    min-height: 0 !important;
+    height: auto !important;
+}
+
+.featured-dot {
+    all: unset !important;
+    box-sizing: border-box !important;
+    display: inline-block !important;
+    width: 7px !important;
+    min-width: 7px !important;
+    max-width: 7px !important;
+    height: 7px !important;
+    min-height: 7px !important;
+    max-height: 7px !important;
+    border-radius: 50% !important;
+    background-color: #94a3b8 !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    cursor: pointer !important;
+    box-shadow: none !important;
+    transform: none !important;
+    outline: none !important;
+    flex-shrink: 0 !important;
+    line-height: 0 !important;
+    font-size: 0 !important;
+    transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), 
+                background-color 0.25s ease, 
+                border-radius 0.28s ease !important;
+}
+
+.featured-dot.is-active {
+    width: 26px !important;
+    min-width: 26px !important;
+    max-width: 26px !important;
+    height: 7px !important;
+    min-height: 7px !important;
+    max-height: 7px !important;
+    border-radius: 9999px !important;
+    background-color: #334155 !important;
+}
+
+.featured-dot:hover:not(.is-active) {
+    background-color: #64748b !important;
+}
+
+.featured-dot:focus-visible {
+    outline: 2px solid #0056d2 !important;
+    outline-offset: 2px !important;
+}
+
+
+/* ==========================================================================
+   RESPONSIVE DESIGN & ACCESSIBILITY
+   ========================================================================== */
+@media (max-width: 1024px) {
+    .featured-slide {
+        flex: 0 0 clamp(280px, 78%, 480px);
+        min-width: 280px;
+    }
+
+    .discovery-columns-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+
+    .featured-carousel-nav.prev-nav {
+        left: 2px;
+    }
+
+    .featured-carousel-nav.next-nav {
+        right: 2px;
+    }
+}
+
+@media (max-width: 640px) {
+    .home-featured-showcase {
+        padding: 0.75rem 0 0.5rem;
+    }
+
+    .featured-slide {
+        flex: 0 0 92%;
+        min-width: 260px;
+        height: auto;
+        min-height: 280px;
+    }
+
+    .featured-slide-grid {
+        grid-template-columns: 1fr;
+        min-height: auto;
+    }
+
+    .featured-slide-left {
+        padding: 1.15rem 1rem;
+    }
+
+    .featured-slide-right {
+        order: -1;
+        min-height: 140px;
+        height: 140px;
+    }
+
+    .featured-cta-button {
+        width: 100%;
+        justify-content: center;
+        box-sizing: border-box;
+    }
+
+    .featured-carousel-nav {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .featured-carousel-track,
+    .featured-cta-button,
+    .featured-dot,
+    .featured-carousel-nav,
+    .art-orbital-ring {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+

@@ -66,7 +66,23 @@ public class SecurityConfig {
             com.hieu.edurepo.security.LoginAuthenticationFailureHandler failureHandler,
             com.hieu.edurepo.security.AuditLogoutSuccessHandler logoutSuccessHandler) throws Exception {
         http
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/document-assistant/**", "/api/chat-sessions/**"))
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/document-assistant/**", "/api/chat-sessions/**",
+                        "/api/courses/**", "/api/lessons/**", "/api/reviews/**"))
+                // Khởi tạo trước CSRF token trước khi ghi response để tránh commit response trước session
+                .addFilterAfter(new org.springframework.web.filter.OncePerRequestFilter() {
+                    @Override
+                    protected void doFilterInternal(jakarta.servlet.http.HttpServletRequest request,
+                                                    jakarta.servlet.http.HttpServletResponse response,
+                                                    jakarta.servlet.FilterChain filterChain)
+                            throws jakarta.servlet.ServletException, java.io.IOException {
+                        org.springframework.security.web.csrf.CsrfToken csrfToken =
+                                (org.springframework.security.web.csrf.CsrfToken) request.getAttribute(org.springframework.security.web.csrf.CsrfToken.class.getName());
+                        if (csrfToken != null) {
+                            csrfToken.getToken();
+                        }
+                        filterChain.doFilter(request, response);
+                    }
+                }, org.springframework.security.web.csrf.CsrfFilter.class)
                 // Mỗi request đã đăng nhập được kiểm tra lại với database để phát hiện tài khoản bị khóa,
                 // đổi mật khẩu hoặc đổi quyền sau thời điểm login.
                 .addFilterBefore(new com.hieu.edurepo.security.AccountSessionFilter(users),
@@ -74,9 +90,17 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // The initial SSE request is authenticated; completion may happen after logout.
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
-                        // Các trang công khai: xem kho, tải/xem tài liệu đã publish, đăng nhập/đăng ký/OTP.
+                        // Các route học tập & cá nhân của khóa học yêu cầu đăng nhập trước
+                        .requestMatchers("/courses/*/learn/**", "/courses/*/enroll", "/courses/*/reviews/**", "/my-courses").authenticated()
+                        // Các API thao tác dữ liệu bài học, review, enrollment bắt buộc phải xác thực
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/courses/*/enroll", "/api/lessons/*/complete", "/api/courses/*/reviews", "/api/courses/*/activity").authenticated()
+                        .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/api/reviews/*").authenticated()
+                        .requestMatchers("/api/courses/*/progress").authenticated()
+                        // Các trang công khai: xem kho, khóa học công khai, tải/xem tài liệu đã publish, đăng nhập/đăng ký/OTP.
                         .requestMatchers("/", "/repository/**", "/download/**", "/view/**",
-                                "/api/document-assistant/**", "/api/chat-sessions/**",
+                                "/courses", "/courses/*",
+                                "/api/courses", "/api/courses/*", "/api/courses/*/reviews",
+                                "/api/document-assistant/**", "/api/chat-sessions/**", "/api/search/**",
                                 "/login", "/register", "/register/verify", "/register/verify/resend",
                                 "/forgot-password", "/forgot-password/verify", "/forgot-password/verify/resend",
                                 "/reset-password", "/access-denied", "/error/**",

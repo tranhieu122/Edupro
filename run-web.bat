@@ -16,18 +16,17 @@ for /f "tokens=5" %%P in ('netstat -ano -p tcp ^| findstr /R /C:"[.:]8080 .*LIST
 if defined PORT_8080_PID (
     powershell.exe -NoProfile -Command "try { $response=Invoke-WebRequest -Uri '%APP_URL%/' -UseBasicParsing -TimeoutSec 5; if ([string]$response.Content -match '<title>\s*EduRepo') { exit 0 } } catch {}; exit 1"
     if not errorlevel 1 (
-        echo EduRepo dang chay san tren cong 8080 voi PID %PORT_8080_PID%.
-        echo Hay tat cua so EduRepo cu hoac chay: taskkill /PID %PORT_8080_PID% /F
-        echo Sau do chay lai run-web.bat de nap Gmail App Password va mat khau MySQL moi.
+        echo Phat hien phien ban EduRepo cu dang chay tren cong 8080 voi PID %PORT_8080_PID%
+        echo Dang tu dong dong phien ban cu de khoi dong ban cap nhat moi...
+        taskkill /PID %PORT_8080_PID% /F >nul 2>&1
+        timeout /t 2 /nobreak >nul
+    ) else (
+        echo.
+        echo Khong the khoi dong EduRepo: cong 8080 dang bi PID %PORT_8080_PID% su dung.
+        echo Hay tat ung dung do hoac chuyen cong, sau do chay lai file nay.
         pause
         exit /b 1
     )
-
-    echo.
-    echo Khong the khoi dong EduRepo: cong 8080 dang bi PID %PORT_8080_PID% su dung.
-    echo Hay chuyen ung dung do sang cong 8081, sau do chay lai file nay.
-    pause
-    exit /b 1
 )
 
 rem EduRepo is compiled and run with JDK 25.

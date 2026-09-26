@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Khóa học trực tuyến | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body class="courses-page">
+<div th:replace="~{fragments/header :: header}"></div>
+
+<header class="courses-hero">
+    <div class="courses-hero-container">
+        <div style="font-size: 0.85rem; font-weight: 700; color: rgba(255, 255, 255, 0.85); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem;">
+            Nền tảng Học trực tuyến EduRepo
+        </div>
+        <h1 class="courses-hero-title">Khám phá các khóa học chuẩn chuyên môn</h1>
+        <p class="courses-hero-subtitle">
+            Học tập theo lộ trình bài bản, kết hợp bài giảng đa phương tiện và nguồn tài liệu học thuật nội sinh phong phú.
+        </p>
+    </div>
+</header>
+
+<main id="main-content" class="courses-container">
+    <div th:replace="~{fragments/ui :: flashMessages}"></div>
+
+    <!-- Filter Bar -->
+    <section class="courses-filter-bar" aria-label="Bộ lọc khóa học">
+        <form th:action="@{/courses}" method="get" class="courses-filter-form">
+            <div class="courses-filter-group">
+                <label for="filter-keyword" class="courses-filter-label">Tìm kiếm</label>
+                <input type="search" id="filter-keyword" name="keyword" th:value="${filter.keyword}"
+                       class="courses-filter-input" placeholder="Tên khóa học, tác giả...">
+            </div>
+
+            <div class="courses-filter-group">
+                <label for="filter-category" class="courses-filter-label">Danh mục</label>
+                <select id="filter-category" name="categoryId" class="courses-filter-select">
+                    <option value="">Tất cả danh mục</option>
+                    <option th:each="cat : ${categories}" th:value="${cat.id}" th:text="${cat.name}"
+                            th:selected="${filter.categoryId != null and filter.categoryId == cat.id}"></option>
+                </select>
+            </div>
+
+            <div class="courses-filter-group">
+                <label for="filter-dept" class="courses-filter-label">Ngành học</label>
+                <select id="filter-dept" name="departmentId" class="courses-filter-select">
+                    <option value="">Tất cả ngành</option>
+                    <option th:each="dept : ${departments}" th:value="${dept.id}" th:text="${dept.name}"
+                            th:selected="${filter.departmentId != null and filter.departmentId == dept.id}"></option>
+                </select>
+            </div>
+
+            <div class="courses-filter-group">
+                <label for="filter-level" class="courses-filter-label">Cấp độ</label>
+                <select id="filter-level" name="level" class="courses-filter-select">
+                    <option value="">Tất cả cấp độ</option>
+                    <option th:each="lvl : ${levels}" th:value="${lvl}" th:text="${lvl.displayName}"
+                            th:selected="${filter.level != null and filter.level == lvl}"></option>
+                </select>
+            </div>
+
+            <div class="courses-filter-group">
+                <label for="filter-lang" class="courses-filter-label">Ngôn ngữ</label>
+                <select id="filter-lang" name="language" class="courses-filter-select">
+                    <option value="">Tất cả</option>
+                    <option th:each="lang : ${languages}" th:value="${lang}" th:text="${lang}"
+                            th:selected="${filter.language != null and filter.language == lang}"></option>
+                </select>
+            </div>
+
+            <button type="submit" class="courses-filter-submit">
+                Lọc khóa học
+            </button>
+        </form>
+    </section>
+
+    <!-- Courses Grid -->
+    <section aria-label="Danh sách khóa học">
+        <div th:if="${#lists.isEmpty(courses)}" class="empty-state" style="text-align: center; padding: 4rem 1rem; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0;">
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: #1e293b; margin-bottom: 0.5rem;">Không tìm thấy khóa học phù hợp</h3>
+            <p style="color: #64748b; margin-bottom: 1.5rem;">Hãy thử xóa bớt bộ lọc hoặc tìm kiếm với từ khóa khác.</p>
+            <a th:href="@{/courses}" class="button" style="background: #0056d2; color: #ffffff; padding: 0.6rem 1.25rem; border-radius: 8px; text-decoration: none; font-weight: 600;">Xem tất cả khóa học</a>
+        </div>
+
+        <div th:unless="${#lists.isEmpty(courses)}" class="courses-grid">
+            <article th:each="c : ${courses}" class="coursera-course-card">
+                <a th:href="@{'/courses/' + ${c.slug}}" class="coursera-card-thumb-wrap">
+                    <img th:src="${c.thumbnailUrl != null and !c.thumbnailUrl.isEmpty() ? c.thumbnailUrl : 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=600&q=80'}"
+                         th:alt="${c.title}" class="coursera-card-thumb" loading="lazy">
+                </a>
+
+                <div class="coursera-card-content">
+                    <!-- Partner / Institution Row -->
+                    <div class="coursera-card-partner-row">
+                        <span class="coursera-partner-badge">EduPro</span>
+                        <span class="coursera-partner-name" th:text="${c.partnerName != null ? c.partnerName : 'EduPro'}">EduPro</span>
+                    </div>
+
+                    <!-- Course Title (Clamped to 2 lines, pitch black) -->
+                    <h2 class="coursera-card-title">
+                        <a th:href="@{'/courses/' + ${c.slug}}" th:text="${c.title}">Tên khóa học</a>
+                    </h2>
+
+                    <!-- Course Type Meta & Optional New Tag -->
+                    <div class="coursera-card-bottom">
+                        <span class="coursera-card-type" th:text="${c.specialization ? 'Chuyên ngành' : 'Khóa học'}">Khóa học</span>
+                        <span th:if="${c.newRelease}" class="coursera-tag-new">Mới</span>
+                    </div>
+                </div>
+            </article>
+        </div>
+
+        <!-- Pagination -->
+        <div th:if="${page != null and page.totalPages > 1}" style="margin-top: 3rem; display: flex; justify-content: center; gap: 0.5rem;">
+            <a th:if="${page.hasPrevious()}" th:href="@{/courses(page=${page.number - 1}, keyword=${filter.keyword}, categoryId=${filter.categoryId}, departmentId=${filter.departmentId}, level=${filter.level}, language=${filter.language})}"
+               class="button btn-nav-prev" style="padding: 0.5rem 1rem;">Trang trước</a>
+            <span style="display: flex; align-items: center; padding: 0 1rem; font-weight: 600; color: #475569;"
+                  th:text="'Trang ' + (${page.number} + 1) + ' / ' + ${page.totalPages}"></span>
+            <a th:if="${page.hasNext()}" th:href="@{/courses(page=${page.number + 1}, keyword=${filter.keyword}, categoryId=${filter.categoryId}, departmentId=${filter.departmentId}, level=${filter.level}, language=${filter.language})}"
+               class="button btn-nav-prev" style="padding: 0.5rem 1rem;">Trang sau</a>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

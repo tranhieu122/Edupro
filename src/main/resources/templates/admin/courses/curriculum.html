@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'Quản lý giáo trình: ' + ${course.title} + ' | EduRepo Admin'">Chương trình học | EduRepo Admin</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <style>
+        .curriculum-module-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            transition: border-color 0.2s ease;
+        }
+        .curriculum-module-card:hover {
+            border-color: #cbd5e1;
+        }
+        .module-header {
+            background: #f8fafc;
+            padding: 1rem 1.25rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .module-lessons-list {
+            padding: 0;
+            margin: 0;
+            list-style: none;
+        }
+        .lesson-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.85rem 1.25rem;
+            border-bottom: 1px solid #f1f5f9;
+            transition: background 0.15s ease;
+        }
+        .lesson-row:last-child {
+            border-bottom: none;
+        }
+        .lesson-row:hover {
+            background: #f8fafc;
+        }
+        .badge-type {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #475569;
+        }
+        .btn-icon-action {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 0.3rem 0.55rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            color: #475569;
+            transition: all 0.15s ease;
+        }
+        .btn-icon-action:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .btn-icon-danger {
+            background: #fff1f2;
+            border-color: #fecdd3;
+            color: #e11d48;
+        }
+        .btn-icon-danger:hover {
+            background: #ffe4e6;
+            color: #be123c;
+        }
+        .add-lesson-box {
+            background: #fafafa;
+            border-top: 1px dashed #e2e8f0;
+            padding: 1.25rem;
+        }
+    </style>
+</head>
+<body class="admin-page">
+<div th:replace="~{fragments/header :: header}"></div>
+
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+    <main id="main-content" class="content workspace-content">
+        <!-- Top Breadcrumbs & Actions -->
+        <header class="workspace-heading" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <div style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.35rem;">
+                    <a th:href="@{/admin/courses}" style="color: #0056d2; text-decoration: none; font-weight: 600;">Khóa học</a>
+                    <span> / </span>
+                    <span th:text="${course.title}" style="color: #0f172a; font-weight: 600;"></span>
+                    <span> / Giáo trình</span>
+                </div>
+                <h1 style="font-size: 1.6rem; font-weight: 800; color: #0f172a; margin: 0 0 0.35rem 0;">Quản lý Giáo trình &amp; Bài học</h1>
+                <p class="subtitle" style="margin: 0; color: #64748b;">
+                    Thiết lập các Chương (Modules) và các Bài học (Lessons: Tài liệu nội sinh, Video, Bài đọc, Quiz).
+                </p>
+            </div>
+            <div style="display: flex; gap: 0.75rem;">
+                <a th:href="@{'/admin/courses/' + ${course.id} + '/edit'}" class="button"
+                   style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 0.55rem 1rem; border-radius: 8px; font-weight: 600; text-decoration: none;">
+                    Sửa thông tin chung
+                </a>
+                <a th:href="@{'/courses/' + ${course.slug}}" target="_blank" class="button"
+                   style="background: #0056d2; color: #ffffff; padding: 0.55rem 1.15rem; border-radius: 8px; font-weight: 600; text-decoration: none;">
+                    Xem trang khóa học
+                </a>
+            </div>
+        </header>
+
+        <div th:replace="~{fragments/ui :: flashMessages}"></div>
+
+        <!-- Add Module Card -->
+        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem; margin-bottom: 2rem;">
+            <h3 style="margin: 0 0 0.75rem 0; font-size: 1rem; font-weight: 700; color: #0f172a;">
+                Thêm chương mới
+            </h3>
+            <form th:action="@{'/admin/courses/' + ${course.id} + '/modules/new'}" th:object="${newModule}" method="post"
+                  style="display: grid; grid-template-columns: 2fr 3fr 1fr auto; gap: 0.75rem; align-items: flex-end;">
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">Tên chương *</label>
+                    <input type="text" th:field="*{title}" placeholder="Ví dụ: Module 1 - Tổng quan" required
+                           style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; background: #ffffff;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">Mô tả ngắn</label>
+                    <input type="text" th:field="*{description}" placeholder="Mục tiêu hoặc kiến thức chính đạt được trong chương"
+                           style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; background: #ffffff;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">Thời lượng (phút)</label>
+                    <input type="number" th:field="*{estimatedMinutes}" placeholder="60" min="0"
+                           style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; background: #ffffff;">
+                </div>
+                <div>
+                    <button type="submit" class="button" style="background: #0056d2; color: #ffffff; border: none; padding: 0.55rem 1.25rem; border-radius: 6px; font-weight: 700; cursor: pointer; height: 38px;">
+                        Tạo chương
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Modules List -->
+        <div th:if="${#lists.isEmpty(modules)}" style="text-align: center; padding: 3rem 1rem; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 12px;">
+            <h3 style="font-size: 1.15rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">Khóa học chưa có chương nào</h3>
+            <p style="color: #64748b; font-size: 0.9rem; max-width: 480px; margin: 0 auto 1.5rem auto;">
+                Hãy bắt đầu tạo chương học đầu tiên ở khung trên để bổ sung bài học và tài liệu nội sinh.
+            </p>
+        </div>
+
+        <div th:unless="${#lists.isEmpty(modules)}">
+            <div th:each="moduleItem, modStat : ${modules}" class="curriculum-module-card">
+                <!-- Module Header -->
+                <div class="module-header">
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #0f172a;" th:text="'Chương ' + (${modStat.index} + 1) + ': ' + ${moduleItem.title}">Chương 1: Tên chương</h3>
+                        <p style="margin: 0.15rem 0 0 0; font-size: 0.85rem; color: #64748b;" th:text="${moduleItem.description != null && !moduleItem.description.isEmpty() ? moduleItem.description : 'Không có mô tả'}"></p>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.8rem; color: #64748b; margin-right: 0.5rem;">
+                            <strong th:text="${moduleItem.lessons != null ? moduleItem.lessons.size() : 0}">0</strong> bài học
+                        </span>
+
+                        <!-- Order buttons -->
+                        <form th:action="@{'/admin/courses/' + ${course.id} + '/modules/' + ${moduleItem.id} + '/move-up'}" method="post" style="display: inline;">
+                            <button type="submit" class="btn-icon-action" title="Di chuyển lên trên" th:disabled="${modStat.first}">Lên</button>
+                        </form>
+                        <form th:action="@{'/admin/courses/' + ${course.id} + '/modules/' + ${moduleItem.id} + '/move-down'}" method="post" style="display: inline;">
+                            <button type="submit" class="btn-icon-action" title="Di chuyển xuống dưới" th:disabled="${modStat.last}">Xuống</button>
+                        </form>
+
+                        <!-- Delete Module -->
+                        <form th:action="@{'/admin/courses/' + ${course.id} + '/modules/' + ${moduleItem.id} + '/delete'}" method="post" style="display: inline;"
+                              onsubmit="return confirm('Bạn có chắc chắn muốn xóa chương này và toàn bộ bài học bên trong không?');">
+                            <button type="submit" class="btn-icon-action btn-icon-danger" title="Xóa chương học">Xóa</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Lessons in Module -->
+                <ul class="module-lessons-list" th:if="${moduleItem.lessons != null && !moduleItem.lessons.isEmpty()}">
+                    <li th:each="les, lesStat : ${moduleItem.lessons}" class="lesson-row">
+                        <div style="display: flex; align-items: center; gap: 0.85rem; flex: 1;">
+                            <span style="font-size: 0.85rem; font-weight: 700; color: #94a3b8; width: 24px; text-align: right;"
+                                  th:text="${lesStat.index + 1} + '.'">1.</span>
+
+                            <!-- Lesson Type (Plain Text) -->
+                            <span style="font-size: 0.8rem; font-weight: 600; color: #475569;"
+                                  th:text="${les.type != null ? les.type.displayName : 'Tài liệu'}">
+                                Tài liệu
+                            </span>
+
+                            <!-- Lesson Title & Info -->
+                            <div>
+                                <span style="font-weight: 700; font-size: 0.95rem; color: #1e293b;" th:text="${les.title}">Tên bài học</span>
+                                <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.15rem; display: flex; align-items: center; gap: 0.75rem;">
+                                    <span th:if="${les.estimatedMinutes != null}" th:text="${les.estimatedMinutes} + ' phút'"></span>
+                                    <span th:if="${les.document != null}" style="color: #0056d2; font-weight: 600;">
+                                        Học liệu: <a th:href="@{'/documents/' + ${les.document.id}}" target="_blank" th:text="${les.document.title}" style="color: #0056d2; text-decoration: underline;"></a>
+                                    </span>
+                                    <span th:if="${les.videoUrl != null && !les.videoUrl.isEmpty()}">
+                                        Video: <span th:text="${les.videoUrl}"></span>
+                                    </span>
+                                    <span th:if="${les.previewAllowed}" style="color: #64748b; font-weight: 600;">
+                                        (Xem trước miễn phí)
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Lesson Action Controls -->
+                        <div style="display: flex; align-items: center; gap: 0.4rem;">
+                            <form th:action="@{'/admin/courses/' + ${course.id} + '/lessons/' + ${les.id} + '/move-up'}" method="post" style="display: inline;">
+                                <button type="submit" class="btn-icon-action" title="Lên trên" th:disabled="${lesStat.first}">Lên</button>
+                            </form>
+                            <form th:action="@{'/admin/courses/' + ${course.id} + '/lessons/' + ${les.id} + '/move-down'}" method="post" style="display: inline;">
+                                <button type="submit" class="btn-icon-action" title="Xuống dưới" th:disabled="${lesStat.last}">Xuống</button>
+                            </form>
+                            <form th:action="@{'/admin/courses/' + ${course.id} + '/lessons/' + ${les.id} + '/delete'}" method="post" style="display: inline;"
+                                  onsubmit="return confirm('Bạn có chắc muốn xóa bài học này không?');">
+                                <button type="submit" class="btn-icon-action btn-icon-danger" title="Xóa bài học">Xóa</button>
+                            </form>
+                        </div>
+                    </li>
+                </ul>
+
+                <div th:if="${moduleItem.lessons == null || moduleItem.lessons.isEmpty()}" style="padding: 1.25rem; text-align: center; color: #94a3b8; font-size: 0.85rem;">
+                    Chương này chưa có bài học nào. Hãy thêm bài học bên dưới.
+                </div>
+
+                <!-- Add Lesson to this Module Form -->
+                <div class="add-lesson-box">
+                    <details>
+                        <summary style="font-size: 0.85rem; font-weight: 700; color: #0056d2; cursor: pointer;">
+                            Thêm bài học mới vào chương này
+                        </summary>
+                        <form th:action="@{'/admin/courses/' + ${course.id} + '/modules/' + ${moduleItem.id} + '/lessons/new'}" method="post"
+                              style="margin-top: 1rem; display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem;">
+
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">Tiêu đề bài học *</label>
+                                <input type="text" name="title" placeholder="Ví dụ: Bài 1 - Giới thiệu Prompt Engineering" required
+                                       style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                            </div>
+
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">Loại bài học *</label>
+                                <select name="type" th:id="'typeSelect_' + ${moduleItem.id}"
+                                        onchange="toggleLessonTypeFields(this)"
+                                        style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                                    <option th:each="lt : ${lessonTypes}" th:value="${lt}"
+                                            th:text="${lt.name() == 'DOCUMENT' ? 'Tài liệu nội sinh EduRepo' : (lt.name() == 'VIDEO' ? 'Video clip / Bài giảng' : (lt.name() == 'READING' ? 'Bài đọc trực tuyến' : 'Bài kiểm tra / Quiz'))}">
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">Thời lượng (phút)</label>
+                                <input type="number" name="estimatedMinutes" value="15" min="1"
+                                       style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                            </div>
+
+                            <!-- Document Selector (Shown when DOCUMENT) -->
+                            <div th:id="'docGroup_' + ${moduleItem.id}" style="grid-column: span 3;">
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">
+                                    Chọn Tài liệu nội sinh từ kho EduRepo:
+                                </label>
+                                <select name="documentId" style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                                    <option value="">-- Chọn tài liệu đã xuất bản trong hệ thống --</option>
+                                    <option th:each="doc : ${documents}" th:value="${doc.id}"
+                                            th:text="'[' + ${doc.category != null ? doc.category.name : 'Chung'} + '] ' + ${doc.title} + ' (Tác giả: ' + ${doc.authorName != null ? doc.authorName : 'EduRepo'} + ')'">
+                                    </option>
+                                </select>
+                                <small style="color: #64748b; font-size: 0.78rem;">Bài học sẽ tự động nhúng trình đọc tài liệu PDF/Word của EduRepo và cho phép sinh viên học trực tiếp.</small>
+                            </div>
+
+                            <!-- Video URL (Hidden by default unless VIDEO) -->
+                            <div th:id="'videoGroup_' + ${moduleItem.id}" style="grid-column: span 3; display: none;">
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">
+                                    Link Video bài giảng (YouTube URL hoặc link MP4):
+                                </label>
+                                <input type="url" name="videoUrl" placeholder="https://www.youtube.com/watch?v=..."
+                                       style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                            </div>
+
+                            <!-- Reading Content (Hidden by default unless READING) -->
+                            <div th:id="'readingGroup_' + ${moduleItem.id}" style="grid-column: span 3; display: none;">
+                                <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem;">
+                                    Nội dung bài đọc (Hỗ trợ HTML / Markdown):
+                                </label>
+                                <textarea name="readingContent" rows="4" placeholder="Nhập nội dung bài giảng, hướng dẫn lý thuyết, bài đọc..."
+                                          style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem; font-family: inherit;"></textarea>
+                            </div>
+
+                            <div style="grid-column: span 3; display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
+                                <label style="font-size: 0.85rem; color: #334155; cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
+                                    <input type="checkbox" name="previewAllowed" value="true"> Cho phép học viên học thử (Preview miễn phí)
+                                </label>
+                                <button type="submit" style="background: #0056d2; color: #ffffff; border: none; padding: 0.5rem 1.25rem; border-radius: 6px; font-weight: 700; cursor: pointer;">
+                                    Lưu bài học
+                                </button>
+                            </div>
+                        </form>
+                    </details>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    function toggleLessonTypeFields(selectElem) {
+        const modId = selectElem.id.split('_')[1];
+        const selectedVal = selectElem.value;
+        const docGroup = document.getElementById('docGroup_' + modId);
+        const videoGroup = document.getElementById('videoGroup_' + modId);
+        const readingGroup = document.getElementById('readingGroup_' + modId);
+
+        if (docGroup) docGroup.style.display = (selectedVal === 'DOCUMENT') ? 'block' : 'none';
+        if (videoGroup) videoGroup.style.display = (selectedVal === 'VIDEO') ? 'block' : 'none';
+        if (readingGroup) readingGroup.style.display = (selectedVal === 'READING' || selectedVal === 'QUIZ') ? 'block' : 'none';
+    }
+</script>
+</body>
+</html>

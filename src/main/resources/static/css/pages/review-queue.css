@@ -1,13 +1,13 @@
 .review-queue-page {
-    background: #f5f8f7;
+    background: #f8fafc;
 }
 
 .review-workspace {
-    --review-green: #0c665d;
-    --review-green-dark: #084c46;
-    --review-mint: #dff3ed;
+    --review-green: #0056d2;
+    --review-green-dark: #002b66;
+    --review-mint: #eff6ff;
     --review-gold: #d8a93c;
-    --review-ink: #17312f;
+    --review-ink: #0f172a;
     display: grid;
     gap: 1.25rem;
 }
@@ -21,9 +21,9 @@
     color: #fff;
     border-radius: 26px;
     background:
-        radial-gradient(circle at 75% 30%, rgba(101, 213, 183, .24), transparent 25%),
-        linear-gradient(125deg, #073e3b 0%, #0b6159 62%, #0e7569 100%);
-    box-shadow: 0 18px 42px rgba(10, 72, 65, .18);
+        radial-gradient(circle at 75% 30%, rgba(56, 189, 248, .2), transparent 25%),
+        linear-gradient(125deg, #001e3d 0%, #002b66 62%, #0056d2 100%);
+    box-shadow: 0 18px 42px rgba(0, 86, 210, .14);
 }
 
 .review-hero::before {
@@ -46,7 +46,7 @@
 
 .review-eyebrow,
 .review-section-kicker {
-    color: #72ddc7;
+    color: #38bdf8;
     font-size: .73rem;
     font-weight: 850;
     letter-spacing: .14em;
@@ -59,7 +59,7 @@
     height: 7px;
     margin-right: .45rem;
     border-radius: 50%;
-    background: #76e6cd;
+    background: #38bdf8;
     box-shadow: 0 0 0 5px rgba(118, 230, 205, .12);
 }
 
@@ -88,14 +88,14 @@
 }
 
 .review-primary-action {
-    color: #17312f;
+    color: #0f172a;
     border-color: #f2c55c;
     background: #f2c55c;
     box-shadow: 0 8px 22px rgba(10, 38, 34, .2);
 }
 
 .review-primary-action:hover {
-    color: #102a27;
+    color: #0f172a;
     background: #ffda7c;
     transform: translateY(-2px);
 }
@@ -143,7 +143,7 @@
     width: 32px;
     height: 32px;
     border-radius: 0 12px 0 10px;
-    background: #bbded6;
+    background: #cce0ff;
 }
 
 .review-hero-document i {
@@ -164,9 +164,9 @@
     height: 50px;
     place-items: center;
     color: #fff;
-    border: 5px solid #0d645b;
+    border: 5px solid #00419e;
     border-radius: 50%;
-    background: #2cb995;
+    background: #0056d2;
     font-size: 1.35rem;
 }
 
@@ -185,7 +185,7 @@
     min-height: 100px;
     padding: 1rem 1.15rem;
     overflow: hidden;
-    border: 1px solid #dce7e4;
+    border: 1px solid #e2e8f0;
     border-radius: 18px;
     background: #fff;
     box-shadow: 0 8px 24px rgba(26, 63, 58, .05);
@@ -248,15 +248,15 @@
     padding: 1.35rem 1.5rem 1rem;
 }
 
-.review-section-kicker { color: #56817a; }
+.review-section-kicker { color: #475569; }
 .review-queue-header h2 { margin: .2rem 0 0; color: var(--review-ink); font-size: 1.45rem; }
 
 .review-live-count {
     padding: .42rem .7rem;
     color: var(--review-green);
-    border: 1px solid #b9ddd5;
+    border: 1px solid #cce0ff;
     border-radius: 999px;
-    background: #eff9f6;
+    background: #eff6ff;
     font-size: .68rem;
     font-weight: 800;
 }
@@ -267,7 +267,7 @@
     align-items: center;
     gap: .7rem;
     padding: 0 1.5rem 1.15rem;
-    border-bottom: 1px solid #edf2f1;
+    border-bottom: 1px solid #f1f5f9;
 }
 
 .review-filter-submit {
@@ -277,7 +277,7 @@
 }
 
 .review-clear-filter {
-    color: #526a66;
+    color: #475569;
     font-size: .72rem;
     font-weight: 800;
     text-decoration: underline;
@@ -292,18 +292,18 @@
     display: flex;
     align-items: center;
     min-height: 44px;
-    border: 1px solid #d8e3e1;
+    border: 1px solid #d1d7dc;
     border-radius: 12px;
-    background: #f8fbfa;
+    background: #ffffff;
 }
 
-.review-search > span:first-child { padding-left: .9rem; color: #6e8480; font-size: 1.15rem; }
+.review-search > span:first-child { padding-left: .9rem; color: #64748b; font-size: 1.15rem; }
 .review-search input,
 .review-filter select {
     width: 100%;
     min-height: 42px;
     margin: 0;
-    color: #304d49;
+    color: #1e293b;
     border: 0;
     outline: 0;
     background: transparent;
@@ -314,7 +314,7 @@
 .review-search input { padding: 0 .85rem; }
 .review-filter select { padding: 0 .85rem; cursor: pointer; }
 .review-search:focus-within,
-.review-filter:focus-within { border-color: #6ebbad; box-shadow: 0 0 0 3px rgba(51, 156, 138, .12); }
+.review-filter:focus-within { border-color: #0056d2; box-shadow: 0 0 0 3px rgba(0, 86, 210, 0.12); }
 
 .review-card-list { display: grid; }
 
@@ -324,15 +324,15 @@
     align-items: center;
     gap: 1rem;
     padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid #edf2f1;
+    border-bottom: 1px solid #f1f5f9;
     transition: background .2s ease, transform .2s ease;
 }
 
 .queue-card:last-child { border-bottom: 0; }
-.queue-card:hover { background: #fbfefd; }
+.queue-card:hover { background: #f8fafc; }
 .queue-card[hidden] { display: none; }
 
-.queue-order { color: #9aaba8; font-size: .68rem; font-weight: 850; }
+.queue-order { color: #94a3b8; font-size: .68rem; font-weight: 850; }
 
 .queue-file-icon {
     display: grid;
@@ -342,7 +342,7 @@
     padding-bottom: 10px;
     color: #fff;
     border-radius: 9px 9px 12px 12px;
-    background: linear-gradient(145deg, #117368, #0a554f);
+    background: linear-gradient(145deg, #0056d2, #002b66);
     box-shadow: 0 8px 16px rgba(12, 102, 93, .16);
 }
 
@@ -397,8 +397,8 @@
 }
 
 .queue-meta { display: flex; flex-wrap: wrap; gap: .45rem 1rem; }
-.queue-meta > span { display: inline-flex; align-items: center; gap: .3rem; color: #526a66; font-size: .67rem; }
-.queue-meta b { color: #3e8f83; font-size: .76rem; }
+.queue-meta > span { display: inline-flex; align-items: center; gap: .3rem; color: #475569; font-size: .67rem; }
+.queue-meta b { color: #0056d2; font-size: .76rem; }
 
 .queue-card-actions {
     display: flex;
@@ -442,7 +442,7 @@
 .review-filter-empty h3,
 .review-empty-state h2 { margin: .35rem 0; color: var(--review-ink); }
 .review-filter-empty p,
-.review-empty-state p { max-width: 520px; margin: .4rem auto 1.2rem; color: #6c7e7a; font-size: .84rem; }
+.review-empty-state p { max-width: 520px; margin: .4rem auto 1.2rem; color: #64748b; font-size: .84rem; }
 .review-empty-state .review-primary-action { display: inline-flex; }
 
 .review-pagination {
@@ -451,8 +451,8 @@
     justify-content: center;
     gap: 1rem;
     padding: 1rem 1.5rem;
-    border-top: 1px solid #edf2f1;
-    color: #60736f;
+    border-top: 1px solid #f1f5f9;
+    color: #64748b;
     font-size: .74rem;
     font-weight: 750;
 }

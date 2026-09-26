@@ -15,15 +15,36 @@
     background:
         radial-gradient(circle at 86% 18%, rgba(251, 191, 36, 0.18), transparent 22rem),
         radial-gradient(circle at 15% 84%, rgba(34, 211, 238, 0.18), transparent 26rem),
-        linear-gradient(128deg, #0b1220 0%, #162033 44%, #0f3b46 100%);
+        linear-gradient(128deg, #0b1220 0%, #162033 44%, #0056d2 100%);
 }
 
 /* Keep the repository focused on finding and using learning materials. */
-.repository-page .home-hero { min-height: 0; padding-block: clamp(2.5rem, 5vw, 4.5rem); }
-.repository-page .hero-layout { grid-template-columns: minmax(0, 1fr); }
-.repository-page .hero-copy { max-width: 800px; }
-.repository-page .hero-visual, .repository-page .hero-actions, .repository-page .hero-hints, .repository-page .hero-stats, .repository-page .trust-strip, .repository-page .home-workflow, .repository-page .home-cta { display: none; }
-.repository-page .category-section { padding-top: clamp(2.5rem, 5vw, 4rem); }
+.repository-page .home-hero {
+    min-height: 0;
+    padding-block: clamp(2.5rem, 5vw, 4.5rem);
+}
+
+.repository-page .hero-layout {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.repository-page .hero-copy {
+    max-width: 800px;
+}
+
+.repository-page .hero-visual,
+.repository-page .hero-actions,
+.repository-page .hero-hints,
+.repository-page .hero-stats,
+.repository-page .trust-strip,
+.repository-page .home-workflow,
+.repository-page .home-cta {
+    display: none;
+}
+
+.repository-page .category-section {
+    padding-top: clamp(2.5rem, 5vw, 4rem);
+}
 
 .repository-page .home-hero::before {
     content: "";
@@ -62,7 +83,7 @@
     border: 1px solid rgba(165, 180, 252, 0.26);
     border-radius: 999px;
     color: #dbe4ff;
-    background: rgba(99, 102, 241, 0.12);
+    background: rgba(0, 86, 210, 0.12);
     font-size: 0.76rem;
     font-weight: 750;
     letter-spacing: 0.02em;
@@ -428,7 +449,7 @@
 
 .preview-card-featured {
     border-color: var(--primary-200);
-    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.1);
+    box-shadow: 0 8px 20px rgba(0, 86, 210, 0.1);
     transform: translateY(-6px);
 }
 
@@ -494,7 +515,7 @@
     backdrop-filter: blur(12px);
 }
 
-.review-pipeline > span {
+.review-pipeline>span {
     display: block;
     margin-bottom: 0.7rem;
     color: var(--ink-500);
@@ -547,7 +568,7 @@
     align-items: center;
 }
 
-.trust-grid > div {
+.trust-grid>div {
     min-height: 52px;
     display: flex;
     align-items: center;
@@ -555,15 +576,15 @@
     padding: 0 1.25rem;
 }
 
-.trust-grid > div:first-child {
+.trust-grid>div:first-child {
     padding-left: 0;
 }
 
-.trust-grid > div:not(:last-child) {
+.trust-grid>div:not(:last-child) {
     border-right: 1px solid var(--line);
 }
 
-.trust-grid > div > span {
+.trust-grid>div>span {
     width: 38px;
     height: 38px;
     flex: 0 0 38px;
@@ -694,7 +715,7 @@
     margin-bottom: 0;
 }
 
-.section-intro > p {
+.section-intro>p {
     max-width: 460px;
     margin-bottom: 0.15rem;
     color: var(--ink-500);
@@ -712,31 +733,37 @@
 }
 
 .category-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
     min-width: max-content;
-    min-height: 48px;
-    padding: 0.58rem 0.88rem 0.58rem 0.58rem;
-    color: var(--ink-600);
-    background: var(--white);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    box-shadow: var(--shadow-xs);
-    font-size: 0.8rem;
-    font-weight: 750;
+    min-height: 42px;
+    padding: 0.5rem 1.15rem;
+    color: #1f1f1f;
+    background: #ffffff;
+    border: 1px solid #d1d7dc;
+    border-radius: 9999px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
 }
 
 .category-chip:hover {
-    color: var(--primary-700);
-    background: var(--primary-50);
-    border-color: var(--primary-200);
-    box-shadow: var(--shadow-sm);
+    color: #0056d2;
+    background: #eff6ff;
+    border-color: #0056d2;
+    box-shadow: 0 2px 6px rgba(0, 86, 210, 0.15);
     transform: translateY(-1px);
 }
 
 .category-chip.active {
-    color: var(--white);
-    background: linear-gradient(135deg, var(--primary-600), var(--primary-700));
-    border-color: transparent;
-    box-shadow: 0 10px 22px rgba(79, 70, 229, 0.2);
+    color: #ffffff !important;
+    background: #0056d2 !important;
+    border-color: #0056d2 !important;
+    box-shadow: 0 4px 14px rgba(0, 86, 210, 0.28) !important;
 }
 
 .category-icon {
@@ -762,28 +789,27 @@
     padding-bottom: clamp(3.5rem, 6vw, 5.5rem);
 }
 
-/* The repository is a reading space: use one restrained teal accent instead
-   of mixing the application's marketing colours into every document card. */
+/* Coursera Royal Blue style */
 .repository-page .documents-heading .eyebrow {
-    color: #176b68;
+    color: #0056d2;
 }
 
 .repository-page .documents-heading h2 {
-    color: #17383a;
-    letter-spacing: -0.035em;
+    color: #0f172a;
+    letter-spacing: -0.025em;
 }
 
-.repository-page .documents-heading > p {
+.repository-page .documents-heading>p {
     padding-bottom: 0.25rem;
-    color: #647b7c;
+    color: #64748b;
 }
 
 .repository-page .live-indicator {
-    background: #1e8d87;
-    box-shadow: 0 0 0 4px #dff4f1;
+    background: #0056d2;
+    box-shadow: 0 0 0 4px #dbeafe;
 }
 
-.documents-heading > p strong {
+.documents-heading>p strong {
     color: var(--ink-800);
 }
 
@@ -835,7 +861,7 @@
     background: var(--white);
 }
 
-.sort-control > span {
+.sort-control>span {
     color: var(--ink-400);
     font-size: 0.68rem;
     font-weight: 750;
@@ -950,10 +976,10 @@
     align-items: center;
     gap: 0.32rem;
     padding: 0.24rem 0.52rem;
-    border: 1px solid #d8e8e6;
+    border: 1px solid #cce0ff;
     border-radius: 999px;
-    color: #176b68;
-    background: #f0f9f7;
+    color: #0056d2;
+    background: #eff6ff;
     font-size: 0.62rem;
     font-weight: 800;
     letter-spacing: 0.025em;
@@ -965,7 +991,9 @@
     border-color: #b7e7cb;
     white-space: nowrap;
 }
-    white-space: nowrap;
+
+white-space: {
+    nowrap;
 }
 
 .verified-label i {
@@ -1003,7 +1031,7 @@
     text-decoration: none;
     display: block;
     user-select: none;
-    background: linear-gradient(140deg, #134e4a 0%, #042f2e 100%);
+    background: linear-gradient(140deg, #002b66 0%, #001e3d 100%);
     box-shadow:
         1px 2px 4px rgba(0, 0, 0, 0.12),
         3px 8px 18px rgba(15, 23, 42, 0.2),
@@ -1029,14 +1057,12 @@
     width: 9px;
     z-index: 4;
     pointer-events: none;
-    background: linear-gradient(
-        to right,
-        rgba(255, 255, 255, 0.35) 0%,
-        rgba(255, 255, 255, 0.08) 25%,
-        rgba(0, 0, 0, 0.35) 75%,
-        rgba(0, 0, 0, 0.55) 90%,
-        rgba(255, 255, 255, 0.18) 100%
-    );
+    background: linear-gradient(to right,
+            rgba(255, 255, 255, 0.35) 0%,
+            rgba(255, 255, 255, 0.08) 25%,
+            rgba(0, 0, 0, 0.35) 75%,
+            rgba(0, 0, 0, 0.55) 90%,
+            rgba(255, 255, 255, 0.18) 100%);
 }
 
 /* Simulated White Paper Page Edges (Right side) */
@@ -1049,13 +1075,11 @@
     z-index: 3;
     pointer-events: none;
     border-radius: 0 4px 4px 0;
-    background: repeating-linear-gradient(
-        to bottom,
-        #f8fafc,
-        #f8fafc 1px,
-        #e2e8f0 1px,
-        #e2e8f0 2px
-    );
+    background: repeating-linear-gradient(to bottom,
+            #f8fafc,
+            #f8fafc 1px,
+            #e2e8f0 1px,
+            #e2e8f0 2px);
     box-shadow: -1px 0 2px rgba(0, 0, 0, 0.15);
 }
 
@@ -1148,29 +1172,37 @@
 
 /* Dynamic Palette Varieties for Book Covers (Academic Rich Tones) */
 .product-card:nth-child(4n+1) .book-cover {
-    background: linear-gradient(140deg, #0f5147 0%, #042c26 100%); /* Emerald Jade */
+    background: linear-gradient(140deg, #002b66 0%, #001e3d 100%);
+    /* Emerald Jade */
 }
+
 .product-card:nth-child(4n+1) .book-brand-dot {
     background: #6ee7b7;
 }
 
 .product-card:nth-child(4n+2) .book-cover {
-    background: linear-gradient(140deg, #1e3a5f 0%, #0a192f 100%); /* Royal Navy */
+    background: linear-gradient(140deg, #1e3a5f 0%, #0a192f 100%);
+    /* Royal Navy */
 }
+
 .product-card:nth-child(4n+2) .book-brand-dot {
     background: #38bdf8;
 }
 
 .product-card:nth-child(4n+3) .book-cover {
-    background: linear-gradient(140deg, #5b21b6 0%, #2e1065 100%); /* Deep Indigo */
+    background: linear-gradient(140deg, #5b21b6 0%, #2e1065 100%);
+    /* Deep Indigo */
 }
+
 .product-card:nth-child(4n+3) .book-brand-dot {
     background: #c084fc;
 }
 
 .product-card:nth-child(4n+4) .book-cover {
-    background: linear-gradient(140deg, #7c2d12 0%, #431407 100%); /* Bordeaux Amber */
+    background: linear-gradient(140deg, #7c2d12 0%, #431407 100%);
+    /* Bordeaux Amber */
 }
+
 .product-card:nth-child(4n+4) .book-brand-dot {
     background: #fbbf24;
 }
@@ -1192,8 +1224,7 @@
     box-shadow: 0 12px 22px rgba(51, 65, 85, 0.2);
 }
 
-.detail-file-icon::before {
-}
+.detail-file-icon::before {}
 
 .type-pdf {
     background: linear-gradient(145deg, #f97066, #d92d20);
@@ -1239,7 +1270,7 @@
     font-weight: 650;
 }
 
-.document-author > span:last-child {
+.document-author>span:last-child {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1301,18 +1332,18 @@
     font-weight: 650;
 }
 
-.document-metadata > span {
+.document-metadata>span {
     min-width: 0;
     display: inline-flex;
     align-items: center;
     gap: 0.28rem;
 }
 
-.document-metadata > span:first-child {
+.document-metadata>span:first-child {
     max-width: 145px;
 }
 
-.document-metadata > span:first-child span {
+.document-metadata>span:first-child span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1338,7 +1369,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.42rem;
-    color: #176b68;
+    color: #0056d2;
     font-size: 0.76rem;
     font-weight: 800;
 }
@@ -1358,16 +1389,16 @@
     place-items: center;
     border: 1px solid var(--line);
     border-radius: 8px;
-    color: #176b68;
-    background: #f2faf8;
+    color: #0056d2;
+    background: #eff6ff;
     font-size: 1rem;
     font-weight: 800;
 }
 
 .card-download-link:hover {
     color: var(--white);
-    background: #176b68;
-    border-color: #176b68;
+    background: #0056d2;
+    border-color: #0056d2;
 }
 
 .reveal-card {
@@ -1414,13 +1445,13 @@
 .repository-v2 .document-grid.is-list-view .product-card:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(15, 74, 67, 0.1);
-    border-color: #aed1c9;
+    border-color: #cce0ff;
 }
 
 .document-grid.is-list-view .product-card-featured,
 .repository-v2 .document-grid.is-list-view .product-card-featured {
     background: linear-gradient(90deg, #f7fdfb 0%, #ffffff 100%);
-    border-color: #b2ded6;
+    border-color: #cce0ff;
 }
 
 /* 3D Book Cover in List View */
@@ -1528,7 +1559,7 @@
 
 .document-grid.is-list-view .document-title a:hover,
 .repository-v2 .document-grid.is-list-view .product-card h3 a:hover {
-    color: #0b665c;
+    color: #0056d2;
 }
 
 /* Description preview (1 line) */
@@ -1583,7 +1614,7 @@
     min-height: 36px;
     padding: 0 0.95rem;
     border-radius: 999px;
-    background: #0b665c;
+    background: #0056d2;
     color: #ffffff !important;
     font-size: 0.8rem;
     font-weight: 700;
@@ -1598,7 +1629,7 @@
 
 .document-grid.is-list-view .card-primary-link:hover,
 .repository-v2 .document-grid.is-list-view .card-primary-link:hover {
-    background: #07463f;
+    background: #00419e;
     transform: translateY(-1px);
     box-shadow: 0 4px 10px rgba(11, 102, 92, 0.3);
 }
@@ -1610,10 +1641,10 @@
     min-width: 36px;
     min-height: 36px;
     padding: 0;
-    border-radius: 999px;
-    border: 1px solid #cfdedc;
-    background: #f2f8f7;
-    color: #0b665c;
+    border-radius: 9999px;
+    border: 1px solid #d1d7dc;
+    background: #ffffff;
+    color: #0056d2;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1623,9 +1654,9 @@
 
 .document-grid.is-list-view .card-download-link:hover,
 .repository-v2 .document-grid.is-list-view .card-download-link:hover {
-    background: #dfedea;
-    border-color: #0b665c;
-    color: #0b665c;
+    background: #eff6ff;
+    border-color: #0056d2;
+    color: #0056d2;
     transform: translateY(-1px);
 }
 
@@ -1655,7 +1686,7 @@
     margin-bottom: 1.25rem;
 }
 
-.client-empty-state > span {
+.client-empty-state>span {
     width: 58px;
     height: 58px;
     display: grid;
@@ -1751,7 +1782,7 @@
     box-shadow: 0 30px 65px rgba(49, 46, 129, 0.24);
 }
 
-.home-cta > * {
+.home-cta>* {
     position: relative;
     z-index: 2;
 }
@@ -1789,7 +1820,7 @@
     background:
         radial-gradient(circle at 78% 25%, rgba(61, 215, 184, .18), transparent 24rem),
         radial-gradient(circle at 12% 90%, rgba(239, 196, 93, .13), transparent 22rem),
-        linear-gradient(128deg, #062f31 0%, #084f4a 52%, #0b6459 100%);
+        linear-gradient(128deg, #0a192f 0%, #002b66 52%, #0056d2 100%);
 }
 
 .repository-v2 .hero-layout {
@@ -1797,16 +1828,36 @@
     gap: clamp(2.5rem, 6vw, 6rem);
 }
 
-.repository-v2 .hero-copy { max-width: 760px; }
-.repository-v2 .hero-visual { display: block; }
-.repository-v2 .hero-actions { display: flex; }
-.repository-v2 .hero-hints { display: flex; }
-.repository-v2 .hero-stats { display: grid; }
-.repository-v2 .trust-strip { display: block; }
-.repository-v2 .home-cta { display: grid; }
+.repository-v2 .hero-copy {
+    max-width: 760px;
+}
+
+.repository-v2 .hero-visual {
+    display: block;
+}
+
+.repository-v2 .hero-actions {
+    display: flex;
+}
+
+.repository-v2 .hero-hints {
+    display: flex;
+}
+
+.repository-v2 .hero-stats {
+    display: grid;
+}
+
+.repository-v2 .trust-strip {
+    display: block;
+}
+
+.repository-v2 .home-cta {
+    display: grid;
+}
 
 .repository-v2 .hero-badge {
-    color: #a4ebdc;
+    color: #93c5fd;
     border-color: rgba(159, 233, 217, .28);
     background: rgba(8, 39, 39, .32);
     backdrop-filter: blur(10px);
@@ -1820,156 +1871,259 @@
     letter-spacing: -.035em;
 }
 
-.repository-v2 .hero-copy h1 span { color: #f0c55e; }
-.repository-v2 .hero-lead { max-width: 700px; color: rgba(255,255,255,.74); }
+.repository-v2 .hero-copy h1 span {
+    color: #f0c55e;
+}
+
+.repository-v2 .hero-lead {
+    max-width: 700px;
+    color: rgba(255, 255, 255, .74);
+}
 
 .repository-v2 .hero-search {
     max-width: 720px;
     margin-top: 1.5rem;
-    border: 1px solid rgba(255,255,255,.22);
+    border: 1px solid rgba(255, 255, 255, .22);
     border-radius: 16px;
-    background: rgba(255,255,255,.97);
+    background: rgba(255, 255, 255, .97);
     box-shadow: 0 20px 45px rgba(0, 31, 31, .22);
 }
 
 .repository-search-shortcut {
     min-width: 26px;
     padding: .18rem .42rem;
-    color: #687d79;
-    border: 1px solid #d7e1df;
+    color: #64748b;
+    border: 1px solid #cbd5e1;
     border-bottom-width: 2px;
     border-radius: 6px;
-    background: #f4f7f6;
+    background: #f1f5f9;
     font-size: .65rem;
     text-align: center;
 }
 
-.repository-v2 .search-clear + button,
-.repository-v2 .repository-search-shortcut + .search-clear + button { margin-left: .15rem; }
+.repository-v2 .search-clear+button,
+.repository-v2 .repository-search-shortcut+.search-clear+button {
+    margin-left: .15rem;
+}
 
 .repository-v2 .hero-actions .button:first-child {
-    color: #173b37;
+    color: #0f172a;
     border-color: #f0c55e;
     background: #f0c55e;
 }
 
-.repository-v2 .hero-actions .button:first-child:hover { background: #ffda78; }
-.repository-v2 .hero-hints { align-items: center; gap: .55rem; color: #a9d3cc; }
-.repository-v2 .hero-hints a { color: #e2f4f0; border-color: rgba(255,255,255,.17); background: rgba(255,255,255,.08); }
-.repository-v2 .hero-hints a:hover { color: #163c37; background: #fff; }
+.repository-v2 .hero-actions .button:first-child:hover {
+    background: #ffda78;
+}
+
+.repository-v2 .hero-hints {
+    align-items: center;
+    gap: .55rem;
+    color: #93c5fd;
+}
+
+.repository-v2 .hero-hints a {
+    color: #e2f4f0;
+    border-color: rgba(255, 255, 255, .17);
+    background: rgba(255, 255, 255, .08);
+}
+
+.repository-v2 .hero-hints a:hover {
+    color: #0f172a;
+    background: #fff;
+}
 
 .repository-v2 .hero-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     max-width: 630px;
     margin-top: 1.5rem;
     padding-top: 1.25rem;
-    border-top: 1px solid rgba(255,255,255,.13);
+    border-top: 1px solid rgba(255, 255, 255, .13);
 }
 
-.repository-v2 .hero-stats div { border-right-color: rgba(255,255,255,.13); }
-.repository-v2 .hero-stats dt { color: #fff; }
-.repository-v2 .hero-stats dd { color: #a9cec8; }
+.repository-v2 .hero-stats div {
+    border-right-color: rgba(255, 255, 255, .13);
+}
+
+.repository-v2 .hero-stats dt {
+    color: #fff;
+}
+
+.repository-v2 .hero-stats dd {
+    color: #93c5fd;
+}
 
 .repository-v2 .library-preview {
-    border-color: rgba(255,255,255,.2);
-    background: rgba(255,255,255,.96);
-    box-shadow: 0 35px 70px rgba(0, 29, 29, .34);
+    border-color: rgba(255, 255, 255, .2);
+    background: rgba(255, 255, 255, .96);
+    box-shadow: 0 35px 70px rgba(15, 23, 42, .25);
     transform: perspective(1000px) rotateY(-5deg) rotateX(2deg);
 }
 
 .repository-v2 .review-pipeline {
-    border-color: rgba(255,255,255,.18);
-    background: rgba(5, 48, 46, .92);
-    box-shadow: 0 16px 35px rgba(0, 28, 28, .25);
+    border-color: rgba(255, 255, 255, .18);
+    background: rgba(13, 47, 96, .94);
+    box-shadow: 0 16px 35px rgba(0, 43, 102, .25);
 }
 
 .repository-v2 .trust-strip {
     position: relative;
     z-index: 3;
-    border-bottom: 1px solid #dce8e5;
+    border-bottom: 1px solid #e2e8f0;
     background: #fff;
-    box-shadow: 0 10px 28px rgba(15, 70, 63, .055);
+    box-shadow: 0 10px 28px rgba(0, 86, 210, 0.05);
 }
 
-.repository-v2 .trust-grid > div { min-height: 94px; }
-.repository-v2 .trust-grid > div > span { color: #0c6b61; background: #e5f4f0; }
+.repository-v2 .trust-grid>div {
+    min-height: 94px;
+}
+
+.repository-v2 .trust-grid>div>span {
+    color: #0056d2;
+    background: #eff6ff;
+}
 
 .repository-v2 .category-section {
     margin-top: clamp(2.5rem, 5vw, 4.5rem);
     padding: 1.5rem;
-    border: 1px solid #dce7e4;
+    border: 1px solid #e2e8f0;
     border-radius: 22px;
     background: #fff;
-    box-shadow: 0 10px 30px rgba(17, 65, 59, .055);
+    box-shadow: 0 10px 30px rgba(0, 86, 210, 0.05);
 }
 
-.repository-v2 .category-section .section-intro { margin-bottom: 1rem; }
-.repository-v2 .category-scroller { padding-bottom: .25rem; }
+.repository-v2 .category-section .section-intro {
+    margin-bottom: 1rem;
+}
+
+.repository-v2 .category-scroller {
+    padding-bottom: .25rem;
+}
+
 .repository-v2 .category-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
     min-height: 42px;
-    border-color: #dbe6e3;
-    background: #f8fbfa;
+    padding: 0.5rem 1.15rem;
+    border: 1px solid #d1d7dc;
+    border-radius: 9999px;
+    background: #ffffff;
+    color: #1f1f1f;
+    font-size: 0.84rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
 }
 
-.repository-v2 .category-chip:hover { color: #0b665c; border-color: #9ed2c7; background: #eff9f6; }
-.repository-v2 .category-chip.active { color: #fff; border-color: #0b665c; background: #0b665c; box-shadow: 0 7px 16px rgba(11, 102, 92, .18); }
+.repository-v2 .category-chip:hover {
+    color: #0056d2;
+    border-color: #0056d2;
+    background: #eff6ff;
+}
+
+.category-chip.active,
+.repository-v2 .category-chip.active {
+    color: #ffffff !important;
+    border-color: #0056d2 !important;
+    background: #0056d2 !important;
+    box-shadow: 0 4px 14px rgba(0, 86, 210, 0.28) !important;
+}
+
+.category-chip.active span,
+.repository-v2 .category-chip.active span {
+    color: #ffffff !important;
+}
+
+.category-chip.active:hover,
+.repository-v2 .category-chip.active:hover {
+    color: #ffffff !important;
+    border-color: #00419e !important;
+    background: #00419e !important;
+}
 
 .category-filter-note {
     display: flex;
     align-items: center;
-    gap: .45rem;
-    margin: .8rem 0 0;
-    color: #7b8d89;
-    font-size: .68rem;
+    gap: 0.5rem;
+    margin: 0.9rem 0 0;
+    color: #64748b;
+    font-size: 0.82rem;
 }
 
-.category-filter-note > span {
-    display: grid;
-    width: 18px;
-    height: 18px;
-    place-items: center;
-    color: #26776d;
+.category-filter-note .note-icon,
+.category-filter-note svg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: #0056d2;
     border-radius: 50%;
-    background: #e6f4f1;
-    font-size: .62rem;
-    font-weight: 800;
+    background: #eff6ff;
+    flex-shrink: 0;
 }
 
-.repository-v2 .documents-section { padding-top: clamp(3rem, 6vw, 5rem); }
-.repository-v2 .documents-heading h2 { color: #153b37; font-size: clamp(2rem, 4vw, 3.2rem); }
+.category-filter-note .note-text,
+.category-filter-note span:not(.note-icon) {
+    font-size: 0.82rem;
+    color: #64748b;
+}
+
+.repository-v2 .documents-section {
+    padding-top: clamp(3rem, 6vw, 5rem);
+}
+
+.repository-v2 .documents-heading h2 {
+    color: #0f172a;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+}
+
 .repository-v2 .documents-toolbar {
     padding: .8rem 1rem;
-    border: 1px solid #dce7e4;
+    border: 1px solid #e2e8f0;
     border-radius: 14px;
     background: #fff;
-    box-shadow: 0 6px 18px rgba(19, 64, 59, .04);
+    box-shadow: 0 6px 18px rgba(0, 86, 210, 0.04);
 }
 
-.repository-v2 .document-grid { gap: 1.25rem; }
+.repository-v2 .document-grid {
+    gap: 1.25rem;
+}
+
 .repository-v2 .product-card {
-    border-color: #dce6e4;
+    border-color: #e2e8f0;
     border-radius: 20px;
-    box-shadow: 0 10px 26px rgba(17, 64, 59, .065);
+    box-shadow: 0 10px 26px rgba(0, 86, 210, 0.06);
 }
 
 .repository-v2 .product-card::before {
     height: 4px;
-    background: linear-gradient(90deg, #0b7065, #51c5ad, #e7b949);
+    background: linear-gradient(90deg, #0056d2, #38bdf8, #e7b949);
 }
 
 .repository-v2 .product-card:hover {
-    border-color: #9fcfc5;
-    box-shadow: 0 20px 42px rgba(15, 74, 67, .13);
+    border-color: #cce0ff;
+    box-shadow: 0 20px 42px rgba(0, 86, 210, 0.12);
     transform: translateY(-6px);
 }
 
 .repository-v2 .product-card-featured {
-    border-color: #b9dcd4;
-    background: linear-gradient(160deg, #fff 72%, #f0faf7);
+    border-color: #cce0ff;
+    background: linear-gradient(160deg, #fff 72%, #eff6ff);
 }
 
-.repository-v2 .product-card-featured::before { opacity: 1; transform: scaleX(1); }
-.product-card-labels { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.repository-v2 .product-card-featured::before {
+    opacity: 1;
+    transform: scaleX(1);
+}
+
+.product-card-labels {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    min-width: 0;
+}
 
 .new-document-label {
     padding: .25rem .5rem;
@@ -1981,51 +2135,272 @@
     font-weight: 850;
 }
 
-.repository-v2 .document-grid:not(.is-list-view) .product-card-main { min-height: 0; padding-top: 0.5rem; }
-.repository-v2 .document-grid:not(.is-list-view) .product-card h3 { font-size: 1.08rem; }
-.repository-v2 .document-grid:not(.is-list-view) .document-description { font-size: .78rem; }
-.repository-v2 .document-grid:not(.is-list-view) .product-card-footer { min-height: 54px; padding-inline: 1rem; }
+.repository-v2 .document-grid:not(.is-list-view) .product-card-main {
+    min-height: 0;
+    padding-top: 0.5rem;
+}
 
-.repository-v2 .document-grid:not(.is-list-view) .card-primary-link { color: #0b665c; }
+.repository-v2 .document-grid:not(.is-list-view) .product-card h3 {
+    font-size: 1.08rem;
+}
+
+.repository-v2 .document-grid:not(.is-list-view) .document-description {
+    font-size: .78rem;
+}
+
+.repository-v2 .document-grid:not(.is-list-view) .product-card-footer {
+    min-height: 54px;
+    padding-inline: 1rem;
+}
+
+.repository-v2 .document-grid:not(.is-list-view) .card-primary-link {
+    color: #0056d2;
+}
+
 .repository-v2 .document-grid:not(.is-list-view) .card-download-link {
     width: auto;
     min-width: 74px;
     padding: 0 .65rem;
     grid-template-columns: auto auto;
     gap: .3rem;
-    border-color: #cfe2de;
-    background: #eff8f6;
+    border-color: #cce0ff;
+    background: #eff6ff;
 }
 
-.repository-v2 .document-grid:not(.is-list-view) .card-download-link small { font-size: .62rem; font-weight: 800; }
+.repository-v2 .document-grid:not(.is-list-view) .card-download-link small {
+    font-size: .62rem;
+    font-weight: 800;
+}
+
 .repository-v2 .home-cta {
     background:
         radial-gradient(circle at 82% 15%, rgba(240, 197, 94, .2), transparent 18rem),
-        linear-gradient(125deg, #073d3a, #0a665c 70%, #108171);
+        linear-gradient(125deg, #001e3d, #002b66 70%, #0056d2);
 }
 
 @media (max-width: 1050px) {
-    .repository-v2 .hero-layout { grid-template-columns: 1fr; }
-    .repository-v2 .hero-copy { max-width: 850px; }
-    .repository-v2 .hero-visual { display: none; }
+    .repository-v2 .hero-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .repository-v2 .hero-copy {
+        max-width: 850px;
+    }
+
+    .repository-v2 .hero-visual {
+        display: none;
+    }
 }
 
 @media (max-width: 760px) {
-    .repository-v2 .home-hero { min-height: auto; padding-block: 3rem; }
-    .repository-v2 .hero-copy h1 { font-size: clamp(2.4rem, 12vw, 3.7rem); }
-    .repository-v2 .hero-actions { align-items: stretch; flex-direction: column; }
-    .repository-v2 .hero-actions .button { justify-content: center; }
-    .repository-v2 .hero-stats { grid-template-columns: 1fr; gap: .8rem; }
-    .repository-v2 .hero-stats div { padding: 0 0 .8rem; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.12); }
-    .repository-v2 .trust-grid { grid-template-columns: 1fr 1fr; }
-    .repository-v2 .category-section { margin-inline: var(--shell-gutter); }
-    .repository-v2 .card-download-link { min-width: 38px; padding: 0; grid-template-columns: 1fr; }
-    .repository-v2 .card-download-link small { display: none; }
+    .repository-v2 .home-hero {
+        min-height: auto;
+        padding-block: 3rem;
+    }
+
+    .repository-v2 .hero-copy h1 {
+        font-size: clamp(2.4rem, 12vw, 3.7rem);
+    }
+
+    .repository-v2 .hero-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .repository-v2 .hero-actions .button {
+        justify-content: center;
+    }
+
+    .repository-v2 .hero-stats {
+        grid-template-columns: 1fr;
+        gap: .8rem;
+    }
+
+    .repository-v2 .hero-stats div {
+        padding: 0 0 .8rem;
+        border-right: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, .12);
+    }
+
+    .repository-v2 .trust-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .repository-v2 .category-section {
+        margin-inline: var(--shell-gutter);
+    }
+
+    .repository-v2 .card-download-link {
+        min-width: 38px;
+        padding: 0;
+        grid-template-columns: 1fr;
+    }
+
+    .repository-v2 .card-download-link small {
+        display: none;
+    }
 }
 
 @media (max-width: 480px) {
-    .repository-search-shortcut { display: none; }
-    .repository-v2 .trust-grid { grid-template-columns: 1fr; }
-    .repository-v2 .category-section { padding: 1rem; }
+    .repository-search-shortcut {
+        display: none;
+    }
+
+    .repository-v2 .trust-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .repository-v2 .category-section {
+        padding: 1rem;
+    }
 }
 
+
+
+/* ================================================================
+   COURSERA DESIGN SYSTEM (CDS) REPOSITORY CATALOG ADDITIONS
+   ================================================================ */
+
+.document-grid.coursera-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+    gap: 1.5rem;
+}
+
+.edurepo-doc-card.coursera-doc-card.repo-coursera-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border: 1px solid #d1d7dc;
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+    overflow: hidden;
+}
+
+.edurepo-doc-card.coursera-doc-card.repo-coursera-card:hover {
+    border-color: #0056d2;
+    box-shadow: 0 8px 24px rgba(0, 86, 210, 0.12);
+    transform: translateY(-2px);
+}
+
+.repo-coursera-card .doc-card-cover {
+    height: 130px;
+    position: relative;
+    background: linear-gradient(135deg, #001e3d 0%, #002b66 50%, #0056d2 100%);
+    overflow: hidden;
+}
+
+.repo-coursera-card .cover-visual {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px 14px;
+    text-decoration: none;
+}
+
+.repo-coursera-card .cover-doc-type {
+    display: inline-block;
+    align-self: flex-start;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(4px);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+}
+
+.repo-coursera-card .cover-institution {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.repo-coursera-card .coursera-card-body {
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.repo-card-desc {
+    font-size: 12px;
+    line-height: 1.5;
+    color: #64748b;
+    margin: 0 0 12px 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.repo-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.repo-card-open-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: #0056d2;
+    font-size: 0.8125rem;
+    font-weight: 750;
+    text-decoration: none;
+    transition: color 150ms ease, transform 150ms ease;
+}
+
+.repo-card-open-link:hover {
+    color: #00419e;
+    text-decoration: underline;
+}
+
+.repo-card-open-link svg {
+    transition: transform 150ms ease;
+}
+
+.repo-card-open-link:hover svg {
+    transform: translateX(3px);
+}
+
+.repo-card-download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid #d1d7dc;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 150ms ease;
+}
+
+.repo-card-download-btn:hover {
+    color: #0056d2;
+    border-color: #0056d2;
+    background: #eff6ff;
+}
+
+.trust-icon {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: #0056d2;
+    background: #eff6ff;
+    flex-shrink: 0;
+}

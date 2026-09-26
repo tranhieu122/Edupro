@@ -26,13 +26,6 @@
                           th:text="${currentDateTimeText}">01/01/2026 00:00</time>
                     <b>·</b>
                     <span class="dashboard-online"><i></i> Hệ thống sẵn sàng</span>
-                    <b>·</b>
-                    <form th:action="@{/admin/sample-data/seed}" method="post" style="display: inline-block; vertical-align: middle;">
-                        <button type="submit" class="btn-clean" style="font-size: 0.85rem; font-weight: 700; color: #38bdf8; cursor: pointer; text-decoration: underline; background: none; border: none; padding: 0 4px;"
-                                onclick="return confirm('Bạn có muốn tạo dữ liệu ảo (Lượt xem, lượt tải và bình luận đánh giá) cho toàn bộ tài liệu hiện có không?')">
-                            Tạo dữ liệu mẫu (Lượt xem, tải &amp; bình luận)
-                        </button>
-                    </form>
                 </div>
             </div>
             <div class="dashboard-hero-score">

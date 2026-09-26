@@ -53,12 +53,18 @@ public class HomeController {
     private final DocumentReviewService documentReviewService;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
     private final com.hieu.edurepo.service.UserActivityService userActivityService;
+    private final com.hieu.edurepo.repository.UserRepository userRepository;
+    private final com.hieu.edurepo.repository.CourseRepository courseRepository;
+    private final com.hieu.edurepo.service.FeaturedContentService featuredContentService;
 
     public HomeController(DocumentService documentService, CategoryService categoryService,
                           DocumentRepository documentRepository, LibraryService libraryService,
                           DocumentReviewService documentReviewService,
                           com.hieu.edurepo.service.AuditLogService auditLogs,
-                          com.hieu.edurepo.service.UserActivityService userActivityService) {
+                          com.hieu.edurepo.service.UserActivityService userActivityService,
+                          com.hieu.edurepo.repository.UserRepository userRepository,
+                          com.hieu.edurepo.repository.CourseRepository courseRepository,
+                          com.hieu.edurepo.service.FeaturedContentService featuredContentService) {
         this.documentService = documentService;
         this.categoryService = categoryService;
         this.documentRepository = documentRepository;
@@ -66,32 +72,175 @@ public class HomeController {
         this.documentReviewService = documentReviewService;
         this.auditLogs = auditLogs;
         this.userActivityService = userActivityService;
+        this.userRepository = userRepository;
+        this.courseRepository = courseRepository;
+        this.featuredContentService = featuredContentService;
     }
 
     /**
      * Trang chủ EduRepo.
      *
-     * <p>Hiển thị tài liệu mới nhất (featured), danh mục nổi bật, và các số liệu thống kê
-     * (tổng số tài liệu đã công bố, số danh mục đang hoạt động).</p>
+     * <p>Cung cấp trải nghiệm khám phá học liệu đa tầng (Coursera-style information architecture):
+     * học liệu phổ biến nhất, học liệu mới công bố, học liệu theo chuyên đề, đề xuất cá nhân hóa,
+     * danh mục lĩnh vực và thống kê thời gian thực từ CSDL.</p>
      *
      * @param model Model để truyền dữ liệu sang template Thymeleaf.
+     * @param authentication Thông tin xác thực người dùng hiện tại (nếu có).
      * @return Tên view template {@code public/home}.
      */
     @GetMapping("/")
-    public String home(Model model) {
+    public String home(Model model, Authentication authentication) {
         List<Category> activeCategories = categoryService.findActive();
         Map<String, Long> categoryCounts = new LinkedHashMap<>();
         documentRepository.countPublishedByCategory().forEach(item -> categoryCounts.put(item.name(), item.count()));
-        model.addAttribute("featuredDocuments", documentService.searchPublished("",
-                PageRequest.of(0, 3, Sort.by(Sort.Direction.DESC, "publishedAt"))).getContent());
-        model.addAttribute("exploreCategories", activeCategories.stream().limit(6).toList());
+
+        // 1. Học liệu mới nhất (Newest / Fresh releases)
+        List<Document> newestDocuments = documentService.searchPublished("",
+                PageRequest.of(0, 8, Sort.by(Sort.Direction.DESC, "publishedAt"))).getContent();
+
+        // 2. Học liệu nổi bật / Xem nhiều & tải nhiều (Most popular)
+        List<Document> popularDocuments = documentRepository.findTop8ByStatusOrderByDownloadCountDescViewCountDescPublishedAtDesc(DocumentStatus.PUBLISHED);
+        if (popularDocuments.isEmpty()) {
+            popularDocuments = newestDocuments;
+        }
+
+        // 3. Học liệu theo chủ đề công nghệ / AI (Trending tech & topics)
+        List<Document> techDocuments = documentService.searchPublished("Công nghệ",
+                PageRequest.of(0, 4, Sort.by(Sort.Direction.DESC, "viewCount"))).getContent();
+        if (techDocuments.isEmpty() && popularDocuments.size() > 3) {
+            techDocuments = popularDocuments.stream().skip(3).limit(4).toList();
+        }
+
+        // 4. Đề xuất cá nhân hóa (Dành cho bạn)
+        List<Document> recommendedDocuments = null;
+        if (authentication != null && authentication.getPrincipal() instanceof CustomUserPrincipal principal) {
+            var recentViews = userActivityService.recentlyViewed(principal.getId());
+            if (recentViews != null && !recentViews.isEmpty()) {
+                List<Long> catIds = recentViews.stream()
+                        .map(v -> v.getDocument() != null ? v.getDocument().getCategory() : null)
+                        .filter(java.util.Objects::nonNull)
+                        .map(Category::getId)
+                        .distinct()
+                        .toList();
+                if (!catIds.isEmpty()) {
+                    recommendedDocuments = documentRepository.findRecommendedByCategories(catIds, null, PageRequest.of(0, 4));
+                }
+            }
+        }
+        if (recommendedDocuments == null || recommendedDocuments.isEmpty()) {
+            recommendedDocuments = popularDocuments.stream().limit(4).toList();
+        }
+
+        // 5. Tổng hợp đánh giá sao (Ratings) thực tế cho các tài liệu hiển thị
+        Map<Long, com.hieu.edurepo.dto.DocumentReviewSummary> ratingSummaries = new java.util.HashMap<>();
+        java.util.Set<Document> allDocs = new java.util.HashSet<>();
+        allDocs.addAll(popularDocuments);
+        allDocs.addAll(newestDocuments);
+        allDocs.addAll(techDocuments);
+        allDocs.addAll(recommendedDocuments);
+        for (Document d : allDocs) {
+            try {
+                ratingSummaries.put(d.getId(), documentReviewService.summary(d.getId()));
+            } catch (Exception ignored) {}
+        }
+
+        long totalUsers = userRepository.count();
+        long totalViews = documentRepository.sumViewCount();
+        long totalDownloads = documentRepository.sumDownloadCount();
+        long publishedCount = documentRepository.countByStatus(DocumentStatus.PUBLISHED);
+
+        // Khóa học Coursera-Style:
+        // Track 1: Chuyên đề Lập trình / Kỹ sư phần mềm Java (Tối đa 4 khóa)
+        List<com.hieu.edurepo.entity.Course> javaCourses = courseRepository.findTopPublishedByKeyword("Java", PageRequest.of(0, 4));
+        if (javaCourses.isEmpty()) {
+            javaCourses = courseRepository.findTopPublished(PageRequest.of(0, 4));
+        }
+
+        // Track 2: Khóa học trực tuyến nổi bật dành cho bạn (Tối đa 4 khóa)
+        List<com.hieu.edurepo.entity.Course> allPublished = courseRepository.findTopPublished(PageRequest.of(0, 8));
+        List<com.hieu.edurepo.entity.Course> recommendedCourses = new java.util.ArrayList<>();
+        for (com.hieu.edurepo.entity.Course c : allPublished) {
+            boolean alreadyInJava = false;
+            for (com.hieu.edurepo.entity.Course jc : javaCourses) {
+                if (jc.getId().equals(c.getId())) {
+                    alreadyInJava = true;
+                    break;
+                }
+            }
+            if (!alreadyInJava) {
+                recommendedCourses.add(c);
+            }
+            if (recommendedCourses.size() == 4) break;
+        }
+        if (recommendedCourses.isEmpty()) {
+            recommendedCourses = allPublished.stream().limit(4).toList();
+        }
+
+        List<com.hieu.edurepo.dto.FeaturedSlideDto> featuredSlides = featuredContentService.getFeaturedSlides();
+        model.addAttribute("featuredSlides", featuredSlides);
+        model.addAttribute("javaCourses", javaCourses);
+        model.addAttribute("recommendedCourses", recommendedCourses);
+        model.addAttribute("featuredDocuments", newestDocuments.stream().limit(3).toList());
+        model.addAttribute("newestDocuments", newestDocuments);
+        model.addAttribute("popularDocuments", popularDocuments.stream().limit(6).toList());
+        model.addAttribute("techDocuments", techDocuments.stream().limit(4).toList());
+        model.addAttribute("recommendedDocuments", recommendedDocuments);
+        model.addAttribute("ratingSummaries", ratingSummaries);
+        model.addAttribute("exploreCategories", activeCategories);
         model.addAttribute("categoryCounts", categoryCounts);
-        model.addAttribute("publishedDocumentCount", documentRepository.countByStatus(DocumentStatus.PUBLISHED));
+        model.addAttribute("publishedDocumentCount", publishedCount);
         model.addAttribute("activeCategoryCount", activeCategories.size());
+        model.addAttribute("totalViews", totalViews);
+        model.addAttribute("totalDownloads", totalDownloads);
+        model.addAttribute("totalUsers", totalUsers);
+
         auditLogs.record(com.hieu.edurepo.enums.AuditAction.HOME_VIEWED,
                 com.hieu.edurepo.enums.AuditTargetType.PAGE, null, "Trang chủ",
                 "Xem trang chủ EduRepo", com.hieu.edurepo.enums.AuditResult.SUCCESS);
         return "public/home";
+    }
+
+    /**
+     * Endpoint API hỗ trợ tìm kiếm nhanh (Autocomplete Suggestions) trên Hero Search Bar.
+     * Trả về danh sách tài liệu và danh mục phù hợp theo thời gian thực.
+     */
+    @GetMapping(value = "/api/search/suggestions", produces = "application/json")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public java.util.Map<String, Object> searchSuggestions(@RequestParam(defaultValue = "") String keyword) {
+        java.util.Map<String, Object> result = new java.util.HashMap<>();
+        if (keyword == null || keyword.trim().isEmpty()) {
+            result.put("documents", java.util.Collections.emptyList());
+            result.put("categories", java.util.Collections.emptyList());
+            return result;
+        }
+        String cleanKeyword = keyword.trim().toLowerCase();
+
+        // 1. Tìm tài liệu đã công bố khớp từ khóa
+        var docsPage = documentService.searchPublished(cleanKeyword, PageRequest.of(0, 4, Sort.by(Sort.Direction.DESC, "viewCount")));
+        var docList = docsPage.getContent().stream().map(d -> {
+            java.util.Map<String, Object> m = new java.util.HashMap<>();
+            m.put("id", d.getId());
+            m.put("title", d.getTitle());
+            m.put("category", d.getCategory() != null ? d.getCategory().getName() : "Học liệu");
+            m.put("author", d.getAuthorName() != null ? d.getAuthorName() : "");
+            m.put("fileType", d.getFileType() != null && d.getFileType().toLowerCase().contains("pdf") ? "PDF" : "DOC");
+            return m;
+        }).toList();
+        result.put("documents", docList);
+
+        // 2. Tìm danh mục khớp từ khóa
+        var catList = categoryService.findActive().stream()
+                .filter(c -> c.getName() != null && c.getName().toLowerCase().contains(cleanKeyword))
+                .limit(4)
+                .map(c -> {
+                    java.util.Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("id", c.getId());
+                    m.put("name", c.getName());
+                    return m;
+                }).toList();
+        result.put("categories", catList);
+
+        return result;
     }
 
     /**

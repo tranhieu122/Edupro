@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${currentLesson.title + ' | ' + course.title + ' | EduRepo'}">Học tập | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/courses.css}">
+</head>
+<body class="courses-page coursera-player-body">
+
+<!-- COURSERA DEDICATED SLIM TOPBAR -->
+<header class="coursera-nav-header" role="banner">
+    <div class="coursera-nav-left">
+        <a th:href="@{'/courses/' + ${course.slug}}" class="coursera-brand-link" title="Quay lại chi tiết khóa học">
+            <span class="coursera-brand-logo" style="color: #0056d2; font-weight: 800; font-size: 1.15rem; letter-spacing: -0.02em;">EduRepo</span>
+            <span class="coursera-brand-divider">|</span>
+            <span class="coursera-brand-partner" th:text="${course.partnerName != null ? course.partnerName : 'EduPro'}">EDUPRO</span>
+        </a>
+    </div>
+
+    <div class="coursera-nav-right">
+        <a th:href="@{'/courses/' + ${course.slug}}" class="coursera-back-btn" title="Quay lại trang chi tiết khóa học">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            <span>Quay lại khóa học</span>
+        </a>
+
+        <button type="button" class="coursera-header-icon-btn" onclick="openCourseraHelpModal()" title="Trợ giúp" aria-label="Trợ giúp">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+        </button>
+
+        <!-- User Avatar Circle -->
+        <div class="coursera-header-avatar" sec:authorize="isAuthenticated()" title="Tài khoản người dùng">
+            <span th:text="${#authentication != null and #authentication.name != null ? #strings.substring(#authentication.name, 0, 1).toUpperCase() : 'U'}">U</span>
+        </div>
+        <div class="coursera-header-avatar" sec:authorize="isAnonymous()" title="Khách tham quan">
+            <span>?</span>
+        </div>
+    </div>
+</header>
+
+<!-- MAIN 2-COLUMN COURSERA WORKSPACE -->
+<div class="coursera-learning-workspace" id="learningWorkspace">
+
+    <!-- LEFT SIDEBAR: Curriculum Navigation & Goals -->
+    <aside class="coursera-curriculum-sidebar" id="curriculumSidebar" aria-label="Nội dung bài học">
+        <!-- Sidebar Top Header with Course Title & Close Button -->
+        <div class="coursera-sidebar-top">
+            <h2 class="coursera-sidebar-course-title" th:text="${course.title}">AI tổng hợp: Khái niệm cơ bản về kỹ thuật nhanh chóng</h2>
+            <button type="button" class="coursera-sidebar-close-btn" onclick="toggleCourseraSidebar(false)" title="Đóng danh mục" aria-label="Đóng danh mục bài học">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        </div>
+
+        <!-- Card 1: Mục tiêu học tập tuần -->
+        <div class="coursera-goal-card" th:if="${weeklyGoal != null}">
+            <button type="button" class="coursera-goal-header" onclick="toggleCourseraGoal()"
+                    aria-expanded="true" aria-controls="goalBody"
+                    style="width: 100%; border: none; background: transparent; text-align: left; cursor: pointer; padding: 0;">
+                <div class="coursera-goal-title" th:text="'Mục tiêu tuần • ' + ${weeklyGoal.activeDaysCount} + '/' + ${weeklyGoal.targetDays} + ' ngày'">
+                    Mục tiêu tuần • 0/5 ngày
+                </div>
+                <div class="coursera-goal-icons">
+                    <svg class="coursera-chevron-icon" id="goalChevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                </div>
+            </button>
+            <div class="coursera-goal-body" id="goalBody">
+                <p class="coursera-goal-desc">Duy trì thói quen học tập đều đặn hàng tuần để hoàn thành mục tiêu!</p>
+                <div class="coursera-goal-segments">
+                    <div class="coursera-goal-segment" th:classappend="${weeklyGoal.activeDaysCount >= 1 ? 'completed' : ''}"></div>
+                    <div class="coursera-goal-segment" th:classappend="${weeklyGoal.activeDaysCount >= 2 ? 'completed' : ''}"></div>
+                    <div class="coursera-goal-segment" th:classappend="${weeklyGoal.activeDaysCount >= 3 ? 'completed' : ''}"></div>
+                    <div class="coursera-goal-segment" th:classappend="${weeklyGoal.activeDaysCount >= 4 ? 'completed' : ''}"></div>
+                    <div class="coursera-goal-segment" th:classappend="${weeklyGoal.activeDaysCount >= 5 ? 'completed' : ''}"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 2: Tiến độ học tập chung -->
+        <div class="coursera-skill-card">
+            <div class="coursera-skill-header">
+                <span class="coursera-skill-title">Tiến độ khóa học</span>
+                <span style="font-size: 0.875rem; font-weight: 700; color: #0056d2;" th:text="${progress.coursePercent + '%'}">0%</span>
+            </div>
+            <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;"
+                 th:text="${progress.completedLessons + ' / ' + progress.totalLessons + ' bài học hoàn thành'}">
+                0/10 bài học
+            </div>
+        </div>
+
+        <!-- Modules & Lessons Accordion List -->
+        <div class="coursera-modules-list" role="region" aria-label="Nội dung chương trình học">
+            <div th:each="moduleItem, iterStat : ${progress.moduleProgressList}" class="coursera-module-container">
+                <button type="button" class="coursera-module-header"
+                        th:id="'moduleBtn_' + ${iterStat.index}"
+                        th:onclick="'toggleModuleAccordion(' + ${iterStat.index} + ')'"
+                        th:aria-expanded="${moduleItem.activeModule ? 'true' : 'false'}"
+                        th:aria-controls="'moduleLessons_' + ${iterStat.index}"
+                        style="width: 100%; border: none; background: transparent; text-align: left; cursor: pointer;">
+                    <div class="coursera-module-info">
+                        <span class="coursera-module-kicker" th:text="'Mô-đun ' + ${iterStat.count}">Mô-đun 1</span>
+                        <h3 class="coursera-module-title" th:text="${moduleItem.title}">Chương học</h3>
+                    </div>
+                    <svg class="coursera-module-chevron" th:id="'moduleChev_' + ${iterStat.index}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                </button>
+
+                <div class="coursera-module-lessons" th:id="'moduleLessons_' + ${iterStat.index}"
+                     role="region" th:aria-labelledby="'moduleBtn_' + ${iterStat.index}">
+                    <div class="coursera-section-label" th:text="${moduleItem.title}">Tên chương</div>
+
+                    <a th:each="l : ${moduleItem.lessons}"
+                       th:href="@{'/courses/' + ${course.id} + '/learn/' + ${l.id}}"
+                       class="coursera-lesson-row"
+                       th:classappend="${l.current ? 'is-current' : ''}">
+
+                        <!-- Status Icon -->
+                        <div class="coursera-status-col">
+                            <!-- Completed: Green circle with check -->
+                            <span th:if="${l.completed}" class="coursera-check-circle" title="Đã hoàn thành" aria-label="Đã hoàn thành">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            </span>
+                            <!-- Current: Blue circle with play -->
+                            <span th:if="${!l.completed and l.current}" class="coursera-current-circle" title="Đang học" aria-label="Đang học">
+                                <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+                            </span>
+                            <!-- Pending: Hollow ring -->
+                            <span th:if="${!l.completed and !l.current}" class="coursera-pending-circle" title="Chưa học" aria-label="Chưa học"></span>
+                        </div>
+
+                        <div class="coursera-lesson-content">
+                            <span class="coursera-lesson-name" th:text="${l.title}">Tên bài học</span>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- RIGHT MAIN STAGE: Lesson Player & Learning Canvas -->
+    <main id="main-content" class="coursera-main-player-stage" role="main">
+        <div th:replace="~{fragments/ui :: flashMessages}"></div>
+
+        <!-- 100% Course Completion Celebration Banner -->
+        <div th:if="${progress.completed}" class="celebration-banner">
+            <h3 class="celebration-title">Chúc mừng! Bạn đã hoàn thành toàn bộ khóa học</h3>
+            <p class="celebration-desc">
+                Bạn đã hoàn thành xuất sắc tất cả <strong th:text="${progress.totalLessons}">10</strong> bài học của khóa học <strong th:text="${course.title}">[Khóa học]</strong>.
+            </p>
+            <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+                <a th:href="@{'/courses/' + ${course.slug} + '#reviews'}" class="coursera-next-primary-btn coursera-btn-finish" style="text-decoration: none;">
+                    Viết nhận xét &amp; đánh giá khóa học
+                </a>
+                <a th:href="@{/my-courses}" class="coursera-prev-btn">
+                    Về khóa học của tôi
+                </a>
+            </div>
+        </div>
+
+        <!-- 1. VIDEO / SLIDE CANVAS PLAYER FRAME -->
+        <section class="coursera-player-frame" aria-label="Nội dung bài học">
+            <!-- Attached Academic Document Banner (if exists for non-document lessons) -->
+            <div th:if="${currentLesson.document != null and currentLesson.lessonType.name() != 'DOCUMENT'}" class="coursera-attached-doc-banner">
+                <div>
+                    <span style="font-size: 0.75rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">
+                        Học liệu đính kèm
+                    </span>
+                    <h3 style="font-size: 1rem; font-weight: 700; color: #0f172a; margin: 0.2rem 0;" th:text="${currentLesson.document.title}">Tên tài liệu</h3>
+                    <div style="font-size: 0.8rem; color: #64748b;">
+                        <span th:text="'Tác giả: ' + ${currentLesson.document.authorName}">Tác giả</span> ·
+                        <span th:text="${currentLesson.document.fileType}">PDF</span> ·
+                        <span th:text="${currentLesson.document.downloadCount + ' lượt tải'}">0 tải</span>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <a th:href="@{'/download/' + ${currentLesson.document.id}}" class="coursera-next-primary-btn"
+                       style="background: #0056d2; padding: 0.45rem 1rem; font-size: 0.85rem; text-decoration: none;">
+                        Tải tài liệu (PDF)
+                    </a>
+                    <a th:href="@{'/view/' + ${currentLesson.document.id}}" target="_blank" class="coursera-prev-btn"
+                       style="padding: 0.45rem 0.85rem; font-size: 0.85rem;">
+                        Mở toàn màn hình
+                    </a>
+                </div>
+            </div>
+
+            <!-- TYPE 1: VIDEO (YouTube Embed / HTML5) -->
+            <div th:if="${currentLesson.lessonType.name() == 'VIDEO'}">
+                <div th:if="${currentLesson.videoUrl != null and !currentLesson.videoUrl.isEmpty()}" class="coursera-video-wrapper">
+                    <!-- YouTube Embed with Fallback UI -->
+                    <div th:if="${currentLesson.videoUrl.contains('youtube.com') or currentLesson.videoUrl.contains('youtu.be')}" style="width: 100%; height: 100%; display: flex; flex-direction: column;">
+                        <iframe id="lessonVideoIframe"
+                                th:src="${currentLesson.videoUrl.replace('watch?v=', 'embed/').replace('youtu.be/', 'www.youtube.com/embed/')}"
+                                style="width: 100%; height: 100%; min-height: 480px; border: none; flex: 1;"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowfullscreen></iframe>
+                        <div class="video-network-fallback" style="padding: 0.6rem 1rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-size: 0.82rem; color: #64748b;">
+                            <span>Nếu video tải chậm hoặc gặp sự cố kết nối:</span>
+                            <div style="display: flex; gap: 0.75rem;">
+                                <a th:href="${currentLesson.videoUrl}" target="_blank" rel="noopener noreferrer"
+                                   style="color: #0056d2; font-weight: 650; text-decoration: underline;">
+                                    Mở trực tiếp trên YouTube
+                                </a>
+                                <button type="button" onclick="var f=document.getElementById('lessonVideoIframe'); if(f) f.src=f.src;"
+                                        style="background: none; border: none; color: #475569; font-weight: 600; cursor: pointer; text-decoration: underline; padding: 0;">
+                                    Tải lại video
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- HTML5 Direct Video -->
+                    <video th:unless="${currentLesson.videoUrl.contains('youtube.com') or currentLesson.videoUrl.contains('youtu.be')}"
+                           controls style="width: 100%; height: 100%;">
+                        <source th:src="${currentLesson.videoUrl}">
+                        Trình duyệt của bạn không hỗ trợ phát video này.
+                    </video>
+                </div>
+                <div th:if="${currentLesson.videoUrl == null or currentLesson.videoUrl.isEmpty()}" class="coursera-reading-wrapper" style="min-height: 250px; display: flex; align-items: center; justify-content: center; text-align: center;">
+                    <div>
+                        <h3 style="margin: 0 0 0.5rem; color: #1e293b;">Nội dung video bài học</h3>
+                        <p style="color: #64748b; margin: 0;">Khóa học đang chuẩn bị video chất lượng cao cho bài học này.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TYPE 2: DOCUMENT (Embedded Viewer) -->
+            <div th:if="${currentLesson.lessonType.name() == 'DOCUMENT' and currentLesson.document != null}">
+                <iframe th:src="@{'/view/' + ${currentLesson.document.id}}" style="width: 100%; height: 650px; border: none;" title="Trình xem học liệu"></iframe>
+            </div>
+
+            <!-- TYPE 3: READING / SLIDE LECTURE (Formatted Markdown to Clean HTML) -->
+            <div th:if="${currentLesson.lessonType.name() == 'READING' or (currentLesson.lessonType.name() == 'DOCUMENT' and currentLesson.document == null)}" class="coursera-reading-wrapper">
+                <div id="rawReadingContent" style="display: none;" th:text="${currentLesson.content}"></div>
+                <div id="renderedReadingContent" class="reading-article-content"></div>
+                <div th:if="${currentLesson.content == null or currentLesson.content.isEmpty()}" style="color: #64748b; font-style: italic;">
+                    Nội dung tài liệu học tập đang được cập nhật...
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. LESSON TITLE ROW & ACTIONS -->
+        <div class="coursera-title-row">
+            <div class="coursera-title-left">
+                <h1 class="coursera-lesson-heading" id="lessonHeadingTitle" th:text="${currentLesson.title}">Prompt là gì?</h1>
+                <button type="button" class="coursera-translate-pill" onclick="toggleAutoTranslation()" title="Bật/tắt dịch tự động">
+                    <span id="translateLabel">Dịch tự động</span>
+                </button>
+            </div>
+            <div class="coursera-title-right">
+                <button type="button" class="coursera-note-btn" onclick="openCourseraNotesDrawer()" title="Lưu ghi chú cá nhân cho bài này">
+                    <span>Lưu ghi chú</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 3. XP SKILL ROW (CLEAN PLAIN TEXT) -->
+        <div style="font-size: 0.85rem; color: #64748b; margin-bottom: 1.25rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+            <span th:text="${(currentLesson.durationMinutes > 0 ? (currentLesson.durationMinutes / 3) + 1 : 3) + ' XP'}">3 XP</span>
+            <span>·</span>
+            <span>Thiết kế trực quan &amp; Tài sản</span>
+            <span>·</span>
+            <span>Ứng dụng AI tổng hợp</span>
+            <span>·</span>
+            <span>Năng suất thực hành</span>
+        </div>
+
+        <!-- Description / Note from Instructor -->
+        <div th:if="${currentLesson.description != null and !currentLesson.description.isEmpty()}"
+             style="margin-bottom: 2rem; padding: 1.25rem; background: #f8fafc; border-radius: 10px; border-left: 3px solid #0056d2; font-size: 0.925rem; color: #475569;">
+            <strong style="color: #1e293b; display: block; margin-bottom: 0.25rem;">Ghi chú bài học:</strong>
+            <span th:text="${currentLesson.description}">Mô tả chi tiết</span>
+        </div>
+
+        <!-- 4. BOTTOM ACTION BAR (Feedback Icons & Prominent Next Button) -->
+        <footer class="coursera-bottom-action-bar" aria-label="Điều hướng &amp; phản hồi bài học">
+            <div class="coursera-feedback-cluster">
+                <button type="button" class="coursera-feedback-btn" onclick="handleFeedback('like', this)" title="Nội dung hữu ích">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
+                </button>
+                <button type="button" class="coursera-feedback-btn" onclick="handleFeedback('dislike', this)" title="Chưa hữu ích">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"></path></svg>
+                </button>
+                <button type="button" class="coursera-feedback-btn" onclick="handleFeedback('report', this)" title="Báo cáo sự cố nội dung">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
+                </button>
+                <span id="feedbackToast" class="coursera-feedback-toast">Cảm ơn phản hồi của bạn!</span>
+            </div>
+
+            <div class="coursera-next-action-cluster">
+                <!-- Previous Lesson link if available -->
+                <a th:if="${prevLesson != null}" th:href="@{'/courses/' + ${course.id} + '/learn/' + ${prevLesson.id}}"
+                   class="coursera-prev-btn">
+                    Bài trước
+                </a>
+
+                <!-- Next Item Button: Coursera Signature Blue Button -->
+                <form th:if="${nextLesson != null and isEnrolled}" th:action="@{'/courses/' + ${course.id} + '/learn/' + ${currentLesson.id} + '/complete'}" method="post" style="margin: 0;">
+                    <input type="hidden" name="next" value="true">
+                    <button type="submit" class="coursera-next-primary-btn" id="nextItemButton">
+                        <span>Chuyển đến mục tiếp theo</span>
+                    </button>
+                </form>
+
+                <a th:if="${nextLesson != null and !isEnrolled}" th:href="@{'/courses/' + ${course.id} + '/learn/' + ${nextLesson.id}}"
+                   class="coursera-next-primary-btn">
+                    <span>Chuyển đến mục tiếp theo</span>
+                </a>
+
+                <!-- Complete Course / Review if last lesson -->
+                <a th:if="${nextLesson == null and progress.completed}" th:href="@{'/courses/' + ${course.slug} + '#reviews'}"
+                   class="coursera-next-primary-btn coursera-btn-finish">
+                    <span>Đánh giá khóa học</span>
+                </a>
+
+                <form th:if="${nextLesson == null and !progress.completed and isEnrolled}" th:action="@{'/courses/' + ${course.id} + '/learn/' + ${currentLesson.id} + '/complete'}" method="post" style="margin: 0;">
+                    <input type="hidden" name="next" value="false">
+                    <button type="submit" class="coursera-next-primary-btn coursera-btn-finish">
+                        <span>Hoàn thành khóa học</span>
+                    </button>
+                </form>
+            </div>
+        </footer>
+    </main>
+</div>
+
+<!-- FLOATING BUTTON TO REOPEN SIDEBAR WHEN COLLAPSED -->
+<button type="button" class="coursera-sidebar-open-floating" id="sidebarOpenFloating" onclick="toggleCourseraSidebar(true)" title="Mở danh mục bài học">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+    <span>Nội dung khóa học</span>
+</button>
+
+<!-- SLIDING DRAWER FOR NOTES -->
+<div class="coursera-notes-drawer-backdrop" id="notesDrawerBackdrop" onclick="closeCourseraNotesDrawer()"></div>
+<aside class="coursera-notes-drawer" id="notesDrawer" role="dialog" aria-labelledby="notesDrawerTitle">
+    <div class="coursera-notes-header">
+        <div class="coursera-notes-title-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+            <h3 id="notesDrawerTitle">Ghi chú bài học</h3>
+        </div>
+        <button type="button" class="coursera-notes-close" onclick="closeCourseraNotesDrawer()" aria-label="Đóng ghi chú">✕</button>
+    </div>
+    <div class="coursera-notes-body">
+        <div class="coursera-notes-lesson-meta" th:text="${currentLesson.title}">Prompt là gì?</div>
+        <textarea id="lessonNotesInput" class="coursera-notes-textarea" placeholder="Nhập ghi chú cá nhân của bạn tại đây... Hệ thống sẽ tự động lưu lại vào trình duyệt của bạn."></textarea>
+        <div class="coursera-notes-actions">
+            <button type="button" class="coursera-notes-save-btn" onclick="saveNoteManual()">Lưu ghi chú</button>
+            <button type="button" class="coursera-notes-export-btn" onclick="exportNote()">Xuất file (.txt)</button>
+        </div>
+        <div id="notesSavedNotice" class="coursera-notes-saved-notice">Đã lưu thành công</div>
+    </div>
+</aside>
+
+<!-- COURSERA HELP & SHORTCUTS MODAL -->
+<div class="course-modal-backdrop" id="courseraHelpModal" onclick="closeCourseraHelpModal()">
+    <div class="course-modal-window" onclick="event.stopPropagation()">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="margin: 0; font-size: 1.15rem; color: #0f172a; font-weight: 700;">Trợ giúp &amp; Hướng dẫn học tập</h3>
+            <button type="button" onclick="closeCourseraHelpModal()" style="border: none; background: transparent; font-size: 1.25rem; color: #64748b; cursor: pointer;">✕</button>
+        </div>
+        <div style="font-size: 0.9rem; color: #334155; line-height: 1.6;">
+            <p><strong>Điều hướng bài học:</strong></p>
+            <ul style="padding-left: 1.25rem; margin-bottom: 1rem;">
+                <li>Bấm nút trên danh mục bên trái để mở rộng không gian xem video/bài đọc.</li>
+                <li>Bấm <strong>Chuyển đến mục tiếp theo</strong> để tự động lưu tiến độ hoàn thành và chuyển bài.</li>
+                <li>Sử dụng nút <strong>Lưu ghi chú</strong> để viết và xuất ghi chú học tập mọi lúc.</li>
+            </ul>
+        </div>
+        <div class="course-modal-actions">
+            <button type="button" class="coursera-next-primary-btn" onclick="closeCourseraHelpModal()">Đã hiểu</button>
+        </div>
+    </div>
+</div>
+
+<!-- Embedded Document Assistant (EduBot) widget: SINGLE FLOATING WIDGET AT BOTTOM-RIGHT -->
+<div th:replace="~{fragments/document-assistant :: widget}"></div>
+
+<!-- INTERACTION & MARKDOWN RENDERING JAVASCRIPT LOGIC -->
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    var currentLessonId = /*[[${currentLesson.id}]]*/ 0;
+    var currentLessonTitle = /*[[${currentLesson.title}]]*/ 'Bài học';
+    var courseTitle = /*[[${course.title}]]*/ 'Khóa học';
+    var courseId = /*[[${course.id}]]*/ 0;
+    var isEnrolled = /*[[${isEnrolled}]]*/ false;
+    /*]]>*/
+
+    // MARKDOWN PARSER FOR READING LESSONS
+    function escapeHtml(str) {
+        return str
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatInline(str) {
+        var s = escapeHtml(str);
+        // Inline code `code`
+        s = s.replace(/`([^`]+)`/g, '<code class="reading-inline-code">$1</code>');
+        // Bold **text**
+        s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        // Italic *text* or _text_
+        s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        s = s.replace(/_([^_]+)_/g, '<em>$1</em>');
+        return s;
+    }
+
+    function renderMarkdownContent(rawMarkdown) {
+        if (!rawMarkdown) return '';
+
+        var text = rawMarkdown.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+        // Extract code blocks ```lang ... ```
+        var codeBlocks = [];
+        text = text.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g, function(match, lang, code) {
+            var placeholder = '___CODEBLOCK_' + codeBlocks.length + '___';
+            var cleanLang = (lang || 'code').toUpperCase();
+            var escapedCode = escapeHtml(code.trimEnd());
+            var html = '<div class="reading-code-block">' +
+                '<div class="reading-code-header">' +
+                    '<span class="reading-code-lang">' + cleanLang + '</span>' +
+                    '<button type="button" class="reading-code-copy" onclick="copyCodeBlock(this)">Sao chép mã</button>' +
+                '</div>' +
+                '<pre><code class="language-' + (lang || 'plaintext') + '">' + escapedCode + '</code></pre>' +
+            '</div>';
+            codeBlocks.push(html);
+            return '\n\n' + placeholder + '\n\n';
+        });
+
+        var lines = text.split('\n');
+        var resultHtml = [];
+        var inList = false;
+        var listType = 'ul';
+
+        function closeList() {
+            if (inList) {
+                resultHtml.push('</' + listType + '>');
+                inList = false;
+            }
+        }
+
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            var trimmed = line.trim();
+
+            if (trimmed.indexOf('___CODEBLOCK_') === 0 && trimmed.endsWith('___')) {
+                closeList();
+                var idx = parseInt(trimmed.replace('___CODEBLOCK_', '').replace('___', ''), 10);
+                resultHtml.push(codeBlocks[idx] || '');
+                continue;
+            }
+
+            if (trimmed === '') {
+                closeList();
+                continue;
+            }
+
+            // Headings
+            if (trimmed.startsWith('#### ')) {
+                closeList();
+                resultHtml.push('<h4>' + formatInline(trimmed.substring(5)) + '</h4>');
+                continue;
+            }
+            if (trimmed.startsWith('### ')) {
+                closeList();
+                resultHtml.push('<h3>' + formatInline(trimmed.substring(4)) + '</h3>');
+                continue;
+            }
+            if (trimmed.startsWith('## ')) {
+                closeList();
+                resultHtml.push('<h2>' + formatInline(trimmed.substring(3)) + '</h2>');
+                continue;
+            }
+            if (trimmed.startsWith('# ')) {
+                closeList();
+                resultHtml.push('<h1>' + formatInline(trimmed.substring(2)) + '</h1>');
+                continue;
+            }
+
+            // Blockquotes
+            if (trimmed.startsWith('> ')) {
+                closeList();
+                resultHtml.push('<blockquote class="reading-callout">' + formatInline(trimmed.substring(2)) + '</blockquote>');
+                continue;
+            }
+
+            // Unordered lists (- or *)
+            if (/^[-*]\s+/.test(trimmed)) {
+                if (!inList || listType !== 'ul') {
+                    closeList();
+                    resultHtml.push('<ul class="reading-list">');
+                    inList = true;
+                    listType = 'ul';
+                }
+                resultHtml.push('<li>' + formatInline(trimmed.replace(/^[-*]\s+/, '')) + '</li>');
+                continue;
+            }
+
+            // Ordered lists
+            if (/^\d+\.\s+/.test(trimmed)) {
+                if (!inList || listType !== 'ol') {
+                    closeList();
+                    resultHtml.push('<ol class="reading-list">');
+                    inList = true;
+                    listType = 'ol';
+                }
+                resultHtml.push('<li>' + formatInline(trimmed.replace(/^\d+\.\s+/, '')) + '</li>');
+                continue;
+            }
+
+            // Normal paragraph
+            closeList();
+            resultHtml.push('<p>' + formatInline(trimmed) + '</p>');
+        }
+        closeList();
+
+        return resultHtml.join('\n');
+    }
+
+    function copyCodeBlock(btn) {
+        var pre = btn.closest('.reading-code-block').querySelector('pre code');
+        if (pre && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(pre.textContent).then(function() {
+                var orig = btn.textContent;
+                btn.textContent = 'Đã chép!';
+                setTimeout(function() { btn.textContent = orig; }, 2000);
+            });
+        }
+    }
+
+    // 1. Sidebar Toggle
+    function toggleCourseraSidebar(open) {
+        var workspace = document.getElementById('learningWorkspace');
+        var sidebar = document.getElementById('curriculumSidebar');
+        var openFloating = document.getElementById('sidebarOpenFloating');
+
+        if (open) {
+            workspace.classList.remove('sidebar-collapsed');
+            sidebar.classList.add('is-mobile-open');
+            openFloating.classList.remove('show');
+            try { localStorage.setItem('coursera_sidebar_collapsed', 'false'); } catch(e) {}
+        } else {
+            workspace.classList.add('sidebar-collapsed');
+            sidebar.classList.remove('is-mobile-open');
+            openFloating.classList.add('show');
+            try { localStorage.setItem('coursera_sidebar_collapsed', 'true'); } catch(e) {}
+        }
+    }
+
+    // Initialize Page
+    document.addEventListener('DOMContentLoaded', function() {
+        // Parse & Render Reading Content
+        var rawElem = document.getElementById('rawReadingContent');
+        var renderElem = document.getElementById('renderedReadingContent');
+        if (rawElem && renderElem && rawElem.textContent.trim().length > 0) {
+            renderElem.innerHTML = renderMarkdownContent(rawElem.textContent);
+        }
+
+        // Restore sidebar state
+        try {
+            if (localStorage.getItem('coursera_sidebar_collapsed') === 'true') {
+                toggleCourseraSidebar(false);
+            }
+        } catch(e) {}
+
+        // Restore notes for current lesson
+        try {
+            var savedNotes = localStorage.getItem('coursera_notes_' + currentLessonId);
+            if (savedNotes) {
+                var notesArea = document.getElementById('lessonNotesInput');
+                if (notesArea) notesArea.value = savedNotes;
+            }
+        } catch(e) {}
+
+        // 1. Tự động cuộn đến bài học đang mở trong danh mục bên cạnh
+        try {
+            var activeLessonRow = document.querySelector('.coursera-lesson-row.current');
+            if (activeLessonRow) {
+                activeLessonRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } catch(e) {}
+
+        // 2. Phím tắt bàn phím điều hướng (Alt+Right / Shift+N, Alt+Left / Shift+P, Alt+M)
+        document.addEventListener('keydown', function(e) {
+            var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+            var nextBtn = document.querySelector('.coursera-next-primary-btn:not(.coursera-btn-finish)');
+            var prevBtn = document.querySelector('.coursera-prev-btn');
+
+            if ((e.altKey && e.key === 'ArrowRight') || (e.shiftKey && (e.key === 'N' || e.key === 'n'))) {
+                if (nextBtn && nextBtn.href) {
+                    e.preventDefault();
+                    window.location.href = nextBtn.href;
+                }
+            } else if ((e.altKey && e.key === 'ArrowLeft') || (e.shiftKey && (e.key === 'P' || e.key === 'p'))) {
+                if (prevBtn && prevBtn.href) {
+                    e.preventDefault();
+                    window.location.href = prevBtn.href;
+                }
+            } else if (e.altKey && (e.key === 'M' || e.key === 'm')) {
+                e.preventDefault();
+                var ws = document.getElementById('learningWorkspace');
+                var isCollapsed = ws.classList.contains('sidebar-collapsed');
+                toggleCourseraSidebar(isCollapsed);
+            }
+        });
+
+        // 3. Heartbeat & Beacon API: Ghi nhận thời gian học thực tế mỗi 60 giây và khi đóng tab
+        if (isEnrolled && courseId > 0) {
+            setInterval(function() {
+                if (document.visibilityState === 'visible') {
+                    fetch('/api/courses/' + courseId + '/activity?minutes=1', {
+                        method: 'POST',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    }).catch(function() {});
+                }
+            }, 60000);
+
+            window.addEventListener('visibilitychange', function() {
+                if (document.visibilityState === 'hidden' && navigator.sendBeacon) {
+                    var data = new FormData();
+                    data.append('minutes', '1');
+                    navigator.sendBeacon('/api/courses/' + courseId + '/activity', data);
+                }
+            });
+        }
+    });
+
+    // 2. Goal Card Accordion
+    function toggleCourseraGoal() {
+        var body = document.getElementById('goalBody');
+        var chev = document.getElementById('goalChevron');
+        if (body.classList.contains('is-hidden')) {
+            body.classList.remove('is-hidden');
+            chev.classList.remove('is-collapsed');
+        } else {
+            body.classList.add('is-hidden');
+            chev.classList.add('is-collapsed');
+        }
+    }
+
+    // 3. Module Accordions
+    function toggleModuleAccordion(index) {
+        var lessonsDiv = document.getElementById('moduleLessons_' + index);
+        var chev = document.getElementById('moduleChev_' + index);
+        var btn = document.getElementById('moduleBtn_' + index);
+        if (!lessonsDiv) return;
+        if (lessonsDiv.classList.contains('is-collapsed')) {
+            lessonsDiv.classList.remove('is-collapsed');
+            if (chev) chev.classList.remove('is-collapsed');
+            if (btn) btn.setAttribute('aria-expanded', 'true');
+        } else {
+            lessonsDiv.classList.add('is-collapsed');
+            if (chev) chev.classList.add('is-collapsed');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    // 4. Notes Drawer
+    function openCourseraNotesDrawer() {
+        document.getElementById('notesDrawerBackdrop').classList.add('is-open');
+        document.getElementById('notesDrawer').classList.add('is-open');
+        var input = document.getElementById('lessonNotesInput');
+        if (input) input.focus();
+    }
+
+    function closeCourseraNotesDrawer() {
+        document.getElementById('notesDrawerBackdrop').classList.remove('is-open');
+        document.getElementById('notesDrawer').classList.remove('is-open');
+    }
+
+    function saveNoteManual() {
+        var input = document.getElementById('lessonNotesInput');
+        if (input) {
+            try {
+                localStorage.setItem('coursera_notes_' + currentLessonId, input.value);
+            } catch(e) {}
+            var notice = document.getElementById('notesSavedNotice');
+            notice.classList.add('show');
+            setTimeout(function() {
+                notice.classList.remove('show');
+            }, 2500);
+        }
+    }
+
+    function exportNote() {
+        var input = document.getElementById('lessonNotesInput');
+        var content = (input ? input.value : '') || 'Chưa có ghi chú nào.';
+        var blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'ghi-chu-' + currentLessonId + '.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    // Auto-save note on input
+    document.addEventListener('DOMContentLoaded', function() {
+        var notesArea = document.getElementById('lessonNotesInput');
+        if (notesArea) {
+            var timeout = null;
+            notesArea.addEventListener('input', function() {
+                clearTimeout(timeout);
+                timeout = setTimeout(function() {
+                    try {
+                        localStorage.setItem('coursera_notes_' + currentLessonId, notesArea.value);
+                    } catch(e) {}
+                }, 800);
+            });
+        }
+    });
+
+    // 5. Auto translation pill toggle
+    var isTranslated = false;
+    function toggleAutoTranslation() {
+        isTranslated = !isTranslated;
+        var label = document.getElementById('translateLabel');
+        if (isTranslated) {
+            label.textContent = 'Đang hiển thị bản dịch';
+        } else {
+            label.textContent = 'Dịch tự động';
+        }
+    }
+
+    // 6. Feedback buttons
+    function handleFeedback(type, btn) {
+        var buttons = btn.parentElement.querySelectorAll('.coursera-feedback-btn');
+        buttons.forEach(function(b) { b.classList.remove('is-active'); });
+        btn.classList.add('is-active');
+
+        var toast = document.getElementById('feedbackToast');
+        if (type === 'like') {
+            toast.textContent = 'Cảm ơn bạn đã đánh giá bài học hữu ích!';
+        } else if (type === 'dislike') {
+            toast.textContent = 'Cảm ơn bạn, chúng tôi sẽ cải thiện nội dung!';
+        } else {
+            toast.textContent = 'Đã ghi nhận báo cáo sự cố!';
+        }
+        toast.classList.add('show');
+        setTimeout(function() {
+            toast.classList.remove('show');
+        }, 2500);
+    }
+
+    // 7. Help Modal
+    function openCourseraHelpModal() {
+        document.getElementById('courseraHelpModal').classList.add('open');
+    }
+
+    function closeCourseraHelpModal() {
+        document.getElementById('courseraHelpModal').classList.remove('open');
+    }
+
+    function openSkillModal() {
+        alert('Tiến trình rèn luyện kỹ năng:\nBạn đã tích lũy điểm XP qua các bài học hoàn thành trong khóa học ' + courseTitle + '!');
+    }
+</script>
+
+</body>
+</html>

@@ -40,8 +40,11 @@
 .workspace-heading h1 {
     max-width: 760px;
     margin-bottom: 0.35rem;
-    font-size: clamp(2rem, 3.6vw, 3.35rem);
-    line-height: 1.16;
+    font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.18;
+    color: #0f172a;
 }
 
 .workspace-heading .subtitle {
@@ -56,7 +59,7 @@
 
 .workspace-content .button {
     background: var(--workspace-accent);
-    box-shadow: 0 8px 20px rgba(15, 118, 110, 0.18);
+    box-shadow: 0 4px 14px rgba(0, 86, 210, 0.2);
 }
 
 .workspace-content p,
@@ -69,8 +72,8 @@
 }
 
 .workspace-content .button:hover {
-    background: #0b625b;
-    box-shadow: 0 12px 26px rgba(15, 118, 110, 0.24);
+    background: #00419e;
+    box-shadow: 0 6px 18px rgba(0, 86, 210, 0.28);
 }
 
 .workspace-content .button-danger {
@@ -116,12 +119,12 @@
     overflow: hidden;
     margin-bottom: 1.25rem;
     padding: clamp(1.5rem, 4vw, 2.7rem);
-    color: #e8f5f2;
+    color: #ffffff;
     background:
         radial-gradient(circle at 90% 0%, rgba(217, 154, 43, 0.24), transparent 18rem),
-        linear-gradient(135deg, #123f3d, #0a252d 72%);
+        linear-gradient(135deg, #001e3d 0%, #002b66 65%, #0056d2 100%);
     border-radius: 26px;
-    box-shadow: 0 20px 50px rgba(11, 42, 45, 0.18);
+    box-shadow: 0 20px 50px rgba(0, 86, 210, 0.12);
 }
 
 .workspace-hero::after {
@@ -144,7 +147,7 @@
 .workspace-hero p {
     max-width: 640px;
     margin-bottom: 0;
-    color: #a9c9c6;
+    color: #cbd5e1;
 }
 
 .hero-note {
@@ -172,7 +175,7 @@
 
 .hero-note strong {
     color: var(--white);
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: 1.15rem;
 }
 
@@ -253,7 +256,7 @@
     z-index: 1;
     display: block;
     color: var(--ink-950);
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: 2rem;
     line-height: 1;
 }
@@ -367,8 +370,10 @@
 }
 
 .data-panel-header strong {
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: 1.05rem;
+    font-weight: 700;
+    color: #0f172a;
 }
 
 .record-count {
@@ -439,11 +444,11 @@
     flex: 0 0 38px;
     display: grid;
     place-items: center;
-    color: #165e58;
-    background: #dff1ed;
-    border: 1px solid #c5e6df;
+    color: #0056d2;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
     border-radius: 50%;
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-weight: 700;
 }
 
@@ -780,7 +785,7 @@
     background: var(--workspace-accent);
     border: 2px solid var(--white);
     border-radius: 50%;
-    box-shadow: 0 0 0 2px #b9ded8;
+    box-shadow: 0 0 0 2px #cce0ff;
 }
 
 .review-history li:not(:last-child)::after {

@@ -121,8 +121,8 @@
     justify-content: center;
     min-height: 38px;
     padding: 0.45rem 1.15rem;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 10px;
+    border: 1.5px solid #d1d7dc;
+    border-radius: 9999px;
     color: #475467;
     background: #ffffff;
     font-size: 0.82rem;
@@ -136,9 +136,9 @@
 }
 
 .star-picker label:hover .star-pill {
-    border-color: #cbd5e1;
-    background: #f8fafc;
-    color: #1e293b;
+    border-color: #0056d2;
+    background: #eff6ff;
+    color: #0056d2;
     transform: translateY(-1px);
 }
 
@@ -201,10 +201,10 @@
 }
 
 .review-form textarea:focus {
-    border-color: #10b981;
+    border-color: #0056d2;
     background: #ffffff;
     outline: none;
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+    box-shadow: 0 0 0 3px rgba(0, 86, 210, 0.15);
 }
 
 /* 4. Criteria Picker (Tiêu chí phù hợp) - THUẦN CHIPS, KHÔNG ICON, KHÔNG CHECKBOX THÔ */
@@ -255,9 +255,9 @@
     justify-content: center;
     min-height: 38px;
     padding: 0.45rem 1.1rem;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 10px;
-    color: #475467;
+    border: 1.5px solid #d1d7dc;
+    border-radius: 9999px;
+    color: #334155;
     background: #ffffff;
     font-size: 0.82rem;
     font-weight: 600;
@@ -269,22 +269,22 @@
 }
 
 .criteria-picker label:hover .criteria-pill {
-    border-color: #cbd5e1;
-    background: #f8fafc;
-    color: #1e293b;
+    border-color: #0056d2;
+    background: #eff6ff;
+    color: #0056d2;
     transform: translateY(-1px);
 }
 
 .criteria-picker input:focus-visible + .criteria-pill {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    box-shadow: 0 0 0 3px rgba(0, 86, 210, 0.25);
 }
 
 .criteria-picker input:checked + .criteria-pill {
-    border-color: #059669;
-    color: #065f46;
-    background: #ecfdf5;
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+    border-color: #0056d2;
+    color: #ffffff;
+    background: #0056d2;
+    box-shadow: 0 4px 12px rgba(0, 86, 210, 0.28);
     font-weight: 700;
 }
 
@@ -302,26 +302,26 @@
     min-height: 42px;
     padding: 0.65rem 1.65rem;
     border: none;
-    border-radius: 10px;
-    background: #1b5e3f;
+    border-radius: 8px;
+    background: #0056d2;
     color: #ffffff;
     font-size: 0.88rem;
     font-weight: 650;
     cursor: pointer;
-    box-shadow: 0 2px 6px rgba(27, 94, 63, 0.22);
+    box-shadow: 0 2px 6px rgba(0, 86, 210, 0.25);
     transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
     letter-spacing: 0.01em;
 }
 
 .button-feedback-submit:hover {
-    background: #144930;
+    background: #00419e;
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(27, 94, 63, 0.3);
+    box-shadow: 0 4px 14px rgba(0, 86, 210, 0.35);
 }
 
 .button-feedback-submit:active {
     transform: translateY(0);
-    box-shadow: 0 1px 3px rgba(27, 94, 63, 0.15);
+    box-shadow: 0 1px 3px rgba(0, 86, 210, 0.18);
 }
 
 .review-delete-form {
@@ -392,12 +392,13 @@
 }
 
 .review-criteria span {
-    padding: 0.25rem 0.6rem;
-    border-radius: 6px;
-    color: #065f46;
-    background: #ecfdf5;
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    border: 1px solid #bfdbfe;
+    color: #0056d2;
+    background: #eff6ff;
     font-size: 0.72rem;
-    font-weight: 600;
+    font-weight: 650;
 }
 
 .empty-feedback {

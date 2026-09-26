@@ -9,7 +9,7 @@
     overflow-x: hidden;
     padding: clamp(1.25rem, 3vw, 2.5rem);
     background:
-        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.2), transparent 70%),
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0, 86, 210, 0.2), transparent 70%),
         #0b0f19;
     font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
     color: #1e293b;
@@ -43,7 +43,7 @@
     overflow: hidden;
     padding: clamp(2.5rem, 4.5vw, 4rem);
     color: #ffffff;
-    background: linear-gradient(145deg, #0f172a 0%, #1e1b4b 60%, #1e293b 100%);
+    background: linear-gradient(145deg, #0f172a 0%, #0a192f 60%, #1e293b 100%);
 }
 
 .auth-showcase > * {
@@ -101,7 +101,7 @@
     font-weight: 700;
     letter-spacing: 0.04em;
     color: #c7d2fe;
-    background: rgba(99, 102, 241, 0.2);
+    background: rgba(0, 86, 210, 0.2);
 }
 
 .auth-message h2 {
@@ -205,7 +205,7 @@
 .workflow-steps li.active {
     border-color: rgba(129, 140, 248, 0.35);
     color: #f1f5f9;
-    background: rgba(99, 102, 241, 0.16);
+    background: rgba(0, 86, 210, 0.16);
 }
 
 .workflow-steps li.complete {
@@ -232,7 +232,7 @@
 .workflow-steps li.active > span {
     color: #c7d2fe;
     border-color: rgba(165, 180, 252, 0.35);
-    background: rgba(99, 102, 241, 0.25);
+    background: rgba(0, 86, 210, 0.25);
 }
 
 .workflow-steps p {
@@ -299,7 +299,7 @@
     font-weight: 750;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #4f46e5;
+    color: #0056d2;
     margin-bottom: 0.35rem;
 }
 
@@ -440,8 +440,8 @@
 }
 
 .input-shell input:focus {
-    border-color: #4f46e5;
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    border-color: #0056d2;
+    box-shadow: 0 0 0 3px rgba(0, 86, 210, 0.15);
 }
 
 .input-shell input[aria-invalid="true"] {
@@ -528,15 +528,15 @@
 }
 
 .otp-digit:focus {
-    border-color: #4f46e5;
+    border-color: #0056d2;
     background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    box-shadow: 0 0 0 3px rgba(0, 86, 210, 0.15);
 }
 
 .otp-digit.is-filled {
     border-color: #818cf8;
     background: #eef2ff;
-    color: #3730a3;
+    color: #002b66;
 }
 
 .otp-resend-bar {
@@ -555,7 +555,7 @@
     background: none;
     border: none;
     padding: 0;
-    color: #4f46e5;
+    color: #0056d2;
     font-weight: 700;
     cursor: pointer;
 }
@@ -586,16 +586,16 @@
     font-size: 1rem;
     font-weight: 700;
     color: #ffffff;
-    background: #4f46e5;
-    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+    background: #0056d2;
+    box-shadow: 0 4px 14px rgba(0, 86, 210, 0.35);
     cursor: pointer;
     transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .login-submit:hover {
-    background: #4338ca;
+    background: #00419e;
     transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(79, 70, 229, 0.4);
+    box-shadow: 0 6px 18px rgba(0, 86, 210, 0.4);
 }
 
 .login-submit:active {
@@ -643,7 +643,7 @@
 
 .auth-links a,
 .auth-switch a {
-    color: #4f46e5;
+    color: #0056d2;
     font-weight: 700;
     text-decoration: none;
 }
@@ -697,7 +697,7 @@
 }
 
 .back-link:hover {
-    color: #4f46e5;
+    color: #0056d2;
 }
 
 .auth-card-footer {

@@ -4,76 +4,883 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="EduRepo - kho học liệu số được kiểm duyệt dành cho sinh viên.">
-    <title>EduRepo | Học liệu đáng tin cậy</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <meta name="description" content="EduRepo - Nền tảng quản lý và công bố kho học liệu học thuật số chất lượng cao, phục vụ học tập, nghiên cứu và giảng dạy.">
+    <title>EduRepo | Khám phá kho học liệu học thuật</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='2.6')}">
+    <link rel="stylesheet" th:href="@{/css/pages/home-refresh.css(v='2.6')}">
 </head>
 <body class="home-page">
 <div th:replace="~{fragments/header :: header}"></div>
+
 <main id="main-content" class="home-main">
-<section class="home-hero" aria-labelledby="home-title">
-    <div class="home-hero-copy">
-        <span class="home-eyebrow">Kho học liệu số đã kiểm duyệt</span>
-        <h1 id="home-title">Tìm đúng học liệu.<br><span>Học sâu hơn.</span></h1>
-        <p>Giáo trình, bài giảng và tài liệu tham khảo đáng tin cậy, được sắp xếp để bạn tìm thấy điều cần học trong vài giây.</p>
 
-        <form class="hero-search" th:action="@{/repository}" method="get" role="search">
-            <label class="sr-only" for="home-search">Tìm kiếm học liệu</label>
-            <span class="hero-search-icon" aria-hidden="true"></span>
-            <input id="home-search" name="keyword" type="search"
-                   placeholder="Tìm theo tên tài liệu, môn học, tác giả..." autocomplete="off">
-            <button type="submit">Tìm kiếm <span aria-hidden="true">→</span></button>
-        </form>
+    <!-- 1. FEATURED SHOWCASE CAROUSEL (Top of Homepage, Above Hero) -->
+    <section class="home-featured-showcase"
+             role="region"
+             aria-roledescription="carousel"
+             aria-label="Tài liệu và khóa học nổi bật"
+             th:if="${featuredSlides != null and !#lists.isEmpty(featuredSlides)}"
+             data-carousel>
+        <div class="page-container">
+            <div class="featured-carousel-wrapper"
+                 tabindex="0"
+                 aria-label="Bộ sưu tập tài liệu và khóa học nổi bật. Dùng phím mũi tên trái hoặc phải để chuyển slide."
+                 data-carousel-stage>
 
-        <div class="hero-quick-links" th:if="${!#lists.isEmpty(exploreCategories)}">
-            <span>Tìm nhanh:</span>
-            <a th:each="category : ${exploreCategories}"
-               th:if="${categoryStat.index < 3}"
-               th:href="@{/repository(categoryId=${category.id})}"
-               th:text="${category.name}">Công nghệ thông tin</a>
+                <div class="featured-carousel-viewport">
+                    <div class="featured-carousel-track" data-carousel-track>
+                        <article th:each="slide, iter : ${featuredSlides}"
+                                 class="featured-slide"
+                                 th:classappend="${(iter.first ? 'is-active ' : '') + (slide.isCourse() ? 'theme-dark' : 'theme-light')}"
+                                 role="group"
+                                 aria-roledescription="slide"
+                                 th:aria-label="|Slide ${iter.count} trên ${#lists.size(featuredSlides)}: ${slide.title}|"
+                                 th:attr="data-slide-index=${iter.index}"
+                                 th:aria-hidden="${iter.first} ? 'false' : 'true'">
+
+                            <div class="featured-slide-grid">
+                                <!-- LEFT COLUMN -->
+                                <div class="featured-slide-left">
+                                    <!-- Kicker Row: Course or Document Authority/Source -->
+                                    <div class="featured-kicker-row">
+                                        <span class="coursera-partner-icon" aria-hidden="true">
+                                            <!-- Course Icon -->
+                                            <svg th:if="${slide.isCourse()}" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                                                <circle cx="12" cy="12" r="10"></circle>
+                                                <polygon points="10 8 16 12 10 16 10 8"></polygon>
+                                            </svg>
+                                            <!-- Document Academic Icon -->
+                                            <svg th:unless="${slide.isCourse()}" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                                                <path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"></path>
+                                            </svg>
+                                        </span>
+                                        <span class="coursera-partner-title"
+                                              th:text="${slide.authorOrInstructor != null ? slide.authorOrInstructor : (slide.isCourse() ? 'Khoa Công nghệ Thông tin' : 'Học viện EduRepo')}">Học viện EduRepo</span>
+                                    </div>
+
+                                    <h2 class="featured-slide-title">
+                                        <a th:href="@{${slide.targetUrl}}" th:text="${slide.title}">Tiêu đề nội dung</a>
+                                    </h2>
+
+                                    <p class="featured-slide-desc" th:if="${slide.description != null and !slide.description.isBlank()}" th:text="${slide.description}">
+                                        Mô tả chi tiết nội dung nổi bật.
+                                    </p>
+
+                                    <!-- CTA Button (Coursera-Style Pill) -->
+                                    <div class="featured-slide-cta">
+                                        <a th:href="@{${slide.targetUrl}}" class="featured-cta-button"
+                                           th:classappend="${slide.isCourse() ? 'btn-pill-dark' : 'btn-pill-light'}">
+                                            <span th:text="${slide.ctaText}">Khám phá ngay</span>
+                                            <svg viewBox="0 0 16 16" fill="currentColor" class="cta-arrow-svg" aria-hidden="true"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                                        </a>
+                                    </div>
+                                </div>
+
+                                <!-- RIGHT COLUMN: User's Actual Course / Document Material (Full in Box) -->
+                                <div class="featured-slide-right">
+                                    <a th:href="@{${slide.targetUrl}}" class="featured-cover-anchor" tabindex="-1" aria-hidden="true">
+                                        <!-- Case A: Course/Document has a real cover image thumbnail -->
+                                        <div class="material-cover-image" th:if="${slide.hasImage()}">
+                                            <img th:src="${slide.imageUrl}"
+                                                 th:alt="|Bìa ${slide.title}|"
+                                                 loading="lazy"
+                                                 class="material-img-full">
+                                            <div class="material-overlay-badge">
+                                                <span class="badge-type-pill" th:text="${slide.isCourse() ? 'KHÓA HỌC' : 'GIÁO TRÌNH'}">KHÓA HỌC</span>
+                                            </div>
+                                        </div>
+
+                                        <!-- Case B: Academic Material Canvas filling 100% of box -->
+                                        <div class="material-academic-canvas" th:unless="${slide.hasImage()}"
+                                             th:classappend="${slide.isCourse() ? 'canvas-course' : 'canvas-doc'}">
+                                            <!-- Top Header -->
+                                            <div class="canvas-header">
+                                                <span class="canvas-type-tag" th:text="${slide.isCourse() ? 'KHÓA HỌC' : 'GIÁO TRÌNH'}">GIÁO TRÌNH</span>
+                                                <span class="canvas-brand-tag">EDUREPO</span>
+                                            </div>
+
+                                            <!-- Center Icon Halo -->
+                                            <div class="canvas-center">
+                                                <div class="canvas-icon-halo">
+                                                    <!-- Course Play Icon -->
+                                                    <svg th:if="${slide.isCourse()}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="canvas-svg">
+                                                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                                    </svg>
+                                                    <!-- Document File Icon -->
+                                                    <svg th:unless="${slide.isCourse()}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="canvas-svg">
+                                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                                        <polyline points="14 2 14 8 20 8"></polyline>
+                                                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                                                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                                                        <line x1="10" y1="9" x2="8" y2="9"></line>
+                                                    </svg>
+                                                </div>
+                                            </div>
+
+                                            <!-- Bottom Info -->
+                                            <div class="canvas-footer">
+                                                <span class="canvas-category" th:text="${slide.categoryName != null ? #strings.toUpperCase(slide.categoryName) : 'HỆ THỐNG THÔNG TIN'}">HỆ THỐNG THÔNG TIN</span>
+                                                <h4 class="canvas-title" th:text="${slide.title}">Tên tài liệu / khóa học</h4>
+                                            </div>
+                                        </div>
+                                    </a>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+
+                <!-- Navigation Controls -->
+                <button type="button"
+                        class="featured-carousel-nav prev-nav"
+                        aria-label="Nội dung trước"
+                        data-carousel-prev>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+                <button type="button"
+                        class="featured-carousel-nav next-nav"
+                        aria-label="Nội dung tiếp theo"
+                        data-carousel-next>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+
+                <!-- Pagination Dots / Indicators (Coursera Horizontal Pill + Dots) -->
+                <div class="featured-carousel-dots" role="tablist" aria-label="Chỉ mục các slide nổi bật" data-carousel-indicators>
+                    <button th:each="slide, iter : ${featuredSlides}"
+                            type="button"
+                            class="featured-dot"
+                            th:classappend="${iter.index < 2} ? 'is-active' : ''"
+                            th:aria-label="|Đi tới slide ${iter.count}|"
+                            th:attr="data-slide-target=${iter.index}"
+                            th:aria-current="${iter.first} ? 'true' : 'false'">
+                    </button>
+                </div>
+
+            </div>
         </div>
+    </section>
 
-        <div class="home-actions">
-            <a class="button home-primary-cta" th:href="@{/repository}">Khám phá kho học liệu <span aria-hidden="true">→</span></a>
-            <a class="button button-secondary" sec:authorize="isAnonymous()" th:href="@{/login}">Đăng nhập để đóng góp</a>
-            <a class="button button-secondary" sec:authorize="hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/documents/new}">Nộp tài liệu</a>
+    <!-- 2. HERO SECTION (Search-First Gateway & Quick Intent) -->
+    <section class="edurepo-hero" aria-labelledby="hero-title">
+        <div class="hero-inner page-container">
+
+            <h1 id="hero-title" class="hero-heading">
+                Khám phá kho học liệu học thuật<br>
+                <span class="hero-tagline">Tìm đúng học liệu. Học sâu hơn.</span>
+            </h1>
+            <p class="hero-subheading">
+                Tìm kiếm, đọc và khai thác hàng nghìn tài liệu, giáo trình và bài giảng chất lượng cao phục vụ học tập, nghiên cứu và giảng dạy.
+            </p>
+
+            <!-- Search Bar trung tâm với Autocomplete Dropdown -->
+            <div class="hero-search-wrapper" data-hero-search-wrapper>
+                <form class="hero-search-box" th:action="@{/repository}" method="get" role="search" data-hero-search-form>
+                    <label class="sr-only" for="hero-search-input">Tìm kiếm tài liệu, môn học, tác giả</label>
+                    <span class="search-lens-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                    </span>
+
+                    <input id="hero-search-input" name="keyword" type="search"
+                           placeholder="Tìm kiếm tài liệu, giáo trình, tác giả... (Nhấn / để tìm)"
+                           autocomplete="off" spellcheck="false" data-hero-search-input>
+
+                    <button type="button" class="search-clear-btn" aria-label="Xóa từ khóa" data-search-clear hidden>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+
+                    <button type="submit" class="search-submit-btn">
+                        <span>Tìm kiếm</span>
+                        <svg viewBox="0 0 20 20" fill="currentColor" class="search-arrow-icon" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                        </svg>
+                    </button>
+                </form>
+
+                <!-- Autocomplete Dropdown Popup -->
+                <div class="search-autocomplete-panel" data-autocomplete-panel hidden>
+                    <div class="autocomplete-section" data-section-recent hidden>
+                        <div class="autocomplete-header">
+                            <span>Tìm kiếm gần đây</span>
+                            <button type="button" class="btn-clear-recent" data-clear-recent>Xóa</button>
+                        </div>
+                        <ul class="autocomplete-list" data-list-recent></ul>
+                    </div>
+
+                    <div class="autocomplete-section" data-section-docs hidden>
+                        <div class="autocomplete-header"><span>Tài liệu phù hợp</span></div>
+                        <ul class="autocomplete-list" data-list-docs></ul>
+                    </div>
+
+                    <div class="autocomplete-section" data-section-cats hidden>
+                        <div class="autocomplete-header"><span>Lĩnh vực &amp; Danh mục</span></div>
+                        <ul class="autocomplete-list" data-list-cats></ul>
+                    </div>
+
+                    <div class="autocomplete-section autocomplete-trending-section">
+                        <div class="autocomplete-header"><span>Gợi ý phổ biến</span></div>
+                        <div class="autocomplete-tags">
+                            <a th:href="@{/repository(keyword='Spring Boot')}">Spring Boot</a>
+                            <a th:href="@{/repository(keyword='Machine Learning')}">Machine Learning</a>
+                            <a th:href="@{/repository(keyword='Cơ sở dữ liệu')}">Cơ sở dữ liệu</a>
+                            <a th:href="@{/repository(keyword='Mạng máy tính')}">Mạng máy tính</a>
+                            <a th:href="@{/repository(keyword='Toán cao cấp')}">Toán cao cấp</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Category Navigation (Chips) -->
+            <div class="hero-category-chips-bar" aria-label="Danh mục gợi ý">
+                <span class="chips-label">Lĩnh vực nổi bật:</span>
+                <div class="chips-scroller">
+                    <a th:each="category : ${exploreCategories}"
+                       th:href="@{/repository(categoryId=${category.id})}"
+                       class="category-pill-chip">
+                        <span th:text="${category.name}">Công nghệ thông tin</span>
+                        <span class="chip-count" th:if="${categoryCounts[category.name] != null}" th:text="|(${categoryCounts[category.name]})|"></span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Quick Intent Grid ("Bạn đang tìm gì?") -->
+            <div class="hero-intents-grid" aria-label="Mục tiêu tra cứu">
+                <a th:href="@{/repository(resourceType='TEXTBOOK')}" class="intent-card">
+                    <div class="intent-icon-wrapper tone-blue">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    </div>
+                    <div class="intent-text">
+                        <strong>Giáo trình &amp; Bài giảng</strong>
+                        <span>Học phần chính khóa</span>
+                    </div>
+                </a>
+                <a th:href="@{/repository(resourceType='EXAM_QUESTION')}" class="intent-card">
+                    <div class="intent-icon-wrapper tone-amber">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                    </div>
+                    <div class="intent-text">
+                        <strong>Đề thi &amp; Bài tập</strong>
+                        <span>Tài liệu ôn tập và thực hành</span>
+                    </div>
+                </a>
+                <a th:href="@{/repository(resourceType='THESIS')}" class="intent-card">
+                    <div class="intent-icon-wrapper tone-emerald">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+                    </div>
+                    <div class="intent-text">
+                        <strong>Luận văn &amp; Nghiên cứu</strong>
+                        <span>Đồ án tốt nghiệp tiêu biểu</span>
+                    </div>
+                </a>
+                <a th:href="@{/repository(resourceType='REFERENCE_BOOK')}" class="intent-card">
+                    <div class="intent-icon-wrapper tone-indigo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                    </div>
+                    <div class="intent-text">
+                        <strong>Tài liệu tham khảo</strong>
+                        <span>Sách &amp; chuyên khảo bổ trợ</span>
+                    </div>
+                </a>
+            </div>
         </div>
+    </section>
 
-        <dl class="home-stats" aria-label="Thống kê kho học liệu">
-            <div><dt th:text="${publishedDocumentCount}">0</dt><dd>Tài liệu công khai</dd></div>
-            <div><dt th:text="${activeCategoryCount}">0</dt><dd>Danh mục đang mở</dd></div>
-            <div><dt>3 bước</dt><dd>Nộp, duyệt, công bố</dd></div>
-        </dl>
-    </div>
 
-    <aside class="home-reading-panel" aria-labelledby="home-reading-title">
-        <div class="home-reading-heading"><span>TRONG KHO HỌC LIỆU</span><span class="home-reading-mark" aria-hidden="true">↗</span></div>
-        <h2 id="home-reading-title">Một điểm bắt đầu<br>cho ý tưởng mới.</h2>
-        <p>Khám phá những tài liệu vừa được công bố.</p>
-        <div class="home-reading-list" th:if="${!#lists.isEmpty(featuredDocuments)}">
-            <a class="home-reading-item" th:each="doc : ${featuredDocuments}" th:href="@{/repository/{id}(id=${doc.id})}">
-                <span class="home-reading-file" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 12h6M9 16h5"/></svg></span>
-                <span class="home-reading-copy"><strong th:text="${doc.title}">Tên học liệu</strong><small th:text="${doc.category != null ? doc.category.name : 'Tài liệu tham khảo'}">Danh mục</small></span>
-                <span class="home-reading-arrow" aria-hidden="true">→</span>
-            </a>
+
+    <!-- 2. MULTI-COLUMN DISCOVERY SECTION (Xu hướng & Điểm nhấn) -->
+    <section class="home-section multi-discovery-section" aria-labelledby="discovery-heading">
+        <div class="page-container">
+            <div class="section-title-wrap">
+                <div>
+                    <span class="section-kicker">Xu hướng &amp; Điểm nhấn</span>
+                    <h2 id="discovery-heading" class="section-main-title">Học liệu nổi bật</h2>
+                    <p class="section-subtext">Những tài liệu đang được quan tâm nhiều và thường xuyên được tham khảo trong học kỳ này.</p>
+                </div>
+                <a th:href="@{/repository}" class="section-more-link">
+                    <span>Xem tất cả học liệu</span>
+                    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                </a>
+            </div>
+
+            <div class="discovery-columns-grid">
+                <!-- Cột 1: Quan tâm nhiều nhất -->
+                <div class="discovery-column">
+                    <div class="column-header">
+                        <div class="column-header-title">
+                            <h3>Quan tâm nhiều nhất</h3>
+                        </div>
+                        <a th:href="@{/repository}" class="col-link">Tất cả</a>
+                    </div>
+                    <div class="compact-card-list" th:if="${!#lists.isEmpty(popularDocuments)}">
+                        <article class="compact-doc-card" th:each="doc, iter : ${popularDocuments}" th:if="${iter.index < 3}">
+                            <a th:href="@{/repository/{id}(id=${doc.id})}" class="compact-card-thumb" aria-hidden="true">
+                                <span class="doc-badge" th:text="${doc.fileType != null && #strings.contains(doc.fileType.toLowerCase(), 'pdf') ? 'PDF' : 'DOC'}">PDF</span>
+                                <span class="card-thumb-pattern"></span>
+                            </a>
+                            <div class="compact-card-body">
+                                <span class="compact-card-cat" th:text="${doc.category != null ? doc.category.name : 'Chuyên ngành'}">Chuyên ngành</span>
+                                <h4 class="compact-card-title">
+                                    <a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu học thuật</a>
+                                </h4>
+                                <p class="compact-card-author" th:text="${doc.authorName != null && !doc.authorName.isBlank() ? doc.authorName : (doc.createdBy != null ? doc.createdBy.fullName : 'EduRepo')}">Tác giả</p>
+                                <div class="compact-card-meta">
+                                    <span class="meta-rating" th:if="${ratingSummaries[doc.id] != null && ratingSummaries[doc.id].reviewCount() > 0}">
+                                        <svg viewBox="0 0 16 16" fill="currentColor" class="star-icon" aria-hidden="true"><path d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25z"/></svg>
+                                        <strong th:text="${#numbers.formatDecimal(ratingSummaries[doc.id].averageRating(), 1, 1)}">4.8</strong>
+                                        <small th:text="|(${ratingSummaries[doc.id].reviewCount()})|">(12)</small>
+                                    </span>
+                                    <span class="meta-stat">
+                                        <svg viewBox="0 0 16 16" fill="currentColor" class="meta-icon"><path d="M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/><path fill-rule="evenodd" d="M1.38 8.28a.87.87 0 010-.56C2.41 4.98 5.02 3 8 3c2.98 0 5.59 1.98 6.62 4.72.1.28.1.58 0 .56C13.59 11.02 10.98 13 8 13c-2.98 0-5.59-1.98-6.62-4.72zM8 11.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" clip-rule="evenodd"/></svg>
+                                        <span th:text="${doc.viewCount}">0</span>
+                                    </span>
+                                    <span class="meta-stat">
+                                        <svg viewBox="0 0 16 16" fill="currentColor" class="meta-icon"><path fill-rule="evenodd" d="M8 1a.75.75 0 01.75.75v6.5h1.72a.75.75 0 01.53 1.28l-2.47 2.47a.75.75 0 01-1.06 0L5 9.53a.75.75 0 01.53-1.28h1.72V1.75A.75.75 0 018 1zM2.5 11.75a.75.75 0 01.75-.75h9.5a.75.75 0 010 1.5h-9.5a.75.75 0 01-.75-.75z" clip-rule="evenodd"/></svg>
+                                        <span th:text="${doc.downloadCount}">0</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+
+                <!-- Cột 2: Mới công bố -->
+                <div class="discovery-column">
+                    <div class="column-header">
+                        <div class="column-header-title">
+                            <h3>Mới cập nhật</h3>
+                        </div>
+                        <a th:href="@{/repository}" class="col-link">Tất cả</a>
+                    </div>
+                    <div class="compact-card-list" th:if="${!#lists.isEmpty(newestDocuments)}">
+                        <article class="compact-doc-card" th:each="doc, iter : ${newestDocuments}" th:if="${iter.index < 3}">
+                            <a th:href="@{/repository/{id}(id=${doc.id})}" class="compact-card-thumb" aria-hidden="true">
+                                <span class="doc-badge badge-new" th:text="${doc.fileType != null && #strings.contains(doc.fileType.toLowerCase(), 'pdf') ? 'PDF' : 'DOC'}">PDF</span>
+                                <span class="card-thumb-pattern"></span>
+                            </a>
+                            <div class="compact-card-body">
+                                <span class="compact-card-cat" th:text="${doc.category != null ? doc.category.name : 'Tài liệu'}">Chuyên ngành</span>
+                                <h4 class="compact-card-title">
+                                    <a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu học thuật</a>
+                                </h4>
+                                <p class="compact-card-author" th:text="${doc.authorName != null && !doc.authorName.isBlank() ? doc.authorName : (doc.createdBy != null ? doc.createdBy.fullName : 'EduRepo')}">Tác giả</p>
+                                <div class="compact-card-meta">
+                                    <span class="meta-date js-date" th:if="${doc.publishedAt != null}" th:attr="datetime=${doc.publishedAt}" th:text="${#temporals.format(doc.publishedAt, 'dd/MM/yyyy')}">25/09/2026</span>
+                                    <span class="meta-stat">
+                                        <svg viewBox="0 0 16 16" fill="currentColor" class="meta-icon"><path d="M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/><path fill-rule="evenodd" d="M1.38 8.28a.87.87 0 010-.56C2.41 4.98 5.02 3 8 3c2.98 0 5.59 1.98 6.62 4.72.1.28.1.58 0 .56C13.59 11.02 10.98 13 8 13c-2.98 0-5.59-1.98-6.62-4.72zM8 11.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" clip-rule="evenodd"/></svg>
+                                        <span th:text="${doc.viewCount}">0</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+
+                <!-- Cột 3: Công nghệ nổi bật -->
+                <div class="discovery-column">
+                    <div class="column-header">
+                        <div class="column-header-title">
+                            <h3>Công nghệ nổi bật</h3>
+                        </div>
+                        <a th:href="@{/repository(keyword='Công nghệ')}" class="col-link">Tất cả</a>
+                    </div>
+                    <div class="compact-card-list" th:if="${!#lists.isEmpty(techDocuments)}">
+                        <article class="compact-doc-card" th:each="doc, iter : ${techDocuments}" th:if="${iter.index < 3}">
+                            <a th:href="@{/repository/{id}(id=${doc.id})}" class="compact-card-thumb" aria-hidden="true">
+                                <span class="doc-badge badge-tech" th:text="${doc.fileType != null && #strings.contains(doc.fileType.toLowerCase(), 'pdf') ? 'PDF' : 'DOC'}">PDF</span>
+                                <span class="card-thumb-pattern"></span>
+                            </a>
+                            <div class="compact-card-body">
+                                <span class="compact-card-cat" th:text="${doc.category != null ? doc.category.name : 'Công nghệ'}">Chuyên ngành</span>
+                                <h4 class="compact-card-title">
+                                    <a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu học thuật</a>
+                                </h4>
+                                <p class="compact-card-author" th:text="${doc.authorName != null && !doc.authorName.isBlank() ? doc.authorName : (doc.createdBy != null ? doc.createdBy.fullName : 'EduRepo')}">Tác giả</p>
+                                <div class="compact-card-meta">
+                                    <span class="meta-rating" th:if="${ratingSummaries[doc.id] != null && ratingSummaries[doc.id].reviewCount() > 0}">
+                                        <svg viewBox="0 0 16 16" fill="currentColor" class="star-icon" aria-hidden="true"><path d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25z"/></svg>
+                                        <strong th:text="${#numbers.formatDecimal(ratingSummaries[doc.id].averageRating(), 1, 1)}">4.9</strong>
+                                    </span>
+                                    <span class="meta-stat">
+                                        <svg viewBox="0 0 16 16" fill="currentColor" class="meta-icon"><path d="M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/><path fill-rule="evenodd" d="M1.38 8.28a.87.87 0 010-.56C2.41 4.98 5.02 3 8 3c2.98 0 5.59 1.98 6.62 4.72.1.28.1.58 0 .56C13.59 11.02 10.98 13 8 13c-2.98 0-5.59-1.98-6.62-4.72zM8 11.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" clip-rule="evenodd"/></svg>
+                                        <span th:text="${doc.viewCount}">0</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+            </div>
         </div>
-        <p class="home-reading-empty" th:if="${#lists.isEmpty(featuredDocuments)}">Tài liệu sẽ xuất hiện tại đây sau khi admin công bố ra kho công khai.</p>
-        <a class="home-reading-footer" th:href="@{/repository}">Xem kho học liệu <span aria-hidden="true">→</span></a>
-    </aside>
-</section>
+    </section>
 
-<section class="trust-strip" aria-label="Cam kết của EduRepo">
-    <p><span>✓</span> Nội dung được kiểm duyệt</p>
-    <p><span>⌕</span> Tìm kiếm nhanh theo chủ đề</p>
-    <p><span>↗</span> Quy trình đóng góp minh bạch</p>
-</section>
-<section class="home-section home-actions-section" aria-labelledby="actions-title"><div class="home-section-heading"><div><span class="section-eyebrow">Bắt đầu từ đây</span><h2 id="actions-title">Bạn muốn làm gì hôm nay?</h2></div><p>Chọn một hướng đi rõ ràng để học, tìm kiếm hoặc đóng góp.</p></div><div class="home-action-grid"><a class="home-action-card" th:href="@{/repository}"><span class="action-icon teal">⌕</span><div><h3>Tìm tài liệu</h3><p>Tìm giáo trình, slide và PDF theo môn học hoặc chủ đề.</p></div><b>→</b></a><a class="home-action-card" th:href="@{/repository}"><span class="action-icon gold">✦</span><div><h3>Đọc tài liệu mới</h3><p>Xem những học liệu vừa được công bố trong kho.</p></div><b>→</b></a><a class="home-action-card" sec:authorize="hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/documents/new}"><span class="action-icon blue">⇧</span><div><h3>Nộp tài liệu</h3><p>Chia sẻ học liệu hữu ích với cộng đồng sinh viên.</p></div><b>→</b></a><a class="home-action-card" sec:authorize="isAuthenticated()" th:href="@{/dashboard}"><span class="action-icon plum">⌘</span><div><h3>Không gian của tôi</h3><p>Theo dõi tài liệu, phản hồi và trạng thái duyệt.</p></div><b>→</b></a><a class="home-action-card" sec:authorize="isAnonymous()" th:href="@{/login}"><span class="action-icon plum">⌘</span><div><h3>Không gian của tôi</h3><p>Đăng nhập để quản lý tài liệu và tiến trình của bạn.</p></div><b>→</b></a></div></section>
-<section class="home-section" aria-labelledby="topics-title"><div class="home-section-heading"><div><span class="section-eyebrow">Khám phá</span><h2 id="topics-title">Theo môn học hoặc chủ đề</h2></div><a class="text-link" th:href="@{/repository}">Xem tất cả trong kho →</a></div><div class="topic-grid"><a class="topic-card" th:each="category, state : ${exploreCategories}" th:href="@{/repository(categoryId=${category.id})}" th:classappend="| tone-${state.index % 6}|"><span class="topic-symbol" th:text="${state.index == 0 ? '⌘' : state.index == 1 ? '◈' : state.index == 2 ? '◫' : state.index == 3 ? '⌁' : state.index == 4 ? '◌' : '✦'}">⌘</span><div><h3 th:text="${category.name}">Công nghệ thông tin</h3><p th:text="|${categoryCounts[category.name] != null ? categoryCounts[category.name] : 0} tài liệu để khám phá|">0 tài liệu để khám phá</p></div><b>→</b></a></div></section>
-<section class="home-section featured-section" aria-labelledby="featured-title"><div class="home-section-heading"><div><span class="section-eyebrow">Gợi ý cho bạn</span><h2 id="featured-title">Tài liệu nổi bật</h2></div><p>Ba học liệu mới được công bố, sẵn sàng để đọc và tham khảo.</p></div><div class="featured-grid" th:if="${!#lists.isEmpty(featuredDocuments)}"><article class="featured-document" th:each="doc : ${featuredDocuments}"><a class="document-cover" th:href="@{/repository/{id}(id=${doc.id})}" aria-label="Đọc tài liệu"><span th:text="${doc.fileType != null && #strings.contains(doc.fileType, 'pdf') ? 'PDF' : 'DOC'}">PDF</span><i>EduRepo</i></a><div class="featured-content"><span class="document-category" th:text="${doc.category != null ? doc.category.name : 'Học liệu'}">Học liệu</span><h3><a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu</a></h3><p class="featured-author" th:text="${doc.authorName != null && !doc.authorName.isBlank() ? doc.authorName : (doc.createdBy != null ? doc.createdBy.fullName : 'EduRepo')}">Tác giả</p><div class="featured-meta"><span th:text="${doc.fileType != null && #strings.contains(doc.fileType, 'pdf') ? 'PDF' : 'DOCX'}">PDF</span><time class="js-date" th:if="${doc.publishedAt != null}" th:attr="datetime=${doc.publishedAt}" th:text="${doc.publishedAt}">Ngày công bố</time></div><a class="read-link" th:href="@{/repository/{id}(id=${doc.id})}">Đọc tài liệu →</a></div></article></div><div class="home-empty-featured" th:if="${#lists.isEmpty(featuredDocuments)}"><span>▤</span><p>Chưa có tài liệu công khai. Tài liệu đã phê duyệt cần được admin công bố trước khi khách xem được.</p></div><div class="home-section-footer"><a class="button button-secondary" th:href="@{/repository}">Xem toàn bộ kho tài liệu</a></div></section>
-<section class="home-values" aria-labelledby="values-title"><div class="home-values-heading"><span class="section-eyebrow">Vì sao là EduRepo?</span><h2 id="values-title">Một kho học liệu không chỉ là nơi lưu PDF.</h2></div><div class="value-grid"><article><span>✓</span><h3>Được kiểm duyệt</h3><p>Tài liệu công khai được xem xét trước khi xuất hiện trong kho.</p></article><article><span>⌕</span><h3>Dễ tìm kiếm</h3><p>Tìm theo tên, môn học, chủ đề hoặc định dạng tệp.</p></article><article><span>↗</span><h3>Đóng góp minh bạch</h3><p>Người nộp theo dõi được trạng thái và phản hồi từ reviewer.</p></article></div></section>
-<section class="contribution-cta"><div><span class="section-eyebrow">Cùng đóng góp</span><h2>Một tài liệu tốt có thể giúp rất nhiều người học tốt hơn.</h2><p>Chia sẻ học liệu của bạn và cùng xây dựng kho tri thức PTIT.</p></div><a class="button" sec:authorize="isAnonymous()" th:href="@{/login}">Đăng nhập để đóng góp</a><a class="button" sec:authorize="hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/documents/new}">Nộp tài liệu ngay</a></section>
+    <!-- =============================================================
+         3. COURSERA-STYLE TOPIC TRACKS & 4-CARD COLLECTIONS (EXACT MATCH IMAGE 1 & 2)
+         ============================================================= -->
+    <section class="home-courses-tracks-section" aria-label="Khóa học trực tuyến theo chuyên đề" th:if="${(javaCourses != null and !#lists.isEmpty(javaCourses)) or (recommendedCourses != null and !#lists.isEmpty(recommendedCourses))}">
+        <div class="page-container">
+
+            <!-- TRACK 1: PHÁT TRIỂN JAVA CHO KỸ SƯ PHẦN MỀM (EXACT MATCH IMAGE 1) -->
+            <div class="coursera-track-block" th:if="${javaCourses != null and !#lists.isEmpty(javaCourses)}">
+                <div class="coursera-track-header">
+                    <h2 class="coursera-track-title">Phát triển Java cho kỹ sư phần mềm</h2>
+                </div>
+
+                <div class="coursera-track-grid">
+                    <article th:each="c : ${javaCourses}" class="coursera-course-card">
+                        <a th:href="@{'/courses/' + ${c.slug}}" class="coursera-card-thumb-wrap">
+                            <img th:src="${c.thumbnailUrl != null and !c.thumbnailUrl.isEmpty() ? c.thumbnailUrl : 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=600&q=80'}"
+                                 th:alt="${c.title}" class="coursera-card-thumb" loading="lazy">
+                        </a>
+
+                        <div class="coursera-card-content">
+                            <!-- Partner / Institution Row -->
+                            <div class="coursera-card-partner-row">
+                                <span class="coursera-partner-badge">EduPro</span>
+                                <span class="coursera-partner-name" th:text="${c.partnerName != null ? c.partnerName : 'EduPro'}">EduPro</span>
+                            </div>
+
+                            <!-- Course Title (Clamped to 2 lines) -->
+                            <h3 class="coursera-card-title">
+                                <a th:href="@{'/courses/' + ${c.slug}}" th:text="${c.title}">Tên khóa học</a>
+                            </h3>
+
+                            <!-- Course Type Meta (Clean plain text, no color wrap) -->
+                            <div class="coursera-card-bottom">
+                                <span class="coursera-card-type" th:text="${c.specialization ? 'Chuyên ngành' : 'Khóa học'}">Khóa học</span>
+                                <span th:if="${c.newRelease}" class="coursera-tag-new">Mới</span>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="coursera-track-action">
+                    <a th:href="@{/courses(keyword='Java')}" class="coursera-action-pill-btn">
+                        Hiển thị thêm 8
+                    </a>
+                </div>
+            </div>
+
+            <!-- TRACK 2: KHÓA HỌC TRỰC TUYẾN NỔI BẬT DÀNH CHO BẠN (EXACT MATCH IMAGE 2) -->
+            <div class="coursera-track-block" th:if="${recommendedCourses != null and !#lists.isEmpty(recommendedCourses)}" style="margin-top: 3.5rem;">
+                <div class="coursera-track-header">
+                    <h2 class="coursera-track-title">Khóa học trực tuyến nổi bật dành cho bạn</h2>
+                </div>
+
+                <div class="coursera-track-grid">
+                    <article th:each="c : ${recommendedCourses}" class="coursera-course-card">
+                        <a th:href="@{'/courses/' + ${c.slug}}" class="coursera-card-thumb-wrap">
+                            <img th:src="${c.thumbnailUrl != null and !c.thumbnailUrl.isEmpty() ? c.thumbnailUrl : 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=600&q=80'}"
+                                 th:alt="${c.title}" class="coursera-card-thumb" loading="lazy">
+                        </a>
+
+                        <div class="coursera-card-content">
+                            <!-- Partner / Institution Row -->
+                            <div class="coursera-card-partner-row">
+                                <span class="coursera-partner-badge">EduPro</span>
+                                <span class="coursera-partner-name" th:text="${c.partnerName != null ? c.partnerName : 'EduPro'}">EduPro</span>
+                            </div>
+
+                            <!-- Course Title (Clamped to 2 lines) -->
+                            <h3 class="coursera-card-title">
+                                <a th:href="@{'/courses/' + ${c.slug}}" th:text="${c.title}">Tên khóa học</a>
+                            </h3>
+
+                            <!-- Course Type Meta (Clean plain text, no color wrap) -->
+                            <div class="coursera-card-bottom">
+                                <span class="coursera-card-type" th:text="${c.specialization ? 'Chuyên ngành' : 'Khóa học'}">Khóa học</span>
+                                <span th:if="${c.newRelease}" class="coursera-tag-new">Mới</span>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="coursera-track-action">
+                    <a th:href="@{/courses}" class="coursera-action-pill-btn">
+                        Xem tất cả khóa học
+                    </a>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- 4. CATEGORY SECTION ("Khám phá theo lĩnh vực") -->
+    <section class="home-section category-showcase-section" aria-labelledby="cat-showcase-title">
+        <div class="page-container">
+            <div class="section-title-wrap">
+                <div>
+                    <span class="section-kicker">Chuyên ngành đào tạo</span>
+                    <h2 id="cat-showcase-title" class="section-main-title">Khám phá theo lĩnh vực</h2>
+                    <p class="section-subtext">Hệ thống danh mục học thuật được phân loại theo từng chuyên ngành chuẩn.</p>
+                </div>
+                <a th:href="@{/repository}" class="section-more-link">
+                    <span>Xem tất cả danh mục</span>
+                    <svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                </a>
+            </div>
+
+            <div class="category-cards-grid">
+                <a th:each="category : ${exploreCategories}"
+                   th:href="@{/repository(categoryId=${category.id})}"
+                   class="category-block-card">
+                    <div class="cat-card-info">
+                        <h3 class="cat-card-title" th:text="${category.name}">Công nghệ thông tin</h3>
+                        <p class="cat-card-count" th:text="|${categoryCounts[category.name] != null ? categoryCounts[category.name] : 0} học liệu|">0 học liệu</p>
+                    </div>
+                    <span class="cat-card-arrow" aria-hidden="true">
+                        <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                    </span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. NEW MATERIALS SECTION ("Học liệu mới") -->
+    <section class="home-section new-materials-section" aria-labelledby="new-materials-title">
+        <div class="page-container">
+            <div class="section-title-wrap">
+                <div>
+                    <span class="section-kicker">Công bố gần đây</span>
+                    <h2 id="new-materials-title" class="section-main-title">Học liệu mới</h2>
+                    <p class="section-subtext">Các tài liệu, đề cương và giáo trình vừa được hội đồng chuyên môn phê duyệt.</p>
+                </div>
+                <a th:href="@{/repository}" class="section-more-link">
+                    <span>Xem toàn bộ kho</span>
+                    <svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                </a>
+            </div>
+
+            <div class="doc-cards-grid" th:if="${!#lists.isEmpty(newestDocuments)}">
+                <article class="edurepo-doc-card coursera-doc-card" th:each="doc, iter : ${newestDocuments}" th:if="${iter.index < 8}">
+                    <div class="doc-card-cover">
+                        <a th:href="@{/repository/{id}(id=${doc.id})}" class="cover-visual" aria-hidden="true">
+                            <span class="cover-doc-type" th:text="${doc.fileType != null && #strings.contains(doc.fileType.toLowerCase(), 'pdf') ? 'PDF' : 'DOCX'}">PDF</span>
+                            <span class="cover-institution" th:text="${doc.department != null ? doc.department.name : 'EduRepo'}">EduRepo</span>
+                        </a>
+                    </div>
+
+                    <div class="doc-card-body coursera-card-body">
+                        <!-- Partner / Institution logo row (Coursera format) -->
+                        <div class="coursera-partner-row">
+                            <span class="coursera-partner-logo" th:text="${doc.department != null && !#strings.isEmpty(doc.department.name) ? #strings.substring(doc.department.name, 0, 1).toUpperCase() : (doc.authorName != null && !doc.authorName.isBlank() ? #strings.substring(doc.authorName, 0, 1).toUpperCase() : 'E')}">E</span>
+                            <span class="coursera-partner-name" th:text="${doc.department != null ? doc.department.name : (doc.authorName != null && !doc.authorName.isBlank() ? doc.authorName : 'EduRepo Academy')}">Học viện</span>
+                        </div>
+
+                        <!-- Course Title -->
+                        <h3 class="coursera-card-title">
+                            <a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu đầy đủ</a>
+                        </h3>
+
+                        <!-- Specialization Subtitle -->
+                        <div class="coursera-card-sub" th:text="${doc.learningResourceType != null ? doc.learningResourceType.label : (doc.category != null ? doc.category.name : 'Chuyên ngành')}">Chuyên ngành</div>
+
+                        <!-- Coursera Badges row -->
+                        <div class="coursera-card-badges">
+                            <span class="coursera-badge-purple" th:if="${doc.category != null && #strings.contains(doc.category.name, 'Trí tuệ')}">Chương trình AI hàng đầu</span>
+                            <span class="coursera-badge-purple" th:if="${doc.learningResourceType != null && #strings.contains(doc.learningResourceType.name(), 'TEXTBOOK')}">Chương trình cốt lõi</span>
+                            <span class="coursera-badge-blue" th:if="${ratingSummaries[doc.id] != null && ratingSummaries[doc.id].averageRating() >= 4.5}">Khuyên dùng</span>
+                            <span class="coursera-badge-outline" th:if="${doc.publishedAt != null}">Mới</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <!-- Coursera-style Action Bar -->
+            <div class="coursera-action-bar" th:if="${!#lists.isEmpty(newestDocuments)}">
+                <a th:href="@{/repository}" class="coursera-btn-outline">Hiển thị thêm</a>
+                <a th:href="@{/repository}" class="coursera-link-arrow">Khám phá tất cả học liệu EduRepo Plus</a>
+            </div>
+
+            <!-- Coursera-style Tiếp tục khám phá của bạn -->
+            <div class="coursera-continue-explore">
+                <h3 class="coursera-continue-title">Tiếp tục khám phá của bạn</h3>
+                <div class="coursera-continue-tabs">
+                    <div class="coursera-continue-card is-active">
+                        <div class="continue-card-header">
+                            <strong class="tab-title">Khóa học &amp; Tài liệu đã xem gần đây</strong>
+                            <span class="tab-sub">Tiếp tục học các khóa học và đọc tài liệu bạn vừa mở gần nhất</span>
+                        </div>
+                        <div class="continue-card-links">
+                            <a th:href="@{/courses}" class="continue-link-pill">Khóa học</a>
+                            <a th:href="@{/library/recently-viewed}" class="continue-link-pill">Tài liệu</a>
+                        </div>
+                    </div>
+                    <a th:href="@{/repository}" class="coursera-continue-card coursera-continue-link">
+                        <div class="continue-card-header">
+                            <strong class="tab-title">Tương tự như hoạt động của bạn</strong>
+                            <span class="tab-sub">Gợi ý học liệu và khóa học dựa theo chuyên ngành</span>
+                        </div>
+                        <div class="continue-card-links">
+                            <span class="continue-link-pill pill-secondary">Khám phá gợi ý</span>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            <div class="empty-state-card" th:if="${#lists.isEmpty(newestDocuments)}">
+                <h3>Chưa có học liệu nào được công bố</h3>
+                <p>Tài liệu sau khi được người nộp gửi lên sẽ được kiểm duyệt và công bố tại đây.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. AI ASSISTANT SECTION ("Hỏi đáp cùng EduBot AI") -->
+    <section class="home-section ai-assistant-spotlight" aria-labelledby="ai-spotlight-title">
+        <div class="page-container">
+            <div class="ai-spotlight-card">
+                <div class="ai-spotlight-content">
+                    <div class="ai-sparkle-badge">
+                        <svg viewBox="0 0 24 24" fill="none" class="ai-sparkle-svg" aria-hidden="true">
+                            <path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z" fill="currentColor"/>
+                            <path d="M19 15L20.2 17.8L23 19L20.2 20.2L19 23L17.8 20.2L15 19L17.8 17.8L19 15Z" fill="currentColor" opacity="0.85"/>
+                        </svg>
+                        <span>Trợ lý tri thức số AI</span>
+                    </div>
+
+                    <h2 id="ai-spotlight-title" class="ai-spotlight-heading">
+                        Hỏi đáp thông minh cùng EduBot AI
+                    </h2>
+                    <p class="ai-spotlight-description">
+                        Tìm thông tin, công thức và tóm tắt kiến thức trong kho học liệu bằng ngôn ngữ tự nhiên. Trích xuất tài liệu nguồn và giải đáp thắc mắc học tập tức thì.
+                    </p>
+
+                    <div class="ai-prompt-suggestions">
+                        <span class="prompt-hint-label">Thử hỏi:</span>
+                        <div class="prompt-chips-wrap">
+                            <button type="button" class="ai-prompt-pill" data-ask-prompt="Spring Boot là gì và ứng dụng trong dự án thực tế?">
+                                <span>"Spring Boot là gì?"</span>
+                            </button>
+                            <button type="button" class="ai-prompt-pill" data-ask-prompt="Cho tôi tài liệu về Machine Learning và Deep Learning cơ bản">
+                                <span>"Cho tôi tài liệu về Machine Learning"</span>
+                            </button>
+                            <button type="button" class="ai-prompt-pill" data-ask-prompt="Tìm đề cương và bài tập môn Cấu trúc dữ liệu và giải thuật">
+                                <span>"Đề cương Cấu trúc dữ liệu &amp; Giải thuật"</span>
+                            </button>
+                            <button type="button" class="ai-prompt-pill" data-ask-prompt="Tóm tắt các mô hình phân tích thiết kế hệ thống thông tin">
+                                <span>"Tóm tắt mô hình Hệ thống thông tin"</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="ai-spotlight-actions">
+                        <button type="button" class="btn-start-ai" data-home-ai-open>
+                            <svg viewBox="0 0 24 24" fill="none" class="btn-ai-icon" aria-hidden="true">
+                                <path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z" fill="currentColor"/>
+                            </svg>
+                            <span>Bắt đầu trò chuyện với EduBot</span>
+                        </button>
+                        <span class="ai-privacy-note">Tự động trích dẫn tài liệu nguồn · Hỗ trợ sinh viên 24/7</span>
+                    </div>
+                </div>
+
+                <div class="ai-spotlight-mockup" aria-hidden="true">
+                    <div class="mockup-window">
+                        <div class="mockup-header">
+                            <span class="mockup-dot red"></span>
+                            <span class="mockup-dot yellow"></span>
+                            <span class="mockup-dot green"></span>
+                            <span class="mockup-title">EduBot AI · RAG Engine</span>
+                        </div>
+                        <div class="mockup-body">
+                            <div class="mockup-bubble user">
+                                <p>Cho tôi tài liệu ôn thi môn Mạng máy tính?</p>
+                            </div>
+                            <div class="mockup-bubble ai">
+                                <div class="ai-bubble-header">
+                                    <span class="ai-mini-badge">EduBot</span>
+                                    <span>Vừa xong</span>
+                                </div>
+                                <p>Trong kho học liệu có <strong>3 giáo trình</strong> và <strong>2 bộ đề cương</strong> phù hợp với bạn:</p>
+                                <ul class="mockup-references">
+                                    <li>Giáo trình Mạng máy tính (Bộ môn Mạng)</li>
+                                    <li>Đề cương ôn tập &amp; Câu hỏi trắc nghiệm</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. RECOMMENDED SECTION ("Đề xuất học liệu") -->
+    <section class="home-section recommended-section" aria-labelledby="recommended-title" th:if="${!#lists.isEmpty(recommendedDocuments)}">
+        <div class="page-container">
+            <div class="section-title-wrap">
+                <div>
+                    <span class="section-kicker" sec:authorize="isAuthenticated()">Dành riêng cho bạn</span>
+                    <span class="section-kicker" sec:authorize="isAnonymous()">Gợi ý học tập</span>
+                    <h2 id="recommended-title" class="section-main-title">Đề xuất học liệu</h2>
+                    <p class="section-subtext" sec:authorize="isAuthenticated()">Được đề xuất dựa trên chuyên ngành và các chủ đề bạn quan tâm.</p>
+                    <p class="section-subtext" sec:authorize="isAnonymous()">Các học liệu tiêu biểu được cộng đồng sinh viên quan tâm nhất.</p>
+                </div>
+                <a th:href="@{/repository}" class="section-more-link">
+                    <span>Khám phá thêm</span>
+                    <svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                </a>
+            </div>
+
+            <div class="doc-cards-grid">
+                <article class="edurepo-doc-card coursera-doc-card" th:each="doc : ${recommendedDocuments}">
+                    <div class="doc-card-cover">
+                        <a th:href="@{/repository/{id}(id=${doc.id})}" class="cover-visual" aria-hidden="true">
+                            <span class="cover-doc-type" th:text="${doc.fileType != null && #strings.contains(doc.fileType.toLowerCase(), 'pdf') ? 'PDF' : 'DOCX'}">PDF</span>
+                            <span class="cover-institution" th:text="${doc.department != null ? doc.department.name : 'EduRepo'}">EduRepo</span>
+                        </a>
+                    </div>
+
+                    <div class="doc-card-body coursera-card-body">
+                        <!-- Partner / Institution logo row -->
+                        <div class="coursera-partner-row">
+                            <span class="coursera-partner-logo" th:text="${doc.department != null && !#strings.isEmpty(doc.department.name) ? #strings.substring(doc.department.name, 0, 1).toUpperCase() : (doc.authorName != null && !doc.authorName.isBlank() ? #strings.substring(doc.authorName, 0, 1).toUpperCase() : 'E')}">E</span>
+                            <span class="coursera-partner-name" th:text="${doc.department != null ? doc.department.name : (doc.authorName != null && !doc.authorName.isBlank() ? doc.authorName : 'EduRepo Academy')}">Học viện</span>
+                        </div>
+
+                        <!-- Course Title -->
+                        <h3 class="coursera-card-title">
+                            <a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu</a>
+                        </h3>
+
+                        <!-- Specialization Subtitle -->
+                        <div class="coursera-card-sub" th:text="${doc.learningResourceType != null ? doc.learningResourceType.label : (doc.category != null ? doc.category.name : 'Chuyên ngành')}">Chuyên ngành</div>
+
+                        <!-- Coursera Badges row -->
+                        <div class="coursera-card-badges">
+                            <span class="coursera-badge-purple" th:if="${doc.category != null && #strings.contains(doc.category.name, 'Trí tuệ')}">Chương trình AI hàng đầu</span>
+                            <span class="coursera-badge-purple" th:if="${doc.learningResourceType != null && #strings.contains(doc.learningResourceType.name(), 'TEXTBOOK')}">Chương trình cốt lõi</span>
+                            <span class="coursera-badge-blue" th:if="${ratingSummaries[doc.id] != null && ratingSummaries[doc.id].averageRating() >= 4.5}">Khuyên dùng</span>
+                            <span class="coursera-badge-outline" th:if="${doc.publishedAt != null}">Mới</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- 7. POPULAR SUBJECTS / SKILLS (Horizontal Pill Bar) -->
+    <section class="home-section popular-subjects-section" aria-label="Chủ đề học thuật phổ biến">
+        <div class="page-container">
+            <div class="subjects-bar-wrap">
+                <span class="subjects-bar-title">Chủ đề &amp; Công nghệ phổ biến:</span>
+                <div class="subjects-pills-list">
+                    <a th:href="@{/repository(keyword='Java')}">Java</a>
+                    <a th:href="@{/repository(keyword='Spring Boot')}">Spring Boot</a>
+                    <a th:href="@{/repository(keyword='Python')}">Python</a>
+                    <a th:href="@{/repository(keyword='Machine Learning')}">Machine Learning</a>
+                    <a th:href="@{/repository(keyword='Cơ sở dữ liệu')}">Cơ sở dữ liệu</a>
+                    <a th:href="@{/repository(keyword='Mạng máy tính')}">Mạng máy tính</a>
+                    <a th:href="@{/repository(keyword='Web Development')}">Web Development</a>
+                    <a th:href="@{/repository(keyword='Thuật toán')}">Cấu trúc dữ liệu &amp; Giải thuật</a>
+                    <a th:href="@{/repository(keyword='An toàn thông tin')}">An toàn thông tin</a>
+                    <a th:href="@{/repository(keyword='Kinh tế')}">Kinh tế học</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 8. REAL DATABASE STATISTICS -->
+    <section class="home-section stats-summary-section" aria-labelledby="stats-heading">
+        <div class="page-container">
+            <h2 id="stats-heading" class="sr-only">Thống kê nền tảng EduRepo</h2>
+            <div class="stats-counter-grid">
+                <div class="stat-counter-card">
+                    <div class="stat-number" th:text="${#numbers.formatInteger(publishedDocumentCount, 1, 'POINT')}">0</div>
+                    <div class="stat-label">Tài liệu công khai</div>
+                    <div class="stat-sub">Đã qua thẩm định chuyên môn</div>
+                </div>
+                <div class="stat-counter-card">
+                    <div class="stat-number" th:text="${#numbers.formatInteger(totalViews, 1, 'POINT')}">0</div>
+                    <div class="stat-label">Lượt xem &amp; Tra cứu</div>
+                    <div class="stat-sub">Phục vụ học tập hàng ngày</div>
+                </div>
+                <div class="stat-counter-card">
+                    <div class="stat-number" th:text="${#numbers.formatInteger(totalDownloads, 1, 'POINT')}">0</div>
+                    <div class="stat-label">Lượt tải tài nguyên</div>
+                    <div class="stat-sub">Phục vụ nghiên cứu &amp; đồ án</div>
+                </div>
+                <div class="stat-counter-card">
+                    <div class="stat-number" th:text="${#numbers.formatInteger(activeCategoryCount, 1, 'POINT')}">0</div>
+                    <div class="stat-label">Lĩnh vực chuyên môn</div>
+                    <div class="stat-sub">Bao phủ các chương trình đào tạo</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 9. VALUE PILLARS ("Vì sao nên dùng EduRepo?") -->
+    <section class="home-section edurepo-values-section" aria-labelledby="values-heading">
+        <div class="page-container">
+            <div class="section-title-wrap text-center">
+                <span class="section-kicker">Chuẩn mực học thuật</span>
+                <h2 id="values-heading" class="section-main-title">Vì sao là EduRepo?</h2>
+                <p class="section-subtext">Một kho học liệu đại học không chỉ đơn thuần là nơi lưu trữ tập tin.</p>
+            </div>
+
+            <div class="values-triplet-grid">
+                <div class="value-feature-card">
+                    <div class="value-icon-box tone-blue">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    </div>
+                    <h3>Kiểm duyệt đa tầng</h3>
+                    <p>Mọi học liệu công khai đều trải qua quy trình thẩm định bởi giảng viên và ban biên tập chuyên trách trước khi công bố.</p>
+                </div>
+                <div class="value-feature-card">
+                    <div class="value-icon-box tone-purple">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                    </div>
+                    <h3>Tìm kiếm thông minh</h3>
+                    <p>Hỗ trợ tìm kiếm theo tiêu đề, tác giả, chuyên ngành và trích xuất ngữ nghĩa nhanh chóng nhờ AI Assistant tích hợp.</p>
+                </div>
+                <div class="value-feature-card">
+                    <div class="value-icon-box tone-emerald">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+                    </div>
+                    <h3>Đóng góp minh bạch</h3>
+                    <p>Người nộp theo dõi được trạng thái thẩm định, phản hồi góp ý từ hội đồng và nhận điểm ghi nhận đóng góp cộng đồng.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 10. CONTRIBUTION CTA -->
+    <section class="home-section edurepo-cta-banner" aria-labelledby="cta-heading">
+        <div class="page-container">
+            <div class="cta-inner-card">
+                <div class="cta-content">
+                    <span class="cta-kicker">Cộng đồng học thuật</span>
+                    <h2 id="cta-heading" class="cta-title">Đóng góp học liệu cho cộng đồng sinh viên</h2>
+                    <p class="cta-desc">
+                        Chia sẻ tài liệu học tập, giáo trình và bài giảng chất lượng để giúp cộng đồng sinh viên tiếp cận nguồn tri thức chuẩn xác, đáng tin cậy.
+                    </p>
+                </div>
+                <div class="cta-action">
+                    <a class="btn-cta-primary" sec:authorize="isAnonymous()" th:href="@{/login}">
+                        <span>Đăng nhập để đóng góp</span>
+                        <svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                    </a>
+                    <a class="btn-cta-primary" sec:authorize="hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/documents/new}">
+                        <span>Đăng tải học liệu ngay</span>
+                        <svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                    </a>
+                    <a class="btn-cta-primary" sec:authorize="isAuthenticated() and !hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/repository}">
+                        <span>Khám phá tài liệu</span>
+                        <svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
 </main>
+
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script defer th:src="@{/js/home.js}"></script>
+<script defer th:src="@{/js/home.js(v='2.6')}"></script>
 </body>
 </html>

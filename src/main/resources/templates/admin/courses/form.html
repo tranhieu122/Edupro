@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${courseForm.id == null ? 'Tạo khóa học mới | EduRepo Admin' : 'Chỉnh sửa khóa học | EduRepo Admin'}">Khóa học | EduRepo Admin</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body class="admin-page">
+<div th:replace="~{fragments/header :: header}"></div>
+
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+    <main id="main-content" class="content workspace-content">
+        <header class="workspace-heading" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <a th:href="@{/admin/courses}" style="font-size: 0.85rem; color: #0056d2; text-decoration: none; font-weight: 700; margin-bottom: 0.35rem; display: inline-block;">
+                    Quay lại danh sách khóa học
+                </a>
+                <h1 th:text="${courseForm.id == null ? 'Khởi tạo khóa học mới' : 'Chỉnh sửa thông tin khóa học'}">Tạo khóa học</h1>
+                <p class="subtitle">Điền thông tin giới thiệu, phân loại và các mục tiêu học tập chuẩn quốc tế.</p>
+            </div>
+            <div th:if="${courseForm.id != null}">
+                <a th:href="@{'/admin/courses/' + ${courseForm.id} + '/curriculum'}" class="button"
+                   style="background: #0056d2; color: #ffffff; padding: 0.65rem 1.25rem; border-radius: 8px; font-weight: 600; text-decoration: none;">
+                    Quản lý bài giảng và chương học
+                </a>
+            </div>
+        </header>
+
+        <div th:replace="~{fragments/ui :: flashMessages}"></div>
+
+        <form th:action="${courseForm.id == null} ? @{/admin/courses/new} : @{'/admin/courses/' + ${courseForm.id} + '/edit'}"
+              th:object="${courseForm}" method="post" style="max-width: 900px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 2rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02);">
+
+            <input type="hidden" th:field="*{id}">
+
+            <h3 style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-bottom: 1.25rem; padding-bottom: 0.5rem; border-bottom: 1px solid #f1f5f9;">
+                1. Thông tin cơ bản
+            </h3>
+
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Tên khóa học <span style="color: #ef4444;">*</span>
+                    </label>
+                    <input type="text" th:field="*{title}" placeholder="Ví dụ: Lập trình Web với Spring Boot 3 & Java 21" required
+                           style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                    <small style="color: #ef4444;" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></small>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Đường dẫn tĩnh (Slug)
+                    </label>
+                    <input type="text" th:field="*{slug}" placeholder="Tự động sinh từ tên nếu để trống"
+                           style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Tác giả / Giảng viên
+                    </label>
+                    <input type="text" th:field="*{authorName}" placeholder="Ví dụ: TS. Nguyễn Văn A"
+                           style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Ảnh đại diện (URL)
+                    </label>
+                    <input type="url" th:field="*{thumbnailUrl}" placeholder="https://example.com/image.jpg"
+                           style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                    Mô tả ngắn (Hiển thị trên thẻ khóa học)
+                </label>
+                <textarea th:field="*{shortDescription}" rows="2" placeholder="Tóm tắt ngắn gọn nội dung cốt lõi của khóa học trong 1-2 câu"
+                          style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;"></textarea>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                    Mô tả chi tiết khóa học
+                </label>
+                <textarea th:field="*{description}" rows="5" placeholder="Giới thiệu chi tiết lộ trình, phương pháp học tập và kiến thức..."
+                          style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;"></textarea>
+            </div>
+
+            <h3 style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-bottom: 1.25rem; padding-bottom: 0.5rem; border-bottom: 1px solid #f1f5f9;">
+                2. Phân loại và Thuộc tính
+            </h3>
+
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Danh mục học liệu
+                    </label>
+                    <select th:field="*{categoryId}" style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                        <option value="">-- Chưa chọn danh mục --</option>
+                        <option th:each="cat : ${categories}" th:value="${cat.id}" th:text="${cat.name}"></option>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Ngành / Bộ môn
+                    </label>
+                    <select th:field="*{departmentId}" style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                        <option value="">-- Chưa chọn ngành --</option>
+                        <option th:each="dept : ${departments}" th:value="${dept.id}" th:text="${dept.name}"></option>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Khoa / Viện đào tạo
+                    </label>
+                    <select th:field="*{facultyId}" style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                        <option value="">-- Chưa chọn khoa --</option>
+                        <option th:each="fac : ${faculties}" th:value="${fac.id}" th:text="${fac.name}"></option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem;">
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Cấp độ
+                    </label>
+                    <select th:field="*{level}" style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                        <option th:each="lvl : ${levels}" th:value="${lvl}" th:text="${lvl.displayName}"></option>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Ngôn ngữ
+                    </label>
+                    <input type="text" th:field="*{language}" style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Thời lượng (giờ)
+                    </label>
+                    <input type="number" th:field="*{durationHours}" min="0" style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Trạng thái
+                    </label>
+                    <select th:field="*{status}" style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                        <option th:each="st : ${statuses}" th:value="${st}" th:text="${st.displayName}"></option>
+                    </select>
+                </div>
+            </div>
+
+            <h3 style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-bottom: 1.25rem; padding-bottom: 0.5rem; border-bottom: 1px solid #f1f5f9;">
+                3. Mục tiêu, Kỹ năng &amp; Câu hỏi thường gặp
+            </h3>
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                    Bạn sẽ học được gì? (Mỗi mục tiêu trên 1 dòng)
+                </label>
+                <textarea th:field="*{learningObjectivesText}" rows="4" placeholder="Ví dụ:&#10;Hiểu kiến thức cơ bản về AI&#10;Hiểu Prompt Engineering&#10;Biết xây dựng ứng dụng AI"
+                          style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;"></textarea>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Kỹ năng sẽ đạt được (phân cách bằng dấu phẩy)
+                    </label>
+                    <input type="text" th:field="*{skillsText}" placeholder="Python, AI, Prompt Engineering, RAG, Spring Boot"
+                           style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                        Công cụ sẽ học (phân cách bằng dấu phẩy)
+                    </label>
+                    <input type="text" th:field="*{toolsText}" placeholder="Python, OpenAI API, Gemini API, Git, Docker"
+                           style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                    Phát triển chuyên môn của bạn trong lĩnh vực chuyên biệt
+                </label>
+                <textarea th:field="*{overviewHighlights}" rows="2" placeholder="Giải thích khóa học giúp người học nâng cao năng lực như thế nào..."
+                          style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;"></textarea>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem;">
+                    Câu hỏi thường gặp FAQ (Định dạng Q: Câu hỏi \n A: Câu trả lời, mỗi cặp cách nhau 1 dòng trống)
+                </label>
+                <textarea th:field="*{faqsText}" rows="4" placeholder="Q: Khóa học này dành cho ai?&#10;A: Khóa học dành cho tất cả mọi người...&#10;&#10;Q: Có cấp chứng nhận không?&#10;A: Có chứng nhận sau khi hoàn thành 100%..."
+                          style="width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;"></textarea>
+            </div>
+
+            <div style="display: flex; gap: 1rem; align-items: center; justify-content: flex-end; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
+                <a th:href="@{/admin/courses}" class="button btn-nav-prev" style="padding: 0.65rem 1.25rem;">Hủy</a>
+                <button type="submit" class="button" style="background: #0056d2; color: #ffffff; padding: 0.65rem 1.75rem; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;">
+                    <span th:text="${courseForm.id == null ? 'Khởi tạo khóa học' : 'Lưu cập nhật'}">Lưu khóa học</span>
+                </button>
+            </div>
+        </form>
+    </main>
+</div>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

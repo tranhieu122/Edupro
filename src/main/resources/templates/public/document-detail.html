@@ -50,14 +50,14 @@
                 <div class="document-reader-heading">
                     <div><span class="eyebrow">Đọc trực tiếp</span><h2 id="reader-title">Trình xem tài liệu</h2></div>
                     <div class="reader-heading-actions">
-                        <button class="button button-sm assistant-scoped-chat-btn" type="button"
-                                th:attr="data-chat-document-id=${document.id},
-                                         data-chat-document-title=${document.title},
-                                         data-chat-document-category=${document.category != null ? document.category.name : ''},
-                                         data-chat-document-keywords=${document.keywords != null ? document.keywords : ''}">
-                            <span>💬</span> Chat với tài liệu
-                        </button>
-                        <a class="reader-download" th:href="@{/download/{id}(id=${document.id})}">Tải PDF ↓</a>
+                        <a class="reader-download-btn" th:href="@{/download/{id}(id=${document.id})}" title="Tải xuống tài liệu PDF" aria-label="Tải xuống tài liệu PDF">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            <span>Tải tài liệu</span>
+                        </a>
                     </div>
                 </div>
                 <iframe class="document-reader-frame" th:src="@{/view/{id}(id=${document.id})}"
@@ -252,13 +252,37 @@
 
         <aside class="download-panel" aria-label="Tải tài liệu">
             <div class="download-panel-head">
-                <span class="download-icon" aria-hidden="true">↓</span>
+                <span class="download-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                </span>
                 <div>
                     <small>Sẵn sàng tải xuống</small>
                     <strong>Học liệu công khai</strong>
                 </div>
             </div>
             <p>Tải bản đầy đủ để đọc, nghiên cứu và sử dụng cho mục đích học tập.</p>
+            <a class="button download-primary" th:href="@{/download/{id}(id=${document.id})}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Tải tài liệu ngay</span>
+            </a>
+            <a class="button preview-primary"
+               th:if="${#strings.containsIgnoreCase(document.fileType, 'pdf')}"
+               th:href="@{/view/{id}(id=${document.id})}" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                    <polyline points="15 3 21 3 21 9"/>
+                    <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+                <span>Mở PDF ở tab mới</span>
+            </a>
             <button class="button assistant-scoped-chat-btn assistant-scoped-chat-main" type="button"
                     th:attr="data-chat-document-id=${document.id},
                              data-chat-document-title=${document.title},
@@ -266,15 +290,6 @@
                              data-chat-document-keywords=${document.keywords != null ? document.keywords : ''}">
                 <span class="ai-sparkle-inline" aria-hidden="true">✨</span> Hỏi đáp AI với tài liệu này
             </button>
-            <a class="button preview-primary"
-               th:if="${#strings.containsIgnoreCase(document.fileType, 'pdf')}"
-               th:href="@{/view/{id}(id=${document.id})}" target="_blank" rel="noopener">
-                <span aria-hidden="true">↗</span> Mở PDF ở tab mới
-            </a>
-            <a class="button download-primary" th:href="@{/download/{id}(id=${document.id})}">
-                <span aria-hidden="true">↓</span>
-                Tải tài liệu
-            </a>
             <div class="download-actions">
                 <button class="button button-secondary share-button" type="button" data-share-link
                         th:attr="data-share-title=${document.title}">

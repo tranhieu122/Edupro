@@ -38,8 +38,8 @@
 
 .audit-filter-panel input:focus,
 .audit-filter-panel select:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+    border-color: #0056d2;
+    box-shadow: 0 0 0 4px rgba(0, 86, 210, 0.12);
 }
 
 .audit-filter-panel .audit-keyword {
@@ -61,11 +61,11 @@
 }
 
 .audit-filter-actions .button:not(.button-secondary) {
-    background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%);
+    background: linear-gradient(135deg, #0056d2 0%, #3b82f6 100%);
     color: #ffffff;
     border: none;
     font-weight: 750;
-    box-shadow: 0 6px 18px -3px rgba(79, 70, 229, 0.35);
+    box-shadow: 0 6px 18px -3px rgba(0, 86, 210, 0.35);
 }
 
 /* --------------------------------------------------------------------------
@@ -99,7 +99,7 @@
 
 .audit-action {
     display: inline-block;
-    color: #4f46e5;
+    color: #0056d2;
     font-weight: 750;
     font-size: 0.88rem;
 }
@@ -153,13 +153,13 @@
 }
 
 .audit-pagination a {
-    color: #4f46e5;
+    color: #0056d2;
     text-decoration: none;
     transition: color 0.15s ease;
 }
 
 .audit-pagination a:hover {
-    color: #3730a3;
+    color: #002b66;
     text-decoration: underline;
 }
 

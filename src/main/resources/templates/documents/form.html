@@ -26,7 +26,9 @@
                 <nav class="submission-progress" aria-label="Tiến trình nộp tài liệu"><span class="submission-step is-active"><span class="submission-step-number">1</span><span class="submission-step-label">Thông tin</span></span><span class="submission-step"><span class="submission-step-number">2</span><span class="submission-step-label">Tệp đính kèm</span></span><span class="submission-step"><span class="submission-step-number">3</span><span class="submission-step-label">Gửi duyệt</span></span></nav>
                 <div class="submission-content">
                 <section class="form-section submission-section">
-                    <div class="submission-section-heading"><span class="submission-section-icon">▤</span><div><h2>Thông tin cơ bản</h2><p>Nội dung hiển thị trong kho học liệu sau khi công bố.</p></div></div>
+                    <div class="submission-section-heading"><span class="submission-section-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                    </span><div><h2>Thông tin cơ bản</h2><p>Nội dung hiển thị trong kho học liệu sau khi công bố.</p></div></div>
                     <div class="field-grid">
                         <label class="field-wide submission-field">
                             <span class="field-label">Tiêu đề tài liệu <span class="field-counter" data-counter-for="title">0/255</span></span>
@@ -72,13 +74,17 @@
                     </div>
                 </section>
                 <section class="form-section submission-section">
-                    <div class="submission-section-heading"><span class="submission-section-icon">⇧</span><div><h2>Tệp đính kèm</h2><p th:text="${editing} ? 'Giữ nguyên tệp hiện tại hoặc chọn một phiên bản mới để thay thế.' : 'Phiên bản được lưu trữ và gửi tới người kiểm duyệt.'">Phiên bản được lưu trữ và gửi tới người kiểm duyệt.</p></div></div>
+                    <div class="submission-section-heading"><span class="submission-section-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </span><div><h2>Tệp đính kèm</h2><p th:text="${editing} ? 'Giữ nguyên tệp hiện tại hoặc chọn một phiên bản mới để thay thế.' : 'Phiên bản được lưu trữ và gửi tới người kiểm duyệt.'">Phiên bản được lưu trữ và gửi tới người kiểm duyệt.</p></div></div>
                     <label class="upload-zone" data-upload-zone tabindex="0">
                         <input type="file" th:field="*{file}" data-submission-file accept=".pdf,.doc,.docx"
                                th:required="${editing != true}"
                                aria-describedby="document-file-help"
                                th:attr="aria-invalid=${#fields.hasErrors('file')}">
-                        <span class="upload-zone-content"><span class="upload-zone-icon">⇧</span><h3>Kéo thả tệp vào đây</h3><p>Hoặc nhấn để chọn tệp từ máy tính của bạn.</p><span class="upload-zone-action">Chọn tệp</span><span class="upload-formats"><span class="upload-format">PDF</span><span class="upload-format">DOC</span><span class="upload-format">DOCX</span></span></span>
+                        <span class="upload-zone-content"><span class="upload-zone-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        </span><h3>Kéo thả tệp vào đây</h3><p>Hoặc nhấn để chọn tệp từ máy tính của bạn.</p><span class="upload-zone-action">Chọn tệp</span><span class="upload-formats"><span class="upload-format">PDF</span><span class="upload-format">DOC</span><span class="upload-format">DOCX</span></span></span>
                         <span class="upload-file-card" data-upload-file-card><span class="upload-file-icon" data-upload-file-icon>PDF</span><span class="upload-file-details"><span class="upload-file-name" data-upload-file-name>Tệp đã chọn</span><span class="upload-file-meta" data-upload-file-meta></span></span><button type="button" class="upload-file-remove" data-upload-file-remove aria-label="Bỏ tệp đã chọn">×</button></span>
                         <small class="field-error" th:errors="*{file}"></small>
                     </label>
@@ -90,7 +96,20 @@
                         <small class="field-hint">Ghi chú này sẽ xuất hiện trong lịch sử phiên bản khi bạn thay tệp.</small>
                         <small class="field-error" th:errors="*{changeNote}"></small>
                     </label>
-                    <div class="upload-requirements"><span class="upload-requirement"><span>✓</span>Tối đa 200 MB</span><span class="upload-requirement"><span>✓</span>Chỉ PDF, DOC, DOCX</span><span class="upload-requirement"><span>✓</span>Không tải tệp nhạy cảm</span></div>
+                    <div class="upload-requirements">
+                        <span class="upload-requirement">
+                            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0z"/></svg>
+                            Tối đa 200 MB
+                        </span>
+                        <span class="upload-requirement">
+                            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0z"/></svg>
+                            Chỉ PDF, DOC, DOCX
+                        </span>
+                        <span class="upload-requirement">
+                            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0z"/></svg>
+                            Không tải tệp nhạy cảm
+                        </span>
+                    </div>
                 </section>
                 <div class="submission-actions">
                     <div><div class="submission-actions-note"><strong>Gần hoàn tất.</strong> Hệ thống sẽ kiểm tra lại thông tin trước khi gửi.</div><div class="submission-autosave" data-submission-autosave>Bản nháp chưa được lưu</div></div>

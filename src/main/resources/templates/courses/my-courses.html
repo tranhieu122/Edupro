@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Khóa học của tôi | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/courses.css}">
+</head>
+<body class="courses-page">
+<div th:replace="~{fragments/header :: header}"></div>
+
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+    <main id="main-content" class="content workspace-content">
+        <header class="my-courses-header">
+            <span class="workspace-kicker" style="display: block; font-size: 0.8rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.35rem;">Không gian học tập cá nhân</span>
+            <h1 class="my-courses-title">Khóa học của tôi</h1>
+            <p class="my-courses-subtitle">Theo dõi tiến độ và tiếp tục lộ trình học tập của bạn.</p>
+        </header>
+
+        <div th:replace="~{fragments/ui :: flashMessages}"></div>
+
+        <!-- Trạng thái trống khi chưa ghi danh -->
+        <section th:if="${#lists.isEmpty(enrollments)}" class="my-courses-empty-card" aria-label="Chưa có khóa học">
+            <h2 class="my-courses-empty-title">Bạn chưa đăng ký khóa học nào</h2>
+            <p class="my-courses-empty-desc">Hãy khám phá các khóa học chuẩn học thuật trên EduRepo để bắt đầu học ngay hôm nay.</p>
+            <a th:href="@{/courses}" class="my-courses-primary-btn">
+                Khám phá khóa học
+            </a>
+        </section>
+
+        <!-- Lưới danh sách khóa học đã đăng ký -->
+        <section th:unless="${#lists.isEmpty(enrollments)}" class="my-courses-grid" aria-label="Danh sách khóa học đã đăng ký">
+            <article th:each="prog : ${courseProgressList}" class="my-course-card">
+                <div class="my-course-card-body">
+                    <div class="my-course-card-status-row">
+                        <span th:if="${prog.completed}" style="font-size: 0.85rem; font-weight: 600; color: #475569;">
+                            Đã hoàn thành
+                        </span>
+                        <span th:unless="${prog.completed}" style="font-size: 0.85rem; font-weight: 600; color: #475569;">
+                            Đang học
+                        </span>
+                        <span class="my-course-percent-text" th:text="${prog.coursePercent + '%'}">0%</span>
+                    </div>
+
+                    <h2 class="my-course-card-title">
+                        <a th:href="@{'/courses/' + ${prog.courseId} + '/learn'}" th:text="${prog.courseTitle}">Tên khóa học</a>
+                    </h2>
+
+                    <!-- Thanh tiến độ WAI-ARIA -->
+                    <div class="my-course-progress-track" role="progressbar"
+                         th:aria-valuenow="${prog.coursePercent}" aria-valuemin="0" aria-valuemax="100"
+                         th:aria-label="${'Tiến độ: ' + prog.coursePercent + '%'}">
+                        <div class="my-course-progress-fill" th:style="'width: ' + ${prog.coursePercent} + '%;'"></div>
+                    </div>
+
+                    <div class="my-course-progress-meta"
+                         th:text="${prog.completedLessons + ' / ' + prog.totalLessons + ' bài học hoàn tất'}">
+                        0 / 10 bài học hoàn tất
+                    </div>
+
+                    <div class="my-course-card-actions">
+                        <a th:href="@{'/courses/' + ${prog.courseId} + '/learn'}" class="my-courses-primary-btn my-courses-btn-flex">
+                            Tiếp tục học
+                        </a>
+                        <a th:href="@{'/courses/' + ${prog.courseSlug}}" class="my-courses-secondary-btn" title="Xem chi tiết">
+                            Chi tiết
+                        </a>
+                    </div>
+                </div>
+            </article>
+        </section>
+    </main>
+</div>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

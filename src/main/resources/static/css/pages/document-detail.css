@@ -1,8 +1,8 @@
-﻿/* Public document detail */
+/* Public document detail */
 
 .document-detail-page {
     background:
-        radial-gradient(circle at 90% 9%, rgba(99, 102, 241, 0.08), transparent 23rem),
+        radial-gradient(circle at 90% 9%, rgba(0, 86, 210, 0.08), transparent 23rem),
         var(--surface);
 }
 
@@ -73,7 +73,7 @@
     height: 200px;
     right: -80px;
     bottom: -110px;
-    border: 30px solid rgba(99, 102, 241, 0.06);
+    border: 30px solid rgba(0, 86, 210, 0.06);
     border-radius: 50%;
 }
 
@@ -126,7 +126,7 @@
 .document-reader {
     padding: clamp(1.25rem, 3vw, 2rem);
     border-bottom: 1px solid var(--line);
-    background: #132a2d;
+    background: #001e3d;
 }
 
 .document-reader-heading {
@@ -137,9 +137,35 @@
     margin-bottom: 1rem;
 }
 
-.document-reader-heading .eyebrow { margin-bottom: .18rem; color: #9fdbcf; }.document-reader-heading .eyebrow::before { background: #e0b55b; }
-.document-reader-heading h2 { margin: 0; color: #fff; font-size: 1.25rem; }.reader-download { color: #c4eee4; font-size: .78rem; font-weight: 800; white-space: nowrap; }
-.document-reader-frame { width: 100%; height: max(680px, min(82vh, 980px)); display: block; overflow: auto; border: 1px solid rgba(201, 237, 228, .22); border-radius: 10px; background: #202124; box-shadow: 0 16px 32px rgba(0, 0, 0, .22); touch-action: pan-y; overscroll-behavior: contain; }
+.document-reader-heading .eyebrow { margin-bottom: .18rem; color: #93c5fd; }
+.document-reader-heading .eyebrow::before { background: #38bdf8; }
+.document-reader-heading h2 { margin: 0; color: #fff; font-size: 1.25rem; }
+.reader-download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 15px;
+    border-radius: 8px;
+    background: #0056d2;
+    color: #ffffff !important;
+    font-size: 0.85rem;
+    font-weight: 650;
+    text-decoration: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    transition: background-color 150ms ease, transform 100ms ease;
+    white-space: nowrap;
+}
+.reader-download-btn:hover {
+    background: #00419e;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+}
+.reader-download-btn svg {
+    display: block;
+    stroke: #ffffff;
+    flex-shrink: 0;
+}
+.document-reader-frame { width: 100%; height: max(680px, min(82vh, 980px)); display: block; overflow: auto; border: 1px solid rgba(147, 197, 253, .22); border-radius: 10px; background: #202124; box-shadow: 0 16px 32px rgba(0, 0, 0, .22); touch-action: pan-y; overscroll-behavior: contain; }
 
 .detail-section {
     padding: clamp(1.5rem, 4vw, 2.8rem);
@@ -286,7 +312,7 @@
     border-radius: 13px;
     color: var(--white);
     background: linear-gradient(145deg, var(--primary-600), var(--cyan-500));
-    box-shadow: 0 10px 22px rgba(79, 70, 229, 0.22);
+    box-shadow: 0 10px 22px rgba(0, 86, 210, 0.22);
     font-size: 1.2rem;
     font-weight: 850;
 }
@@ -313,10 +339,64 @@
     line-height: 1.65;
 }
 
-.preview-primary,
-.download-primary {
+.download-primary,
+.preview-primary {
     width: 100%;
+    min-height: 42px;
     margin-top: 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 650;
+    text-decoration: none;
+    box-sizing: border-box;
+    transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease;
+}
+
+.download-primary {
+    background: #0056d2 !important;
+    color: #ffffff !important;
+    border: 1px solid #0056d2 !important;
+    box-shadow: 0 4px 12px rgba(0, 86, 210, 0.24);
+}
+
+.download-primary:hover {
+    background: #00419e !important;
+    border-color: #00419e !important;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+}
+
+.download-primary *,
+.download-primary svg {
+    color: #ffffff !important;
+    stroke: #ffffff !important;
+    fill: none;
+}
+
+.preview-primary {
+    background: #ffffff !important;
+    color: #0056d2 !important;
+    border: 1.5px solid #0056d2 !important;
+    box-shadow: 0 1px 3px rgba(0, 86, 210, 0.08);
+}
+
+.preview-primary:hover {
+    background: #eff6ff !important;
+    color: #00419e !important;
+    border-color: #00419e !important;
+    transform: translateY(-1px);
+}
+
+.preview-primary *,
+.preview-primary svg {
+    color: #0056d2 !important;
+    stroke: #0056d2 !important;
+    fill: none;
 }
 
 .download-actions {
