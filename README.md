@@ -238,8 +238,7 @@ EduRepo/
 |-- docs/                                         # Toàn bộ tài liệu kỹ thuật, vận hành, kiểm thử
 |   |-- EDUBOT-RAG.md                             # Tài liệu kiến trúc chuyên sâu EduBot & RAG
 |   |-- OPERATIONS.md                             # Hướng dẫn cấu hình, bảo mật, sao lưu và vận hành
-|   |-- AUTOMATION-TESTING-GUIDE.md               # Hướng dẫn kiểm thử tự động
-|   `-- EduRepo_700_Test_Cases_Chi_Tiet.xlsx      # Bảng 700+ kịch bản kiểm thử chi tiết
+|   `-- AUTOMATION-TESTING-GUIDE.md               # Hướng dẫn kiểm thử tự động & tài liệu 700+ test cases
 |-- .env.example                                  # Mẫu khai báo biến môi trường an toàn
 |-- pom.xml                                       # Khai báo thư viện và cấu hình Maven
 |-- run-web.bat                                   # Script tự động khởi chạy 1-click trên Windows
@@ -373,8 +372,7 @@ Dự án sở hữu bộ kiểm thử chất lượng cao, bao gồm Unit Tests,
 ```
 
 - Hệ thống hỗ trợ **Testcontainers** giúp chạy kiểm thử tích hợp trên môi trường MySQL Docker thực tế.
-- Bộ **700+ kịch bản kiểm thử chi tiết** được lưu trữ tại file: [docs/EduRepo_700_Test_Cases_Chi_Tiet.xlsx](docs/EduRepo_700_Test_Cases_Chi_Tiet.xlsx).
-- Xem hướng dẫn chi tiết về tự động hóa kiểm thử tại: [docs/AUTOMATION-TESTING-GUIDE.md](docs/AUTOMATION-TESTING-GUIDE.md).
+- Bộ **700+ kịch bản kiểm thử chi tiết** và hướng dẫn tự động hóa được tổng hợp tại: [docs/AUTOMATION-TESTING-GUIDE.md](docs/AUTOMATION-TESTING-GUIDE.md).
 
 ---
 
