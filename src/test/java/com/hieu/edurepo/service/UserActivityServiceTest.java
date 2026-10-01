@@ -36,6 +36,11 @@ class UserActivityServiceTest {
     private final UserActivityService service = new UserActivityServiceImpl(
             views, downloads, mock(DocumentReviewRepository.class), users, documents);
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void firstViewCreatesHistoryAndARepeatedViewUpdatesTheSameRow() {
         User user = new User();
@@ -60,6 +65,11 @@ class UserActivityServiceTest {
         verify(views, times(2)).save(created);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức downloads Are Recorded Once Per Document And Counted
+     * - Mục tiêu: Kiểm tra thực thi phương thức downloads Are Recorded Once Per Document And Counted.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void downloadsAreRecordedOncePerDocumentAndCounted() {
         DocumentDownloadHistory existing = new DocumentDownloadHistory();

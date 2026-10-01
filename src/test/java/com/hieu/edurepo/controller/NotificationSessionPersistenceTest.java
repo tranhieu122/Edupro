@@ -63,6 +63,11 @@ class NotificationSessionPersistenceTest {
         if (adminId != null && users.existsById(adminId)) users.deleteById(adminId);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức broadcast Remains In Database And Visible After Logout And Login
+     * - Mục tiêu: Kiểm tra thực thi phương thức broadcast Remains In Database And Visible After Logout And Login.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void broadcastRemainsInDatabaseAndVisibleAfterLogoutAndLogin() throws Exception {
         User admin = account(RoleName.ADMIN);

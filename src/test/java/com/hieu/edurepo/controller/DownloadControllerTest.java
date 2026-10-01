@@ -26,6 +26,11 @@ import static org.mockito.Mockito.when;
  */
 class DownloadControllerTest {
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void reviewerCanDownloadSubmittedDocumentThroughProtectedEndpoint() {
         DocumentService documentService = mock(DocumentService.class);
@@ -45,6 +50,11 @@ class DownloadControllerTest {
         assertEquals("document.pdf", ContentDisposition.parse(contentDisposition).getFilename());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức public Endpoint Still Rejects Unpublished Document
+     * - Mục tiêu: Kiểm tra thực thi phương thức public Endpoint Still Rejects Unpublished Document.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void publicEndpointStillRejectsUnpublishedDocument() {
         DocumentService documentService = mock(DocumentService.class);
@@ -54,6 +64,11 @@ class DownloadControllerTest {
         assertThrows(ResourceNotFoundException.class, () -> controller.download(10L));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức public Endpoint Downloads Published Document
+     * - Mục tiêu: Kiểm tra thực thi phương thức public Endpoint Downloads Published Document.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void publicEndpointDownloadsPublishedDocument() {
         DocumentService documentService = mock(DocumentService.class);
@@ -70,6 +85,11 @@ class DownloadControllerTest {
         assertSame(resource, response.getBody());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void reviewerEndpointRejectsDraftDocument() {
         DocumentService documentService = mock(DocumentService.class);

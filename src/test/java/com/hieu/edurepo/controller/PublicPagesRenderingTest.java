@@ -51,6 +51,11 @@ class PublicPagesRenderingTest {
     @Autowired
     private UserRepository userRepository;
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void homePageRendersCourseraCoursesTracks() throws Exception {
         com.hieu.edurepo.entity.Course c = new com.hieu.edurepo.entity.Course();
@@ -74,6 +79,11 @@ class PublicPagesRenderingTest {
                 .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("aria-label=\"Khám phá tài liệu\"")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức header Displays Tai Lieu Instead Of Hoc Lieu
+     * - Mục tiêu: Kiểm tra thực thi phương thức header Displays Tai Lieu Instead Of Hoc Lieu.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void headerDisplaysTaiLieuInsteadOfHocLieu() throws Exception {
         mockMvc.perform(get("/"))
@@ -83,6 +93,11 @@ class PublicPagesRenderingTest {
                 .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("Tài liệu")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void featuredShowcaseCarouselRendersWithBothCourseAndDocument() throws Exception {
         com.hieu.edurepo.entity.Course c = new com.hieu.edurepo.entity.Course();
@@ -116,6 +131,11 @@ class PublicPagesRenderingTest {
                 .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("/repository/" + d.getId())));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức public Pages Render With Published Document
+     * - Mục tiêu: Kiểm tra thực thi phương thức public Pages Render With Published Document.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void publicPagesRenderWithPublishedDocument() throws Exception {
         Document document = new Document();
@@ -187,6 +207,11 @@ class PublicPagesRenderingTest {
                 .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("categories")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức frontend Entry Points And Modules Are Served
+     * - Mục tiêu: Kiểm tra thực thi phương thức frontend Entry Points And Modules Are Served.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void frontendEntryPointsAndModulesAreServed() throws Exception {
         String[] assets = {
@@ -223,6 +248,11 @@ class PublicPagesRenderingTest {
                 .andExpect(content().string((org.hamcrest.Matcher<? super String>) containsString("./modules/core.js")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức workspace Pages Render For Admin
+     * - Mục tiêu: Kiểm tra thực thi phương thức workspace Pages Render For Admin.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @WithMockUser(roles = {"ADMIN", "REVIEWER", "SUBMITTER"})
     void workspacePagesRenderForAdmin() throws Exception {
@@ -343,6 +373,11 @@ class PublicPagesRenderingTest {
     @Autowired
     private com.hieu.edurepo.repository.CourseReviewRepository reviewRepository;
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void courseDetailPageRendersSuccessfully() throws Exception {
         Role userRole = roleRepository.findByName(RoleName.USER).orElseGet(() -> {

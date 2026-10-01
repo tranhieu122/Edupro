@@ -51,6 +51,11 @@ class AdminNotificationIntegrationTest {
     @Autowired private PasswordEncoder passwords;
     @Autowired private EntityManager entityManager;
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức admin Can Send Notification To Specific User
+     * - Mục tiêu: Kiểm tra thực thi phương thức admin Can Send Notification To Specific User.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void adminCanSendNotificationToSpecificUser() throws Exception {
         User admin = account(RoleName.ADMIN);
@@ -79,6 +84,11 @@ class AdminNotificationIntegrationTest {
         assertNotNull(notification.getCreatedAt());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức blank Title Or Content Is Rejected
+     * - Mục tiêu: Kiểm tra thực thi phương thức blank Title Or Content Is Rejected.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void blankTitleOrContentIsRejected() throws Exception {
         User admin = account(RoleName.ADMIN);
@@ -100,6 +110,11 @@ class AdminNotificationIntegrationTest {
                 receiver.getId(), org.springframework.data.domain.Pageable.unpaged()).isEmpty());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức missing Receiver Target Is Rejected
+     * - Mục tiêu: Kiểm tra thực thi phương thức missing Receiver Target Is Rejected.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void missingReceiverTargetIsRejected() throws Exception {
         User admin = account(RoleName.ADMIN);
@@ -116,6 +131,11 @@ class AdminNotificationIntegrationTest {
                 .andExpect(model().attributeHasFieldErrors("notificationForm", "receiverId"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức normal User Cannot Open Admin Notification Page
+     * - Mục tiêu: Kiểm tra thực thi phương thức normal User Cannot Open Admin Notification Page.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void normalUserCannotOpenAdminNotificationPage() throws Exception {
         User account = account(RoleName.USER);
@@ -124,6 +144,11 @@ class AdminNotificationIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức user Only Sees Own Notifications And Can Mark Read
+     * - Mục tiêu: Kiểm tra thực thi phương thức user Only Sees Own Notifications And Can Mark Read.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void userOnlySeesOwnNotificationsAndCanMarkRead() throws Exception {
         User admin = account(RoleName.ADMIN);
@@ -155,6 +180,11 @@ class AdminNotificationIntegrationTest {
         assertNotNull(notifications.findById(notificationId).orElseThrow().getReadAt());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức notification Pages Render For User
+     * - Mục tiêu: Kiểm tra thực thi phương thức notification Pages Render For User.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void notificationPagesRenderForUser() throws Exception {
         User admin = account(RoleName.ADMIN);

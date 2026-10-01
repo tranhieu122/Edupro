@@ -41,6 +41,11 @@ class ChatMessageFeedbackTest {
         feedbackService = new ChatMessageFeedbackServiceImpl(feedbackRepository, userRepository);
     }
 
+    /**
+     * Kiểm thử: Tạo mới phản hồi khi chưa từng vote cho tin nhắn này
+     * - Mục tiêu: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Tạo mới phản hồi khi chưa từng vote cho tin nhắn này")
     void createsNewFeedbackWhenNotVotedBefore() {
@@ -60,6 +65,11 @@ class ChatMessageFeedbackTest {
         verify(feedbackRepository).save(any(ChatMessageFeedback.class));
     }
 
+    /**
+     * Kiểm thử: Cập nhật lại đánh giá khi người dùng đổi vote (Upsert, không tạo duplicate)
+     * - Mục tiêu: Kiểm tra thực thi phương thức vote.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Cập nhật lại đánh giá khi người dùng đổi vote (Upsert, không tạo duplicate)")
     void updatesExistingFeedbackWhenUserChangesVote() {
@@ -81,6 +91,11 @@ class ChatMessageFeedbackTest {
         assertEquals("Sai công thức", updated.getComment());
     }
 
+    /**
+     * Kiểm thử: Từ chối request khi thiếu messageId
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects When Message Id Is Missing.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Từ chối request khi thiếu messageId")
     void rejectsWhenMessageIdIsMissing() {

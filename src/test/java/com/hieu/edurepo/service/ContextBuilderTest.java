@@ -16,6 +16,11 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ContextBuilderTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức Build Context With Empty Results
+     * - Mục tiêu: Kiểm tra thực thi phương thức Build Context With Empty Results.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void testBuildContextWithEmptyResults() {
         RagProperties props = new RagProperties();
@@ -27,6 +32,11 @@ class ContextBuilderTest {
         assertTrue(result.sources().isEmpty());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức Build Context With Results
+     * - Mục tiêu: Kiểm tra thực thi phương thức Build Context With Results.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void testBuildContextWithResults() {
         RagProperties props = new RagProperties();
@@ -53,6 +63,11 @@ class ContextBuilderTest {
         assertEquals(0.88, built.sources().get(0).relevance());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức Build Scoped Context
+     * - Mục tiêu: Kiểm tra thực thi phương thức Build Scoped Context.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void testBuildScopedContext() {
         RagProperties props = new RagProperties();

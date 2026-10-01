@@ -29,6 +29,11 @@ import static org.mockito.Mockito.when;
  */
 class DocumentServiceTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức submit Moves Draft To Submitted
+     * - Mục tiêu: Kiểm tra thực thi phương thức submit Moves Draft To Submitted.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void submitMovesDraftToSubmitted() {
         DocumentRepository repository = mock(DocumentRepository.class);
@@ -47,6 +52,11 @@ class DocumentServiceTest {
         assertEquals(DocumentStatus.SUBMITTED, result.getStatus());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức submit Rejects A User Who Does Not Own The Document
+     * - Mục tiêu: Kiểm tra thực thi phương thức submit Rejects A User Who Does Not Own The Document.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void submitRejectsAUserWhoDoesNotOwnTheDocument() {
         DocumentRepository repository = mock(DocumentRepository.class);
@@ -64,6 +74,11 @@ class DocumentServiceTest {
         assertThrows(AccessDeniedException.class, () -> service.submit(10L, intruder));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void saveDraftCannotBypassReviewWithCallerSuppliedStatus() {
         DocumentRepository repository = mock(DocumentRepository.class);
@@ -81,6 +96,11 @@ class DocumentServiceTest {
         verify(repository).save(document);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức submit New Assigns Owner And Submitted Status
+     * - Mục tiêu: Kiểm tra thực thi phương thức submit New Assigns Owner And Submitted Status.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void submitNewAssignsOwnerAndSubmittedStatus() {
         DocumentRepository repository = mock(DocumentRepository.class);
@@ -98,6 +118,11 @@ class DocumentServiceTest {
         verify(repository).save(document);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void reviewerSubmissionMustStillEnterWorkflow() {
         DocumentRepository repository = mock(DocumentRepository.class);
@@ -114,6 +139,11 @@ class DocumentServiceTest {
         assertEquals(reviewer, saved.getCreatedBy());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
+     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void updateDraftPreservesRevisionStatusAndExistingFileWhenNoReplacementIsProvided() {
         DocumentRepository repository = mock(DocumentRepository.class);
@@ -140,6 +170,11 @@ class DocumentServiceTest {
         verify(repository).save(document);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void updateDraftRejectsDocumentAlreadySubmittedForReview() {
         DocumentRepository repository = mock(DocumentRepository.class);
@@ -156,6 +191,11 @@ class DocumentServiceTest {
                 () -> service.updateDraft(10L, new Document(), owner));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống
+     * - Mục tiêu: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void replacingFileCreatesNextVersionAndKeepsChecksum() {
         DocumentRepository repository = mock(DocumentRepository.class);
@@ -191,6 +231,11 @@ class DocumentServiceTest {
         assertEquals(true, captor.getValue().isCurrentVersion());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức resubmit Moves Revision Required To Resubmitted
+     * - Mục tiêu: Kiểm tra thực thi phương thức resubmit Moves Revision Required To Resubmitted.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void resubmitMovesRevisionRequiredToResubmitted() {
         DocumentRepository repository = mock(DocumentRepository.class);
@@ -209,6 +254,11 @@ class DocumentServiceTest {
         assertEquals(DocumentStatus.RESUBMITTED, result.getStatus());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void deleteDraftDeletesPhysicalFilesOnDisk() {
         DocumentRepository repository = mock(DocumentRepository.class);

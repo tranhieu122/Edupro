@@ -34,6 +34,11 @@ import static org.mockito.Mockito.when;
  */
 class LibraryServiceTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức published Document Can Be Bookmarked
+     * - Mục tiêu: Kiểm tra thực thi phương thức published Document Can Be Bookmarked.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void publishedDocumentCanBeBookmarked() {
         Fixture fixture = new Fixture();
@@ -50,6 +55,11 @@ class LibraryServiceTest {
         assertTrue(captor.getValue().getDocument() == document);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức private Document Cannot Leak Into Bookmarks
+     * - Mục tiêu: Kiểm tra thực thi phương thức private Document Cannot Leak Into Bookmarks.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void privateDocumentCannotLeakIntoBookmarks() {
         Fixture fixture = new Fixture();
@@ -61,6 +71,11 @@ class LibraryServiceTest {
         verify(fixture.bookmarkRepository, never()).save(any());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void togglingExistingBookmarkRemovesIt() {
         Fixture fixture = new Fixture();
@@ -74,6 +89,11 @@ class LibraryServiceTest {
         verify(fixture.bookmarkRepository).delete(bookmark);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức recommendations Use Only Selected Categories And Exclude Current Document
+     * - Mục tiêu: Kiểm tra thực thi phương thức recommendations Use Only Selected Categories And Exclude Current Document.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void recommendationsUseOnlySelectedCategoriesAndExcludeCurrentDocument() {
         Fixture fixture = new Fixture();

@@ -52,6 +52,11 @@ class LoginAttemptIntegrationTest {
         }
     }
 
+    /**
+     * Kiểm thử: Kiểm tra cơ chế phòng vệ Brute-Force, tự động khóa tài khoản khi nhập sai liên tiếp
+     * - Mục tiêu: Kiểm tra cơ chế phòng vệ Brute-Force, tự động khóa tài khoản khi nhập sai liên tiếp.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void fifthInvalidPasswordLocksLoginAndSuccessfulLoginAfterExpiryResetsState() throws Exception {
         User user = account();
@@ -84,6 +89,11 @@ class LoginAttemptIntegrationTest {
         assertNull(reset.getLoginLockedUntil());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
+     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void concurrentFailuresCannotLoseUpdatesOrExceedConfiguredThreshold() throws Exception {
         User user = account();

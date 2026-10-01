@@ -58,6 +58,11 @@ class NotificationIntegrationTest {
         if (otherId != null && users.existsById(otherId)) users.deleteById(otherId);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức notification History Is Private And Read Actions Require Csrf
+     * - Mục tiêu: Kiểm tra thực thi phương thức notification History Is Private And Read Actions Require Csrf.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void notificationHistoryIsPrivateAndReadActionsRequireCsrf() throws Exception {
         User author = account();

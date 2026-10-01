@@ -62,6 +62,11 @@ class ProfileRealtimeIntegrationTest {
     @Autowired DepartmentRepository departments;
     @LocalServerPort int port;
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
+     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test void everyRoleCanEditOnlyAllowedFieldsOfItsOwnProfile() throws Exception {
         User other = account(RoleName.USER);
         for (RoleName role : RoleName.values()) {
@@ -84,6 +89,11 @@ class ProfileRealtimeIntegrationTest {
         assertEquals("Profile Test", users.findById(other.getId()).orElseThrow().getFullName());
     }
 
+    /**
+     * Kiểm thử: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực
+     * - Mục tiêu: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test void anonymousCsrfInvalidFieldsAndForeignUrlsAreRejected() throws Exception {
         mvc.perform(get("/profile")).andExpect(status().is3xxRedirection());
         mvc.perform(get("/profile/avatar")).andExpect(status().is3xxRedirection());
@@ -102,6 +112,11 @@ class ProfileRealtimeIntegrationTest {
         assertEquals("Profile Test", profiles.get(owner.getId()).fullName());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức avatar Validation Replacement Persistence And Ownership
+     * - Mục tiêu: Kiểm tra thực thi phương thức avatar Validation Replacement Persistence And Ownership.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test void avatarValidationReplacementPersistenceAndOwnership() throws Exception {
         User owner = account(RoleName.USER), other = account(RoleName.USER); var session = login(owner);
         byte[] png = png();
@@ -136,6 +151,11 @@ class ProfileRealtimeIntegrationTest {
         mvc.perform(get("/profile/avatar").session(login(owner))).andExpect(content().contentType("image/svg+xml"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức password Change Requires Current Confirmation And Policy And Revokes Both Sessions
+     * - Mục tiêu: Kiểm tra thực thi phương thức password Change Requires Current Confirmation And Policy And Revokes Both Sessions.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test void passwordChangeRequiresCurrentConfirmationAndPolicyAndRevokesBothSessions() throws Exception {
         User owner = account(RoleName.USER); var first = login(owner); var second = login(owner);
         for (String[] input : List.of(new String[]{"wrong", "NewPassword123", "NewPassword123"},
@@ -160,6 +180,11 @@ class ProfileRealtimeIntegrationTest {
                 .andExpect(redirectedUrl("/dashboard"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức deleting Test Account Reauthenticates Scrubs Private Data And Retains Business References
+     * - Mục tiêu: Kiểm tra thực thi phương thức deleting Test Account Reauthenticates Scrubs Private Data And Retains Business References.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test void deletingTestAccountReauthenticatesScrubsPrivateDataAndRetainsBusinessReferences() throws Exception {
         User owner = account(RoleName.REVIEWER), other = account(RoleName.USER);
         Document document = document(owner, DocumentStatus.PUBLISHED);
@@ -198,6 +223,11 @@ class ProfileRealtimeIntegrationTest {
                 .andExpect(redirectedUrl("/login?error"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test void lastActiveAdminCannotDeleteItself() {
         var existing = users.findAll().stream().filter(user -> user.isEnabled() && user.getRoles().stream().anyMatch(role -> role.getName() == RoleName.ADMIN)).toList();
         existing.forEach(user -> { user.setEnabled(false); users.saveAndFlush(user); });
@@ -208,6 +238,11 @@ class ProfileRealtimeIntegrationTest {
         } finally { existing.forEach(user -> { user.setEnabled(true); users.saveAndFlush(user); }); }
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test void deletedBootstrapLoginIsNotRecreatedAndStaleAdminEditPreservesProfile() throws Exception {
         User owner = account(RoleName.USER);
         var initializer = new com.hieu.edurepo.config.DataInitializer(roles, users, faculties, departments, encoder,
@@ -226,6 +261,11 @@ class ProfileRealtimeIntegrationTest {
         assertTrue(users.findByEmailIgnoreCase(owner.getEmail()).isEmpty());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra phát sự kiện thời gian thực qua Server-Sent Events (SSE) và phục hồi kết nối
+     * - Mục tiêu: Kiểm tra phát sự kiện thời gian thực qua Server-Sent Events (SSE) và phục hồi kết nối.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test void realHttpSseIsIsolatedAcrossThreeSessionsAndResynchronizesAfterReconnect() throws Exception {
         User owner = account(RoleName.SUBMITTER), other = account(RoleName.SUBMITTER), reviewer = account(RoleName.REVIEWER);
         Document ownDoc = document(owner, DocumentStatus.UNDER_REVIEW), otherDoc = document(other, DocumentStatus.DRAFT);

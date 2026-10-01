@@ -36,6 +36,11 @@ import static org.mockito.Mockito.when;
  */
 class DocumentAssistantServiceTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Empty And Overlong Messages Before Querying
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Empty And Overlong Messages Before Querying.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsEmptyAndOverlongMessagesBeforeQuerying() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -46,6 +51,11 @@ class DocumentAssistantServiceTest {
         verifyNoInteractions(repository);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức handles Greeting And Out Of Scope Request Without Querying
+     * - Mục tiêu: Kiểm tra thực thi phương thức handles Greeting And Out Of Scope Request Without Querying.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void handlesGreetingAndOutOfScopeRequestWithoutQuerying() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -60,6 +70,11 @@ class DocumentAssistantServiceTest {
         verifyNoInteractions(repository);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức parses Author Request
+     * - Mục tiêu: Kiểm tra thực thi phương thức parses Author Request.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void parsesAuthorRequest() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -78,6 +93,11 @@ class DocumentAssistantServiceTest {
         assertEquals("/repository/12", response.documents().getFirst().detailUrl());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức parses Topic Request
+     * - Mục tiêu: Kiểm tra thực thi phương thức parses Topic Request.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void parsesTopicRequest() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -95,6 +115,11 @@ class DocumentAssistantServiceTest {
         assertTrue(response.allResultsUrl().contains("keyword=c%C6%A1%20s%E1%BB%9F%20d%E1%BB%AF%20li%E1%BB%87u"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức parses Newest Request And Sorts By Published Date
+     * - Mục tiêu: Kiểm tra thực thi phương thức parses Newest Request And Sorts By Published Date.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void parsesNewestRequestAndSortsByPublishedDate() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -114,6 +139,11 @@ class DocumentAssistantServiceTest {
         assertTrue(pageable.getValue().getSort().getOrderFor("publishedAt").isDescending());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức treats Existing Documents Request As Newest List
+     * - Mục tiêu: Kiểm tra thực thi phương thức treats Existing Documents Request As Newest List.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void treatsExistingDocumentsRequestAsNewestList() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -131,6 +161,11 @@ class DocumentAssistantServiceTest {
         assertEquals("newest", response.filters().get("sortMode"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức parses English Language Request
+     * - Mục tiêu: Kiểm tra thực thi phương thức parses English Language Request.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void parsesEnglishLanguageRequest() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -149,6 +184,11 @@ class DocumentAssistantServiceTest {
         assertEquals("en", response.filters().get("languageCode"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức parses Popular Request And Sorts By Counters When Supported
+     * - Mục tiêu: Kiểm tra thực thi phương thức parses Popular Request And Sorts By Counters When Supported.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void parsesPopularRequestAndSortsByCountersWhenSupported() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -166,6 +206,11 @@ class DocumentAssistantServiceTest {
         assertTrue(pageable.getValue().getSort().getOrderFor("viewCount").isDescending());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức parses Publication Year Request
+     * - Mục tiêu: Kiểm tra thực thi phương thức parses Publication Year Request.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void parsesPublicationYearRequest() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -182,6 +227,11 @@ class DocumentAssistantServiceTest {
         assertEquals("2025", response.filters().get("year"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức applies Newest Follow Up To Previous Keyword
+     * - Mục tiêu: Kiểm tra thực thi phương thức applies Newest Follow Up To Previous Keyword.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void appliesNewestFollowUpToPreviousKeyword() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -201,6 +251,11 @@ class DocumentAssistantServiceTest {
         assertTrue(pageable.getValue().getSort().getOrderFor("publishedAt").isDescending());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức finds Vietnamese Text Without Diacritics Using Lightweight Fallback
+     * - Mục tiêu: Kiểm tra thực thi phương thức finds Vietnamese Text Without Diacritics Using Lightweight Fallback.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void findsVietnameseTextWithoutDiacriticsUsingLightweightFallback() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -215,6 +270,11 @@ class DocumentAssistantServiceTest {
         assertEquals("Nhập môn cơ sở dữ liệu", response.documents().getFirst().title());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức expands Joined Spring Boot Alias
+     * - Mục tiêu: Kiểm tra thực thi phương thức expands Joined Spring Boot Alias.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void expandsJoinedSpringBootAlias() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -231,6 +291,11 @@ class DocumentAssistantServiceTest {
         assertTrue(response.suggestions().stream().anyMatch(item -> item.contains("mới nhất")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức tolerates A Small Keyword Typo
+     * - Mục tiêu: Kiểm tra thực thi phương thức tolerates A Small Keyword Typo.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void toleratesASmallKeywordTypo() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -245,6 +310,11 @@ class DocumentAssistantServiceTest {
         assertEquals("Lập trình web căn bản", response.documents().getFirst().title());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức no Match Returns Suggestions
+     * - Mục tiêu: Kiểm tra thực thi phương thức no Match Returns Suggestions.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void noMatchReturnsSuggestions() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -263,6 +333,11 @@ class DocumentAssistantServiceTest {
         assertTrue(response.suggestions().contains("Tìm tài liệu về Vật lý"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void ranksTopRatedDocumentsUsingVisibleReviewAverage() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -285,6 +360,11 @@ class DocumentAssistantServiceTest {
         assertEquals(4.8, response.documents().getFirst().averageRating());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức academic Question With Search Prefix Triggers Rag Pipeline
+     * - Mục tiêu: Kiểm tra thực thi phương thức academic Question With Search Prefix Triggers Rag Pipeline.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void academicQuestionWithSearchPrefixTriggersRagPipeline() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
@@ -318,6 +398,11 @@ class DocumentAssistantServiceTest {
         assertEquals("Tài liệu hướng dẫn và tham khảo chính thức Spring Security", response.documents().getFirst().title());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức semantic Fallback When Structured Search Returns Empty
+     * - Mục tiêu: Kiểm tra thực thi phương thức semantic Fallback When Structured Search Returns Empty.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void semanticFallbackWhenStructuredSearchReturnsEmpty() {
         DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);

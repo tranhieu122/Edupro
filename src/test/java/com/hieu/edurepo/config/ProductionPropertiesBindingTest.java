@@ -15,6 +15,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ProductionPropertiesBindingTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức production Hardening Properties Are Bound
+     * - Mục tiêu: Kiểm tra thực thi phương thức production Hardening Properties Are Bound.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void productionHardeningPropertiesAreBound() {
         new ApplicationContextRunner()
@@ -47,6 +52,11 @@ class ProductionPropertiesBindingTest {
                 });
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức development Does Not Require Secure Cookie Over Http
+     * - Mục tiêu: Kiểm tra thực thi phương thức development Does Not Require Secure Cookie Over Http.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void developmentDoesNotRequireSecureCookieOverHttp() {
         new ApplicationContextRunner()

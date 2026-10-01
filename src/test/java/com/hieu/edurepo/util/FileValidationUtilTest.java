@@ -13,6 +13,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class FileValidationUtilTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Text Disguised As Pdf Or Doc
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Text Disguised As Pdf Or Doc.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsTextDisguisedAsPdfOrDoc() {
         for (String extension : new String[]{"pdf", "doc", "docx"}) {
@@ -21,6 +26,11 @@ class FileValidationUtilTest {
         }
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức recognizes Pdf And Ole Container Signatures
+     * - Mục tiêu: Kiểm tra thực thi phương thức recognizes Pdf And Ole Container Signatures.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void recognizesPdfAndOleContainerSignatures() {
         var pdf = new MockMultipartFile("file", "valid.pdf", "application/pdf", "%PDF-1.7 content".getBytes());
@@ -30,6 +40,11 @@ class FileValidationUtilTest {
         org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> FileValidationUtil.validateContent(doc, "doc"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức word Archive Requires Word Document And Content Types
+     * - Mục tiêu: Kiểm tra thực thi phương thức word Archive Requires Word Document And Content Types.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void wordArchiveRequiresWordDocumentAndContentTypes() throws Exception {
         var valid = wordArchive("[Content_Types].xml", "word/document.xml");
@@ -38,6 +53,11 @@ class FileValidationUtilTest {
         assertThrows(FileStorageException.class, () -> FileValidationUtil.validateContent(otherZip, "docx"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Oversized Multipart Even Outside Http Controller
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Oversized Multipart Even Outside Http Controller.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsOversizedMultipartEvenOutsideHttpController() {
         var oversized = new MockMultipartFile("file", "large.pdf", "application/pdf", "%PDF-1.7".getBytes()) {
@@ -57,6 +77,11 @@ class FileValidationUtilTest {
         return new MockMultipartFile("file", "document.docx", "application/octet-stream", bytes.toByteArray());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức accepts Supported Extension Ignoring Case
+     * - Mục tiêu: Kiểm tra thực thi phương thức accepts Supported Extension Ignoring Case.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void acceptsSupportedExtensionIgnoringCase() {
         MockMultipartFile file = new MockMultipartFile(
@@ -65,6 +90,11 @@ class FileValidationUtilTest {
         assertEquals("pdf", FileValidationUtil.validateAndGetExtension(file));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Empty Unsupported And Overlong File Names
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Empty Unsupported And Overlong File Names.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsEmptyUnsupportedAndOverlongFileNames() {
         MockMultipartFile empty = new MockMultipartFile(
@@ -82,6 +112,11 @@ class FileValidationUtilTest {
                 () -> FileValidationUtil.validateAndGetExtension(overlong));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Unsafe Original File Name
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Unsafe Original File Name.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsUnsafeOriginalFileName() {
         MockMultipartFile traversalName = new MockMultipartFile(
@@ -91,6 +126,11 @@ class FileValidationUtilTest {
                 () -> FileValidationUtil.validateAndGetExtension(traversalName));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Mismatched Mime And Dangerous Windows Or Bidi Names
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Mismatched Mime And Dangerous Windows Or Bidi Names.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsMismatchedMimeAndDangerousWindowsOrBidiNames() {
         var wrongMime = new MockMultipartFile("file", "document.pdf", "image/png", "%PDF-1.7".getBytes());
@@ -102,6 +142,11 @@ class FileValidationUtilTest {
         assertThrows(FileStorageException.class, () -> FileValidationUtil.validateAndGetExtension(bidi));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Docx With Traversal Entry
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Docx With Traversal Entry.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsDocxWithTraversalEntry() throws Exception {
         var suspicious = wordArchive("[Content_Types].xml", "word/document.xml", "../payload.exe");

@@ -50,6 +50,11 @@ class UserModulePagesIntegrationTest {
     @Autowired private UserActivityService activities;
     @Autowired private LibraryService library;
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void libraryRendersHelpfulEmptyStatesForANewReader() throws Exception {
         User reader = saveUser("empty-library", RoleName.USER);
@@ -61,6 +66,11 @@ class UserModulePagesIntegrationTest {
                 .andExpect(content().string(containsString("Tìm học liệu đầu tiên")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức user And Admin Pages Render Populated Activity
+     * - Mục tiêu: Kiểm tra thực thi phương thức user And Admin Pages Render Populated Activity.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void userAndAdminPagesRenderPopulatedActivity() throws Exception {
         User reader = saveUser("reader", RoleName.USER);

@@ -45,6 +45,11 @@ class FeaturedContentRepositoryTest {
         return entityManager.persist(u);
     }
 
+    /**
+     * Kiểm thử: Document query chỉ lấy PUBLISHED, sắp xếp viewCount DESC và giới hạn Pageable
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Document query chỉ lấy PUBLISHED, sắp xếp viewCount DESC và giới hạn Pageable")
     void documentQueryFiltersPublishedAndOrdersByViews() {
@@ -108,6 +113,11 @@ class FeaturedContentRepositoryTest {
                 .containsOnly(DocumentStatus.PUBLISHED);
     }
 
+    /**
+     * Kiểm thử: Course query chỉ lấy PUBLISHED, sắp xếp enrollments DESC và giới hạn Pageable
+     * - Mục tiêu: Kiểm tra nghiệp vụ ghi danh khóa học và phòng chống ghi danh trùng lặp.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Course query chỉ lấy PUBLISHED, sắp xếp enrollments DESC và giới hạn Pageable")
     void courseQueryFiltersPublishedAndOrdersByEnrollments() {

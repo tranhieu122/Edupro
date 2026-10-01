@@ -23,6 +23,11 @@ import static org.mockito.Mockito.when;
  * Kiểm tra việc định dạng nội dung thư, gửi qua SMTP và xử lý ngoại lệ khi mất kết nối mạng.
  */
 class EmailServiceTest {
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức smtp Timeout Is Measured Without Sensitive Metric Tags
+     * - Mục tiêu: Kiểm tra thực thi phương thức smtp Timeout Is Measured Without Sensitive Metric Tags.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void smtpTimeoutIsMeasuredWithoutSensitiveMetricTags() {
         JavaMailSender sender = mock(JavaMailSender.class);

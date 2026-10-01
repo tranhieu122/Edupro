@@ -83,6 +83,11 @@ class FeaturedContentServiceTest {
         return d;
     }
 
+    /**
+     * Kiểm thử: 1. Không có Course và Document -> featuredSlides rỗng
+     * - Mục tiêu: Kiểm tra thực thi phương thức empty Database Returns Empty List.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("1. Không có Course và Document -> featuredSlides rỗng")
     void emptyDatabaseReturnsEmptyList() {
@@ -94,6 +99,11 @@ class FeaturedContentServiceTest {
         assertTrue(slides.isEmpty());
     }
 
+    /**
+     * Kiểm thử: 2. Có 1 Course và 0 Document -> trả về đúng 1 slide dạng COURSE
+     * - Mục tiêu: Kiểm tra thực thi phương thức single Course Returns One Slide.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("2. Có 1 Course và 0 Document -> trả về đúng 1 slide dạng COURSE")
     void singleCourseReturnsOneSlide() {
@@ -119,6 +129,11 @@ class FeaturedContentServiceTest {
         assertEquals(10L, slide.getRatingCount());
     }
 
+    /**
+     * Kiểm thử: 3. Có 1 Document và 0 Course -> trả về đúng 1 slide dạng DOCUMENT
+     * - Mục tiêu: Kiểm tra thực thi phương thức single Document Returns One Slide.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("3. Có 1 Document và 0 Course -> trả về đúng 1 slide dạng DOCUMENT")
     void singleDocumentReturnsOneSlide() {
@@ -144,6 +159,11 @@ class FeaturedContentServiceTest {
         assertEquals(15L, slide.getRatingCount());
     }
 
+    /**
+     * Kiểm thử: 4. Có 3 Course + 3 Document -> kết hợp đan xen thành 6 slides chuẩn xác
+     * - Mục tiêu: Kiểm tra thực thi phương thức three Courses And Three Documents Are Interleaved.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("4. Có 3 Course + 3 Document -> kết hợp đan xen thành 6 slides chuẩn xác")
     void threeCoursesAndThreeDocumentsAreInterleaved() {
@@ -184,6 +204,11 @@ class FeaturedContentServiceTest {
         assertEquals(103L, slides.get(5).getId());
     }
 
+    /**
+     * Kiểm thử: 5. Có nhiều hơn 3 Course và 3 Document -> Service chỉ lấy tối đa 3 mỗi loại và trả về tối đa 6 slides
+     * - Mục tiêu: Kiểm tra thực thi phương thức limits To Maximum Six Slides.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("5. Có nhiều hơn 3 Course và 3 Document -> Service chỉ lấy tối đa 3 mỗi loại và trả về tối đa 6 slides")
     void limitsToMaximumSixSlides() {
@@ -203,6 +228,11 @@ class FeaturedContentServiceTest {
         assertTrue(slides.size() <= 6);
     }
 
+    /**
+     * Kiểm thử: 6. Xử lý triệt để Null Safety cho Rating: ratingCount = 0 hoặc ratingAvg = null không hiển thị 0.0 sao
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("6. Xử lý triệt để Null Safety cho Rating: ratingCount = 0 hoặc ratingAvg = null không hiển thị 0.0 sao")
     void ratingNullSafetyWhenNoReviews() {
@@ -220,6 +250,11 @@ class FeaturedContentServiceTest {
         assertFalse(slide.hasRating(), "hasRating phải là false khi chưa có review để tránh render 0.0 sao giả tạo");
     }
 
+    /**
+     * Kiểm thử: 7. Xử lý an toàn khi Course hoặc Document không có thumbnail/image
+     * - Mục tiêu: Kiểm tra thực thi phương thức image Null Safety Triggers Fallback.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("7. Xử lý an toàn khi Course hoặc Document không có thumbnail/image")
     void imageNullSafetyTriggersFallback() {
@@ -241,6 +276,11 @@ class FeaturedContentServiceTest {
         assertNull(slides.get(1).getImageUrl());
     }
 
+    /**
+     * Kiểm thử: 8. Xử lý an toàn khi Category là null -> có fallback dự phòng, không sinh ngoại lệ
+     * - Mục tiêu: Kiểm tra thực thi phương thức null Category Has Safe Fallback.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("8. Xử lý an toàn khi Category là null -> có fallback dự phòng, không sinh ngoại lệ")
     void nullCategoryHasSafeFallback() {
@@ -263,6 +303,11 @@ class FeaturedContentServiceTest {
         assertFalse(slides.get(1).getCategoryName().isBlank());
     }
 
+    /**
+     * Kiểm thử: 9. Xử lý an toàn khi Author là null -> có fallback dự phòng, không sinh ngoại lệ
+     * - Mục tiêu: Kiểm tra thực thi phương thức null Author Has Safe Fallback.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("9. Xử lý an toàn khi Author là null -> có fallback dự phòng, không sinh ngoại lệ")
     void nullAuthorHasSafeFallback() {
@@ -280,6 +325,11 @@ class FeaturedContentServiceTest {
         assertEquals("EduRepo", slides.get(1).getAuthorOrInstructor());
     }
 
+    /**
+     * Kiểm thử: 10. Xử lý an toàn khi Description là null -> trả về chuỗi rỗng không bị NPE
+     * - Mục tiêu: Kiểm tra thực thi phương thức null Description Handled Safely.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("10. Xử lý an toàn khi Description là null -> trả về chuỗi rỗng không bị NPE")
     void nullDescriptionHandledSafely() {

@@ -41,6 +41,11 @@ class DocumentSessionPersistenceTest {
     @Autowired DocumentRepository documentRepository;
     @Autowired PasswordEncoder passwordEncoder;
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức pending Document Stays Private And Reappears After Logout And Login
+     * - Mục tiêu: Kiểm tra thực thi phương thức pending Document Stays Private And Reappears After Logout And Login.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void pendingDocumentStaysPrivateAndReappearsAfterLogoutAndLogin() throws Exception {
         String email = "session-" + UUID.randomUUID() + "@example.test";

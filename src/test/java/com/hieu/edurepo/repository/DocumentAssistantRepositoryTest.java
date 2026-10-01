@@ -30,6 +30,11 @@ class DocumentAssistantRepositoryTest {
     @Autowired
     private TestEntityManager entityManager;
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức finds Published Document By Title Without Case Sensitivity
+     * - Mục tiêu: Kiểm tra thực thi phương thức finds Published Document By Title Without Case Sensitivity.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void findsPublishedDocumentByTitleWithoutCaseSensitivity() {
         persistDocument("Giáo trình Java căn bản", "Lập trình nhập môn", "oop", DocumentStatus.PUBLISHED,
@@ -41,6 +46,11 @@ class DocumentAssistantRepositoryTest {
                 .containsExactly("Giáo trình Java căn bản");
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức finds By Description Keywords Category And Author
+     * - Mục tiêu: Kiểm tra thực thi phương thức finds By Description Keywords Category And Author.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void findsByDescriptionKeywordsCategoryAndAuthor() {
         Category category = new Category();
@@ -62,6 +72,11 @@ class DocumentAssistantRepositoryTest {
         assertThat(search("Nguyễn Minh An", 5).getContent()).hasSize(1);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức never Returns Unpublished Documents
+     * - Mục tiêu: Kiểm tra thực thi phương thức never Returns Unpublished Documents.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void neverReturnsUnpublishedDocuments() {
         persistDocument("Tài liệu nội bộ Java", "Không được công khai", "java", DocumentStatus.APPROVED,
@@ -70,6 +85,11 @@ class DocumentAssistantRepositoryTest {
         assertThat(search("Java", 5).getContent()).isEmpty();
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức fuzzy Candidate Pool Contains Only Published Documents
+     * - Mục tiêu: Kiểm tra thực thi phương thức fuzzy Candidate Pool Contains Only Published Documents.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void fuzzyCandidatePoolContainsOnlyPublishedDocuments() {
         persistDocument("Java công khai", "Mô tả", "java", DocumentStatus.PUBLISHED, null, null);
@@ -82,6 +102,11 @@ class DocumentAssistantRepositoryTest {
         assertThat(candidates).extracting(Document::getTitle).containsExactly("Java công khai");
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức returns No Result For Unknown Keyword
+     * - Mục tiêu: Kiểm tra thực thi phương thức returns No Result For Unknown Keyword.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void returnsNoResultForUnknownKeyword() {
         persistDocument("Cơ sở dữ liệu", "SQL cơ bản", "mysql", DocumentStatus.PUBLISHED, null, null);
@@ -89,6 +114,11 @@ class DocumentAssistantRepositoryTest {
         assertThat(search("không tồn tại", 5).getContent()).isEmpty();
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức limits One Assistant Response To Five Documents
+     * - Mục tiêu: Kiểm tra thực thi phương thức limits One Assistant Response To Five Documents.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void limitsOneAssistantResponseToFiveDocuments() {
         for (int index = 1; index <= 7; index++) {
@@ -102,6 +132,11 @@ class DocumentAssistantRepositoryTest {
         assertThat(result.getTotalElements()).isEqualTo(7);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức structured Search Can Filter By Topic Author And Year
+     * - Mục tiêu: Kiểm tra thực thi phương thức structured Search Can Filter By Topic Author And Year.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void structuredSearchCanFilterByTopicAuthorAndYear() {
         Category database = new Category();
@@ -119,6 +154,11 @@ class DocumentAssistantRepositoryTest {
         assertThat(result.getContent()).extracting(Document::getTitle).containsExactly("Giáo trình SQL");
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức relevance Search Prefers Title Before Description Matches
+     * - Mục tiêu: Kiểm tra thực thi phương thức relevance Search Prefers Title Before Description Matches.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void relevanceSearchPrefersTitleBeforeDescriptionMatches() {
         Document descriptionMatch = persistDocument("Kiến trúc phần mềm", "Có ví dụ Java", "patterns",
@@ -136,6 +176,11 @@ class DocumentAssistantRepositoryTest {
                 .containsExactly("Java căn bản", "Kiến trúc phần mềm");
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức structured Search Supports Popular Sorting
+     * - Mục tiêu: Kiểm tra thực thi phương thức structured Search Supports Popular Sorting.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void structuredSearchSupportsPopularSorting() {
         Document quiet = persistDocument("Tài liệu ít xem", "Mô tả", "java", DocumentStatus.PUBLISHED, null, null);
@@ -159,6 +204,11 @@ class DocumentAssistantRepositoryTest {
                 PageRequest.of(0, size, Sort.by(Sort.Order.desc("publishedAt"), Sort.Order.desc("id"))));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức structured Search Can Filter By Language Code
+     * - Mục tiêu: Kiểm tra thực thi phương thức structured Search Can Filter By Language Code.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void structuredSearchCanFilterByLanguageCode() {
         Document english = persistDocument("English Java Guide", "Guide", "java", DocumentStatus.PUBLISHED,

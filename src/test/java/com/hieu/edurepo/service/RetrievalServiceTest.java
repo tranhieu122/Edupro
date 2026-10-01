@@ -20,6 +20,11 @@ import static org.mockito.Mockito.when;
  */
 class RetrievalServiceTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức Cosine Similarity Calculation
+     * - Mục tiêu: Kiểm tra thực thi phương thức Cosine Similarity Calculation.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void testCosineSimilarityCalculation() {
         List<Double> v1 = List.of(1.0, 0.0, 0.0);
@@ -33,6 +38,11 @@ class RetrievalServiceTest {
         assertEquals(-1.0, RetrievalServiceImpl.cosineSimilarity(v1, v4), 0.0001);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức Retrieve With Threshold
+     * - Mục tiêu: Kiểm tra thực thi phương thức Retrieve With Threshold.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void testRetrieveWithThreshold() throws Exception {
         DocumentChunkRepository mockRepo = Mockito.mock(DocumentChunkRepository.class);
@@ -60,6 +70,11 @@ class RetrievalServiceTest {
         assertEquals(1.0, results.get(0).similarity(), 0.001);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức lexical Fallback Matches Vietnamese Without Diacritics
+     * - Mục tiêu: Kiểm tra thực thi phương thức lexical Fallback Matches Vietnamese Without Diacritics.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void lexicalFallbackMatchesVietnameseWithoutDiacritics() {
         DocumentChunkRepository mockRepo = Mockito.mock(DocumentChunkRepository.class);

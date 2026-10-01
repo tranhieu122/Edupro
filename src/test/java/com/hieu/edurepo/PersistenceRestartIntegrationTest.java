@@ -29,6 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PersistenceRestartIntegrationTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức user Document Record And Uploaded File Survive Application Restart
+     * - Mục tiêu: Kiểm tra thực thi phương thức user Document Record And Uploaded File Survive Application Restart.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void userDocumentRecordAndUploadedFileSurviveApplicationRestart() throws Exception {
         Path temporaryDirectory = Path.of("target", "test-work", "restart-" + UUID.randomUUID())

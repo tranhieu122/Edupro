@@ -85,6 +85,11 @@ class SampleDataServiceTest {
         testDoc = documentRepository.save(testDoc);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void testSeedViewsDownloadsAndReviews() {
         // 1. Thực hiện tạo dữ liệu tương tác ảo

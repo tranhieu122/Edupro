@@ -29,6 +29,11 @@ import static org.mockito.Mockito.when;
  */
 class ReviewServiceTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức admin Can Publish Submitted Document Directly And Captures Statuses
+     * - Mục tiêu: Kiểm tra thực thi phương thức admin Can Publish Submitted Document Directly And Captures Statuses.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void adminCanPublishSubmittedDocumentDirectlyAndCapturesStatuses() {
         Fixture fixture = fixture(DocumentStatus.SUBMITTED);
@@ -43,6 +48,11 @@ class ReviewServiceTest {
         assertEquals(DocumentStatus.PUBLISHED, captor.getValue().getNewStatus());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void approveRequiresUnderReviewAndStoresRubric() {
         Fixture fixture = fixture(DocumentStatus.UNDER_REVIEW);
@@ -60,12 +70,22 @@ class ReviewServiceTest {
         assertEquals(3, captor.getValue().getEaseOfUseScore());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức revision Request And Rejection Use Expected Statuses
+     * - Mục tiêu: Kiểm tra thực thi phương thức revision Request And Rejection Use Expected Statuses.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void revisionRequestAndRejectionUseExpectedStatuses() {
         assertDecision(ReviewAction.REVISION_REQUESTED, DocumentStatus.REVISION_REQUIRED);
         assertDecision(ReviewAction.REJECTED, DocumentStatus.REJECTED);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void reviewerCanApproveSubmittedDocumentDirectly() {
         Fixture fixture = fixture(DocumentStatus.SUBMITTED);
@@ -76,6 +96,11 @@ class ReviewServiceTest {
         verify(fixture.histories).save(org.mockito.ArgumentMatchers.any());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức only Admin Can Publish And Archive
+     * - Mục tiêu: Kiểm tra thực thi phương thức only Admin Can Publish And Archive.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void onlyAdminCanPublishAndArchive() {
         Fixture publish = fixture(DocumentStatus.APPROVED);
@@ -91,6 +116,11 @@ class ReviewServiceTest {
         assertEquals(DocumentStatus.ARCHIVED, archive.document.getStatus());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void ordinaryUserCannotReview() {
         Fixture fixture = fixture(DocumentStatus.SUBMITTED);

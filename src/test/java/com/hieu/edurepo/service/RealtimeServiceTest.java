@@ -21,6 +21,11 @@ import static org.mockito.Mockito.when;
  * Xác minh việc kết nối SSE Emitter, duy trì tín hiệu keep-alive và phát sóng cập nhật tới client.
  */
 class RealtimeServiceTest {
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức unchanged Connections Do Not Repeatedly Query Database But Changes Trigger Refresh
+     * - Mục tiêu: Kiểm tra thực thi phương thức unchanged Connections Do Not Repeatedly Query Database But Changes Trigger Refresh.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void unchangedConnectionsDoNotRepeatedlyQueryDatabaseButChangesTriggerRefresh() {
         var snapshots = mock(RealtimeSnapshotService.class);
@@ -51,6 +56,11 @@ class RealtimeServiceTest {
         }
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức active Connection Gauge Returns To Zero On Shutdown
+     * - Mục tiêu: Kiểm tra thực thi phương thức active Connection Gauge Returns To Zero On Shutdown.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void activeConnectionGaugeReturnsToZeroOnShutdown() {
         var snapshots = mock(RealtimeSnapshotService.class);

@@ -47,6 +47,11 @@ class DocumentAssistantStreamTest {
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    /**
+     * Kiểm thử: Endpoint /stream trả về HTTP 200 với Content-Type text/event-stream
+     * - Mục tiêu: Kiểm tra thực thi phương thức stream Endpoint Returns Event Stream.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Endpoint /stream trả về HTTP 200 với Content-Type text/event-stream")
     void streamEndpointReturnsEventStream() throws Exception {
@@ -57,6 +62,11 @@ class DocumentAssistantStreamTest {
         verify(assistantService).streamResponse(eq("Cấu trúc dữ liệu là gì?"), any(), any(), any(), any(), any());
     }
 
+    /**
+     * Kiểm thử: Endpoint /stream truyền đúng scopedDocumentId khi có tham số
+     * - Mục tiêu: Kiểm tra thực thi phương thức stream Endpoint Forwards Scoped Document Id.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Endpoint /stream truyền đúng scopedDocumentId khi có tham số")
     void streamEndpointForwardsScopedDocumentId() throws Exception {
@@ -68,6 +78,11 @@ class DocumentAssistantStreamTest {
         verify(assistantService).streamResponse(eq("Định lý 1 là gì?"), any(), eq(55L), any(), any(), any());
     }
 
+    /**
+     * Kiểm thử: Endpoint /feedback ghi nhận phản hồi hợp lệ
+     * - Mục tiêu: Kiểm tra thực thi phương thức feedback Endpoint Accepts Valid Vote.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Endpoint /feedback ghi nhận phản hồi hợp lệ")
     void feedbackEndpointAcceptsValidVote() throws Exception {

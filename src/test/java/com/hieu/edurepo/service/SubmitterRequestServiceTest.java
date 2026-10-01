@@ -34,6 +34,11 @@ class SubmitterRequestServiceTest {
     private final RoleRepository roles = mock(RoleRepository.class);
     private final SubmitterRequestService service = new SubmitterRequestServiceImpl(requests, users, roles);
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức user Can Create One Pending Request Only
+     * - Mục tiêu: Kiểm tra thực thi phương thức user Can Create One Pending Request Only.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void userCanCreateOnePendingRequestOnly() {
         User requester = user(7L, RoleName.USER);
@@ -50,6 +55,11 @@ class SubmitterRequestServiceTest {
         assertThrows(InvalidStatusException.class, () -> service.create(7L, "Yêu cầu thứ hai"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức approval Adds Submitter Without Removing Existing Roles
+     * - Mục tiêu: Kiểm tra thực thi phương thức approval Adds Submitter Without Removing Existing Roles.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void approvalAddsSubmitterWithoutRemovingExistingRoles() {
         User requester = user(7L, RoleName.USER);
@@ -69,6 +79,11 @@ class SubmitterRequestServiceTest {
         verify(users).save(requester);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejection Requires And Stores A Reason
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejection Requires And Stores A Reason.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectionRequiresAndStoresAReason() {
         User requester = user(7L, RoleName.USER);

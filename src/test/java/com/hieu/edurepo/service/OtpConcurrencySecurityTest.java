@@ -36,6 +36,11 @@ class OtpConcurrencySecurityTest {
     @Autowired
     private AuthOtpTokenRepository tokenRepository;
 
+    /**
+     * Kiểm thử: P1-CONC-01: High-concurrency OTP verification must prevent duplicate consumption
+     * - Mục tiêu: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("P1-CONC-01: High-concurrency OTP verification must prevent duplicate consumption")
     void concurrentOtpVerification_shouldAllowOnlyOneSuccess() throws InterruptedException {
@@ -85,6 +90,11 @@ class OtpConcurrencySecurityTest {
         assertNotNull(token.getConsumedAt(), "Token must be marked consumed");
     }
 
+    /**
+     * Kiểm thử: P1-SEC-02: Concurrent brute-force attempts must lock token and not exceed maxAttempts
+     * - Mục tiêu: Kiểm tra cơ chế phòng vệ Brute-Force, tự động khóa tài khoản khi nhập sai liên tiếp.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("P1-SEC-02: Concurrent brute-force attempts must lock token and not exceed maxAttempts")
     void concurrentBruteForce_shouldLockToken() throws InterruptedException {
@@ -129,6 +139,11 @@ class OtpConcurrencySecurityTest {
         assertNotEquals(OtpService.OtpVerification.VALID, followUp, "Token must not be valid after brute-force lockout");
     }
 
+    /**
+     * Kiểm thử: P2-SEC-03: Email normalization prevents case-variation bypass
+     * - Mục tiêu: Kiểm tra thực thi phương thức email Normalization_handles Casing Consistently.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("P2-SEC-03: Email normalization prevents case-variation bypass")
     void emailNormalization_handlesCasingConsistently() {

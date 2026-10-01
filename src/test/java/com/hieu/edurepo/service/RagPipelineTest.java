@@ -35,6 +35,11 @@ class RagPipelineTest {
 
         private final DocumentChunker chunker = new DocumentChunker();
 
+        /**
+         * Kiểm thử: Chunk Vietnamese text preserving sentence boundaries
+         * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Chunk Vietnamese text preserving sentence boundaries")
         void testChunkVietnameseText() {
@@ -51,6 +56,11 @@ class RagPipelineTest {
             }
         }
 
+        /**
+         * Kiểm thử: Single short text returns single chunk
+         * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Single short text returns single chunk")
         void testShortTextSingleChunk() {
@@ -60,6 +70,11 @@ class RagPipelineTest {
             assertEquals("Spring Boot là framework", chunks.get(0));
         }
 
+        /**
+         * Kiểm thử: Null and blank text returns empty
+         * - Mục tiêu: Kiểm tra thực thi phương thức Null Blank Text.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Null and blank text returns empty")
         void testNullBlankText() {
@@ -76,6 +91,11 @@ class RagPipelineTest {
     @DisplayName("ContextBuilder")
     class ContextBuilderTests {
 
+        /**
+         * Kiểm thử: Build context with search results includes document info
+         * - Mục tiêu: Kiểm tra thực thi phương thức Build Context With Results.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Build context with search results includes document info")
         void testBuildContextWithResults() {
@@ -106,6 +126,11 @@ class RagPipelineTest {
             assertTrue(source.snippet().contains("Cơ sở dữ liệu quan hệ"));
         }
 
+        /**
+         * Kiểm thử: Build context with empty results returns not-found context
+         * - Mục tiêu: Kiểm tra thực thi phương thức Build Context Empty.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Build context with empty results returns not-found context")
         void testBuildContextEmpty() {
@@ -127,6 +152,11 @@ class RagPipelineTest {
     @DisplayName("RetrievalService - Cosine Similarity")
     class CosineTests {
 
+        /**
+         * Kiểm thử: Identical vectors return similarity 1.0
+         * - Mục tiêu: Kiểm tra thực thi phương thức Identical Vectors.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Identical vectors return similarity 1.0")
         void testIdenticalVectors() {
@@ -134,6 +164,11 @@ class RagPipelineTest {
                     List.of(1.0, 0.0, 0.0), List.of(1.0, 0.0, 0.0)), 0.0001);
         }
 
+        /**
+         * Kiểm thử: Orthogonal vectors return similarity 0.0
+         * - Mục tiêu: Kiểm tra thực thi phương thức Orthogonal Vectors.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Orthogonal vectors return similarity 0.0")
         void testOrthogonalVectors() {
@@ -141,6 +176,11 @@ class RagPipelineTest {
                     List.of(1.0, 0.0), List.of(0.0, 1.0)), 0.0001);
         }
 
+        /**
+         * Kiểm thử: Opposite vectors return similarity -1.0
+         * - Mục tiêu: Kiểm tra thực thi phương thức Opposite Vectors.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Opposite vectors return similarity -1.0")
         void testOppositeVectors() {
@@ -148,6 +188,11 @@ class RagPipelineTest {
                     List.of(1.0, 0.0), List.of(-1.0, 0.0)), 0.0001);
         }
 
+        /**
+         * Kiểm thử: Null or empty vectors return 0.0
+         * - Mục tiêu: Kiểm tra thực thi phương thức Null Vectors.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Null or empty vectors return 0.0")
         void testNullVectors() {
@@ -155,6 +200,11 @@ class RagPipelineTest {
             assertEquals(0.0, RetrievalServiceImpl.cosineSimilarity(List.of(), List.of(1.0)));
         }
 
+        /**
+         * Kiểm thử: double[] overload works correctly
+         * - Mục tiêu: Kiểm tra thực thi phương thức Double Array Overload.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("double[] overload works correctly")
         void testDoubleArrayOverload() {
@@ -173,6 +223,11 @@ class RagPipelineTest {
     @DisplayName("RetrievalService - Retrieve")
     class RetrieveTests {
 
+        /**
+         * Kiểm thử: Vector search returns only chunks above similarity threshold
+         * - Mục tiêu: Kiểm tra thực thi phương thức Vector Search Filtering.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Vector search returns only chunks above similarity threshold")
         void testVectorSearchFiltering() throws Exception {
@@ -203,6 +258,11 @@ class RagPipelineTest {
             assertEquals(1.0, results.get(0).similarity(), 0.001);
         }
 
+        /**
+         * Kiểm thử: Falls back to keyword matching when no embedding available
+         * - Mục tiêu: Kiểm tra thực thi phương thức Keyword Fallback.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Falls back to keyword matching when no embedding available")
         void testKeywordFallback() {
@@ -231,6 +291,11 @@ class RagPipelineTest {
             assertEquals(2L, results.get(0).document().getId());
         }
 
+        /**
+         * Kiểm thử: Blank query returns empty list
+         * - Mục tiêu: Kiểm tra thực thi phương thức Blank Query.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Blank query returns empty list")
         void testBlankQuery() {
@@ -245,6 +310,11 @@ class RagPipelineTest {
             assertTrue(retrieval.retrieve("   ").isEmpty());
         }
 
+        /**
+         * Kiểm thử: Chunks with null document are skipped
+         * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
+         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         */
         @Test
         @DisplayName("Chunks with null document are skipped")
         void testNullDocumentChunksSkipped() {

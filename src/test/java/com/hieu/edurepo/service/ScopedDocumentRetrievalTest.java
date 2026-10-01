@@ -68,6 +68,11 @@ class ScopedDocumentRetrievalTest {
         when(chunkRepository.findAllPublishedChunks()).thenReturn(List.of(chunkA1, chunkB1));
     }
 
+    /**
+     * Kiểm thử: Chỉ trả về chunk của documentId chỉ định, không rò rỉ document khác
+     * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Chỉ trả về chunk của documentId chỉ định, không rò rỉ document khác")
     void retrievesOnlyChunksBelongingToRequestedDocument() {
@@ -84,6 +89,11 @@ class ScopedDocumentRetrievalTest {
         assertTrue(resultsB.stream().noneMatch(r -> r.document().getId().equals(100L)));
     }
 
+    /**
+     * Kiểm thử: Trả về danh sách rỗng khi documentId không tồn tại trong kho chunk
+     * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Trả về danh sách rỗng khi documentId không tồn tại trong kho chunk")
     void returnsEmptyWhenDocumentHasNoChunks() {
@@ -91,6 +101,11 @@ class ScopedDocumentRetrievalTest {
         assertTrue(results.isEmpty());
     }
 
+    /**
+     * Kiểm thử: Trả về danh sách rỗng khi query null hoặc blank
+     * - Mục tiêu: Kiểm tra thực thi phương thức returns Empty When Query Is Blank.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Trả về danh sách rỗng khi query null hoặc blank")
     void returnsEmptyWhenQueryIsBlank() {

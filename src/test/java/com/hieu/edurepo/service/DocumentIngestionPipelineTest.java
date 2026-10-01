@@ -88,6 +88,11 @@ class DocumentIngestionPipelineTest {
         }
     }
 
+    /**
+     * Kiểm thử: Test 1: PDF text thông thường - Trích xuất text layer và bảo toàn số trang
+     * - Mục tiêu: Kiểm tra thực thi phương thức 1_ Normal Text Pdf Extraction.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 1: PDF text thông thường - Trích xuất text layer và bảo toàn số trang")
     void test1_NormalTextPdfExtraction() throws IOException {
@@ -105,6 +110,11 @@ class DocumentIngestionPipelineTest {
         verifyNoInteractions(mockOcrService);
     }
 
+    /**
+     * Kiểm thử: Test 2: PDF scan / text quá ít - Tự động phát hiện và kích hoạt nhánh OCR
+     * - Mục tiêu: Kiểm tra thực thi phương thức 2_ Scanned Pdf Detection And Ocr Triggered.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 2: PDF scan / text quá ít - Tự động phát hiện và kích hoạt nhánh OCR")
     void test2_ScannedPdfDetectionAndOcrTriggered() throws IOException {
@@ -126,6 +136,11 @@ class DocumentIngestionPipelineTest {
         verify(mockOcrService).extractText(any(BufferedImage.class));
     }
 
+    /**
+     * Kiểm thử: Test 3: PDF nhiều Section - Nhận diện phân cấp chương mục và giữ metadata
+     * - Mục tiêu: Kiểm tra thực thi phương thức 3_ Multiple Sections Metadata Preserved.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 3: PDF nhiều Section - Nhận diện phân cấp chương mục và giữ metadata")
     void test3_MultipleSectionsMetadataPreserved() {
@@ -162,6 +177,11 @@ class DocumentIngestionPipelineTest {
         assertEquals("1. Tong quan he thong", chunks.get(0).getSectionTitle());
     }
 
+    /**
+     * Kiểm thử: Test 4: PDF nhiều trang - Bảo toàn startPage và endPage cho từng chunk
+     * - Mục tiêu: Kiểm tra thực thi phương thức 4_ Multiple Pages Preserved.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 4: PDF nhiều trang - Bảo toàn startPage và endPage cho từng chunk")
     void test4_MultiplePagesPreserved() {
@@ -187,6 +207,11 @@ class DocumentIngestionPipelineTest {
         }
     }
 
+    /**
+     * Kiểm thử: Test 5: PDF có Header/Footer lặp lại - Tự động phát hiện và loại bỏ an toàn
+     * - Mục tiêu: Kiểm tra thực thi phương thức 5_ Repeated Header Footer Handled.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 5: PDF có Header/Footer lặp lại - Tự động phát hiện và loại bỏ an toàn")
     void test5_RepeatedHeaderFooterHandled() {
@@ -206,6 +231,11 @@ class DocumentIngestionPipelineTest {
         }
     }
 
+    /**
+     * Kiểm thử: Test 6: PDF Tiếng Việt có dấu - Chuẩn hóa NFC và bảo toàn 100% ký tự Unicode
+     * - Mục tiêu: Kiểm tra thực thi phương thức 6_ Vietnamese Unicode Preserved.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 6: PDF Tiếng Việt có dấu - Chuẩn hóa NFC và bảo toàn 100% ký tự Unicode")
     void test6_VietnameseUnicodePreserved() {
@@ -217,6 +247,11 @@ class DocumentIngestionPipelineTest {
         assertTrue(cleaned.contains("nghiên cứu khoa học"));
     }
 
+    /**
+     * Kiểm thử: Test 7: Bảng biểu dạng Table - Không làm biến dạng cấu trúc
+     * - Mục tiêu: Kiểm tra thực thi phương thức 7_ Table Structure Preserved.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 7: Bảng biểu dạng Table - Không làm biến dạng cấu trúc")
     void test7_TableStructurePreserved() {
@@ -231,6 +266,11 @@ class DocumentIngestionPipelineTest {
         assertTrue(cleaned.contains("| IT101  | Lập trình Java | 3 |"));
     }
 
+    /**
+     * Kiểm thử: Test 8: Khối mã nguồn Code - Bảo toàn thụt lề và ký tự cú pháp
+     * - Mục tiêu: Kiểm tra thực thi phương thức 8_ Code Indentation Preserved.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 8: Khối mã nguồn Code - Bảo toàn thụt lề và ký tự cú pháp")
     void test8_CodeIndentationPreserved() {
@@ -249,6 +289,11 @@ class DocumentIngestionPipelineTest {
         assertTrue(cleaned.contains("return http.build();"));
     }
 
+    /**
+     * Kiểm thử: Test 9: Ranh giới Chunk - Nối từ ngắt dòng (Hyphenation) và không cắt giữa câu
+     * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 9: Ranh giới Chunk - Nối từ ngắt dòng (Hyphenation) và không cắt giữa câu")
     void test9_ChunkBoundaryAndHyphenation() {
@@ -275,6 +320,11 @@ class DocumentIngestionPipelineTest {
         }
     }
 
+    /**
+     * Kiểm thử: Test 10: Tương thích RAG hiện tại - ContextBuilder, Citation và Hover Preview
+     * - Mục tiêu: Kiểm tra thực thi phương thức 10_ Existing Rag Compatibility.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test 10: Tương thích RAG hiện tại - ContextBuilder, Citation và Hover Preview")
     void test10_ExistingRagCompatibility() {

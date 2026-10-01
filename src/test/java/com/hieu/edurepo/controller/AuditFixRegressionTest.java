@@ -54,6 +54,11 @@ class AuditFixRegressionTest {
     @Autowired LibraryService library;
     @Autowired PlatformTransactionManager transactionManager;
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức disabled Account Cannot Reuse Its Logged In Session
+     * - Mục tiêu: Kiểm tra thực thi phương thức disabled Account Cannot Reuse Its Logged In Session.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void disabledAccountCannotReuseItsLoggedInSession() throws Exception {
         User account = account(RoleName.REVIEWER);
@@ -64,6 +69,11 @@ class AuditFixRegressionTest {
         assertTrue(session.isInvalid());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void removedAdminRoleCannotReuseItsLoggedInSession() throws Exception {
         User account = account(RoleName.ADMIN);
@@ -73,6 +83,11 @@ class AuditFixRegressionTest {
         mvc.perform(get("/admin/users").session(session)).andExpect(redirectedUrl("/login?expired"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void changedPasswordAndDeletedAccountInvalidateSessions() throws Exception {
         User account = account(RoleName.USER);
@@ -87,6 +102,11 @@ class AuditFixRegressionTest {
         mvc.perform(get("/library").session(deletedSession)).andExpect(redirectedUrl("/login?expired"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức old Email Can Be Registered After An Email Change
+     * - Mục tiêu: Kiểm tra thực thi phương thức old Email Can Be Registered After An Email Change.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void oldEmailCanBeRegisteredAfterAnEmailChange() {
         String previous = email();
@@ -98,6 +118,11 @@ class AuditFixRegressionTest {
         assertNotEquals(account.getId(), replacement.getId());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức oversized Ascii And Unicode Passwords Return Field Errors
+     * - Mục tiêu: Kiểm tra thực thi phương thức oversized Ascii And Unicode Passwords Return Field Errors.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void oversizedAsciiAndUnicodePasswordsReturnFieldErrors() throws Exception {
         for (String password : new String[]{"a".repeat(73), "ắ".repeat(25)}) {
@@ -113,6 +138,11 @@ class AuditFixRegressionTest {
         assertTrue(com.hieu.edurepo.util.PasswordPolicy.isValid("ắ".repeat(24)));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email
+     * - Mục tiêu: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void recoveryRequestsCreateOtpAndCloseAdminQueueAfterPasswordChange() throws Exception {
         User account = account(RoleName.USER);
@@ -136,6 +166,11 @@ class AuditFixRegressionTest {
         assertTrue(encoder.matches("RecoveredPassword123", recovered.getPassword()));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
+     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void organizationEditsSurviveInitializerReplay() {
         Department department = departments.findAll().get(0);
@@ -155,6 +190,11 @@ class AuditFixRegressionTest {
         assertEquals(destination.getId(), departments.findById(department.getId()).orElseThrow().getFaculty().getId());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
+     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void serverDraftCanBeEditedWithoutLosingLicenseAndThenSubmitted() throws Exception {
         User owner = account(RoleName.SUBMITTER);
@@ -180,6 +220,11 @@ class AuditFixRegressionTest {
         assertEquals(DocumentStatus.SUBMITTED, documents.findById(draft.getId()).orElseThrow().getStatus());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức missing Download Does Not Increase Usage Count
+     * - Mục tiêu: Kiểm tra thực thi phương thức missing Download Does Not Increase Usage Count.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void missingDownloadDoesNotIncreaseUsageCount() throws Exception {
         Document document = document(account(RoleName.SUBMITTER), DocumentStatus.PUBLISHED);
@@ -189,6 +234,11 @@ class AuditFixRegressionTest {
         assertEquals(0, documents.findById(document.getId()).orElseThrow().getDownloadCount());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void approvedReviewPageOffersPublishingOnlyToAdmin() throws Exception {
         Document document = document(account(RoleName.SUBMITTER), DocumentStatus.APPROVED);
@@ -200,6 +250,11 @@ class AuditFixRegressionTest {
                 .andExpect(status().isOk()).andExpect(content().string(containsString("/publish")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void competingReviewDecisionsCannotBothCommit() throws Exception {
         Document document = document(account(RoleName.SUBMITTER), DocumentStatus.UNDER_REVIEW);
@@ -236,6 +291,11 @@ class AuditFixRegressionTest {
         }
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
+     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void categoriesCanBeEditedAndReactivated() throws Exception {
         Category category = category();
@@ -252,6 +312,11 @@ class AuditFixRegressionTest {
         assertTrue(categories.findById(category.getId()).orElseThrow().isActive());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
+     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void collectionsCanBeEditedOnlyByTheirOwner() throws Exception {
         User owner = account(RoleName.USER);

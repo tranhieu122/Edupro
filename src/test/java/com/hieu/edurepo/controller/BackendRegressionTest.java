@@ -69,6 +69,11 @@ class BackendRegressionTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức negative Repository Page Falls Back To First Page
+     * - Mục tiêu: Kiểm tra thực thi phương thức negative Repository Page Falls Back To First Page.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void negativeRepositoryPageFallsBackToFirstPage() throws Exception {
         mockMvc.perform(get("/repository").param("page", "-1"))
@@ -76,6 +81,11 @@ class BackendRegressionTest {
                 .andExpect(view().name("public/repository"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức authenticated User Can Open Personal Library
+     * - Mục tiêu: Kiểm tra thực thi phương thức authenticated User Can Open Personal Library.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void authenticatedUserCanOpenPersonalLibrary() throws Exception {
         User user = saveUser("library-user@example.test", RoleName.USER);
@@ -86,6 +96,11 @@ class BackendRegressionTest {
                 .andExpect(content().string(containsString("Thư viện của tôi")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @WithMockUser(roles = "REVIEWER")
     void approvedDocumentRemainsInReviewQueueForPublication() throws Exception {
@@ -96,6 +111,11 @@ class BackendRegressionTest {
                 .andExpect(content().string(containsString(document.getTitle())));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void reviewQueueRendersRealDocumentRelationsAfterServiceTransactionCloses() throws Exception {
@@ -119,6 +139,11 @@ class BackendRegressionTest {
                 .andExpect(content().string(containsString(category.getName())));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @WithMockUser(roles = "REVIEWER")
     void reviewerCannotOpenDraftByDirectUrl() throws Exception {
@@ -129,6 +154,11 @@ class BackendRegressionTest {
                 .andExpect(view().name("error/404"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @WithMockUser(roles = "SUBMITTER")
     void submitterCannotUseReviewerDownloadEndpoint() throws Exception {
@@ -136,6 +166,11 @@ class BackendRegressionTest {
                 .andExpect(status().isForbidden());
     }
 
+    /**
+     * Kiểm thử: Xác minh người dùng không đủ quyền hạn bị từ chối truy cập (403 Forbidden)
+     * - Mục tiêu: Xác minh người dùng không đủ quyền hạn bị từ chối truy cập (403 Forbidden).
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void ownerViolationReturnsForbiddenInsteadOfBadRequest() throws Exception {
         User owner = saveUser("owner@example.test", RoleName.SUBMITTER);
@@ -148,6 +183,11 @@ class BackendRegressionTest {
                 .andExpect(view().name("error/403"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void adminCannotDeleteOwnAccount() throws Exception {
         User admin = saveUser("self-admin@example.test", RoleName.ADMIN);
@@ -161,6 +201,11 @@ class BackendRegressionTest {
         assertTrue(userRepository.existsById(admin.getId()));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức admin Cannot Disable Own Account
+     * - Mục tiêu: Kiểm tra thực thi phương thức admin Cannot Disable Own Account.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void adminCannotDisableOwnAccount() throws Exception {
         User admin = saveUser("protected-admin@example.test", RoleName.ADMIN);
@@ -180,6 +225,11 @@ class BackendRegressionTest {
         assertTrue(userRepository.findById(admin.getId()).orElseThrow().isEnabled());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức deleting Referenced User Returns Friendly Error
+     * - Mục tiêu: Kiểm tra thực thi phương thức deleting Referenced User Returns Friendly Error.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void deletingReferencedUserReturnsFriendlyError() throws Exception {
         User admin = saveUser("deletion-admin@example.test", RoleName.ADMIN);
@@ -195,6 +245,11 @@ class BackendRegressionTest {
                         "Không thể xóa người dùng đã có tài liệu hoặc lịch sử kiểm duyệt"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức blank Category Is Rejected By Server Validation
+     * - Mục tiêu: Kiểm tra thực thi phương thức blank Category Is Rejected By Server Validation.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @WithMockUser(roles = "ADMIN")
     void blankCategoryIsRejectedByServerValidation() throws Exception {
@@ -210,6 +265,11 @@ class BackendRegressionTest {
                 .noneMatch(category -> category.getName() == null || category.getName().isBlank()));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức duplicate Category Returns Field Error Instead Of Database Failure
+     * - Mục tiêu: Kiểm tra thực thi phương thức duplicate Category Returns Field Error Instead Of Database Failure.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @WithMockUser(roles = "ADMIN")
     void duplicateCategoryReturnsFieldErrorInsteadOfDatabaseFailure() throws Exception {
@@ -226,6 +286,11 @@ class BackendRegressionTest {
                 .andExpect(model().attributeHasFieldErrors("category", "name"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức duplicate Admin Email Returns Field Error Instead Of Server Error
+     * - Mục tiêu: Kiểm tra thực thi phương thức duplicate Admin Email Returns Field Error Instead Of Server Error.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @WithMockUser(roles = "ADMIN")
     void duplicateAdminEmailReturnsFieldErrorInsteadOfServerError() throws Exception {
@@ -243,6 +308,11 @@ class BackendRegressionTest {
                 .andExpect(model().attributeHasFieldErrors("userForm", "email"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức admin Create Requires At Least One Role And Safe Password
+     * - Mục tiêu: Kiểm tra thực thi phương thức admin Create Requires At Least One Role And Safe Password.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminCreateRequiresAtLeastOneRoleAndSafePassword() throws Exception {
@@ -257,6 +327,11 @@ class BackendRegressionTest {
                 .andExpect(model().attributeHasFieldErrors("userForm", "roles", "password"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức login Normalizes Email Case And Whitespace
+     * - Mục tiêu: Kiểm tra thực thi phương thức login Normalizes Email Case And Whitespace.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void loginNormalizesEmailCaseAndWhitespace() throws Exception {
         Role role = roleRepository.findByName(RoleName.USER).orElseThrow();
@@ -276,6 +351,11 @@ class BackendRegressionTest {
                 .andExpect(redirectedUrl("/dashboard"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức admin Created Users Can Share Email Local Part
+     * - Mục tiêu: Kiểm tra thực thi phương thức admin Created Users Can Share Email Local Part.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void adminCreatedUsersCanShareEmailLocalPart() {
         Role role = roleRepository.findByName(RoleName.USER).orElseThrow();

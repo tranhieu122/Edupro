@@ -14,6 +14,11 @@ class OtpProductionConfigurationTest {
             .withUserConfiguration(OtpProductionConfiguration.class)
             .withPropertyValues("spring.profiles.active=prod");
 
+    /**
+     * Kiểm thử: Cơ chế Fail-Fast dừng khởi động ngay khi phát hiện cấu hình không hợp lệ hoặc thiếu dữ liệu bắt buộc
+     * - Mục tiêu: Cơ chế Fail-Fast dừng khởi động ngay khi phát hiện cấu hình không hợp lệ hoặc thiếu dữ liệu bắt buộc.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void productionFailsFastWhenPepperIsMissing() {
         context.withPropertyValues("app.auth.otp.pepper=").run(result -> {
@@ -23,12 +28,22 @@ class OtpProductionConfigurationTest {
         });
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức production Accepts Strong Pepper
+     * - Mục tiêu: Kiểm tra thực thi phương thức production Accepts Strong Pepper.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void productionAcceptsStrongPepper() {
         context.withPropertyValues("app.auth.otp.pepper=0123456789abcdef0123456789abcdef")
                 .run(result -> assertThat(result).hasNotFailed());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức production Rejects Short Pepper
+     * - Mục tiêu: Kiểm tra thực thi phương thức production Rejects Short Pepper.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void productionRejectsShortPepper() {
         context.withPropertyValues("app.auth.otp.pepper=too-short")

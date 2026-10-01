@@ -21,6 +21,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class DocumentAssistantControllerTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức exposes Json Search Endpoint
+     * - Mục tiêu: Kiểm tra thực thi phương thức exposes Json Search Endpoint.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void exposesJsonSearchEndpoint() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
@@ -34,6 +39,11 @@ class DocumentAssistantControllerTest {
                 .andExpect(jsonPath("$.documents").isArray());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức does Not Expose Technical Details When Search Fails
+     * - Mục tiêu: Kiểm tra thực thi phương thức does Not Expose Technical Details When Search Fails.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void doesNotExposeTechnicalDetailsWhenSearchFails() {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
@@ -46,6 +56,11 @@ class DocumentAssistantControllerTest {
         assertEquals("Hiện chưa thể tải danh sách tài liệu. Bạn vui lòng thử lại sau.", response.message());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức forwards Conversation Context When Provided
+     * - Mục tiêu: Kiểm tra thực thi phương thức forwards Conversation Context When Provided.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void forwardsConversationContextWhenProvided() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
@@ -65,6 +80,11 @@ class DocumentAssistantControllerTest {
                 org.mockito.ArgumentMatchers.argThat(context -> context.keyword().equals("Java")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức returns Too Many Requests When Rate Limited
+     * - Mục tiêu: Kiểm tra thực thi phương thức returns Too Many Requests When Rate Limited.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void returnsTooManyRequestsWhenRateLimited() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
@@ -80,6 +100,11 @@ class DocumentAssistantControllerTest {
                 .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("45 giây")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức handles Vision Image With Ocr Successfully
+     * - Mục tiêu: Kiểm tra thực thi phương thức handles Vision Image With Ocr Successfully.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void handlesVisionImageWithOcrSuccessfully() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
@@ -109,6 +134,11 @@ class DocumentAssistantControllerTest {
                 .andExpect(jsonPath("$.message").value("Nghiệm của phương trình là x = ±2"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Invalid Magic Bytes In Vision Endpoint
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Invalid Magic Bytes In Vision Endpoint.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsInvalidMagicBytesInVisionEndpoint() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
@@ -126,6 +156,11 @@ class DocumentAssistantControllerTest {
                 .andExpect(jsonPath("$.type").value("UNSUPPORTED_MEDIA_TYPE"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức returns No Text Found When Image Has No Text And No Caption
+     * - Mục tiêu: Kiểm tra thực thi phương thức returns No Text Found When Image Has No Text And No Caption.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void returnsNoTextFoundWhenImageHasNoTextAndNoCaption() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);

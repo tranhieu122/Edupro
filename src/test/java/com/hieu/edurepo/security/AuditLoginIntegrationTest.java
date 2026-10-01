@@ -6,6 +6,7 @@ import com.hieu.edurepo.enums.AuditResult;
 import com.hieu.edurepo.repository.AuditLogRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -20,13 +21,20 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Kiểm thử tự động ghi nhật ký kiểm toán khi người dùng đăng nhập hệ thống (Audit Login Integration Test).
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Xác nhận các sự kiện đăng nhập thất bại (LOGIN_FAILURE) được ghi vết tự động vào bảng {@code system_audit_logs}.</li>
+ *   <li><b>Bảo vệ bí mật mật khẩu (Password Sanitization):</b> Tuyệt đối không bao giờ lưu trữ mật khẩu người dùng vừa nhập
+ *       vào cột mô tả (description) hay User-Agent trong nhật ký kiểm toán.</li>
+ * </ul>
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
-/**
- * Kiểm thử tự động ghi nhật ký kiểm toán khi người dùng đăng nhập hệ thống.
- * Xác nhận các sự kiện LOGIN_SUCCESS và LOGIN_FAILURE được lưu đầy đủ IP và thời gian vào CSDL.
- */
 class AuditLoginIntegrationTest {
+
     @Autowired MockMvc mockMvc;
     @Autowired AuditLogRepository auditLogs;
     @Autowired UserRepository users;
@@ -39,7 +47,17 @@ class AuditLoginIntegrationTest {
         if (userId != null && users.existsById(userId)) users.deleteById(userId);
     }
 
+    /**
+     * Kiểm thử đăng nhập thất bại được ghi log kiểm toán mà không làm lộ mật khẩu vừa nhập:
+     * <ul>
+     *   <li><b>Given:</b> Người dùng tồn tại trong hệ thống với mật khẩu 'CorrectPassword123'.</li>
+     *   <li><b>When:</b> Kẻ tấn công gửi request POST /login với mật khẩu sai 'NeverStoreThisSecret987'.</li>
+     *   <li><b>Then:</b> Hệ thống ghi 1 bản ghi audit log với hành động LOGIN_FAILURE, kết quả FAILURE, 
+     *       chứa email người dùng nhưng tuyệt đối không chứa chuỗi mật khẩu sai 'NeverStoreThisSecret987'.</li>
+     * </ul>
+     */
     @Test
+    @DisplayName("Đăng nhập thất bại được ghi nhật ký kiểm toán (Audit Log) an toàn, không chứa mật khẩu người dùng")
     void failedLoginIsAuditedWithoutPassword() throws Exception {
         User user = new User();
         user.setUsername("audit-login@example.test");
@@ -55,9 +73,9 @@ class AuditLoginIntegrationTest {
                 .andExpect(status().is3xxRedirection());
 
         var log = auditLogs.findTopByActionOrderByOccurredAtDescIdDesc(AuditAction.LOGIN_FAILURE).orElseThrow();
-        assertEquals(AuditResult.FAILURE, log.getResult());
-        assertTrue(log.getDescription().contains(user.getEmail()));
-        assertFalse(log.getDescription().contains(submittedPassword));
-        assertFalse(log.getUserAgent().contains(submittedPassword));
+        assertEquals(AuditResult.FAILURE, log.getResult(), "Kết quả kiểm toán phải là FAILURE");
+        assertTrue(log.getDescription().contains(user.getEmail()), "Mô tả phải chứa email người dùng");
+        assertFalse(log.getDescription().contains(submittedPassword), "Mô tả nhật ký kiểm toán tuyệt đối không được chứa mật khẩu");
+        assertFalse(log.getUserAgent().contains(submittedPassword), "User-Agent không được chứa mật khẩu");
     }
 }

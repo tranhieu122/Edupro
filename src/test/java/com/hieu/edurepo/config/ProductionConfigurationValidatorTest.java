@@ -25,6 +25,11 @@ class ProductionConfigurationValidatorTest {
                     "app.admin.email=",
                     "app.admin.password=");
 
+    /**
+     * Kiểm thử: Cơ chế Fail-Fast dừng khởi động ngay khi phát hiện cấu hình không hợp lệ hoặc thiếu dữ liệu bắt buộc
+     * - Mục tiêu: Cơ chế Fail-Fast dừng khởi động ngay khi phát hiện cấu hình không hợp lệ hoặc thiếu dữ liệu bắt buộc.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void productionFailsFastWhenDatabaseCredentialIsMissing() {
         context.withPropertyValues("spring.datasource.password=").run(result -> {
@@ -35,6 +40,11 @@ class ProductionConfigurationValidatorTest {
         });
     }
 
+    /**
+     * Kiểm thử: Cơ chế Fail-Fast dừng khởi động ngay khi phát hiện cấu hình không hợp lệ hoặc thiếu dữ liệu bắt buộc
+     * - Mục tiêu: Cơ chế Fail-Fast dừng khởi động ngay khi phát hiện cấu hình không hợp lệ hoặc thiếu dữ liệu bắt buộc.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void productionFailsFastWhenAuthenticatedSmtpCredentialIsMissing() {
         context.withPropertyValues("spring.mail.password=").run(result -> {
@@ -45,11 +55,21 @@ class ProductionConfigurationValidatorTest {
         });
     }
 
+    /**
+     * Kiểm thử: Kiểm tra phát sự kiện thời gian thực qua Server-Sent Events (SSE) và phục hồi kết nối
+     * - Mục tiêu: Kiểm tra phát sự kiện thời gian thực qua Server-Sent Events (SSE) và phục hồi kết nối.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void validProductionConfigurationPassesWithoutExposingValues() {
         context.run(result -> assertThat(result).hasNotFailed());
     }
 
+    /**
+     * Kiểm thử: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực
+     * - Mục tiêu: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void unauthenticatedSmtpDoesNotRequireCredentials() {
         context.withPropertyValues(

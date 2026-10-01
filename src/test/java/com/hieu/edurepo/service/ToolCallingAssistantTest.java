@@ -34,6 +34,11 @@ class ToolCallingAssistantTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Kiểm thử: TimeService returns non-empty formatted time for Asia/Ho_Chi_Minh
+     * - Mục tiêu: Kiểm tra thực thi phương thức Time Service.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("TimeService returns non-empty formatted time for Asia/Ho_Chi_Minh")
     void testTimeService() {
@@ -45,6 +50,11 @@ class ToolCallingAssistantTest {
         assertTrue(result.contains("Asia/Ho_Chi_Minh"));
     }
 
+    /**
+     * Kiểm thử: WeatherService returns fallback or valid weather information when API key is empty
+     * - Mục tiêu: Kiểm tra thực thi phương thức Weather Service Fallback.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("WeatherService returns fallback or valid weather information when API key is empty")
     void testWeatherServiceFallback() {
@@ -58,6 +68,11 @@ class ToolCallingAssistantTest {
         assertTrue(result.contains("Hà Nội") || result.contains("Hanoi") || result.contains("thời tiết") || result.contains("nhiệt độ"));
     }
 
+    /**
+     * Kiểm thử: Test real OpenAI tool calling if key is present
+     * - Mục tiêu: Kiểm tra thực thi phương thức Open Ai Tool Calling Direct.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Test real OpenAI tool calling if key is present")
     void testOpenAiToolCallingDirect() {
@@ -88,6 +103,11 @@ class ToolCallingAssistantTest {
         assertTrue(response.toolsUsed().contains("get_weather"));
     }
 
+    /**
+     * Kiểm thử: ToolExecutorService defines 3 tools: search_documents, get_weather, get_current_time
+     * - Mục tiêu: Kiểm tra thực thi phương thức Tool Definitions.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("ToolExecutorService defines 3 tools: search_documents, get_weather, get_current_time")
     void testToolDefinitions() {
@@ -112,6 +132,11 @@ class ToolCallingAssistantTest {
         assertTrue(toolNames.contains("get_current_time"));
     }
 
+    /**
+     * Kiểm thử: ToolExecutorService executes get_weather and get_current_time correctly
+     * - Mục tiêu: Kiểm tra thực thi phương thức Tool Execution Weather And Time.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("ToolExecutorService executes get_weather and get_current_time correctly")
     void testToolExecutionWeatherAndTime() {
@@ -133,6 +158,11 @@ class ToolCallingAssistantTest {
         assertEquals("Giờ hiện tại: 10:30 (Asia/Ho_Chi_Minh)", timeResult.toolResultJson());
     }
 
+    /**
+     * Kiểm thử: ToolExecutorService executes search_documents and returns RagSources
+     * - Mục tiêu: Kiểm tra thực thi phương thức Tool Execution Search Documents.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("ToolExecutorService executes search_documents and returns RagSources")
     void testToolExecutionSearchDocuments() {
@@ -162,6 +192,11 @@ class ToolCallingAssistantTest {
         assertEquals(99L, toolResult.documents().get(0).getId());
     }
 
+    /**
+     * Kiểm thử: DocumentAssistantService routes weather query to Tool Calling
+     * - Mục tiêu: Kiểm tra thực thi phương thức Document Assistant Routes Weather Query.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("DocumentAssistantService routes weather query to Tool Calling")
     void testDocumentAssistantRoutesWeatherQuery() {
@@ -189,6 +224,11 @@ class ToolCallingAssistantTest {
         assertEquals("get_weather", response.filters().get("tools_used"));
     }
 
+    /**
+     * Kiểm thử: DocumentAssistantService routes multi-tool query (weather + documents) with citations
+     * - Mục tiêu: Kiểm tra thực thi phương thức query.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("DocumentAssistantService routes multi-tool query (weather + documents) with citations")
     void testDocumentAssistantMultiToolQueryWithCitations() {

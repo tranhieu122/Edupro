@@ -62,6 +62,11 @@ class AuthOtpIntegrationTest {
                 .thenReturn(EmailService.OtpDeliveryStatus.SUCCESS);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email
+     * - Mục tiêu: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void registrationWaitsForCorrectOtpBeforeCreatingAccount() throws Exception {
         String email = email();
@@ -92,6 +97,11 @@ class AuthOtpIntegrationTest {
         assertTrue(users.findByEmailIgnoreCase(email).isPresent());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email
+     * - Mục tiêu: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void expiredRegistrationOtpDoesNotCreateAccount() throws Exception {
         String email = email();
@@ -117,6 +127,11 @@ class AuthOtpIntegrationTest {
         assertTrue(users.findByEmailIgnoreCase(email).isEmpty());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức registration Resend Is Rate Limited
+     * - Mục tiêu: Kiểm tra thực thi phương thức registration Resend Is Rate Limited.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void registrationResendIsRateLimited() throws Exception {
         String email = email();
@@ -135,6 +150,11 @@ class AuthOtpIntegrationTest {
         verify(emailService, times(1)).sendOtpStatus(eq(email), anyString(), purpose(OtpPurpose.REGISTER));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email
+     * - Mục tiêu: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void failedEmailDeliveryRevokesOtpAndDoesNotKeepCooldown() throws Exception {
         String email = email();
@@ -161,6 +181,11 @@ class AuthOtpIntegrationTest {
         verify(emailService, times(2)).sendOtpStatus(eq(email), anyString(), purpose(OtpPurpose.REGISTER));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email
+     * - Mục tiêu: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void forgotPasswordDoesNotRevealAccountExistenceAndCanResetAfterOtp() throws Exception {
         User account = account();

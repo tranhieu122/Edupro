@@ -66,6 +66,11 @@ class AuditLogIntegrationTest {
         auditLogs.deleteAll();
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void adminCanViewAuditPageAndRegularUserCannot() throws Exception {
         User admin = saveUser("audit-admin@example.test", RoleName.ADMIN);
@@ -81,6 +86,11 @@ class AuditLogIntegrationTest {
                 .andExpect(status().isOk()).andExpect(view().name("admin/audit-log-detail"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống
+     * - Mục tiêu: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void submittingDocumentCreatesAuditLog() throws Exception {
         User submitter = saveUser("audit-submitter@example.test", RoleName.SUBMITTER);
@@ -96,6 +106,11 @@ class AuditLogIntegrationTest {
         assertEquals(AuditResult.SUCCESS, log.getResult());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra tự động ghi vết thao tác vào nhật ký kiểm toán hệ thống (Audit Log)
+     * - Mục tiêu: Kiểm tra tự động ghi vết thao tác vào nhật ký kiểm toán hệ thống (Audit Log).
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void uploadSubmitAndDownloadArePersistedAsAuditLogs() throws Exception {
         User submitter = saveUser("audit-file-flow@example.test", RoleName.SUBMITTER);
@@ -145,6 +160,11 @@ class AuditLogIntegrationTest {
         }
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void reviewerApprovalAndRejectionCreateAuditLogs() throws Exception {
         User submitter = saveUser("audit-review-owner@example.test", RoleName.SUBMITTER);
@@ -169,6 +189,11 @@ class AuditLogIntegrationTest {
                 .orElseThrow().getTargetName());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void guestViewsAreLoggedButUnauthorizedReviewerActionIsNot() throws Exception {
         User regularUser = saveUser("audit-regular@example.test", RoleName.USER);
@@ -184,6 +209,11 @@ class AuditLogIntegrationTest {
         assertTrue(auditLogs.findTopByActionOrderByOccurredAtDescIdDesc(AuditAction.REVIEW_QUEUE_VIEWED).isEmpty());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức user Bookmark Actions Are Logged With Document Target
+     * - Mục tiêu: Kiểm tra thực thi phương thức user Bookmark Actions Are Logged With Document Target.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void userBookmarkActionsAreLoggedWithDocumentTarget() throws Exception {
         User user = saveUser("audit-bookmark@example.test", RoleName.USER);
@@ -202,6 +232,11 @@ class AuditLogIntegrationTest {
         assertTrue(auditLogs.findTopByActionOrderByOccurredAtDescIdDesc(AuditAction.BOOKMARK_REMOVED).isPresent());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức filters By Action Actor And Date
+     * - Mục tiêu: Kiểm tra thực thi phương thức filters By Action Actor And Date.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void filtersByActionActorAndDate() throws Exception {
         User admin = saveUser("audit-filter-admin@example.test", RoleName.ADMIN);

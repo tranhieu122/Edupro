@@ -16,6 +16,11 @@ import org.springframework.ui.ConcurrentModel;
  */
 class GlobalModelAttributesTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức adds Vietnam Time And Configured Text To Every Controller Model
+     * - Mục tiêu: Kiểm tra thực thi phương thức adds Vietnam Time And Configured Text To Every Controller Model.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void addsVietnamTimeAndConfiguredTextToEveryControllerModel() {
         Clock fixedClock = Clock.fixed(Instant.parse("2026-09-12T03:45:00Z"), ZoneOffset.UTC);

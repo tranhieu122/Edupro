@@ -41,6 +41,11 @@ import static org.mockito.Mockito.when;
  */
 class DocumentControllerTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức my Documents Uses Authenticated User Id
+     * - Mục tiêu: Kiểm tra thực thi phương thức my Documents Uses Authenticated User Id.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void myDocumentsUsesAuthenticatedUserId() {
         DocumentService documentService = mock(DocumentService.class);
@@ -66,6 +71,11 @@ class DocumentControllerTest {
                 org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức invalid Department Is Rejected Before The File Is Stored
+     * - Mục tiêu: Kiểm tra thực thi phương thức invalid Department Is Rejected Before The File Is Stored.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void invalidDepartmentIsRejectedBeforeTheFileIsStored() {
         ControllerFixture fixture = new ControllerFixture();
@@ -80,6 +90,11 @@ class DocumentControllerTest {
         verify(fixture.fileStorageService, never()).store(form.getFile());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức inactive Category Is Rejected Before The File Is Stored
+     * - Mục tiêu: Kiểm tra thực thi phương thức inactive Category Is Rejected Before The File Is Stored.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void inactiveCategoryIsRejectedBeforeTheFileIsStored() {
         ControllerFixture fixture = new ControllerFixture();
@@ -97,6 +112,11 @@ class DocumentControllerTest {
         verify(fixture.fileStorageService, never()).store(form.getFile());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức storage Validation Error Returns To The Upload Form
+     * - Mục tiêu: Kiểm tra thực thi phương thức storage Validation Error Returns To The Upload Form.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void storageValidationErrorReturnsToTheUploadForm() {
         ControllerFixture fixture = new ControllerFixture();
@@ -110,6 +130,11 @@ class DocumentControllerTest {
         assertEquals("documents/form", view);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống
+     * - Mục tiêu: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void failedDatabaseSaveRemovesTheStoredFile() {
         ControllerFixture fixture = new ControllerFixture();
@@ -126,6 +151,11 @@ class DocumentControllerTest {
         verify(fixture.fileStorageService).delete("stored.pdf");
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức valid Upload Persists Expected Metadata For Authenticated Owner
+     * - Mục tiêu: Kiểm tra thực thi phương thức valid Upload Persists Expected Metadata For Authenticated Owner.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void validUploadPersistsExpectedMetadataForAuthenticatedOwner() {
         ControllerFixture fixture = new ControllerFixture();
@@ -150,6 +180,11 @@ class DocumentControllerTest {
         assertEquals(1L, document.getCategory().getId());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
+     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void revisionRequestedDocumentCanBeUpdatedWithoutReplacingItsFile() {
         ControllerFixture fixture = new ControllerFixture();
@@ -172,6 +207,11 @@ class DocumentControllerTest {
         verify(fixture.fileStorageService, never()).delete("old-file.pdf");
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức replacing A File Keeps The Old File For Version History
+     * - Mục tiêu: Kiểm tra thực thi phương thức replacing A File Keeps The Old File For Version History.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void replacingAFileKeepsTheOldFileForVersionHistory() {
         ControllerFixture fixture = new ControllerFixture();
@@ -189,6 +229,11 @@ class DocumentControllerTest {
         verify(fixture.fileStorageService, never()).delete("old-file.pdf");
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void failedReplacementUpdateDeletesOnlyTheNewlyStoredFile() {
         ControllerFixture fixture = new ControllerFixture();

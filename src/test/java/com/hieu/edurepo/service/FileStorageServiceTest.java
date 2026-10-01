@@ -26,11 +26,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FileStorageServiceTest {
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Blank Upload Directory Before Resolving It To The Working Directory
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Blank Upload Directory Before Resolving It To The Working Directory.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsBlankUploadDirectoryBeforeResolvingItToTheWorkingDirectory() {
         assertThrows(IllegalStateException.class, () -> new FileStorageServiceImpl("  "));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức closes Every Opened Stream And Rejects Fake Content
+     * - Mục tiêu: Kiểm tra thực thi phương thức closes Every Opened Stream And Rejects Fake Content.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void closesEveryOpenedStreamAndRejectsFakeContent() throws Exception {
         FileStorageServiceImpl service = new FileStorageServiceImpl(tempDirectory.toString());
@@ -51,6 +61,11 @@ class FileStorageServiceTest {
         assertThrows(FileStorageException.class, () -> service.store(fake));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void failedCopyRemovesPartialFileAndClosesInput() throws Exception {
         FileStorageServiceImpl service = new FileStorageServiceImpl(tempDirectory.toString());
@@ -80,6 +95,11 @@ class FileStorageServiceTest {
         Files.createDirectories(tempDirectory);
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void storesLoadsAndDeletesFileInsideConfiguredDirectory() throws Exception {
         FileStorageServiceImpl service = new FileStorageServiceImpl(tempDirectory.toString());
@@ -101,6 +121,11 @@ class FileStorageServiceTest {
         assertThrows(ResourceNotFoundException.class, () -> service.load(storedName));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức rejects Path Traversal Outside Upload Directory
+     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Path Traversal Outside Upload Directory.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void rejectsPathTraversalOutsideUploadDirectory() {
         FileStorageServiceImpl service = new FileStorageServiceImpl(tempDirectory.toString());
@@ -110,6 +135,11 @@ class FileStorageServiceTest {
         assertThrows(FileStorageException.class, () -> service.delete("../outside.pdf"));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức scanner Can Reject Staged File Without Leaving Artifacts
+     * - Mục tiêu: Kiểm tra thực thi phương thức scanner Can Reject Staged File Without Leaving Artifacts.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void scannerCanRejectStagedFileWithoutLeavingArtifacts() throws Exception {
         FileStorageServiceImpl service = new FileStorageServiceImpl(tempDirectory.toString(),
@@ -121,6 +151,11 @@ class FileStorageServiceTest {
         try (var files = Files.list(tempDirectory)) { assertEquals(0, files.count()); }
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức upload Metrics Use Only Bounded Reason Tags
+     * - Mục tiêu: Kiểm tra thực thi phương thức upload Metrics Use Only Bounded Reason Tags.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void uploadMetricsUseOnlyBoundedReasonTags() {
         var registry = new SimpleMeterRegistry();
@@ -137,6 +172,11 @@ class FileStorageServiceTest {
                 .noneMatch(tag -> tag.getValue().contains("private-name") || tag.getKey().contains("filename")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
+     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void startupRemovesOnlyInterruptedUploadStagingFiles() throws Exception {
         Path interrupted = tempDirectory.resolve(".upload-" + UUID.randomUUID() + ".tmp");

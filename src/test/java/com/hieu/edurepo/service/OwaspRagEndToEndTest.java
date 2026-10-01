@@ -54,6 +54,11 @@ class OwaspRagEndToEndTest {
     @Autowired
     private RoleRepository roleRepository;
 
+    /**
+     * Kiểm thử: End-to-End RAG: OWASP testing guide generates AI RAG_ANSWER with sources
+     * - Mục tiêu: Kiểm tra thực thi phương thức Owasp Rag Generates Ai Answer.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("End-to-End RAG: OWASP testing guide generates AI RAG_ANSWER with sources")
     void testOwaspRagGeneratesAiAnswer() {

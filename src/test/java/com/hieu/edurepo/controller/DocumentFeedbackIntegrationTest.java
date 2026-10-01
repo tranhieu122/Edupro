@@ -55,6 +55,11 @@ class DocumentFeedbackIntegrationTest {
     @Autowired UserRepository userRepository;
     @Autowired RoleRepository roleRepository;
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void authenticatedUserCanReviewPublishedDocument() throws Exception {
         User reader = saveUser("review-reader@example.test", RoleName.USER);
@@ -72,6 +77,11 @@ class DocumentFeedbackIntegrationTest {
         assertTrue(review.isHelpful());
     }
 
+    /**
+     * Kiểm thử: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực
+     * - Mục tiêu: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void anonymousUserCannotReview() throws Exception {
         Document document = saveDocument("Cần đăng nhập", DocumentStatus.PUBLISHED);
@@ -80,6 +90,11 @@ class DocumentFeedbackIntegrationTest {
         assertEquals(0, reviewRepository.count());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void unpublishedDocumentCannotBeReviewed() throws Exception {
         User reader = saveUser("draft-reader@example.test", RoleName.USER);
@@ -91,6 +106,11 @@ class DocumentFeedbackIntegrationTest {
         assertEquals(0, reviewRepository.count());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void duplicateReviewIsRejected() throws Exception {
         User reader = saveUser("duplicate-review@example.test", RoleName.USER);
@@ -104,6 +124,11 @@ class DocumentFeedbackIntegrationTest {
         assertEquals(1, reviewRepository.count());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void ownerCanEditAndDeleteOwnReview() throws Exception {
         User reader = saveUser("review-owner@example.test", RoleName.USER);
@@ -122,6 +147,11 @@ class DocumentFeedbackIntegrationTest {
         assertFalse(reviewRepository.existsById(review.getId()));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void userCannotEditOrDeleteAnotherUsersReview() throws Exception {
         User owner = saveUser("real-review-owner@example.test", RoleName.USER);
@@ -138,6 +168,11 @@ class DocumentFeedbackIntegrationTest {
         assertEquals(3, reviewRepository.findById(review.getId()).orElseThrow().getRating());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức report Can Be Sent But Duplicate Reason Is Rejected
+     * - Mục tiêu: Kiểm tra thực thi phương thức report Can Be Sent But Duplicate Reason Is Rejected.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void reportCanBeSentButDuplicateReasonIsRejected() throws Exception {
         User reader = saveUser("reporter@example.test", RoleName.USER);
@@ -158,6 +193,11 @@ class DocumentFeedbackIntegrationTest {
         assertEquals(DocumentStatus.PUBLISHED, documentRepository.findById(document.getId()).orElseThrow().getStatus());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void reviewerCanViewAndProcessReportsAndHideReviews() throws Exception {
         User reader = saveUser("moderated-reader@example.test", RoleName.USER);
@@ -181,12 +221,22 @@ class DocumentFeedbackIntegrationTest {
         assertTrue(reviewRepository.findById(review.getId()).orElseThrow().isHidden());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức regular User Cannot Open Report Management
+     * - Mục tiêu: Kiểm tra thực thi phương thức regular User Cannot Open Report Management.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @WithMockUser(roles = "USER")
     void regularUserCannotOpenReportManagement() throws Exception {
         mockMvc.perform(get("/moderation/reports")).andExpect(status().isForbidden());
     }
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức three Open Serious Reports Show Administrative Warning
+     * - Mục tiêu: Kiểm tra thực thi phương thức three Open Serious Reports Show Administrative Warning.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void threeOpenSeriousReportsShowAdministrativeWarning() throws Exception {
         User reviewer = saveUser("warning-reviewer@example.test", RoleName.REVIEWER);
@@ -200,6 +250,11 @@ class DocumentFeedbackIntegrationTest {
                 .andExpect(content().string(containsString("Nhiều báo cáo nghiêm trọng chưa đóng")));
     }
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void detailShowsCorrectAverageAndVisibleReviewCount() throws Exception {
         User first = saveUser("score-one@example.test", RoleName.USER);

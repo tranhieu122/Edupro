@@ -27,6 +27,11 @@ class MysqlProfileMigrationTest {
             .withUsername("edurepo_test")
             .withPassword("edurepo_test");
 
+    /**
+     * Kiểm thử: Kiểm tra thực thi phương thức migrates V3 Data Without Loss And Persists Profile And Deletion Across Restart
+     * - Mục tiêu: Kiểm tra thực thi phương thức migrates V3 Data Without Loss And Persists Profile And Deletion Across Restart.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test void migratesV3DataWithoutLossAndPersistsProfileAndDeletionAcrossRestart() throws Exception {
         String baseUrl = MYSQL.getJdbcUrl();
         String url = baseUrl + (baseUrl.contains("?") ? "&" : "?") + "serverTimezone=Asia/Ho_Chi_Minh";

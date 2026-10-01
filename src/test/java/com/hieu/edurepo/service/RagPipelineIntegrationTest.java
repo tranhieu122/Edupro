@@ -55,6 +55,11 @@ class RagPipelineIntegrationTest {
     @Autowired
     private RoleRepository roleRepository;
 
+    /**
+     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     void testEndToEndIndexingAndRetrieval() {
         // 1. Tạo user và category

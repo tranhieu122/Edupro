@@ -143,6 +143,11 @@ class CourseSystemTest {
         verify(enrollmentRepository, times(1)).save(any(CourseEnrollment.class));
     }
 
+    /**
+     * Kiểm thử: Đăng ký khóa học đã đăng ký: Idempotent, không sinh duplicate
+     * - Mục tiêu: Kiểm tra nghiệp vụ ghi danh khóa học và phòng chống ghi danh trùng lặp.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Đăng ký khóa học đã đăng ký: Idempotent, không sinh duplicate")
     void testEnroll_AlreadyEnrolled_ReturnsExisting() {
@@ -238,6 +243,11 @@ class CourseSystemTest {
         assertFalse(progressDto.getModuleProgressList().get(1).isCompleted());
     }
 
+    /**
+     * Kiểm thử: Hoàn thành bài học cuối cùng: Course progress đạt 100% và kích hoạt COMPLETED
+     * - Mục tiêu: Kiểm tra nghiệp vụ ghi danh khóa học và phòng chống ghi danh trùng lặp.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Hoàn thành bài học cuối cùng: Course progress đạt 100% và kích hoạt COMPLETED")
     void testCompleteLesson_AllCompleted_SetsEnrollmentCompleted() {
@@ -270,6 +280,11 @@ class CourseSystemTest {
         assertNotNull(enrollCaptor.getValue().getCompletedAt());
     }
 
+    /**
+     * Kiểm thử: Idempotency: Gọi markLessonComplete lần 2 trên bài đã hoàn thành không tăng gấp đôi thời gian học
+     * - Mục tiêu: Kiểm tra thực thi phương thức Mark Lesson Complete_ Idempotency.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Idempotency: Gọi markLessonComplete lần 2 trên bài đã hoàn thành không tăng gấp đôi thời gian học")
     void testMarkLessonComplete_Idempotency() {
@@ -315,6 +330,11 @@ class CourseSystemTest {
         assertTrue(ex.getMessage().contains("Chỉ học viên đã đăng ký"));
     }
 
+    /**
+     * Kiểm thử: Người dùng đã đánh giá gửi lại: Cập nhật đánh giá cũ thay vì tạo mới
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Người dùng đã đánh giá gửi lại: Cập nhật đánh giá cũ thay vì tạo mới")
     void testReview_AlreadyReviewed_UpdatesExisting() {
@@ -339,6 +359,11 @@ class CourseSystemTest {
         assertEquals("Cập nhật lại: Khóa học xuất sắc!", updated.getComment());
     }
 
+    /**
+     * Kiểm thử: Bảo mật đánh giá: User không được xóa đánh giá của người khác
+     * - Mục tiêu: Xác minh người dùng không đủ quyền hạn bị từ chối truy cập (403 Forbidden).
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Bảo mật đánh giá: User không được xóa đánh giá của người khác")
     void testDeleteReview_OtherUser_ThrowsAccessDeniedException() {
@@ -356,6 +381,11 @@ class CourseSystemTest {
         );
     }
 
+    /**
+     * Kiểm thử: Tối ưu hóa thống kê đánh giá: Gom nhóm 1 truy vấn tính toán chính xác
+     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
+     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     */
     @Test
     @DisplayName("Tối ưu hóa thống kê đánh giá: Gom nhóm 1 truy vấn tính toán chính xác")
     void testGetReviewStats_WithGroupByQuery_CalculatesAccurately() {
