@@ -105,7 +105,8 @@ class RagPipelineIntegrationTest {
         // 6. Test Anti-Hallucination: Câu hỏi hoàn toàn không có trong kho học liệu
         DocumentAssistantResponse unknownResponse = assistantService.respond("Công thức nấu phở bò truyền thống ngon nhất là gì?");
         assertNotNull(unknownResponse);
-        assertTrue(Set.of("NO_RESULTS", "RAG_INSUFFICIENT").contains(unknownResponse.type()));
+        assertTrue(Set.of("NO_RESULTS", "RAG_INSUFFICIENT").contains(unknownResponse.type()),
+                "Actual type was: " + unknownResponse.type() + ", message: " + unknownResponse.message());
         assertTrue(unknownResponse.message().contains("EduRepo") || unknownResponse.message().contains("chưa đủ"));
 
         // 7. Test Unpublished Document Removal

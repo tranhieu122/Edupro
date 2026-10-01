@@ -52,7 +52,7 @@
     }
 }
 
-/* Card Container */
+/* Card Container (Exact Match Coursera Image 2) */
 .coursera-course-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -64,6 +64,7 @@
     box-sizing: border-box;
     transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
     text-decoration: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
 .coursera-course-card:hover {
@@ -90,7 +91,7 @@
 }
 
 .coursera-course-card:hover .coursera-card-thumb {
-    transform: scale(1.03);
+    transform: scale(1.02);
 }
 
 /* Card Content */
@@ -107,35 +108,42 @@
     align-items: center;
     gap: 8px;
     margin-bottom: 8px;
+    min-height: 22px;
 }
 
-.coursera-partner-badge {
+.coursera-partner-logo {
+    width: 22px;
     height: 22px;
-    padding: 0 7px;
-    border: 1px solid #cbd5e1;
-    border-radius: 4px;
-    background: #f8fafc;
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: #0056d2;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    letter-spacing: 0.02em;
     flex-shrink: 0;
-    text-transform: uppercase;
+    border-radius: 4px;
+}
+
+.coursera-partner-logo svg,
+.coursera-partner-logo img {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    object-fit: contain;
+}
+
+.coursera-partner-badge {
+    display: none !important;
 }
 
 .coursera-partner-name {
-    font-size: 0.8rem;
-    color: #334155;
+    font-size: 0.8125rem;
+    color: #1e293b;
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.2;
 }
 
-/* Course Title (2-line clamp) */
+/* Course Title (2-line clamp, clean Coursera typography) */
 .coursera-card-title {
     font-size: 0.95rem;
     font-weight: 700;
@@ -158,30 +166,23 @@
     color: #0056d2 !important;
 }
 
-/* Meta Bottom: Type & New Tag */
+/* Meta Bottom: Type (Khóa học / Chuyên ngành, exact Coursera gray label) */
 .coursera-card-bottom {
     margin-top: auto;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    align-items: center;
+    padding-top: 4px;
 }
 
 .coursera-card-type {
-    font-size: 0.8rem;
-    color: #64748b;
+    font-size: 0.775rem;
+    color: #5f6368;
     font-weight: 400;
+    line-height: 1.2;
 }
 
 .coursera-tag-new {
-    font-size: 0.725rem;
-    color: #475569;
-    border: 1px solid #cbd5e1;
-    border-radius: 9999px;
-    padding: 1px 8px;
-    font-weight: 500;
-    display: inline-block;
-    background: transparent;
+    display: none !important;
 }
 
 /* Collection Action Button (Hiển thị thêm / Xem tất cả) */
@@ -246,38 +247,38 @@
     will-change: transform;
 }
 
-/* Multi-Card Peek Slider: ~46% width per slide so 2 cards show + 3rd peeks in */
+/* Multi-Card Peek Slider: ~47.5% width per slide so 2 cards show + 3rd peeks in */
 .featured-slide {
-    flex: 0 0 clamp(280px, calc(46% - 8px), 485px);
-    min-width: 280px;
-    height: 250px;
-    max-height: 250px;
+    flex: 0 0 clamp(320px, calc(47.5% - 8px), 570px);
+    min-width: 320px;
+    height: 290px;
+    max-height: 290px;
     box-sizing: border-box;
-    border-radius: 16px;
+    border-radius: 18px;
     overflow: hidden;
     position: relative;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
     transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
 }
 
 .featured-slide:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 .featured-slide-grid {
     display: grid;
-    grid-template-columns: 1.15fr 0.95fr;
+    grid-template-columns: 1.18fr 0.92fr;
     gap: 0;
     align-items: stretch;
     height: 100%;
-    min-height: 250px;
+    min-height: 290px;
 }
 
 .featured-slide-left {
-    padding: 1.25rem 1.15rem 1.25rem 1.35rem;
+    padding: 1.5rem 1.35rem 1.45rem 1.6rem;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -369,8 +370,8 @@
 .featured-kicker-row {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-bottom: 0.3rem;
+    gap: 8px;
+    margin-bottom: 0.45rem;
 }
 
 .coursera-partner-icon {
@@ -379,7 +380,7 @@
 }
 
 .coursera-partner-title {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: #475569;
 }
@@ -388,10 +389,10 @@
    CARD TYPOGRAPHY
    ========================================================================== */
 .featured-slide-title {
-    font-size: clamp(1rem, 1.15vw, 1.22rem);
+    font-size: clamp(1.1rem, 1.28vw, 1.32rem);
     font-weight: 750;
-    line-height: 1.24;
-    margin: 0 0 0.35rem;
+    line-height: 1.3;
+    margin: 0 0 0.45rem;
     letter-spacing: -0.015em;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -409,9 +410,9 @@
 }
 
 .featured-slide-desc {
-    font-size: 0.8125rem;
-    line-height: 1.38;
-    margin: 0 0 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    margin: 0 0 1rem;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -428,10 +429,10 @@
 .featured-cta-button {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 6px 16px;
+    gap: 0.45rem;
+    padding: 8px 20px;
     font-weight: 700;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     border-radius: 9999px;
     text-decoration: none;
     white-space: nowrap;
@@ -441,8 +442,8 @@
 }
 
 .featured-cta-button .cta-arrow-svg {
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     transition: transform 0.2s ease;
 }
 
@@ -486,18 +487,18 @@
 
 .material-overlay-badge {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    top: 12px;
+    right: 12px;
     z-index: 2;
 }
 
 .badge-type-pill {
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    padding: 3px 8px;
-    border-radius: 4px;
+    padding: 4px 10px;
+    border-radius: 6px;
     background: rgba(0, 86, 210, 0.92);
     color: #ffffff;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
@@ -512,7 +513,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 1.2rem 1.25rem;
+    padding: 1.35rem 1.35rem;
     position: relative;
     overflow: hidden;
     text-decoration: none;
@@ -546,11 +547,11 @@
 }
 
 .canvas-type-tag {
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    padding: 2.5px 7.5px;
+    padding: 3px 9px;
     border-radius: 4px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
@@ -566,7 +567,7 @@
 }
 
 .canvas-brand-tag {
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.12em;
     color: rgba(255, 255, 255, 0.55);
@@ -577,14 +578,14 @@
     align-items: center;
     justify-content: center;
     flex: 1;
-    margin: 0.4rem 0;
+    margin: 0.5rem 0;
     z-index: 2;
 }
 
 .canvas-icon-halo {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
     background: rgba(255, 255, 255, 0.08);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
@@ -602,21 +603,21 @@
 }
 
 .canvas-svg {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
     color: #ffffff;
 }
 
 .canvas-footer {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
     width: 100%;
     z-index: 2;
 }
 
 .canvas-category {
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     color: #93c5fd;
     letter-spacing: 0.05em;
@@ -627,10 +628,10 @@
 }
 
 .canvas-title {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     font-weight: 700;
     color: #ffffff;
-    line-height: 1.28;
+    line-height: 1.32;
     margin: 0;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -648,21 +649,23 @@
     position: absolute !important;
     top: 50% !important;
     transform: translateY(-50%) !important;
-    width: 38px !important;
-    min-width: 38px !important;
-    max-width: 38px !important;
-    height: 38px !important;
-    min-height: 38px !important;
-    max-height: 38px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
     border-radius: 50% !important;
-    background-color: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
+    background-color: rgba(255, 255, 255, 0.95) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    border: 1px solid rgba(0, 0, 0, 0.06) !important;
     color: #0f172a !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
     cursor: pointer !important;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04) !important;
     box-sizing: border-box !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -673,28 +676,28 @@
 }
 
 .featured-carousel-nav.prev-nav {
-    left: -19px !important;
+    left: -21px !important;
 }
 
 .featured-carousel-nav.next-nav {
-    right: -19px !important;
+    right: -21px !important;
 }
 
 .featured-carousel-nav svg {
-    width: 18px !important;
-    height: 18px !important;
-    stroke: #0f172a !important;
-    stroke-width: 2.5 !important;
+    width: 20px !important;
+    height: 20px !important;
+    stroke: #1e293b !important;
+    stroke-width: 2.2 !important;
     display: block !important;
     flex-shrink: 0 !important;
-    color: #0f172a !important;
+    color: #1e293b !important;
 }
 
-/* Hover: light tint, NO transform/scale movement */
+/* Hover: subtle blur border, soft glowing shadow */
 .featured-carousel-nav:hover:not(:disabled):not(.is-disabled) {
-    background-color: #f8fafc !important;
-    border-color: #94a3b8 !important;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2) !important;
+    background-color: #ffffff !important;
+    border-color: rgba(0, 86, 210, 0.18) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06) !important;
     color: #0056d2 !important;
     transform: translateY(-50%) !important;
 }
@@ -704,17 +707,18 @@
     color: #0056d2 !important;
 }
 
-/* Active / Click: STAYS IN PLACE! No translation, no jump, no scaling! */
+/* Active / Click */
 .featured-carousel-nav:active:not(:disabled):not(.is-disabled) {
     transform: translateY(-50%) !important;
-    background-color: #f1f5f9 !important;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16) !important;
+    background-color: #f8fafc !important;
+    border-color: rgba(0, 0, 0, 0.08) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
 }
 
 /* Focus */
 .featured-carousel-nav:focus-visible {
     transform: translateY(-50%) !important;
-    outline: 2px solid #0056d2 !important;
+    outline: 2px solid rgba(0, 86, 210, 0.4) !important;
     outline-offset: 2px !important;
 }
 
@@ -723,8 +727,8 @@
     flex-direction: row !important;
     justify-content: flex-start !important;
     align-items: center !important;
-    gap: 6px !important;
-    margin-top: 0.65rem !important;
+    gap: 7px !important;
+    margin-top: 0.85rem !important;
     padding: 0 !important;
     padding-left: 2px !important;
     min-height: 0 !important;
@@ -735,12 +739,12 @@
     all: unset !important;
     box-sizing: border-box !important;
     display: inline-block !important;
-    width: 7px !important;
-    min-width: 7px !important;
-    max-width: 7px !important;
-    height: 7px !important;
-    min-height: 7px !important;
-    max-height: 7px !important;
+    width: 8px !important;
+    min-width: 8px !important;
+    max-width: 8px !important;
+    height: 8px !important;
+    min-height: 8px !important;
+    max-height: 8px !important;
     border-radius: 50% !important;
     background-color: #94a3b8 !important;
     border: none !important;
@@ -759,12 +763,12 @@
 }
 
 .featured-dot.is-active {
-    width: 26px !important;
-    min-width: 26px !important;
-    max-width: 26px !important;
-    height: 7px !important;
-    min-height: 7px !important;
-    max-height: 7px !important;
+    width: 28px !important;
+    min-width: 28px !important;
+    max-width: 28px !important;
+    height: 8px !important;
+    min-height: 8px !important;
+    max-height: 8px !important;
     border-radius: 9999px !important;
     background-color: #334155 !important;
 }
@@ -784,8 +788,10 @@
    ========================================================================== */
 @media (max-width: 1024px) {
     .featured-slide {
-        flex: 0 0 clamp(280px, 78%, 480px);
-        min-width: 280px;
+        flex: 0 0 clamp(300px, 80%, 540px);
+        min-width: 300px;
+        height: 290px;
+        max-height: 290px;
     }
 
     .discovery-columns-grid {
@@ -811,7 +817,7 @@
         flex: 0 0 92%;
         min-width: 260px;
         height: auto;
-        min-height: 280px;
+        min-height: 310px;
     }
 
     .featured-slide-grid {
@@ -820,13 +826,13 @@
     }
 
     .featured-slide-left {
-        padding: 1.15rem 1rem;
+        padding: 1.25rem 1.15rem;
     }
 
     .featured-slide-right {
         order: -1;
-        min-height: 140px;
-        height: 140px;
+        min-height: 160px;
+        height: 160px;
     }
 
     .featured-cta-button {

@@ -168,7 +168,7 @@
     }
 }
 
-/* Coursera Card Component */
+/* Coursera Card Component (Exact Match Coursera Image 2) */
 .coursera-course-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -180,6 +180,7 @@
     box-sizing: border-box;
     transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
     text-decoration: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
 .coursera-course-card:hover {
@@ -206,7 +207,7 @@
 }
 
 .coursera-course-card:hover .coursera-card-thumb {
-    transform: scale(1.03);
+    transform: scale(1.02);
 }
 
 /* Card Content */
@@ -223,35 +224,42 @@
     align-items: center;
     gap: 8px;
     margin-bottom: 8px;
+    min-height: 22px;
 }
 
-.coursera-partner-badge {
+.coursera-partner-logo {
+    width: 22px;
     height: 22px;
-    padding: 0 7px;
-    border: 1px solid #cbd5e1;
-    border-radius: 4px;
-    background: #f8fafc;
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: #0056d2;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    letter-spacing: 0.02em;
     flex-shrink: 0;
-    text-transform: uppercase;
+    border-radius: 4px;
+}
+
+.coursera-partner-logo svg,
+.coursera-partner-logo img {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    object-fit: contain;
+}
+
+.coursera-partner-badge {
+    display: none !important;
 }
 
 .coursera-partner-name {
-    font-size: 0.8rem;
-    color: #334155;
+    font-size: 0.8125rem;
+    color: #1e293b;
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.2;
 }
 
-/* Course Title (2-line clamp) */
+/* Course Title (2-line clamp, clean Coursera typography) */
 .coursera-card-title {
     font-size: 0.95rem;
     font-weight: 700;
@@ -274,30 +282,23 @@
     color: #0056d2 !important;
 }
 
-/* Meta Bottom: Type & New Tag */
+/* Meta Bottom: Type (Khóa học / Chuyên ngành, exact Coursera gray label) */
 .coursera-card-bottom {
     margin-top: auto;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    align-items: center;
+    padding-top: 4px;
 }
 
 .coursera-card-type {
-    font-size: 0.8rem;
-    color: #64748b;
+    font-size: 0.775rem;
+    color: #5f6368;
     font-weight: 400;
+    line-height: 1.2;
 }
 
 .coursera-tag-new {
-    font-size: 0.725rem;
-    color: #475569;
-    border: 1px solid #cbd5e1;
-    border-radius: 9999px;
-    padding: 1px 8px;
-    font-weight: 500;
-    display: inline-block;
-    background: transparent;
+    display: none !important;
 }
 
 /* -------------------------------------------------------------

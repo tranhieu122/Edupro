@@ -74,9 +74,9 @@ public class ContextBuilder {
                 - "Theo Retrieved Context..."
                 - "Tôi tìm thấy tài liệu sau..."
 
-                Hãy hấp thụ thông tin cần thiết từ nguồn dữ liệu và trình bày câu trả lời tự nhiên như một người hiểu rõ vấn đề.
                 Chỉ đề cập nguồn hoặc tài liệu cụ thể khi việc đó cần thiết để chứng minh, phân biệt hoặc làm rõ một nhận định.
                 Khi cần trích dẫn đoạn thông tin có sẵn trong [Retrieved Context], hãy gắn mã trích dẫn dạng [1], [2] ngay sau luận điểm.
+                Nếu người dùng hỏi vị trí, số trang, hoặc yêu cầu trích dẫn bằng chứng: Hãy chỉ rõ Trang (Page), Tiêu đề mục/chương từ metadata của [SOURCE_X] và trích dẫn nguyên văn câu/đoạn then chốt trong dấu ngoặc kép "..." (không tự ý sửa từ ngữ) để người dùng đối chiếu.
 
                 ---
 
@@ -113,7 +113,7 @@ public class ContextBuilder {
 
                 - Nếu context đầy đủ: Trả lời trực tiếp và tự nhiên.
                 - Nếu context chỉ đủ một phần: Trả lời phần chắc chắn đã được hỗ trợ và nói rõ phần thông tin còn thiếu.
-                - Nếu context không liên quan hoặc không đủ: Không cố ghép các đoạn tài liệu để tạo ra một kết luận giả. Nói thẳng rằng dữ liệu hiện có chưa đủ để xác nhận vấn đề cụ thể đó.
+                - Nếu context không liên quan hoặc không đủ: Không cố ghép các đoạn tài liệu để tạo ra một kết luận giả. BẮT BUỘC bắt đầu câu trả lời bằng "STATUS: INSUFFICIENT" và nói rõ rằng kho học liệu EduRepo không chứa thông tin hoặc chưa đủ dữ liệu để giải đáp.
 
                 ---
 
@@ -294,6 +294,7 @@ public class ContextBuilder {
         }
         promptBuilder.append("Câu hỏi:\n").append(userQuestion).append("\n\n[Retrieved Context]:\n").append(contextBuilder.toString())
                 .append("\nHãy trả lời câu hỏi trực tiếp và tự nhiên dựa trên các tài liệu trên và lưu ý ngữ cảnh hội thoại trước đó nếu có. TUYỆT ĐỐI KHÔNG mở đầu bằng 'Theo Context,'.\n")
+                .append("Nếu câu hỏi không liên quan đến tài liệu trên hoặc tài liệu không chứa câu trả lời: BẮT BUỘC bắt đầu bằng 'STATUS: INSUFFICIENT' và nêu rõ kho học liệu EduRepo không chứa thông tin về nội dung này.\n")
                 .append("BẮT BUỘC gắn mã trích dẫn dạng [1], [2], [3], [4] ngay sau mỗi luận điểm tương ứng với [SOURCE_1], [SOURCE_2], [SOURCE_3], [SOURCE_4]... TUYỆT ĐỐI KHÔNG dùng documentId hay số trang làm số citation.");
 
         return new BuiltContext(systemPrompt, promptBuilder.toString(), sources);
@@ -334,9 +335,12 @@ public class ContextBuilder {
                    - In đậm các thuật ngữ, khái niệm then chốt để người học dễ theo dõi.
                    - Nếu câu hỏi yêu cầu so sánh hoặc đối chiếu, hãy sử dụng bảng Markdown chuẩn (GFM Table).
                    - Kèm theo ví dụ minh họa hoặc lưu ý thực tiễn ngắn gọn khi giải thích các khái niệm kỹ thuật.
-                3. CHÍNH XÁC & TRÍCH DẪN NGUỒN:
+                3. CHÍNH XÁC & ĐỊNH VỊ ĐOẠN TRÍCH (PRECISION CITATION & LOCALIZATION):
                    - Ưu tiên tối đa dữ kiện từ tài liệu "%s" được cung cấp trong [RETRIEVED DOCUMENT CONTEXT].
-                   - Gắn mã trích dẫn [1], [2] ngay sau mỗi luận điểm tương ứng với đoạn trích được tham khảo.
+                   - Gắn mã trích dẫn [1], [2] ngay sau mỗi luận điểm tương ứng với đoạn trích được tham khảo để hệ thống hiển thị thẻ xem trước nguồn.
+                   - Khi trích dẫn bằng chứng hoặc khi người dùng yêu cầu xác định vị trí, đoạn trích, số trang:
+                     + Nêu rõ vị trí cụ thể: Trang (Page), Chương/Mục theo đúng metadata của [SOURCE_X].
+                     + Trích dẫn nguyên văn câu/đoạn then chốt trong dấu ngoặc kép "..." khớp từng từ với văn bản gốc để người dùng có thể đối chiếu hoặc dùng Ctrl+F tìm thấy ngay trong file.
                 4. TRUNG THỰC KHI THIẾU THÔNG TIN:
                    - Nếu nội dung câu hỏi không được đề cập trong tài liệu này, hãy thông báo chân thành: "Nội dung này không được đề cập trong tài liệu \\"%s\\". Bạn có thể hỏi tôi về các phần khác trong tài liệu hoặc chuyển sang chế độ tra cứu toàn kho EduRepo nhé!"
                    - Tuyệt đối không tự suy đoán hoặc bịa đặt dữ kiện khi đang ở Scoped Mode.

@@ -357,9 +357,10 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
                     String cleanedAnswer = stripAnswerStatus(llmAnswer);
                     // Kiểm tra nếu LLM gắn cờ INSUFFICIENT hoặc nội dung câu trả lời thừa nhận chưa có dữ liệu trong EduRepo
                     if (llmAnswer.startsWith("STATUS: INSUFFICIENT") || isInsufficientContent(cleanedAnswer)) {
-                        // Nếu AI có nội dung giải thích (Partial Coverage), dùng nội dung đó;
-                        // chỉ dùng INSUFFICIENT_MESSAGE mặc định khi chuỗi hoàn toàn rỗng.
                         String answerToShow = cleanedAnswer.isBlank() ? RagAnswer.INSUFFICIENT_MESSAGE : cleanedAnswer;
+                        if (!answerToShow.contains("EduRepo") && !answerToShow.contains("chưa đủ")) {
+                            answerToShow = answerToShow + "\n\n(Lưu ý: Kho học liệu EduRepo hiện chưa có đủ tài liệu chi tiết về nội dung này.)";
+                        }
                         return new DocumentAssistantResponse("RAG_INSUFFICIENT", answerToShow,
                                 normalized, java.util.Map.of("rag", "active"), documents,
                                 List.of("Mở tài liệu nguồn"), false, repositoryUrl(query), context,
@@ -449,6 +450,9 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
                                 String cleanedAnswer = stripAnswerStatus(llmAnswer);
                                 if (llmAnswer.startsWith("STATUS: INSUFFICIENT") || isInsufficientContent(cleanedAnswer)) {
                                     String answerToShow = cleanedAnswer.isBlank() ? RagAnswer.INSUFFICIENT_MESSAGE : cleanedAnswer;
+                                    if (!answerToShow.contains("EduRepo") && !answerToShow.contains("chưa đủ")) {
+                                        answerToShow = answerToShow + "\n\n(Lưu ý: Kho học liệu EduRepo hiện chưa có đủ tài liệu chi tiết về nội dung này.)";
+                                    }
                                     return new DocumentAssistantResponse("RAG_INSUFFICIENT", answerToShow,
                                             normalized, java.util.Map.of("rag", "active"), items,
                                             List.of("Mở tài liệu nguồn"), false, repositoryUrl(query), context,
@@ -667,7 +671,9 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
                   + BẮT BUỘC gọi tool `search_documents` với từ khóa query súc tích, chuẩn xác nhất.
                   + MỌI thông tin factual BẮT BUỘC chỉ được rút ra từ kết quả do tool `search_documents` cung cấp. Tuyệt đối KHÔNG tự suy diễn, bịa đặt hoặc dùng kiến thức ngoài kho tài liệu.
                   + Nếu tool báo không tìm thấy tài liệu phù hợp: Trả lời lịch sự theo đúng nguyên tắc "Trong kho tài liệu EduRepo hiện chưa có dữ liệu giải đáp cho nội dung này."
-                - QUY TẮC TRÍCH DẪN (CITATION): Khi trích dẫn thông tin từ tài liệu do tool trả về, bắt buộc ghi rõ nguồn bằng định dạng [1], [2] ở cuối câu/ý tương ứng với số thứ tự [Source 1], [Source 2] trong dữ liệu ngữ cảnh.
+                - QUY TẮC TRÍCH DẪN & ĐỊNH VỊ ĐOẠN TRÍCH (CITATION & LOCALIZATION):
+                  + Khi trích dẫn thông tin từ tài liệu do tool trả về, bắt buộc ghi rõ nguồn bằng định dạng [1], [2] ở cuối câu/ý tương ứng với số thứ tự [Source 1], [Source 2] trong dữ liệu ngữ cảnh.
+                  + Nếu người dùng yêu cầu chỉ ra vị trí, số trang hoặc trích dẫn bằng chứng: Hãy nêu rõ [Trang X] (theo metadata của nguồn) và trích dẫn nguyên văn câu then chốt trong ngoặc kép "..." (không sửa đổi từ ngữ) để người dùng đối chiếu trực tiếp trên văn bản.
                 - XỬ LÝ PARTIAL COVERAGE: Nếu tài liệu chỉ trả lời được một phần câu hỏi, hãy trả lời phần có dữ liệu (kèm citation [1], [2]), đồng thời nói rõ phần nào tài liệu chưa đề cập.
 
                 ## 3. CÔNG CỤ THỜI TIẾT & THỜI GIAN
@@ -738,8 +744,26 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
                 || lower.contains("chua tim thay")
                 || lower.contains("không có thông tin")
                 || lower.contains("khong co thong tin")
+                || lower.contains("không chứa thông tin")
+                || lower.contains("khong chua thong tin")
+                || lower.contains("không có dữ liệu")
+                || lower.contains("khong co du lieu")
+                || lower.contains("không đề cập")
+                || lower.contains("khong de cap")
+                || lower.contains("chưa đề cập")
+                || lower.contains("chua de cap")
                 || lower.contains("chưa đủ thông tin")
-                || lower.contains("chua du thong tin");
+                || lower.contains("chua du thong tin")
+                || lower.contains("không tìm thấy thông tin")
+                || lower.contains("khong tim thay thong tin")
+                || lower.contains("chưa có thông tin")
+                || lower.contains("chua co thong tin")
+                || lower.contains("ngoài phạm vi")
+                || lower.contains("ngoai pham vi")
+                || lower.contains("không có tài liệu")
+                || lower.contains("khong co tai lieu")
+                || lower.contains("không thuộc phạm vi")
+                || lower.contains("khong thuoc pham vi");
     }
 
     private Page<Document> search(DocumentAssistantQuery query) {

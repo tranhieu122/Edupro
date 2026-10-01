@@ -80,7 +80,11 @@
 
             <!-- Banner Đồng bộ Guest Sessions (hiển thị khi có dữ liệu khách trên thiết bị) -->
             <div class="guest-sync-banner" data-guest-sync-banner hidden>
-                <div class="guest-sync-icon" aria-hidden="true">🔄</div>
+                <div class="guest-sync-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                        <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+                    </svg>
+                </div>
                 <div class="guest-sync-content">
                     <p class="guest-sync-title">Đồng bộ lịch sử</p>
                     <p class="guest-sync-desc">Tìm thấy <span data-guest-sync-count>0</span> cuộc trò chuyện từ thiết bị này. Lưu vào tài khoản của bạn?</p>
@@ -101,14 +105,19 @@
             </div>
 
             <div class="sidebar-footer" data-guest-hint hidden>
-                <small>💡 Đang lưu tạm trên trình duyệt. Đăng nhập để lưu vĩnh viễn.</small>
+                <small>Đang lưu tạm trên trình duyệt. Đăng nhập để lưu vĩnh viễn.</small>
             </div>
         </aside>
 
         <!-- Banner Scoped PDF Q&A: hiển thị khi người dùng đang chat với một tài liệu cụ thể -->
         <div class="assistant-scoped-banner" data-assistant-scoped-banner hidden>
             <div class="scoped-banner-content">
-                <span class="scoped-banner-icon" aria-hidden="true">📄</span>
+                <span class="scoped-banner-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                    </svg>
+                </span>
                 <span class="scoped-banner-text">Đang hỏi về: <strong data-scoped-title>Tài liệu</strong></span>
             </div>
             <button class="scoped-banner-clear" type="button" data-scoped-clear title="Bỏ khoanh vùng, hỏi toàn bộ kho">
@@ -127,7 +136,7 @@
                 <div class="assistant-welcome-card">
                     <div class="assistant-message assistant-message-system">
                         <div class="assistant-welcome-header">
-                            <strong>Xin chào! Mình là EduBot 👋</strong>
+                            <strong>Xin chào! Mình là EduBot</strong>
                             <span class="assistant-welcome-subtitle">Trợ lý học thuật AI của <b>EduRepo</b></span>
                         </div>
                         <p class="assistant-welcome-desc">
@@ -140,19 +149,19 @@
             
             <!-- Danh sách gợi ý câu hỏi nhanh ban đầu -->
             <div class="assistant-suggestions" data-assistant-suggestions aria-label="Gợi ý câu hỏi bắt đầu">
-                <p class="assistant-suggestions-title">💡 Gợi ý câu hỏi phổ biến:</p>
+                <p class="assistant-suggestions-title">Gợi ý câu hỏi phổ biến:</p>
                 <div class="assistant-suggestions-grid">
                     <button type="button" data-assistant-suggestion="Tìm tài liệu về Spring Boot">
-                        <span class="suggestion-icon">⚡</span> Spring Boot &amp; Java
+                        Spring Boot &amp; Java
                     </button>
                     <button type="button" data-assistant-suggestion="Quy trình kiểm thử bảo mật web OWASP gồm những bước nào?">
-                        <span class="suggestion-icon">🛡️</span> Bảo mật web OWASP
+                        Bảo mật web OWASP
                     </button>
                     <button type="button" data-assistant-suggestion="Trí tuệ nhân tạo là gì và có những tài liệu nào?">
-                        <span class="suggestion-icon">🤖</span> Trí tuệ nhân tạo
+                        Trí tuệ nhân tạo
                     </button>
                     <button type="button" data-assistant-suggestion="Tìm tài liệu về thiết kế cơ sở dữ liệu">
-                        <span class="suggestion-icon">📊</span> Cơ sở dữ liệu
+                        Cơ sở dữ liệu
                     </button>
                 </div>
             </div>
