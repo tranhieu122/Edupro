@@ -403,7 +403,7 @@ Dự án sở hữu bộ kiểm thử chất lượng cao, bao gồm Unit Tests,
 
 ## 📚 Thư Mục Tài Liệu Kỹ Thuật Chi Tiết
 
-Để tìm hiểu sâu hơn về từng phân hệ chuyên biệt trong dự án, vui lòng tham khảo các tài liệu chuyên đề:
+- 🎯 [Bộ Câu Hỏi & Trả Lời Test Case Hay Nhất (Vấn Đáp Đồ Án)](docs/kiemthu.md) — 20 kịch bản kiểm thử đắt giá & 10 câu hỏi bẫy khi vấn đáp.
 - 📖 [Tài Liệu RAG & EduBot Chi Tiết](docs/EDUBOT-RAG.md) — Kiến trúc Chunking, Embedding, Interactive Citations, Tool Calling.
 - ⚙️ [Hướng Dẫn Vận Hành & Bảo Mật](docs/OPERATIONS.md) — Triển khai Production, sao lưu MySQL, cấu hình bảo mật.
 - 🧪 [Hướng Dẫn Kiểm Thử Tự Động](docs/AUTOMATION-TESTING-GUIDE.md) — Cấu hình MockMvc, Testcontainers, phân tích báo cáo test.
