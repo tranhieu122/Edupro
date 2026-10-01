@@ -3,6 +3,7 @@ package com.hieu.edurepo.controller;
 import com.hieu.edurepo.dto.DocumentAssistantContext;
 import com.hieu.edurepo.dto.DocumentAssistantResponse;
 import com.hieu.edurepo.service.DocumentAssistantService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -16,17 +17,29 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Kiểm thử bộ điều hướng Trợ lý AI và hỏi đáp giáo trình (Document Assistant Controller Test).
- * Xác minh việc gọi API chat, truyền phát phản hồi streaming SSE và kiểm soát quyền sở hữu phiên hội thoại.
+ * Kiểm thử đơn vị bộ điều hướng trợ lý AI và xử lý thị giác máy tính OCR (Document Assistant Controller Test).
+ * <p>
+ * Kiểm tra các tính năng cốt lõi:
+ * <ul>
+ *   <li>API REST JSON tìm kiếm học liệu và trả lời câu hỏi tự động.</li>
+ *   <li>Bảo mật che giấu thông tin lỗi kỹ thuật (Information Leakage Prevention): Không để lộ cấu trúc bảng dữ liệu SQL khi gặp sự cố.</li>
+ *   <li>Chuyển tiếp ngữ cảnh hội thoại đa lượt (Multi-turn Conversation Context).</li>
+ *   <li>Kiểm soát tần suất truy vấn Rate Limiting (HTTP 429 Too Many Requests).</li>
+ *   <li>Nhận diện ảnh thị giác (Vision OCR Endpoint): Xác thực Magic Bytes của tệp ảnh và trích xuất văn bản phục vụ hỏi đáp.</li>
+ * </ul>
  */
 class DocumentAssistantControllerTest {
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức exposes Json Search Endpoint
-     * - Mục tiêu: Kiểm tra thực thi phương thức exposes Json Search Endpoint.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Endpoint GET /api/document-assistant trả về cấu trúc JSON phản hồi tìm kiếm chuẩn.
+     * <ul>
+     *   <li><b>Given:</b> Dịch vụ Assistant trả về phản hồi loại NO_RESULTS khi không tìm thấy tài liệu phù hợp.</li>
+     *   <li><b>When:</b> Gọi yêu cầu GET tới "/api/document-assistant" với từ khóa "Java".</li>
+     *   <li><b>Then:</b> Trả về HTTP 200 OK, JSON chứa các trường type="NO_RESULTS", message và mảng documents.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Endpoint tìm kiếm trả về cấu trúc JSON chuẩn khi truy vấn tài liệu")
     void exposesJsonSearchEndpoint() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
         when(service.respond("Java")).thenReturn(DocumentAssistantResponse.message("NO_RESULTS", "Không có kết quả"));
@@ -40,11 +53,15 @@ class DocumentAssistantControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức does Not Expose Technical Details When Search Fails
-     * - Mục tiêu: Kiểm tra thực thi phương thức does Not Expose Technical Details When Search Fails.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Không để lộ chi tiết kỹ thuật hoặc câu lệnh SQL nhạy cảm khi dịch vụ trợ lý gặp lỗi ngoại lệ.
+     * <ul>
+     *   <li><b>Given:</b> Dịch vụ Assistant gặp sự cố ném ngoại lệ chứa câu lệnh nội bộ "select * from secret_table".</li>
+     *   <li><b>When:</b> Controller thực thi tìm kiếm search("Java").</li>
+     *   <li><b>Then:</b> Trả về thông báo lỗi chung thân thiện cho người dùng, ngăn ngừa rò rỉ thông tin kỹ thuật an ninh mạng.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Che giấu chi tiết lỗi kỹ thuật và câu lệnh SQL khi xảy ra ngoại lệ nội bộ")
     void doesNotExposeTechnicalDetailsWhenSearchFails() {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
         when(service.respond("Java")).thenThrow(new IllegalStateException("select * from secret_table"));
@@ -57,11 +74,15 @@ class DocumentAssistantControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức forwards Conversation Context When Provided
-     * - Mục tiêu: Kiểm tra thực thi phương thức forwards Conversation Context When Provided.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Chuyển tiếp ngữ cảnh hội thoại của phiên trước đó khi người dùng lọc tiếp kết quả.
+     * <ul>
+     *   <li><b>Given:</b> Tham số yêu cầu gửi kèm contextKeyword="Java" và contextSortMode="relevant".</li>
+     *   <li><b>When:</b> Gửi yêu cầu GET tìm kiếm với câu hỏi "mới nhất thôi".</li>
+     *   <li><b>Then:</b> Controller đóng gói ngữ cảnh thành DTO DocumentAssistantContext và chuyển tiếp chính xác đến dịch vụ.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Chuyển tiếp đầy đủ ngữ cảnh hội thoại trước đó trong các truy vấn kế tiếp")
     void forwardsConversationContextWhenProvided() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
         when(service.respond(org.mockito.ArgumentMatchers.eq("mới nhất thôi"),
@@ -81,11 +102,15 @@ class DocumentAssistantControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức returns Too Many Requests When Rate Limited
-     * - Mục tiêu: Kiểm tra thực thi phương thức returns Too Many Requests When Rate Limited.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Trả về mã lỗi HTTP 429 (Too Many Requests) khi người dùng vượt quá ngưỡng tần suất gọi API.
+     * <ul>
+     *   <li><b>Given:</b> Rate limiter từ chối cấp phép (tryAcquire = false) và tính toán thời gian chờ thử lại là 45 giây.</li>
+     *   <li><b>When:</b> Gửi yêu cầu GET tới API trợ lý tài liệu.</li>
+     *   <li><b>Then:</b> Phản hồi mã lỗi HTTP 429, trường type="RATE_LIMITED" và thông báo hướng dẫn chờ 45 giây.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Trả về mã lỗi HTTP 429 khi người dùng vượt quá hạn ngạch gọi API")
     void returnsTooManyRequestsWhenRateLimited() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
         com.hieu.edurepo.security.DocumentAssistantRateLimiter rateLimiter = mock(com.hieu.edurepo.security.DocumentAssistantRateLimiter.class);
@@ -101,11 +126,15 @@ class DocumentAssistantControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức handles Vision Image With Ocr Successfully
-     * - Mục tiêu: Kiểm tra thực thi phương thức handles Vision Image With Ocr Successfully.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Xử lý tệp hình ảnh tải lên thành công qua OCR và giải đáp câu hỏi tự động.
+     * <ul>
+     *   <li><b>Given:</b> Dịch vụ OCR nhận diện văn bản bài toán "Giải phương trình bậc 2: x^2 - 4 = 0" từ ảnh PNG hợp lệ.</li>
+     *   <li><b>When:</b> Gửi yêu cầu POST multipart tới "/api/document-assistant/vision" kèm tệp ảnh PNG.</li>
+     *   <li><b>Then:</b> Trả về HTTP 200 OK với type="ANSWER" và nội dung giải đáp chính xác "Nghiệm của phương trình là x = ±2".</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Xử lý ảnh tải lên qua OCR và giải đáp nội dung bài học thành công")
     void handlesVisionImageWithOcrSuccessfully() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
         com.hieu.edurepo.service.OcrService ocrService = mock(com.hieu.edurepo.service.OcrService.class);
@@ -135,11 +164,15 @@ class DocumentAssistantControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức rejects Invalid Magic Bytes In Vision Endpoint
-     * - Mục tiêu: Kiểm tra thực thi phương thức rejects Invalid Magic Bytes In Vision Endpoint.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Từ chối tệp tin giả mạo định dạng hình ảnh thông qua kiểm tra Magic Bytes (File Spoofing Defense).
+     * <ul>
+     *   <li><b>Given:</b> Tệp văn bản thuần nhưng được đặt tên giả mạo là fake.png với Content-Type "image/png".</li>
+     *   <li><b>When:</b> Gửi tệp này tới endpoint "/api/document-assistant/vision".</li>
+     *   <li><b>Then:</b> Trả về HTTP 400 Bad Request với mã lỗi UNSUPPORTED_MEDIA_TYPE.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Từ chối tệp tin giả mạo định dạng ảnh thông qua kiểm tra Magic Bytes")
     void rejectsInvalidMagicBytesInVisionEndpoint() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
         DocumentAssistantController controller = new DocumentAssistantController(service);
@@ -157,11 +190,15 @@ class DocumentAssistantControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức returns No Text Found When Image Has No Text And No Caption
-     * - Mục tiêu: Kiểm tra thực thi phương thức returns No Text Found When Image Has No Text And No Caption.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Trả về thông báo phù hợp khi hình ảnh không chứa văn bản và không có mô tả kèm theo.
+     * <ul>
+     *   <li><b>Given:</b> Tệp ảnh PNG hợp lệ nhưng là ảnh trắng (OCR không tìm thấy chữ nào) và không có caption.</li>
+     *   <li><b>When:</b> Gửi yêu cầu nhận diện ảnh tới endpoint vision.</li>
+     *   <li><b>Then:</b> Trả về HTTP 200 OK với type="NO_TEXT_FOUND" và thông báo hướng dẫn người dùng tải lại ảnh rõ nét hơn.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Xử lý trường hợp ảnh hợp lệ nhưng không chứa ký tự văn bản nào")
     void returnsNoTextFoundWhenImageHasNoTextAndNoCaption() throws Exception {
         DocumentAssistantService service = mock(DocumentAssistantService.class);
         com.hieu.edurepo.service.OcrService ocrService = mock(com.hieu.edurepo.service.OcrService.class);

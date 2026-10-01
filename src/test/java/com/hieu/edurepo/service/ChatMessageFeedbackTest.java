@@ -22,11 +22,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Kiểm thử tính năng Feedback (Thumbs Up / Down) - Priority 2B.
- * Xác minh:
- * - Ghi nhận đánh giá mới của người dùng.
- * - Cập nhật (Upsert) khi người dùng đổi vote từ UP sang DOWN, không tạo duplicate bản ghi.
- * - Ghi nhận phản hồi của khách vãng lai (theo client IP).
+ * Kiểm thử tính năng phản hồi chất lượng câu trả lời chatbot (Chat Message Feedback Test).
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Ghi nhận đánh giá hữu ích (Thumbs Up / Down) của người dùng đối với từng tin nhắn trả lời của Trợ lý AI.</li>
+ *   <li>Cơ chế cập nhật tại chỗ (Upsert): Khi người dùng đổi ý chuyển từ UP sang DOWN (hoặc ngược lại), hệ thống cập nhật bản ghi cũ thay vì tạo bản ghi trùng lặp.</li>
+ *   <li>Kiểm tra tính hợp lệ của dữ liệu đầu vào: Từ chối yêu cầu khi thiếu mã định danh tin nhắn (messageId rỗng).</li>
+ * </ul>
  */
 class ChatMessageFeedbackTest {
 
@@ -42,9 +45,12 @@ class ChatMessageFeedbackTest {
     }
 
     /**
-     * Kiểm thử: Tạo mới phản hồi khi chưa từng vote cho tin nhắn này
-     * - Mục tiêu: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử tạo mới phản hồi đánh giá khi người dùng chưa từng vote cho tin nhắn này:
+     * <ul>
+     *   <li><b>Given:</b> Tin nhắn mã "msg-123" chưa từng được người dùng ID=5L gửi phản hồi.</li>
+     *   <li><b>When:</b> Gửi yêu cầu phản hồi Thumbs Up (FeedbackRating.UP).</li>
+     *   <li><b>Then:</b> Khởi tạo đối tượng {@link ChatMessageFeedback} mới và lưu vào cơ sở dữ liệu.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Tạo mới phản hồi khi chưa từng vote cho tin nhắn này")
@@ -66,9 +72,12 @@ class ChatMessageFeedbackTest {
     }
 
     /**
-     * Kiểm thử: Cập nhật lại đánh giá khi người dùng đổi vote (Upsert, không tạo duplicate)
-     * - Mục tiêu: Kiểm tra thực thi phương thức vote.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử cập nhật lại đánh giá khi người dùng đổi vote (Upsert, không tạo bản ghi duplicate):
+     * <ul>
+     *   <li><b>Given:</b> Người dùng trước đó đã đánh giá Thumbs Up cho tin nhắn "msg-123".</li>
+     *   <li><b>When:</b> Người dùng gửi lại đánh giá Thumbs Down kèm lý do "INACCURATE" và bình luận "Sai công thức".</li>
+     *   <li><b>Then:</b> Bản ghi hiện có được cập nhật lại đánh giá DOWN, lưu lý do và bình luận mới mà không sinh thêm hàng mới.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Cập nhật lại đánh giá khi người dùng đổi vote (Upsert, không tạo duplicate)")
@@ -92,9 +101,12 @@ class ChatMessageFeedbackTest {
     }
 
     /**
-     * Kiểm thử: Từ chối request khi thiếu messageId
-     * - Mục tiêu: Kiểm tra thực thi phương thức rejects When Message Id Is Missing.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử từ chối yêu cầu phản hồi khi thiếu mã tin nhắn (messageId):
+     * <ul>
+     *   <li><b>Given:</b> Yêu cầu phản hồi chứa chuỗi {@code messageId} rỗng "".</li>
+     *   <li><b>When:</b> Gọi {@code feedbackService.recordFeedback}.</li>
+     *   <li><b>Then:</b> Ném ngoại lệ {@link IllegalArgumentException}.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Từ chối request khi thiếu messageId")

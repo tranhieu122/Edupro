@@ -1,5 +1,6 @@
 package com.hieu.edurepo.config;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -10,17 +11,29 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Kiểm thử ánh xạ các biến môi trường nhạy cảm vào đối tượng ConfigurationProperties.
- * Đảm bảo các thuộc tính RAG API key, mail credentials và timeout nạp đúng giá trị.
+ * Kiểm thử ánh xạ cấu hình bảo mật và tối ưu hóa hệ thống trên môi trường Production (Production Properties Binding Test).
+ * <p>
+ * Đảm bảo:
+ * <ul>
+ *   <li>Chính sách Cookie an toàn trên Production: {@code Secure=true}, {@code HttpOnly=true}, {@code SameSite=Lax}.</li>
+ *   <li>Giới hạn thời gian sống của phiên (Session Timeout) là 30 phút và cơ chế tắt máy chủ mềm (Graceful Shutdown).</li>
+ *   <li>Cấu hình mạng chống treo I/O: Các ngưỡng timeout cho SMTP (kết nối, đọc, ghi) đều đặt 5 giây.</li>
+ *   <li>Cấu hình tối ưu hồ kết nối CSDL HikariCP (Connection Pool) và xác thực schema nghiêm ngặt ({@code ddl-auto=validate}).</li>
+ *   <li>Phân biệt môi trường Development: Cho phép chạy cookie HTTP (không bắt buộc cờ Secure) để lập trình viên kiểm thử thuận tiện.</li>
+ * </ul>
  */
 class ProductionPropertiesBindingTest {
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức production Hardening Properties Are Bound
-     * - Mục tiêu: Kiểm tra thực thi phương thức production Hardening Properties Are Bound.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Toàn bộ các cấu hình gia cố bảo mật và tài nguyên trên môi trường Production được nạp chính xác.
+     * <ul>
+     *   <li><b>Given:</b> File cấu hình cơ sở {@code application.properties} kết hợp file ghi đè {@code application-prod.properties}.</li>
+     *   <li><b>When:</b> ApplicationContextRunner khởi tạo môi trường và ánh xạ thuộc tính qua Binder.</li>
+     *   <li><b>Then:</b> Cookie an toàn (secure, http-only, same-site), timeouts mạng, Hikari pool size, Flyway và Hibernate validate đều đạt chuẩn bảo mật production.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Toàn bộ các cấu hình gia cố bảo mật và hồ kết nối trên Production được nạp chính xác")
     void productionHardeningPropertiesAreBound() {
         new ApplicationContextRunner()
                 .withInitializer(context -> TestPropertySourceUtils.addPropertiesFilesToEnvironment(context,
@@ -53,11 +66,15 @@ class ProductionPropertiesBindingTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức development Does Not Require Secure Cookie Over Http
-     * - Mục tiêu: Kiểm tra thực thi phương thức development Does Not Require Secure Cookie Over Http.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Môi trường phát triển Development cho phép cookie không có cờ Secure để chạy qua giao thức HTTP.
+     * <ul>
+     *   <li><b>Given:</b> Chỉ sử dụng file cấu hình phát triển mặc định {@code application.properties}.</li>
+     *   <li><b>When:</b> Đọc thuộc tính cookie secure trong môi trường.</li>
+     *   <li><b>Then:</b> Thuộc tính trả về false để hỗ trợ lập trình viên kiểm thử trên localhost/HTTP.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Môi trường phát triển cho phép chạy cookie không yêu cầu cờ Secure qua HTTP")
     void developmentDoesNotRequireSecureCookieOverHttp() {
         new ApplicationContextRunner()
                 .withInitializer(context -> TestPropertySourceUtils.addPropertiesFilesToEnvironment(context,

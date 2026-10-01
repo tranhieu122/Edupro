@@ -33,11 +33,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * Bộ kiểm thử toàn diện 10 kịch bản cho Document Ingestion Pipeline nâng cao của EduRepo.
- */
-/**
- * Kiểm thử luồng nạp và xử lý học liệu (Document Ingestion Pipeline Test).
- * Kiểm tra quy trình từ bóc tách văn bản, tạo vector nhúng và cập nhật trạng thái INDEXED vào CSDL.
+ * Bộ kiểm thử toàn diện 10 kịch bản cho đường ống nạp và xử lý học liệu nâng cao (Document Ingestion Pipeline Test).
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Trích xuất văn bản từ tệp PDF nhiều tầng (Text Layer vs. OCR Tesseract cho tài liệu scan).</li>
+ *   <li>Nhận diện phân cấp chương mục (Section/Subsection Detection) và gán số trang chính xác cho từng đoạn chunk.</li>
+ *   <li>Làm sạch văn bản thông minh (Text Cleaning): Khử bỏ Header/Footer lặp lại, nối từ bị ngắt dòng có gạch nối (Hyphenation).</li>
+ *   <li>Bảo toàn nguyên vẹn 100% tiếng Việt chuẩn Unicode NFC, cấu trúc bảng biểu (Tables) và thụt lề khối mã nguồn (Code Blocks).</li>
+ *   <li>Đảm bảo tính tương thích tuyệt đối với bộ tạo ngữ cảnh ContextBuilder và liên kết trích dẫn (Hover Citations).</li>
+ * </ul>
  */
 class DocumentIngestionPipelineTest {
 
@@ -89,9 +94,12 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 1: PDF text thông thường - Trích xuất text layer và bảo toàn số trang
-     * - Mục tiêu: Kiểm tra thực thi phương thức 1_ Normal Text Pdf Extraction.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử trích xuất văn bản từ tầng Text Layer của PDF thông thường:
+     * <ul>
+     *   <li><b>Given:</b> Tệp PDF chứa 1 trang văn bản về kiến trúc Spring Security trên tầng text.</li>
+     *   <li><b>When:</b> Gọi {@code extractionService.extractPages(stream, "sample.pdf")}.</li>
+     *   <li><b>Then:</b> Trả về trang có kiểu {@code TEXT_LAYER}, bảo toàn số trang 1 và không cần gọi đến dịch vụ OCR.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 1: PDF text thông thường - Trích xuất text layer và bảo toàn số trang")
@@ -111,14 +119,16 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 2: PDF scan / text quá ít - Tự động phát hiện và kích hoạt nhánh OCR
-     * - Mục tiêu: Kiểm tra thực thi phương thức 2_ Scanned Pdf Detection And Ocr Triggered.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử tự động kích hoạt nhận dạng quang học OCR khi phát hiện trang scan hoặc văn bản quá ngắn:
+     * <ul>
+     *   <li><b>Given:</b> Tệp PDF scan chứa chuỗi văn bản rất ngắn ("Short" &lt; 40 ký tự).</li>
+     *   <li><b>When:</b> Trích xuất văn bản với dịch vụ trích xuất.</li>
+     *   <li><b>Then:</b> Hệ thống nhận diện đây là trang scan, tự động kích hoạt {@code mockOcrService.extractText()} và trả về kết quả kiểu {@code OCR}.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 2: PDF scan / text quá ít - Tự động phát hiện và kích hoạt nhánh OCR")
     void test2_ScannedPdfDetectionAndOcrTriggered() throws IOException {
-        // PDF trang trống hoặc dưới ngưỡng minPageTextLength (40 chars)
         byte[] pdfBytes = createSamplePdf("Short"); // chỉ 5 ký tự < 40
 
         when(mockOcrService.isAvailable()).thenReturn(true);
@@ -137,9 +147,12 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 3: PDF nhiều Section - Nhận diện phân cấp chương mục và giữ metadata
-     * - Mục tiêu: Kiểm tra thực thi phương thức 3_ Multiple Sections Metadata Preserved.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử phân tích cấu trúc tài liệu nhiều Section và bảo toàn tiêu đề chương mục:
+     * <ul>
+     *   <li><b>Given:</b> Văn bản chứa các đề mục phân cấp ("1. Tong quan", "1.1 Muc tieu", "2. Kien truc").</li>
+     *   <li><b>When:</b> Phát hiện chương mục qua {@code sectionService.detectSections} và phân mảnh thành các {@link StructuredChunk}.</li>
+     *   <li><b>Then:</b> Nhận diện chính xác 3 phân đoạn và các chunk sinh ra lưu giữ đúng tiêu đề chương tương ứng.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 3: PDF nhiều Section - Nhận diện phân cấp chương mục và giữ metadata")
@@ -178,9 +191,12 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 4: PDF nhiều trang - Bảo toàn startPage và endPage cho từng chunk
-     * - Mục tiêu: Kiểm tra thực thi phương thức 4_ Multiple Pages Preserved.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử bảo toàn phạm vi trang (startPage và endPage) xuyên suốt quá trình phân đoạn:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu gồm 3 trang nội dung trải dài qua 2 chương.</li>
+     *   <li><b>When:</b> Phát hiện section và phân mảnh thành structured chunks.</li>
+     *   <li><b>Then:</b> Chương 1 ghi nhận startPage=1, endPage=2; Chương 2 ghi nhận startPage=3, endPage=3; mỗi chunk đều có số trang rõ ràng.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 4: PDF nhiều trang - Bảo toàn startPage và endPage cho từng chunk")
@@ -208,9 +224,12 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 5: PDF có Header/Footer lặp lại - Tự động phát hiện và loại bỏ an toàn
-     * - Mục tiêu: Kiểm tra thực thi phương thức 5_ Repeated Header Footer Handled.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử tự động nhận diện và loại bỏ tiêu đề đầu trang và chân trang lặp lại (Header/Footer):
+     * <ul>
+     *   <li><b>Given:</b> 4 trang văn bản đều chứa dòng header "TRUONG DAI HOC EDU..." và footer "Trang X / 4".</li>
+     *   <li><b>When:</b> Làm sạch văn bản với {@code cleaningService.cleanPages(pages)}.</li>
+     *   <li><b>Then:</b> Header và Footer lặp lại bị loại bỏ hoàn toàn; nội dung đặc thù của từng trang được giữ nguyên vẹn.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 5: PDF có Header/Footer lặp lại - Tự động phát hiện và loại bỏ an toàn")
@@ -232,9 +251,12 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 6: PDF Tiếng Việt có dấu - Chuẩn hóa NFC và bảo toàn 100% ký tự Unicode
-     * - Mục tiêu: Kiểm tra thực thi phương thức 6_ Vietnamese Unicode Preserved.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử chuẩn hóa tiếng Việt Unicode dạng dựng sẵn (NFC) bảo toàn toàn bộ dấu thanh:
+     * <ul>
+     *   <li><b>Given:</b> Đoạn văn bản tiếng Việt chứa các từ có dấu phức tạp ("kho học liệu nội sinh", "nghiên cứu khoa học").</li>
+     *   <li><b>When:</b> Làm sạch và chuẩn hóa văn bản.</li>
+     *   <li><b>Then:</b> Bảo toàn 100% ký tự Unicode tiếng Việt chính xác, không bị lỗi font hay mất dấu thanh.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 6: PDF Tiếng Việt có dấu - Chuẩn hóa NFC và bảo toàn 100% ký tự Unicode")
@@ -248,9 +270,12 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 7: Bảng biểu dạng Table - Không làm biến dạng cấu trúc
-     * - Mục tiêu: Kiểm tra thực thi phương thức 7_ Table Structure Preserved.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử bảo toàn cấu trúc bảng biểu Markdown (Tables) không bị vỡ định dạng:
+     * <ul>
+     *   <li><b>Given:</b> Bảng dữ liệu danh sách môn học có các ký tự gạch đứng phân cách cột (|).</li>
+     *   <li><b>When:</b> Tiến hành làm sạch văn bản qua {@code cleanText}.</li>
+     *   <li><b>Then:</b> Cấu trúc các dòng và cột của bảng được giữ nguyên trạng.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 7: Bảng biểu dạng Table - Không làm biến dạng cấu trúc")
@@ -267,9 +292,12 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 8: Khối mã nguồn Code - Bảo toàn thụt lề và ký tự cú pháp
-     * - Mục tiêu: Kiểm tra thực thi phương thức 8_ Code Indentation Preserved.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử bảo toàn khoảng cách thụt lề và ký tự cú pháp của khối mã nguồn (Code Blocks):
+     * <ul>
+     *   <li><b>Given:</b> Khối mã Java chứa các annotation (@Bean) và thụt đầu dòng 4 khoảng trắng.</li>
+     *   <li><b>When:</b> Chạy qua bộ làm sạch văn bản.</li>
+     *   <li><b>Then:</b> Giữ nguyên khoảng trắng thụt lề, dấu ngoặc nhọn và cấu trúc mã nguồn.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 8: Khối mã nguồn Code - Bảo toàn thụt lề và ký tự cú pháp")
@@ -290,9 +318,12 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 9: Ranh giới Chunk - Nối từ ngắt dòng (Hyphenation) và không cắt giữa câu
-     * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử nối từ bị ngắt dòng có gạch nối và phân đoạn không cắt giữa câu:
+     * <ul>
+     *   <li><b>Given:</b> Từ "Secu-\nrity" bị ngắt ở mép dòng và từ ghép "machine-learning".</li>
+     *   <li><b>When:</b> Sửa lỗi ngắt dòng và phân mảnh văn bản.</li>
+     *   <li><b>Then:</b> Nối liền thành "Security", giữ nguyên từ ghép "machine-learning" và không cắt cụt từ lửng lơ cuối chunk.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 9: Ranh giới Chunk - Nối từ ngắt dòng (Hyphenation) và không cắt giữa câu")
@@ -321,9 +352,12 @@ class DocumentIngestionPipelineTest {
     }
 
     /**
-     * Kiểm thử: Test 10: Tương thích RAG hiện tại - ContextBuilder, Citation và Hover Preview
-     * - Mục tiêu: Kiểm tra thực thi phương thức 10_ Existing Rag Compatibility.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử tính tương thích RAG hiện tại với ContextBuilder, Citation và Hover Preview:
+     * <ul>
+     *   <li><b>Given:</b> Chunk tài liệu có metadata trang (page=5) và phân mục ("3.1 Authentication").</li>
+     *   <li><b>When:</b> Xây dựng ngữ cảnh RAG bằng {@link ContextBuilder}.</li>
+     *   <li><b>Then:</b> Prompt sinh ra chứa thông tin phân mục, danh sách nguồn RagSource chứa đúng URL có tham số page=5 và chunkId=101 để hỗ trợ mở xem trực tiếp.</li>
+     * </ul>
      */
     @Test
     @DisplayName("Test 10: Tương thích RAG hiện tại - ContextBuilder, Citation và Hover Preview")

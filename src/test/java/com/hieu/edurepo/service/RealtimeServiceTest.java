@@ -4,6 +4,7 @@ import com.hieu.edurepo.dto.ProfileView;
 import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.hieu.edurepo.observability.OperationalMetrics;
@@ -18,15 +19,26 @@ import static org.mockito.Mockito.when;
 
 /**
  * Kiểm thử dịch vụ truyền phát sự kiện thời gian thực (Realtime Service Test).
- * Xác minh việc kết nối SSE Emitter, duy trì tín hiệu keep-alive và phát sóng cập nhật tới client.
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Tối ưu hóa hiệu năng cơ sở dữ liệu: Không thực hiện truy vấn lặp lại nếu thông tin người dùng không có thay đổi (Revision không đổi).</li>
+ *   <li>Kích hoạt đồng bộ tức thời: Khi dữ liệu người dùng thay đổi (sau commit), hệ thống lập tức phát sóng (Broadcast) bản chụp mới tới SSE Client.</li>
+ *   <li>Giám sát chỉ số vận hành (Observability): Gauge đo số lượng kết nối đang mở tự động trở về 0 khi dịch vụ dừng hoạt động (Shutdown).</li>
+ * </ul>
  */
 class RealtimeServiceTest {
+
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức unchanged Connections Do Not Repeatedly Query Database But Changes Trigger Refresh
-     * - Mục tiêu: Kiểm tra thực thi phương thức unchanged Connections Do Not Repeatedly Query Database But Changes Trigger Refresh.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử kết nối tĩnh không truy vấn lặp lại DB nhưng khi có thay đổi sẽ lập tức kích hoạt làm mới:
+     * <ul>
+     *   <li><b>Given:</b> Người dùng kết nối SSE với phiên làm việc và bản chụp thông tin ban đầu.</li>
+     *   <li><b>When:</b> Kết nối duy trì mà không có dữ liệu thay đổi trong 450ms, sau đó kích hoạt {@code changedForUserAfterCommit}.</li>
+     *   <li><b>Then:</b> Giai đoạn tĩnh chỉ gọi snapshot đúng 1 lần; khi có tín hiệu thay đổi, hệ thống gọi snapshot lần 2 để cập nhật cho người dùng.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Kết nối tĩnh không query lặp DB; chỉ kích hoạt làm mới khi có tín hiệu thay đổi sau Commit")
     void unchangedConnectionsDoNotRepeatedlyQueryDatabaseButChangesTriggerRefresh() {
         var snapshots = mock(RealtimeSnapshotService.class);
         var changes = new RealtimeChangeTracker();
@@ -57,11 +69,15 @@ class RealtimeServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức active Connection Gauge Returns To Zero On Shutdown
-     * - Mục tiêu: Kiểm tra thực thi phương thức active Connection Gauge Returns To Zero On Shutdown.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử chỉ số đo lường kết nối hoạt động (Active Connection Gauge) trở về 0 khi tắt dịch vụ:
+     * <ul>
+     *   <li><b>Given:</b> Dịch vụ Realtime đang chạy và có 1 kết nối SSE đang mở.</li>
+     *   <li><b>When:</b> Kiểm tra gauge kết nối, sau đó gọi lệnh tắt dịch vụ {@code service.shutdown()}.</li>
+     *   <li><b>Then:</b> Gauge ban đầu bằng 1.0, sau khi tắt trở về 0.0 và bộ đếm kết nối đóng ghi nhận lý do SHUTDOWN.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Chỉ số đo lường kết nối SSE hoạt động trở về 0 và ghi nhận số lượng đóng khi Shutdown")
     void activeConnectionGaugeReturnsToZeroOnShutdown() {
         var snapshots = mock(RealtimeSnapshotService.class);
         var changes = new RealtimeChangeTracker();

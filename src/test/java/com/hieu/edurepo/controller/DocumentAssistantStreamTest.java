@@ -24,7 +24,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Kiểm thử luồng Streaming SSE (/stream) và Feedback (/feedback) trong DocumentAssistantController.
+ * Kiểm thử luồng truyền phát thời gian thực (SSE Streaming) và đánh giá tin nhắn trợ lý AI (Document Assistant Stream & Feedback Test).
+ * <p>
+ * Kiểm tra các endpoint:
+ * <ul>
+ *   <li>{@code /api/document-assistant/stream}: Truyền phát câu trả lời dạng Server-Sent Events (SSE) theo từng token.</li>
+ *   <li>Phạm vi tài liệu hẹp (Scoped Document Q&A): Chuyển tiếp chính xác {@code scopedDocumentId} đến dịch vụ RAG.</li>
+ *   <li>{@code /api/document-assistant/feedback}: Tiếp nhận và lưu trữ đánh giá hữu ích (Thumbs Up/Down) của người dùng.</li>
+ * </ul>
  */
 class DocumentAssistantStreamTest {
 
@@ -48,12 +55,15 @@ class DocumentAssistantStreamTest {
     }
 
     /**
-     * Kiểm thử: Endpoint /stream trả về HTTP 200 với Content-Type text/event-stream
-     * - Mục tiêu: Kiểm tra thực thi phương thức stream Endpoint Returns Event Stream.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Endpoint /stream khởi tạo thành công kết nối Server-Sent Events (SSE).
+     * <ul>
+     *   <li><b>Given:</b> Rate limiter cho phép yêu cầu và dịch vụ Assistant sẵn sàng tiếp nhận truy vấn.</li>
+     *   <li><b>When:</b> Gửi yêu cầu GET tới "/api/document-assistant/stream" kèm nội dung câu hỏi "Cấu trúc dữ liệu là gì?".</li>
+     *   <li><b>Then:</b> Trả về HTTP 200 OK và gọi phương thức {@code streamResponse} của assistantService để bắt đầu đẩy token.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("Endpoint /stream trả về HTTP 200 với Content-Type text/event-stream")
+    @DisplayName("Endpoint /stream khởi tạo thành công kết nối Server-Sent Events (SSE)")
     void streamEndpointReturnsEventStream() throws Exception {
         mvc.perform(get("/api/document-assistant/stream")
                         .param("message", "Cấu trúc dữ liệu là gì?"))
@@ -63,12 +73,15 @@ class DocumentAssistantStreamTest {
     }
 
     /**
-     * Kiểm thử: Endpoint /stream truyền đúng scopedDocumentId khi có tham số
-     * - Mục tiêu: Kiểm tra thực thi phương thức stream Endpoint Forwards Scoped Document Id.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Endpoint /stream chuyển tiếp chính xác tham số scopedDocumentId khi hỏi đáp trong tài liệu cụ thể.
+     * <ul>
+     *   <li><b>Given:</b> Người dùng đang mở giao diện xem chi tiết tài liệu có ID = 55.</li>
+     *   <li><b>When:</b> Gửi yêu cầu GET stream kèm tin nhắn "Định lý 1 là gì?" và scopedDocumentId="55".</li>
+     *   <li><b>Then:</b> HTTP 200 OK và dịch vụ streamResponse nhận đúng tham số scopedDocumentId bằng 55L để cô lập ngữ cảnh tìm kiếm.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("Endpoint /stream truyền đúng scopedDocumentId khi có tham số")
+    @DisplayName("Endpoint /stream chuyển tiếp chính xác scopedDocumentId khi hỏi đáp theo ngữ cảnh tài liệu")
     void streamEndpointForwardsScopedDocumentId() throws Exception {
         mvc.perform(get("/api/document-assistant/stream")
                         .param("message", "Định lý 1 là gì?")
@@ -79,12 +92,15 @@ class DocumentAssistantStreamTest {
     }
 
     /**
-     * Kiểm thử: Endpoint /feedback ghi nhận phản hồi hợp lệ
-     * - Mục tiêu: Kiểm tra thực thi phương thức feedback Endpoint Accepts Valid Vote.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Endpoint /feedback tiếp nhận và ghi nhận đánh giá chất lượng phản hồi AI.
+     * <ul>
+     *   <li><b>Given:</b> Tin nhắn AI đã tạo mang messageId="msg-abc" và dịch vụ feedback ghi nhận thành công.</li>
+     *   <li><b>When:</b> Gửi yêu cầu POST tới "/api/document-assistant/feedback" kèm payload JSON với rating UP (hài lòng).</li>
+     *   <li><b>Then:</b> HTTP 200 OK và trả về JSON xác nhận status="SUCCESS", rating="UP".</li>
+     * </ul>
      */
     @Test
-    @DisplayName("Endpoint /feedback ghi nhận phản hồi hợp lệ")
+    @DisplayName("Endpoint /feedback ghi nhận đánh giá chất lượng phản hồi AI hợp lệ")
     void feedbackEndpointAcceptsValidVote() throws Exception {
         ChatMessageFeedback feedback = new ChatMessageFeedback("msg-abc", null, "127.0.0.1", FeedbackRating.UP, null, null);
         when(feedbackService.recordFeedback(any(ChatFeedbackRequest.class), any(), any())).thenReturn(feedback);

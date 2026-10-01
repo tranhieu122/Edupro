@@ -17,6 +17,7 @@ import com.hieu.edurepo.repository.FacultyRepository;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -42,14 +43,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+/**
+ * Kiểm thử tích hợp hệ thống nhật ký kiểm toán bảo mật (Audit Log Integration Test Suite).
+ * <p>
+ * Đảm bảo:
+ * <ul>
+ *   <li>Phân quyền quản trị: Chỉ Quản trị viên (ADMIN) mới có quyền tra cứu và xem chi tiết nhật ký kiểm toán; người dùng thông thường bị chặn (403 Forbidden).</li>
+ *   <li>Tự động ghi nhận nhật ký (Auditing Pipeline) cho toàn bộ vòng đời tài liệu: Tải lên (Upload), Nộp bài (Submit), Phê duyệt (Approve), Từ chối (Reject), Tải xuống (Download).</li>
+ *   <li>Ghi nhận hoạt động tương tác cá nhân: Thêm và gỡ bỏ Bookmark, xem trang chủ công khai (Guest Auditing).</li>
+ *   <li>Bộ lọc truy vấn đa tiêu chí: Lọc chính xác nhật ký theo Hành động (Action), Tác nhân (Actor), Vai trò (Role), và Khoảng thời gian (Date Range).</li>
+ * </ul>
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-/**
- * Kiểm thử tích hợp nhật ký kiểm toán hệ thống (Audit Log Integration Test).
- * Kiểm tra việc tự động ghi nhận nhật ký cho các hành động thay đổi quyền hạn, thêm sửa danh mục và thao tác quản trị.
- */
 class AuditLogIntegrationTest {
+
     @Autowired MockMvc mockMvc;
     @Autowired AuditLogRepository auditLogs;
     @Autowired UserRepository users;
@@ -67,11 +76,15 @@ class AuditLogIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Quản trị viên xem được trang danh sách và chi tiết audit log; người dùng thường bị từ chối 403.
+     * <ul>
+     *   <li><b>Given:</b> Bản ghi nhật ký kiểm toán chi tiết tồn tại trong cơ sở dữ liệu.</li>
+     *   <li><b>When:</b> Tài khoản ADMIN và USER lần lượt truy cập các đường dẫn /admin/audit-logs và /admin/audit-logs/{id}.</li>
+     *   <li><b>Then:</b> Admin truy cập thành công với HTTP 200 view admin/audit-logs và admin/audit-log-detail; USER bị Spring Security chặn 403 Forbidden.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Chỉ quản trị viên mới có quyền xem trang danh sách và chi tiết nhật ký kiểm toán")
     void adminCanViewAuditPageAndRegularUserCannot() throws Exception {
         User admin = saveUser("audit-admin@example.test", RoleName.ADMIN);
         User user = saveUser("audit-user@example.test", RoleName.USER);
@@ -87,11 +100,15 @@ class AuditLogIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống
-     * - Mục tiêu: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Tác giả nộp tài liệu phê duyệt tự động sinh bản ghi nhật ký DOCUMENT_SUBMITTED.
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu ở trạng thái bản nháp DRAFT thuộc về tác giả đã xác thực.</li>
+     *   <li><b>When:</b> Tác giả gửi yêu cầu nộp tài liệu qua POST "/documents/{id}/submit".</li>
+     *   <li><b>Then:</b> Bản ghi AuditLog được tạo với hành động DOCUMENT_SUBMITTED, targetId là id tài liệu và kết quả SUCCESS.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Nộp tài liệu kiểm duyệt tự động sinh bản ghi nhật ký DOCUMENT_SUBMITTED")
     void submittingDocumentCreatesAuditLog() throws Exception {
         User submitter = saveUser("audit-submitter@example.test", RoleName.SUBMITTER);
         Document document = saveDocument("Tài liệu cần gửi", DocumentStatus.DRAFT, submitter);
@@ -107,11 +124,15 @@ class AuditLogIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra tự động ghi vết thao tác vào nhật ký kiểm toán hệ thống (Audit Log)
-     * - Mục tiêu: Kiểm tra tự động ghi vết thao tác vào nhật ký kiểm toán hệ thống (Audit Log).
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Toàn bộ chuỗi thao tác Tải lên, Nộp bài và Tải xuống đều được lưu vết kiểm toán kiên cố.
+     * <ul>
+     *   <li><b>Given:</b> Tác giả thực hiện tải lên tệp PDF mới kèm thông tin khoa bộ môn và danh mục.</li>
+     *   <li><b>When:</b> Gửi yêu cầu multipart upload/submit, sau đó tài liệu được công bố và tác giả tải xuống tệp.</li>
+     *   <li><b>Then:</b> Sinh đầy đủ 3 bản ghi audit: DOCUMENT_UPLOADED, DOCUMENT_SUBMITTED, và DOCUMENT_DOWNLOADED tương ứng với ID tài liệu.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Toàn bộ chuỗi hành động Tải lên, Nộp bài và Tải xuống đều được lưu vết kiểm toán")
     void uploadSubmitAndDownloadArePersistedAsAuditLogs() throws Exception {
         User submitter = saveUser("audit-file-flow@example.test", RoleName.SUBMITTER);
         var category = new com.hieu.edurepo.entity.Category();
@@ -161,11 +182,15 @@ class AuditLogIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Thao tác duyệt bài (Approved) hoặc từ chối (Rejected) của kiểm duyệt viên sinh audit log tương ứng.
+     * <ul>
+     *   <li><b>Given:</b> Hai tài liệu nộp chờ duyệt và kiểm duyệt viên (REVIEWER) đăng nhập.</li>
+     *   <li><b>When:</b> Kiểm duyệt viên xem danh sách chờ, xem chi tiết và thực hiện quyết định phê duyệt tài liệu 1, từ chối tài liệu 2.</li>
+     *   <li><b>Then:</b> Sinh đầy đủ các bản ghi kiểm toán: REVIEW_QUEUE_VIEWED, REVIEW_DOCUMENT_VIEWED, DOCUMENT_APPROVED, và DOCUMENT_REJECTED.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Thao tác phê duyệt và từ chối tài liệu của kiểm duyệt viên được ghi log đầy đủ")
     void reviewerApprovalAndRejectionCreateAuditLogs() throws Exception {
         User submitter = saveUser("audit-review-owner@example.test", RoleName.SUBMITTER);
         User reviewer = saveUser("audit-reviewer@example.test", RoleName.REVIEWER);
@@ -190,11 +215,15 @@ class AuditLogIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Lượt truy cập trang chủ của khách vãng lai được ghi nhận và hành vi trái phép bị chặn không sinh log thành công.
+     * <ul>
+     *   <li><b>Given:</b> Khách nặc danh truy cập trang chủ "/" và người dùng thường cố vào trang duyệt bài.</li>
+     *   <li><b>When:</b> Gửi các yêu cầu tương ứng.</li>
+     *   <li><b>Then:</b> Ghi nhận HOME_VIEWED với vai trò GUEST; yêu cầu trái phép bị chặn 403 không sinh bản ghi REVIEW_QUEUE_VIEWED.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Lượt xem trang chủ của khách được ghi log và hành vi trái phép không sinh log thành công")
     void guestViewsAreLoggedButUnauthorizedReviewerActionIsNot() throws Exception {
         User regularUser = saveUser("audit-regular@example.test", RoleName.USER);
 
@@ -210,11 +239,15 @@ class AuditLogIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức user Bookmark Actions Are Logged With Document Target
-     * - Mục tiêu: Kiểm tra thực thi phương thức user Bookmark Actions Are Logged With Document Target.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Thao tác đánh dấu và gỡ bỏ Bookmark tài liệu được lưu vết kiểm toán rõ ràng.
+     * <ul>
+     *   <li><b>Given:</b> Người dùng thực hiện lưu tài liệu vào danh sách yêu thích và sau đó bỏ lưu.</li>
+     *   <li><b>When:</b> Gửi yêu cầu POST tới "/library/bookmarks/{id}".</li>
+     *   <li><b>Then:</b> Sinh lần lượt các bản ghi BOOKMARK_SAVED và BOOKMARK_REMOVED gắn với targetId và tiêu đề của tài liệu.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Thao tác đánh dấu và gỡ bỏ Bookmark được ghi nhật ký kèm thông tin tài liệu mục tiêu")
     void userBookmarkActionsAreLoggedWithDocumentTarget() throws Exception {
         User user = saveUser("audit-bookmark@example.test", RoleName.USER);
         Document document = saveDocument("Tài liệu bookmark", DocumentStatus.PUBLISHED, user);
@@ -233,11 +266,15 @@ class AuditLogIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức filters By Action Actor And Date
-     * - Mục tiêu: Kiểm tra thực thi phương thức filters By Action Actor And Date.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Bộ lọc nhật ký kiểm toán lọc chính xác theo Hành động, Tác nhân và Khoảng thời gian.
+     * <ul>
+     *   <li><b>Given:</b> 3 bản ghi audit log khác nhau về hành động, người thực hiện và ngày tháng.</li>
+     *   <li><b>When:</b> Quản trị viên truy vấn trang kiểm toán với bộ lọc DOCUMENT_CREATED, actorId của admin và khoảng ngày hôm nay.</li>
+     *   <li><b>Then:</b> Trả về chính xác 1 bản ghi duy nhất khớp toàn bộ các tiêu chí lọc.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Lọc nhật ký kiểm toán chính xác theo Hành động, Tác nhân và Khoảng thời gian")
     void filtersByActionActorAndDate() throws Exception {
         User admin = saveUser("audit-filter-admin@example.test", RoleName.ADMIN);
         saveLog(admin, AuditAction.DOCUMENT_CREATED, "Tạo tài liệu phù hợp", LocalDateTime.now());

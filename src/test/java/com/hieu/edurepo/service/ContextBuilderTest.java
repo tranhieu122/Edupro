@@ -4,6 +4,7 @@ import com.hieu.edurepo.config.RagProperties;
 import com.hieu.edurepo.dto.RagSearchResult;
 import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.entity.DocumentChunk;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -12,16 +13,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Kiểm thử bộ xây dựng ngữ cảnh RAG (Context Builder Test).
- * Xác minh việc kết hợp các đoạn trích dẫn, gán chỉ mục trang [Trang X] và cắt tỉa token an toàn.
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Định dạng System Prompt và User Prompt chuẩn xác cho mô hình ngôn ngữ lớn LLM.</li>
+ *   <li>Tích hợp các đoạn trích dẫn (Document Chunks) kèm siêu dữ liệu số trang và độ tương đồng.</li>
+ *   <li>Hỗ trợ chế độ hỏi đáp thu hẹp theo phạm vi tài liệu chỉ định (Scoped Document Q&A Context).</li>
+ * </ul>
  */
 class ContextBuilderTest {
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức Build Context With Empty Results
-     * - Mục tiêu: Kiểm tra thực thi phương thức Build Context With Empty Results.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xây dựng ngữ cảnh khi danh sách kết quả tìm kiếm rỗng:
+     * <ul>
+     *   <li><b>Given:</b> Câu hỏi người dùng "Java là gì?" và danh sách kết quả rỗng {@code List.of()}.</li>
+     *   <li><b>When:</b> Gọi {@code builder.buildContext("Java là gì?", List.of())}.</li>
+     *   <li><b>Then:</b> System prompt không null, User prompt chứa câu hỏi và danh sách nguồn trích dẫn rỗng.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Xây dựng ngữ cảnh khi không tìm thấy kết quả: Trả về prompt an toàn và sources rỗng")
     void testBuildContextWithEmptyResults() {
         RagProperties props = new RagProperties();
         ContextBuilder builder = new ContextBuilder(props);
@@ -33,11 +44,15 @@ class ContextBuilderTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức Build Context With Results
-     * - Mục tiêu: Kiểm tra thực thi phương thức Build Context With Results.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xây dựng ngữ cảnh khi có kết quả tìm kiếm học liệu:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu "Lập trình Java căn bản" kèm một đoạn chunk nội dung có độ tương đồng 0.88.</li>
+     *   <li><b>When:</b> Xây dựng ngữ cảnh prompt RAG qua {@code buildContext}.</li>
+     *   <li><b>Then:</b> Prompt chứa nhãn "[Document 1]", tiêu đề tài liệu, trích dẫn nội dung và danh sách nguồn {@link com.hieu.edurepo.dto.RagSource} đầy đủ.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Xây dựng ngữ cảnh hoàn chỉnh từ kết quả tìm kiếm kèm trích dẫn nguồn RagSource")
     void testBuildContextWithResults() {
         RagProperties props = new RagProperties();
         ContextBuilder builder = new ContextBuilder(props);
@@ -64,11 +79,15 @@ class ContextBuilderTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức Build Scoped Context
-     * - Mục tiêu: Kiểm tra thực thi phương thức Build Scoped Context.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xây dựng ngữ cảnh hỏi đáp giới hạn trong phạm vi một tài liệu cụ thể (Scoped Q&A):
+     * <ul>
+     *   <li><b>Given:</b> Câu hỏi về bảo mật microservices trong phạm vi tài liệu ID=25L "Microservices Security Guidelines".</li>
+     *   <li><b>When:</b> Gọi {@code builder.buildScopedContext(...)}.</li>
+     *   <li><b>Then:</b> System prompt áp dụng chỉ dẫn SCOPED DOCUMENT Q&A nghiêm ngặt, chỉ trả lời dựa trên tài liệu chỉ định và gán nguồn ID=25L.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Xây dựng ngữ cảnh hỏi đáp thu hẹp theo phạm vi tài liệu cụ thể (Scoped Document Q&A)")
     void testBuildScopedContext() {
         RagProperties props = new RagProperties();
         ContextBuilder builder = new ContextBuilder(props);

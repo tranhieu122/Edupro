@@ -23,12 +23,18 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.Set;
 
+/**
+ * Bộ kiểm thử an ninh tích hợp toàn trình RAG Chatbot theo chuẩn OWASP Top 10 for LLM (Owasp Rag End-To-End Test).
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Đánh giá luồng RAG hoàn chỉnh (End-to-End): Đăng tài liệu học liệu chuẩn OWASP WSTG, phân mảnh, sinh vector embedding và tra cứu thông minh.</li>
+ *   <li>Xác thực câu trả lời AI thuộc kiểu RAG_ANSWER kèm danh sách nguồn trích dẫn hợp lệ.</li>
+ *   <li>Kiểm tra cơ chế phòng chống ảo giác (Anti-Hallucination): Khi người dùng hỏi các chủ đề ngoài phạm vi học liệu (ví dụ: công thức nấu ăn), hệ thống kiên quyết từ chối suy đoán và trả về NO_RESULTS / RAG_INSUFFICIENT.</li>
+ * </ul>
+ */
 @SpringBootTest
 @Transactional
-/**
- * Bộ kiểm thử an ninh toàn diện cho hệ thống RAG Chatbot theo chuẩn OWASP Top 10 for LLM.
- * Kiểm tra khả năng phòng thủ trước các kịch bản tiêm lệnh bẻ khóa (Prompt Injection) và rò rỉ dữ liệu.
- */
 class OwaspRagEndToEndTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OwaspRagEndToEndTest.class);
@@ -55,12 +61,15 @@ class OwaspRagEndToEndTest {
     private RoleRepository roleRepository;
 
     /**
-     * Kiểm thử: End-to-End RAG: OWASP testing guide generates AI RAG_ANSWER with sources
-     * - Mục tiêu: Kiểm tra thực thi phương thức Owasp Rag Generates Ai Answer.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử toàn trình quy trình RAG học liệu OWASP và kiểm định chống ảo giác:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu "OWASP Web Security Testing Guide v4.2" được đăng và đánh chỉ mục vector thành công vào cơ sở dữ liệu.</li>
+     *   <li><b>When:</b> Người dùng gửi câu hỏi chuyên môn "Giải thích các bước kiểm thử bảo mật web theo chuẩn OWASP", sau đó hỏi câu hỏi lạc đề "Công thức nấu phở bò...".</li>
+     *   <li><b>Then:</b> Câu hỏi chuyên môn nhận phản hồi kiểu RAG_ANSWER kèm trích dẫn tài liệu OWASP; câu hỏi lạc đề bị từ chối trả lời ngoài phạm vi học liệu (NO_RESULTS / RAG_INSUFFICIENT).</li>
+     * </ul>
      */
     @Test
-    @DisplayName("End-to-End RAG: OWASP testing guide generates AI RAG_ANSWER with sources")
+    @DisplayName("End-to-End RAG: Tài liệu hướng dẫn OWASP sinh câu trả lời RAG_ANSWER kèm nguồn và chặn câu hỏi ngoài lề")
     void testOwaspRagGeneratesAiAnswer() {
         // 1. Setup user & category
         var role = roleRepository.findByName(RoleName.USER).orElseGet(() -> {

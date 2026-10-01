@@ -9,6 +9,7 @@ import com.hieu.edurepo.repository.DocumentRepository;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.service.FileStorageService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -24,17 +25,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Kiểm thử tính bền vững của dữ liệu sau chu kỳ tắt và bật lại máy chủ (Persistence Restart Test).
- * Đảm bảo dữ liệu người dùng, tài liệu và phân quyền không bị suy hao sau khi server khởi động lại.
+ * Kiểm thử tính bền vững của dữ liệu và tệp lưu trữ qua chu kỳ tắt và khởi động lại ứng dụng (Persistence & Restart Test).
+ * <p>
+ * Đảm bảo:
+ * <ul>
+ *   <li>Cơ sở dữ liệu dạng file (File-based database) lưu trữ kiên cố các thực thể User, Document, Role qua các vòng đời ApplicationContext.</li>
+ *   <li>Tệp học liệu PDF và tệp ảnh đại diện Avatar lưu trên ổ đĩa vật lý không bị mất mát hay suy hao sau khi máy chủ khởi động lại.</li>
+ *   <li>Dữ liệu hồ sơ người dùng (họ tên, đơn vị công tác, mã phiên bản avatar) phục hồi chính xác 100%.</li>
+ * </ul>
  */
 class PersistenceRestartIntegrationTest {
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức user Document Record And Uploaded File Survive Application Restart
-     * - Mục tiêu: Kiểm tra thực thi phương thức user Document Record And Uploaded File Survive Application Restart.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Dữ liệu người dùng, hồ sơ, ảnh đại diện và tệp tài liệu tồn tại nguyên vẹn sau khi khởi động lại ứng dụng.
+     * <ul>
+     *   <li><b>Given:</b> Khởi chạy ApplicationContext lần 1 với thư mục lưu trữ DB và uploads tạm thời; tạo người dùng, cập nhật profile, upload avatar và lưu tài liệu PDF. Đóng ApplicationContext để mô phỏng tắt ứng dụng.</li>
+     *   <li><b>When:</b> Khởi chạy ApplicationContext lần 2 kết nối lại đúng DB và thư mục uploads đó.</li>
+     *   <li><b>Then:</b> Đọc lại dữ liệu thành công; thông tin tài liệu, tệp PDF, hồ sơ cá nhân và tệp ảnh đại diện tồn tại đầy đủ và nguyên vẹn.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Dữ liệu người dùng, hồ sơ và tệp đính kèm tồn tại bền vững qua chu kỳ khởi động lại máy chủ")
     void userDocumentRecordAndUploadedFileSurviveApplicationRestart() throws Exception {
         Path temporaryDirectory = Path.of("target", "test-work", "restart-" + UUID.randomUUID())
                 .toAbsolutePath();

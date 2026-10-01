@@ -15,6 +15,7 @@ import com.hieu.edurepo.repository.DocumentReviewRepository;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -40,14 +41,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.hamcrest.Matchers.containsString;
 
+/**
+ * Kiểm thử tích hợp chức năng phản hồi, đánh giá và kiểm duyệt tài liệu (Document Feedback & Moderation Integration Test).
+ * <p>
+ * Bộ kiểm thử bao phủ toàn diện các kịch bản:
+ * <ul>
+ *   <li>Quy trình đánh giá (Review): Tạo đánh giá sao, bình luận, tính hữu ích và ngăn chặn đánh giá trùng lặp.</li>
+ *   <li>Ràng buộc trạng thái tài liệu: Chỉ cho phép người dùng đánh giá tài liệu đã công bố (PUBLISHED).</li>
+ *   <li>Phân quyền RBAC (Role-Based Access Control): Tác giả chỉnh sửa/xóa đánh giá của chính mình; chặn người khác can thiệp trái phép (HTTP 403).</li>
+ *   <li>Báo cáo vi phạm (Document Report): Báo cáo vi phạm bản quyền/nội dung xấu, ngăn chặn gửi trùng lặp cùng lý do.</li>
+ *   <li>Kiểm duyệt (Moderation): Kiểm duyệt viên (REVIEWER) duyệt báo cáo, ẩn bình luận độc hại và cảnh báo quản trị khi có nhiều vi phạm.</li>
+ *   <li>Tính toán thống kê: Điểm số trung bình và số lượng đánh giá công khai loại trừ các đánh giá đã bị ẩn.</li>
+ * </ul>
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-/**
- * Kiểm thử tích hợp chức năng phản hồi và đánh giá chất lượng AI (Document Feedback Integration Test).
- * Xác minh việc lưu trữ đánh giá Thích/Không thích kèm nhận xét của sinh viên vào cơ sở dữ liệu.
- */
 class DocumentFeedbackIntegrationTest {
+
     @Autowired MockMvc mockMvc;
     @Autowired DocumentRepository documentRepository;
     @Autowired DocumentReviewRepository reviewRepository;
@@ -56,11 +67,15 @@ class DocumentFeedbackIntegrationTest {
     @Autowired RoleRepository roleRepository;
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Người dùng đã đăng nhập đánh giá thành công tài liệu đã công bố.
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu ở trạng thái PUBLISHED và người dùng thông thường đã xác thực hợp lệ.</li>
+     *   <li><b>When:</b> Gửi yêu cầu POST tới "/document-reviews/{id}" kèm điểm đánh giá 5 sao, bình luận và đánh dấu hữu ích.</li>
+     *   <li><b>Then:</b> Redirect về trang chi tiết kèm flash message thành công; bản ghi review được lưu vào DB với rating 5 và helpful=true.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Người dùng đã đăng nhập đánh giá thành công tài liệu đã công bố")
     void authenticatedUserCanReviewPublishedDocument() throws Exception {
         User reader = saveUser("review-reader@example.test", RoleName.USER);
         Document document = saveDocument("Tài liệu công khai", DocumentStatus.PUBLISHED);
@@ -78,11 +93,15 @@ class DocumentFeedbackIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực
-     * - Mục tiêu: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Khách vãng lai (chưa đăng nhập) bị chặn khi gửi đánh giá tài liệu.
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đã công bố và phiên làm việc nặc danh (anonymous user).</li>
+     *   <li><b>When:</b> Gửi yêu cầu POST đánh giá tài liệu mà không có thông tin xác thực.</li>
+     *   <li><b>Then:</b> Hệ thống chuyển hướng HTTP 3xx về trang đăng nhập; không có bản ghi review nào được tạo trong cơ sở dữ liệu.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Khách vãng lai chưa đăng nhập bị chặn khi gửi đánh giá tài liệu")
     void anonymousUserCannotReview() throws Exception {
         Document document = saveDocument("Cần đăng nhập", DocumentStatus.PUBLISHED);
         mockMvc.perform(post("/document-reviews/{id}", document.getId()).param("rating", "4").with(csrf()))
@@ -91,11 +110,15 @@ class DocumentFeedbackIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Chặn đánh giá tài liệu chưa được công bố công khai (ví dụ chỉ mới APPROVED).
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu ở trạng thái APPROVED (chưa qua bước PUBLISHED phát hành rộng rãi).</li>
+     *   <li><b>When:</b> Người dùng gửi yêu cầu đánh giá tài liệu này.</li>
+     *   <li><b>Then:</b> Bị từ chối với flash attribute thông báo lỗi nghiệp vụ; số lượng review trong DB duy trì bằng 0.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Tài liệu chưa công bố công khai không thể được đánh giá")
     void unpublishedDocumentCannotBeReviewed() throws Exception {
         User reader = saveUser("draft-reader@example.test", RoleName.USER);
         Document document = saveDocument("Bản chưa công bố", DocumentStatus.APPROVED);
@@ -107,11 +130,15 @@ class DocumentFeedbackIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Chặn đánh giá trùng lặp từ cùng một người dùng trên một tài liệu.
+     * <ul>
+     *   <li><b>Given:</b> Người dùng đã có sẵn một bản ghi đánh giá cho tài liệu được chỉ định.</li>
+     *   <li><b>When:</b> Người dùng gửi thêm một yêu cầu POST tạo đánh giá mới cho chính tài liệu đó.</li>
+     *   <li><b>Then:</b> Hệ thống phát hiện vi phạm tính duy nhất, trả về lỗi cảnh báo yêu cầu chỉnh sửa bản ghi hiện có; tổng số review không tăng.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Từ chối tạo đánh giá trùng lặp từ cùng một người dùng")
     void duplicateReviewIsRejected() throws Exception {
         User reader = saveUser("duplicate-review@example.test", RoleName.USER);
         Document document = saveDocument("Một lượt đánh giá", DocumentStatus.PUBLISHED);
@@ -125,11 +152,15 @@ class DocumentFeedbackIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Tác giả đánh giá có toàn quyền chỉnh sửa và xóa đánh giá của chính mình.
+     * <ul>
+     *   <li><b>Given:</b> Đánh giá tồn tại với điểm số 2 sao do người dùng sở hữu tạo ra.</li>
+     *   <li><b>When:</b> Gửi yêu cầu cập nhật rating thành 5 sao, sau đó gửi tiếp yêu cầu POST xóa review.</li>
+     *   <li><b>Then:</b> Điểm số được cập nhật chính xác thành 5 sao; sau khi gọi xóa, bản ghi bị xóa hoàn toàn khỏi cơ sở dữ liệu.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Tác giả có thể cập nhật và xóa đánh giá của chính mình")
     void ownerCanEditAndDeleteOwnReview() throws Exception {
         User reader = saveUser("review-owner@example.test", RoleName.USER);
         Document document = saveDocument("Sửa đánh giá", DocumentStatus.PUBLISHED);
@@ -148,11 +179,15 @@ class DocumentFeedbackIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Người dùng khác không được phép sửa hoặc xóa đánh giá của người khác (Bảo vệ RBAC/IDOR).
+     * <ul>
+     *   <li><b>Given:</b> Đánh giá thuộc sở hữu của người dùng A với điểm số 3 sao.</li>
+     *   <li><b>When:</b> Người dùng B (intruder) gửi yêu cầu POST chỉnh sửa hoặc xóa đánh giá của người dùng A.</li>
+     *   <li><b>Then:</b> Hệ thống trả về mã lỗi HTTP 403 Forbidden; dữ liệu đánh giá ban đầu được bảo toàn nguyên vẹn.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Chặn người dùng sửa hoặc xóa đánh giá của người khác (403 Forbidden)")
     void userCannotEditOrDeleteAnotherUsersReview() throws Exception {
         User owner = saveUser("real-review-owner@example.test", RoleName.USER);
         User intruder = saveUser("review-intruder@example.test", RoleName.USER);
@@ -169,11 +204,15 @@ class DocumentFeedbackIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức report Can Be Sent But Duplicate Reason Is Rejected
-     * - Mục tiêu: Kiểm tra thực thi phương thức report Can Be Sent But Duplicate Reason Is Rejected.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Gửi báo cáo vi phạm tài liệu và từ chối báo cáo trùng lặp cùng lý do.
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đang lưu hành bình thường.</li>
+     *   <li><b>When:</b> Người dùng gửi báo cáo lý do FILE_UNOPENABLE lần đầu, sau đó tiếp tục gửi báo cáo lần thứ hai cùng lý do này.</li>
+     *   <li><b>Then:</b> Lần đầu thành công đưa vào danh sách kiểm duyệt (tài liệu vẫn giữ trạng thái PUBLISHED); lần hai bị từ chối với thông báo trùng lặp.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Tiếp nhận báo cáo vi phạm và từ chối báo cáo trùng lặp cùng lý do")
     void reportCanBeSentButDuplicateReasonIsRejected() throws Exception {
         User reader = saveUser("reporter@example.test", RoleName.USER);
         Document document = saveDocument("Tài liệu cần báo cáo", DocumentStatus.PUBLISHED);
@@ -194,11 +233,15 @@ class DocumentFeedbackIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Kiểm duyệt viên (REVIEWER) có quyền xem danh sách báo cáo, xử lý báo cáo và ẩn đánh giá không phù hợp.
+     * <ul>
+     *   <li><b>Given:</b> Báo cáo vi phạm và đánh giá chứa nội dung không phù hợp trong hệ thống.</li>
+     *   <li><b>When:</b> Tài khoản vai trò REVIEWER truy cập "/moderation/reports", chuyển trạng thái báo cáo sang RESOLVED và ẩn đánh giá.</li>
+     *   <li><b>Then:</b> Trả về HTTP 200 trang moderation/reports; báo cáo được cập nhật người xử lý và trạng thái RESOLVED; đánh giá chuyển thành hidden=true.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Kiểm duyệt viên xử lý báo cáo vi phạm và ẩn bình luận độc hại")
     void reviewerCanViewAndProcessReportsAndHideReviews() throws Exception {
         User reader = saveUser("moderated-reader@example.test", RoleName.USER);
         User reviewer = saveUser("moderator@example.test", RoleName.REVIEWER);
@@ -222,22 +265,30 @@ class DocumentFeedbackIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức regular User Cannot Open Report Management
-     * - Mục tiêu: Kiểm tra thực thi phương thức regular User Cannot Open Report Management.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Người dùng thông thường (USER) bị chặn không thể truy cập trang quản lý kiểm duyệt báo cáo.
+     * <ul>
+     *   <li><b>Given:</b> Người dùng chỉ có quyền hạn vai trò USER tiêu chuẩn.</li>
+     *   <li><b>When:</b> Cố tình truy cập trang kiểm duyệt "/moderation/reports".</li>
+     *   <li><b>Then:</b> Spring Security phát hiện thiếu quyền REVIEWER/ADMIN và chặn với HTTP 403 Forbidden.</li>
+     * </ul>
      */
     @Test
     @WithMockUser(roles = "USER")
+    @DisplayName("Người dùng thông thường bị từ chối truy cập trang quản lý kiểm duyệt (403 Forbidden)")
     void regularUserCannotOpenReportManagement() throws Exception {
         mockMvc.perform(get("/moderation/reports")).andExpect(status().isForbidden());
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức three Open Serious Reports Show Administrative Warning
-     * - Mục tiêu: Kiểm tra thực thi phương thức three Open Serious Reports Show Administrative Warning.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Hiển thị cảnh báo quản trị khi tài liệu nhận từ 3 báo cáo nghiêm trọng chưa xử lý.
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu nhận 3 báo cáo vi phạm khác nhau từ 3 người dùng và chưa được đóng.</li>
+     *   <li><b>When:</b> Kiểm duyệt viên truy cập giao diện danh sách báo cáo vi phạm.</li>
+     *   <li><b>Then:</b> View template render cảnh báo trực quan 'Nhiều báo cáo nghiêm trọng chưa đóng'.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Hiển thị cảnh báo quản trị khi tài liệu nhận từ 3 báo cáo nghiêm trọng chưa đóng")
     void threeOpenSeriousReportsShowAdministrativeWarning() throws Exception {
         User reviewer = saveUser("warning-reviewer@example.test", RoleName.REVIEWER);
         Document document = saveDocument("Tài liệu có cảnh báo", DocumentStatus.PUBLISHED);
@@ -251,11 +302,15 @@ class DocumentFeedbackIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Trang chi tiết tài liệu tính toán chính xác điểm trung bình và loại trừ các đánh giá bị ẩn.
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu có 2 đánh giá hiển thị (5 sao, 3 sao) và 1 đánh giá 1 sao nhưng đã bị ẩn (hidden = true).</li>
+     *   <li><b>When:</b> Người dùng truy cập trang chi tiết tài liệu "/repository/{id}".</li>
+     *   <li><b>Then:</b> Model chứa DTO reviewSummary với điểm trung bình là 4.0 và tổng số lượt đánh giá hiển thị là 2.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Trang chi tiết tính điểm trung bình và số lượng đánh giá chính xác loại trừ đánh giá bị ẩn")
     void detailShowsCorrectAverageAndVisibleReviewCount() throws Exception {
         User first = saveUser("score-one@example.test", RoleName.USER);
         User second = saveUser("score-two@example.test", RoleName.USER);

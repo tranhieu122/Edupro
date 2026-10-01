@@ -15,6 +15,7 @@ import com.hieu.edurepo.service.DocumentService;
 import com.hieu.edurepo.service.FileStorageService;
 import com.hieu.edurepo.service.ReviewService;
 import com.hieu.edurepo.service.UserService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
@@ -36,17 +37,28 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Kiểm thử tích hợp quy trình quản lý học liệu của tác giả (Document Controller Test).
- * Kiểm tra việc nộp bản nháp, cập nhật nội dung, gửi phê duyệt và tải lên tài liệu đa định dạng.
+ * Kiểm thử đơn vị bộ điều hướng quản lý tài liệu cá nhân của tác giả (Document Controller Unit & Flow Test).
+ * <p>
+ * Đảm bảo các quy trình:
+ * <ul>
+ *   <li>Truy vấn danh sách tài liệu cá nhân gắn chặt với ID của người dùng đã xác thực.</li>
+ *   <li>Xác thực dữ liệu danh mục (Category) và bộ môn (Department) trước khi thực hiện ghi tệp vật lý vào đĩa.</li>
+ *   <li>Cơ chế bồi hoàn (Rollback/Cleanup): Tự động dọn dẹp tệp vật lý mới lưu nếu bước ghi database gặp lỗi bất ngờ.</li>
+ *   <li>Bảo toàn dữ liệu lịch sử: Giữ lại tệp gốc khi tải lên phiên bản mới hoặc cập nhật thông tin không thay đổi tệp.</li>
+ * </ul>
  */
 class DocumentControllerTest {
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức my Documents Uses Authenticated User Id
-     * - Mục tiêu: Kiểm tra thực thi phương thức my Documents Uses Authenticated User Id.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Truy vấn tài liệu cá nhân ("Tài liệu của tôi") sử dụng chính xác ID người dùng đã xác thực.
+     * <ul>
+     *   <li><b>Given:</b> Tài khoản tác giả đã đăng nhập mang ID định danh là 7.</li>
+     *   <li><b>When:</b> Gọi endpoint controller hiển thị danh sách tài liệu cá nhân myDocuments().</li>
+     *   <li><b>Then:</b> Trả về view "documents/my-documents" và dịch vụ searchByOwner được gọi với đúng ID = 7.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Truy vấn tài liệu cá nhân sử dụng chính xác ID người dùng đã xác thực")
     void myDocumentsUsesAuthenticatedUserId() {
         DocumentService documentService = mock(DocumentService.class);
         DocumentController controller = new DocumentController(
@@ -72,11 +84,15 @@ class DocumentControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức invalid Department Is Rejected Before The File Is Stored
-     * - Mục tiêu: Kiểm tra thực thi phương thức invalid Department Is Rejected Before The File Is Stored.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Chặn lưu tệp vật lý khi bộ môn (Department) được chọn không tồn tại trong hệ thống.
+     * <ul>
+     *   <li><b>Given:</b> Dữ liệu form nộp tài liệu chứa departmentId = 999 không có trong cơ sở dữ liệu.</li>
+     *   <li><b>When:</b> Người dùng gửi yêu cầu nộp tài liệu create().</li>
+     *   <li><b>Then:</b> Quay trở về giao diện nhập liệu "documents/form" và tuyệt đối không lưu tệp vào ổ đĩa.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Từ chối lưu tệp khi thông tin bộ môn không hợp lệ")
     void invalidDepartmentIsRejectedBeforeTheFileIsStored() {
         ControllerFixture fixture = new ControllerFixture();
         DocumentForm form = fixture.validForm();
@@ -91,11 +107,15 @@ class DocumentControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức inactive Category Is Rejected Before The File Is Stored
-     * - Mục tiêu: Kiểm tra thực thi phương thức inactive Category Is Rejected Before The File Is Stored.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Chặn lưu tệp vật lý khi danh mục tài liệu đã bị vô hiệu hóa (inactive).
+     * <ul>
+     *   <li><b>Given:</b> Form nộp tài liệu trỏ tới danh mục có trạng thái active = false.</li>
+     *   <li><b>When:</b> Người dùng thực hiện gửi nộp tài liệu create().</li>
+     *   <li><b>Then:</b> Yêu cầu bị từ chối, hiển thị lại form "documents/form" và không ghi tệp xuống hệ thống lưu trữ.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Từ chối lưu tệp khi danh mục tài liệu đã ngừng hoạt động")
     void inactiveCategoryIsRejectedBeforeTheFileIsStored() {
         ControllerFixture fixture = new ControllerFixture();
         DocumentForm form = fixture.validForm();
@@ -113,11 +133,15 @@ class DocumentControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức storage Validation Error Returns To The Upload Form
-     * - Mục tiêu: Kiểm tra thực thi phương thức storage Validation Error Returns To The Upload Form.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Xử lý ngoại lệ lưu trữ tệp tin và trả về giao diện upload để người dùng thao tác lại.
+     * <ul>
+     *   <li><b>Given:</b> FileStorageService ném ngoại lệ FileStorageException (ví dụ sai định dạng tệp tin hoặc lỗi I/O).</li>
+     *   <li><b>When:</b> Thực thi nộp tài liệu create().</li>
+     *   <li><b>Then:</b> Ngoại lệ được kiểm soát an toàn, người dùng nhận lại view "documents/form" kèm thông báo lỗi.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Bắt lỗi xác thực tệp lưu trữ và quay lại màn hình nộp tài liệu")
     void storageValidationErrorReturnsToTheUploadForm() {
         ControllerFixture fixture = new ControllerFixture();
         DocumentForm form = fixture.validForm();
@@ -131,11 +155,15 @@ class DocumentControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống
-     * - Mục tiêu: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Dọn dẹp tệp vật lý đã lưu trên đĩa nếu bước lưu dữ liệu vào database thất bại.
+     * <ul>
+     *   <li><b>Given:</b> Tệp tin đã được lưu vật lý thành công với tên "stored.pdf", nhưng documentService.submitNew ném IllegalStateException.</li>
+     *   <li><b>When:</b> Thực thi nộp tài liệu create().</li>
+     *   <li><b>Then:</b> Ném ngoại lệ ra ngoài và verify chắc chắn rằng fileStorageService.delete("stored.pdf") đã được gọi để tránh rác ổ đĩa.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Tự động xóa tệp vật lý vừa lưu nếu bước ghi database gặp lỗi")
     void failedDatabaseSaveRemovesTheStoredFile() {
         ControllerFixture fixture = new ControllerFixture();
         DocumentForm form = fixture.validForm();
@@ -152,11 +180,15 @@ class DocumentControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức valid Upload Persists Expected Metadata For Authenticated Owner
-     * - Mục tiêu: Kiểm tra thực thi phương thức valid Upload Persists Expected Metadata For Authenticated Owner.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Nộp tài liệu hợp lệ ghi nhận đầy đủ siêu dữ liệu (metadata) gắn với tác giả đã đăng nhập.
+     * <ul>
+     *   <li><b>Given:</b> Form nộp tài liệu đầy đủ các trường: tiêu đề, tác giả, mô tả và tệp đính kèm.</li>
+     *   <li><b>When:</b> Người dùng thực hiện nộp tài liệu với action="submit".</li>
+     *   <li><b>Then:</b> Redirect về danh sách tài liệu "redirect:/documents"; dữ liệu Document lưu vào DB khớp toàn bộ thông số metadata.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Nộp tài liệu hợp lệ ghi nhận đầy đủ siêu dữ liệu gắn với tác giả")
     void validUploadPersistsExpectedMetadataForAuthenticatedOwner() {
         ControllerFixture fixture = new ControllerFixture();
         DocumentForm form = fixture.validForm();
@@ -181,11 +213,15 @@ class DocumentControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
-     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Cho phép cập nhật tài liệu bị yêu cầu chỉnh sửa (REVISION_REQUIRED) mà không bắt buộc tải lại tệp.
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đang ở trạng thái REVISION_REQUIRED; người dùng cập nhật tiêu đề mới và để trống trường tệp (file = null).</li>
+     *   <li><b>When:</b> Gọi endpoint cập nhật tài liệu update().</li>
+     *   <li><b>Then:</b> Chuyển hướng về trang chi tiết "/documents/10", tiêu đề được đổi và tệp cũ "old-file.pdf" không bị xóa.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Cho phép cập nhật thông tin tài liệu cần chỉnh sửa mà không đổi tệp đính kèm")
     void revisionRequestedDocumentCanBeUpdatedWithoutReplacingItsFile() {
         ControllerFixture fixture = new ControllerFixture();
         Document current = fixture.editableDocument(DocumentStatus.REVISION_REQUIRED);
@@ -208,11 +244,15 @@ class DocumentControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức replacing A File Keeps The Old File For Version History
-     * - Mục tiêu: Kiểm tra thực thi phương thức replacing A File Keeps The Old File For Version History.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Khi thay thế tệp tin mới, hệ thống bảo tồn tệp cũ để duy trì lịch sử phiên bản.
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu nháp hiện có tệp "old-file.pdf" và form đính kèm tệp phiên bản mới.</li>
+     *   <li><b>When:</b> Người dùng gửi yêu cầu cập nhật tài liệu update().</li>
+     *   <li><b>Then:</b> Dịch vụ updateDraft được kích hoạt lưu bản mới; tệp cũ "old-file.pdf" không bao giờ bị xóa khỏi đĩa.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Bảo tồn tệp cũ để lưu vết lịch sử phiên bản khi tải lên tệp thay thế")
     void replacingAFileKeepsTheOldFileForVersionHistory() {
         ControllerFixture fixture = new ControllerFixture();
         Document current = fixture.editableDocument(DocumentStatus.DRAFT);
@@ -230,11 +270,15 @@ class DocumentControllerTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
-     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Nếu quá trình cập nhật tệp mới thất bại ở bước DB, chỉ xóa tệp mới và bảo vệ tệp gốc.
+     * <ul>
+     *   <li><b>Given:</b> Tệp mới "stored.pdf" đã lưu trên đĩa nhưng việc cập nhật database ném ngoại lệ.</li>
+     *   <li><b>When:</b> Gọi endpoint update() tài liệu.</li>
+     *   <li><b>Then:</b> Bắt lỗi, xóa dọn dẹp tệp mới "stored.pdf" và đảm bảo tệp cũ "old-file.pdf" vẫn nguyên vẹn.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Chỉ xóa tệp mới tải lên nếu cập nhật database lỗi và bảo vệ tệp gốc")
     void failedReplacementUpdateDeletesOnlyTheNewlyStoredFile() {
         ControllerFixture fixture = new ControllerFixture();
         Document current = fixture.editableDocument(DocumentStatus.DRAFT);

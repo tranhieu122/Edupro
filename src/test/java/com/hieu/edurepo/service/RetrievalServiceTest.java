@@ -6,6 +6,7 @@ import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.entity.DocumentChunk;
 import com.hieu.edurepo.repository.DocumentChunkRepository;
 import com.hieu.edurepo.service.impl.RetrievalServiceImpl;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -16,16 +17,27 @@ import static org.mockito.Mockito.when;
 
 /**
  * Kiểm thử dịch vụ truy xuất tài liệu (Retrieval Service Test).
- * Đánh giá cơ chế tìm kiếm lai (Hybrid Search) kết hợp giữa Fulltext Search và Vector Search.
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Đánh giá tính chính xác của công thức tính độ đo tương đồng Cosine Similarity trên không gian vector.</li>
+ *   <li>Kiểm tra bộ lọc ngưỡng tương đồng (Similarity Threshold) nhằm loại bỏ các đoạn văn bản có độ liên quan thấp.</li>
+ *   <li>Kiểm tra cơ chế dự phòng tìm kiếm từ khóa tiếng Việt không dấu (Lexical Fallback) khi mô hình Embedding không phản hồi.</li>
+ *   <li>Kiểm định chống nhiễm chéo chủ đề (Anti-Contamination) nhằm ngăn chặn từ dừng thông dụng gây sai lệch kết quả tìm kiếm.</li>
+ * </ul>
  */
 class RetrievalServiceTest {
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức Cosine Similarity Calculation
-     * - Mục tiêu: Kiểm tra thực thi phương thức Cosine Similarity Calculation.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử công thức tính độ tương đồng Cosine giữa hai vector đặc trưng:
+     * <ul>
+     *   <li><b>Given:</b> Các cặp vector: đồng hướng [1,0,0] và [1,0,0], trực giao [1,0,0] và [0,1,0], ngược hướng [1,0,0] và [-1,0,0].</li>
+     *   <li><b>When:</b> Tính toán qua {@code RetrievalServiceImpl.cosineSimilarity(v1, v2)}.</li>
+     *   <li><b>Then:</b> Trả về lần lượt 1.0 (trùng khớp tuyệt đối), 0.0 (không liên quan) và -1.0 (ngược hướng hoàn toàn).</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Độ tương đồng Cosine: Tính toán chính xác các trường hợp đồng hướng (1.0), trực giao (0.0) và đối hướng (-1.0)")
     void testCosineSimilarityCalculation() {
         List<Double> v1 = List.of(1.0, 0.0, 0.0);
         List<Double> v2 = List.of(1.0, 0.0, 0.0);
@@ -39,11 +51,15 @@ class RetrievalServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức Retrieve With Threshold
-     * - Mục tiêu: Kiểm tra thực thi phương thức Retrieve With Threshold.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử cơ chế lọc kết quả tìm kiếm vector theo ngưỡng tương đồng tối thiểu:
+     * <ul>
+     *   <li><b>Given:</b> Ngưỡng tương đồng được đặt là 0.5. Kho dữ liệu có 2 chunk: chunk1 có độ tương đồng 1.0, chunk2 có độ tương đồng 0.0.</li>
+     *   <li><b>When:</b> Thực hiện truy vấn tìm kiếm với từ khóa "Spring Boot".</li>
+     *   <li><b>Then:</b> Chỉ trả về 1 kết quả duy nhất của chunk1 (vượt ngưỡng 0.5), loại bỏ hoàn toàn chunk2.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Truy xuất vector: Lọc và loại bỏ các chunk có điểm tương đồng dưới ngưỡng quy định")
     void testRetrieveWithThreshold() throws Exception {
         DocumentChunkRepository mockRepo = Mockito.mock(DocumentChunkRepository.class);
         EmbeddingService mockEmbedding = Mockito.mock(EmbeddingService.class);
@@ -71,11 +87,15 @@ class RetrievalServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức lexical Fallback Matches Vietnamese Without Diacritics
-     * - Mục tiêu: Kiểm tra thực thi phương thức lexical Fallback Matches Vietnamese Without Diacritics.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử cơ chế tìm kiếm từ khóa dự phòng hỗ trợ tiếng Việt không dấu:
+     * <ul>
+     *   <li><b>Given:</b> Người dùng nhập câu truy vấn không dấu "co so du lieu" và mô hình embedding không khả dụng.</li>
+     *   <li><b>When:</b> Kích hoạt thuật toán Lexical Fallback tìm kiếm trong kho học liệu tiếng Việt có dấu.</li>
+     *   <li><b>Then:</b> Trùng khớp chính xác với tài liệu "Cơ sở dữ liệu quan hệ" dựa trên bộ chuẩn hóa tiếng Việt loại bỏ dấu thanh.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Lexical Fallback: Tìm kiếm từ khóa chuẩn hóa tiếng Việt không dấu khớp với nội dung có dấu")
     void lexicalFallbackMatchesVietnameseWithoutDiacritics() {
         DocumentChunkRepository mockRepo = Mockito.mock(DocumentChunkRepository.class);
         EmbeddingService mockEmbedding = Mockito.mock(EmbeddingService.class);
@@ -100,14 +120,15 @@ class RetrievalServiceTest {
     }
 
     /**
-     * KIỂM THỬ CHỐNG LỆCH CHỦ ĐỀ (ANTI-CONTAMINATION REGRESSION TEST):
-     * Đảm bảo rằng khi người dùng đặt câu hỏi tự nhiên về "Spring Boot":
-     * - Dù câu hỏi có nhiều từ dừng thông dụng ("Tìm tài liệu về", "giúp ích gì"...),
-     * - Tài liệu "Nhập môn trí tuệ nhân tạo" (chứa nhiều từ dừng nhưng không có từ "spring" hay "boot")
-     *   tuyệt đối KHÔNG ĐƯỢC PHÉP lọt vào danh sách kết quả!
-     * - Chỉ tài liệu Spring Boot thực sự mới được trả về.
+     * Kiểm thử chống ô nhiễm ngữ cảnh học liệu (Anti-Contamination Test):
+     * <ul>
+     *   <li><b>Given:</b> Câu hỏi tự nhiên chứa nhiều từ dừng tiếng Việt ("Tìm tài liệu về spring boot giúp ích gì"). Kho tài liệu gồm: sách AI chứa từ dừng và giáo trình Spring Boot.</li>
+     *   <li><b>When:</b> Thực hiện truy vấn trong chế độ đối sánh từ khóa.</li>
+     *   <li><b>Then:</b> Kết quả trả về chính xác giáo trình Spring Boot và tuyệt đối không để sách AI bị nhận diện sai lệch bởi các từ dừng.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Anti-Contamination: Loại bỏ từ dừng tiếng Việt thông dụng, không để sách AI nhiễm chéo khi hỏi Spring Boot")
     void testAntiContaminationWhenQueryingSpringBootShouldNotMatchAiBook() {
         DocumentChunkRepository mockRepo = Mockito.mock(DocumentChunkRepository.class);
         EmbeddingService mockEmbedding = Mockito.mock(EmbeddingService.class);
@@ -151,4 +172,3 @@ class RetrievalServiceTest {
         assertFalse(containsAiDoc, "Tài liệu Nhập môn trí tuệ nhân tạo không được phép xuất hiện khi hỏi về Spring Boot");
     }
 }
-

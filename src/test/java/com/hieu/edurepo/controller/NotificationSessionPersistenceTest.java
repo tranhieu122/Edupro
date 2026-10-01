@@ -9,6 +9,7 @@ import com.hieu.edurepo.repository.NotificationRepository;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -30,13 +31,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Kiểm thử tính bền vững của dữ liệu thông báo xuyên suốt các phiên làm việc (Notification Session Persistence Test).
+ * <p>
+ * Đảm bảo:
+ * <ul>
+ *   <li>Thông báo phát thanh toàn hệ thống (Broadcast) được lưu trữ kiên cố vào cơ sở dữ liệu quan hệ.</li>
+ *   <li>Người dùng nhận vẫn xem được đầy đủ danh sách thông báo sau khi đăng xuất và đăng nhập lại ở các phiên làm việc mới.</li>
+ *   <li>Hệ thống ghi nhận dấu vết kiểm toán (Audit Trail) đầy đủ cho các hành động: Gửi thông báo hệ thống, Đăng nhập, và Đăng xuất.</li>
+ * </ul>
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
-/**
- * Kiểm thử tính bền vững của dữ liệu thông báo người dùng (Notification Session Persistence Test).
- * Đảm bảo danh sách thông báo và trạng thái đã đọc/chưa đọc không bị mất mát khi máy chủ khởi động lại.
- */
 class NotificationSessionPersistenceTest {
+
     private static final String PASSWORD = "Password123";
 
     @Autowired MockMvc mvc;
@@ -64,11 +72,15 @@ class NotificationSessionPersistenceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức broadcast Remains In Database And Visible After Logout And Login
-     * - Mục tiêu: Kiểm tra thực thi phương thức broadcast Remains In Database And Visible After Logout And Login.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Thông báo phát sóng toàn sàn lưu bền vững trong DB và hiển thị chính xác cho người dùng sau khi đăng nhập lại.
+     * <ul>
+     *   <li><b>Given:</b> Tài khoản Quản trị viên (ADMIN) và Người dùng (USER) đang hoạt động trong hệ sinh thái.</li>
+     *   <li><b>When:</b> Admin gửi thông báo broadcast "ALL", sau đó logout; Người dùng nhận đăng nhập vào tài khoản và truy cập trang "/notifications".</li>
+     *   <li><b>Then:</b> Bản ghi thông báo tồn tại trong DB, hiển thị trên giao diện của người nhận, và sinh đầy đủ AuditLog cho gửi thông báo, đăng xuất và đăng nhập thành công.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Thông báo phát sóng toàn sàn lưu bền vững và hiển thị chính xác sau khi đăng nhập lại")
     void broadcastRemainsInDatabaseAndVisibleAfterLogoutAndLogin() throws Exception {
         User admin = account(RoleName.ADMIN);
         adminId = admin.getId();

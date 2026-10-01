@@ -10,6 +10,7 @@ import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.SubmitterRequestRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.service.impl.SubmitterRequestServiceImpl;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -26,7 +27,13 @@ import static org.mockito.Mockito.when;
 
 /**
  * Kiểm thử dịch vụ xét duyệt quyền tác giả đóng góp học liệu (Submitter Request Service Test).
- * Kiểm tra luồng phê duyệt đơn đăng ký và tự động cấp quyền ROLE_SUBMITTER cho sinh viên.
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Đảm bảo mỗi người dùng chỉ được phép gửi duy nhất 1 yêu cầu đăng ký đang ở trạng thái PENDING tại một thời điểm.</li>
+ *   <li>Xác minh khi Quản trị viên phê duyệt đơn, hệ thống tự động bổ sung quyền ROLE_SUBMITTER mà vẫn bảo toàn các quyền hiện có.</li>
+ *   <li>Bắt buộc phải có lý do từ chối rõ ràng và lưu vết lý do khi bác bỏ đơn xin cấp quyền.</li>
+ * </ul>
  */
 class SubmitterRequestServiceTest {
     private final SubmitterRequestRepository requests = mock(SubmitterRequestRepository.class);
@@ -35,11 +42,15 @@ class SubmitterRequestServiceTest {
     private final SubmitterRequestService service = new SubmitterRequestServiceImpl(requests, users, roles);
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức user Can Create One Pending Request Only
-     * - Mục tiêu: Kiểm tra thực thi phương thức user Can Create One Pending Request Only.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử người dùng chỉ được tạo duy nhất một yêu cầu cấp quyền chờ xử lý (PENDING):
+     * <ul>
+     *   <li><b>Given:</b> Người dùng với id=7 chưa có yêu cầu nào đang chờ xử lý.</li>
+     *   <li><b>When:</b> Gửi yêu cầu đầu tiên, sau đó cố gắng gửi tiếp yêu cầu thứ hai khi đơn cũ chưa được duyệt.</li>
+     *   <li><b>Then:</b> Yêu cầu thứ nhất được lưu thành công; yêu cầu thứ hai bị chặn và ném {@link InvalidStatusException}.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Người dùng chỉ được phép duy trì 1 yêu cầu trở thành Submitter ở trạng thái PENDING")
     void userCanCreateOnePendingRequestOnly() {
         User requester = user(7L, RoleName.USER);
         when(users.lockById(7L)).thenReturn(Optional.of(requester));
@@ -56,11 +67,15 @@ class SubmitterRequestServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức approval Adds Submitter Without Removing Existing Roles
-     * - Mục tiêu: Kiểm tra thực thi phương thức approval Adds Submitter Without Removing Existing Roles.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử phê duyệt yêu cầu bổ sung quyền ROLE_SUBMITTER và bảo toàn các vai trò hiện hữu:
+     * <ul>
+     *   <li><b>Given:</b> Người dùng đang có quyền ROLE_USER với đơn đăng ký mã số 10L.</li>
+     *   <li><b>When:</b> Quản trị viên (id=1L) duyệt đơn qua {@code service.approve(10L, 1L)}.</li>
+     *   <li><b>Then:</b> Đơn chuyển thành APPROVED, người dùng sở hữu đồng thời cả ROLE_USER và ROLE_SUBMITTER.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Phê duyệt đơn thành công: Cấp thêm quyền ROLE_SUBMITTER mà không làm mất các vai trò hiện có")
     void approvalAddsSubmitterWithoutRemovingExistingRoles() {
         User requester = user(7L, RoleName.USER);
         User admin = user(1L, RoleName.ADMIN);
@@ -80,11 +95,15 @@ class SubmitterRequestServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức rejection Requires And Stores A Reason
-     * - Mục tiêu: Kiểm tra thực thi phương thức rejection Requires And Stores A Reason.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử từ chối đơn yêu cầu bắt buộc phải có lý do chi tiết và không được để trống:
+     * <ul>
+     *   <li><b>Given:</b> Đơn đăng ký mã 10L đang chờ duyệt.</li>
+     *   <li><b>When:</b> Cố gắng từ chối với lý do khoảng trắng " ", sau đó từ chối với lý do hợp lệ.</li>
+     *   <li><b>Then:</b> Ném {@link IllegalArgumentException} khi lý do rỗng; chuyển sang REJECTED và lưu lý do khi hợp lệ.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Từ chối đơn: Bắt buộc cung cấp lý do bác bỏ và cập nhật trạng thái REJECTED")
     void rejectionRequiresAndStoresAReason() {
         User requester = user(7L, RoleName.USER);
         User admin = user(1L, RoleName.ADMIN);

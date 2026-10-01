@@ -3,6 +3,7 @@ package com.hieu.edurepo;
 import com.hieu.edurepo.repository.*;
 import com.hieu.edurepo.service.*;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.mock.web.MockMultipartFile;
@@ -10,17 +11,25 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+
 import java.nio.file.Path;
 import java.sql.DriverManager;
+
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Runs the migration/restart path against an isolated real MySQL instance when Docker is available. */
-@Testcontainers(disabledWithoutDocker = true)
 /**
- * Kiểm thử di chuyển cơ sở dữ liệu với Flyway trên profile MySQL (MySQL Migration Test).
- * Đảm bảo các script SQL từ V1 đến V8 thực thi tuần tự không lỗi trên hệ quản trị CSDL thực tế.
+ * Kiểm thử di chuyển cơ sở dữ liệu với Flyway và tính bền vững trên phiên bản MySQL thực tế (MySQL & Flyway Migration Test).
+ * <p>
+ * Sử dụng Testcontainers để chạy kiểm thử với container MySQL 8.4 cô lập hoàn toàn:
+ * <ul>
+ *   <li>Di chuyển tuần tự các phiên bản schema (Flyway Migration từ V1 đến V8).</li>
+ *   <li>Bảo toàn dữ liệu cũ (V3 Data Retention): Chuyển đổi an toàn cột {@code action} trong bảng {@code approval_history} từ kiểu enum cũ sang kiểu varchar linh hoạt mà không làm mất mát dữ liệu hiện có.</li>
+ *   <li>Kiểm tra chu kỳ sống của ứng dụng thực tế: Cập nhật hồ sơ, lưu ảnh đại diện, khởi động lại Spring context, và thực hiện xóa tài khoản an toàn trên MySQL.</li>
+ * </ul>
  */
+@Testcontainers(disabledWithoutDocker = true)
 class MysqlProfileMigrationTest {
+
     @Container
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
             .withDatabaseName("edurepo_profile_test")
@@ -28,11 +37,23 @@ class MysqlProfileMigrationTest {
             .withPassword("edurepo_test");
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức migrates V3 Data Without Loss And Persists Profile And Deletion Across Restart
-     * - Mục tiêu: Kiểm tra thực thi phương thức migrates V3 Data Without Loss And Persists Profile And Deletion Across Restart.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Di chuyển dữ liệu V3 không mất mát và duy trì hồ sơ, ảnh đại diện, xóa tài khoản qua các lần khởi động lại trên MySQL.
+     * <ul>
+     *   <li><b>Given:</b> Container MySQL 8.4 thực tế. Chạy Flyway migrate đến target V3, chèn dữ liệu cũ (tài khoản V3, tài liệu V3 và bảng approval_history kiểu enum cũ).</li>
+     *   <li><b>When:</b>
+     *     <ol>
+     *       <li>Chạy Flyway migrate toàn bộ các migration còn lại (V4 - V8).</li>
+     *       <li>Khởi chạy Spring context lần 1: cập nhật thông tin hồ sơ và upload ảnh đại diện.</li>
+     *       <li>Khởi chạy Spring context lần 2: xác minh avatar tồn tại và thực hiện xóa tài khoản.</li>
+     *       <li>Khởi chạy Spring context lần 3: xác minh tài khoản đã được làm sạch và tài liệu cũ vẫn được bảo tồn.</li>
+     *     </ol>
+     *   </li>
+     *   <li><b>Then:</b> Cột action được nâng cấp thành kiểu varchar thành công; dữ liệu cũ được giữ nguyên; avatar và hồ sơ được lưu trữ kiên cố; quy trình xóa tài khoản an toàn trên MySQL.</li>
+     * </ul>
      */
-    @Test void migratesV3DataWithoutLossAndPersistsProfileAndDeletionAcrossRestart() throws Exception {
+    @Test
+    @DisplayName("Di chuyển dữ liệu Flyway an toàn không mất mát và duy trì tính toàn vẹn trên MySQL thực tế")
+    void migratesV3DataWithoutLossAndPersistsProfileAndDeletionAcrossRestart() throws Exception {
         String baseUrl = MYSQL.getJdbcUrl();
         String url = baseUrl + (baseUrl.contains("?") ? "&" : "?") + "serverTimezone=Asia/Ho_Chi_Minh";
         Flyway.configure().dataSource(url, MYSQL.getUsername(), MYSQL.getPassword()).target("3").load().migrate();

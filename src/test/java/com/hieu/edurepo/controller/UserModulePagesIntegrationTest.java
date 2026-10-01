@@ -16,6 +16,7 @@ import com.hieu.edurepo.repository.CategoryRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.LibraryService;
 import com.hieu.edurepo.service.UserActivityService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -33,13 +34,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+/**
+ * Kiểm thử tích hợp hiển thị thư viện cá nhân và nhật ký hoạt động người dùng (User Module & Library Pages Test).
+ * <p>
+ * Đảm bảo:
+ * <ul>
+ *   <li>Trạng thái trống thân thiện (Helpful Empty State): Đưa ra chỉ dẫn hữu ích cho người dùng mới khi chưa có bộ sưu tập hay tài liệu lưu trữ.</li>
+ *   <li>Nhật ký học tập đầy đủ (Activity Hub): Hiển thị chính xác lịch sử xem gần đây, lịch sử tải xuống, đánh giá đã viết, và danh sách bộ sưu tập tự tạo.</li>
+ *   <li>Quy trình đăng ký quyền tác giả (Submitter Request Flow): Người dùng xem trạng thái đơn đang chờ duyệt và Quản trị viên duyệt đơn trong trang quản trị.</li>
+ * </ul>
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
-/**
- * Kiểm thử tích hợp giao diện trang quản lý người dùng (User Module Pages Integration Test).
- * Xác minh việc hiển thị danh sách thành viên, cột phân vai trò và các nút chức năng khóa tài khoản.
- */
 class UserModulePagesIntegrationTest {
+
     @Autowired private MockMvc mockMvc;
     @Autowired private UserRepository users;
     @Autowired private RoleRepository roles;
@@ -51,11 +59,15 @@ class UserModulePagesIntegrationTest {
     @Autowired private LibraryService library;
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Thư viện cá nhân hiển thị trạng thái trống và gợi ý hữu ích cho độc giả mới.
+     * <ul>
+     *   <li><b>Given:</b> Độc giả mới đăng ký chưa có tài liệu đánh dấu, xem gần đây hoặc bộ sưu tập nào.</li>
+     *   <li><b>When:</b> Truy cập trang thư viện cá nhân "/library".</li>
+     *   <li><b>Then:</b> Render view template "library/index" kèm các khối gợi ý: "Kệ tài liệu đang chờ bạn", "Chưa có bộ sưu tập", "Tìm học liệu đầu tiên".</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Thư viện cá nhân hiển thị trạng thái trống và gợi ý hữu ích cho người dùng mới")
     void libraryRendersHelpfulEmptyStatesForANewReader() throws Exception {
         User reader = saveUser("empty-library", RoleName.USER);
 
@@ -67,11 +79,15 @@ class UserModulePagesIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức user And Admin Pages Render Populated Activity
-     * - Mục tiêu: Kiểm tra thực thi phương thức user And Admin Pages Render Populated Activity.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Các trang người dùng và quản trị viên kết xuất đầy đủ lịch sử hoạt động, bộ sưu tập và yêu cầu nộp bài.
+     * <ul>
+     *   <li><b>Given:</b> Độc giả có lịch sử xem, tải tài liệu, lưu bookmark, tạo bộ sưu tập, đánh giá và gửi yêu cầu nâng quyền tác giả.</li>
+     *   <li><b>When:</b> Độc giả truy cập /library, /library/recently-viewed, /library/download-history, /library/my-reviews, /submitter-request; Quản trị viên truy cập /admin/submitter-requests.</li>
+     *   <li><b>Then:</b> Toàn bộ thông tin hoạt động render chính xác, đồng bộ dữ liệu và hiển thị đầy đủ trên giao diện.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Kết xuất chính xác lịch sử hoạt động, bộ sưu tập và quản lý yêu cầu quyền tác giả")
     void userAndAdminPagesRenderPopulatedActivity() throws Exception {
         User reader = saveUser("reader", RoleName.USER);
         User admin = saveUser("admin", RoleName.ADMIN);

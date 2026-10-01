@@ -9,6 +9,7 @@ import com.hieu.edurepo.repository.NotificationRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.NotificationService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,19 +30,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Kiểm thử tích hợp trung tâm thông báo người dùng và bảo mật API (Notification Integration Test).
+ * <p>
+ * Đảm bảo:
+ * <ul>
+ *   <li>Lịch sử thông báo mang tính riêng tư cao (Data Isolation): Chỉ người nhận mới xem được thông báo gửi cho mình.</li>
+ *   <li>Bảo vệ chống tấn công CSRF: Các hành động thay đổi trạng thái (đánh dấu đã đọc) bắt buộc phải có CSRF token hợp lệ.</li>
+ *   <li>Chặn can thiệp trái phép (Insecure Direct Object References - IDOR): Người dùng khác không thể đổi trạng thái thông báo không thuộc quyền sở hữu của mình.</li>
+ *   <li>Đếm chính xác số lượng thông báo chưa đọc (Unread Count) đồng bộ với giao diện chuông thông báo.</li>
+ * </ul>
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
-/**
- * Kiểm thử tích hợp trung tâm thông báo người dùng (Notification Integration Test).
- * Xác minh việc hiển thị danh sách thông báo, phân trang và thao tác đánh dấu đã đọc.
- */
 class NotificationIntegrationTest {
+
     @Autowired private MockMvc mvc;
     @Autowired private UserRepository users;
     @Autowired private DocumentRepository documents;
     @Autowired private NotificationRepository notificationRepository;
     @Autowired private NotificationService notificationService;
     @Autowired private PasswordEncoder passwords;
+
     private Long authorId;
     private Long otherId;
     private Long documentId;
@@ -59,11 +69,22 @@ class NotificationIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức notification History Is Private And Read Actions Require Csrf
-     * - Mục tiêu: Kiểm tra thực thi phương thức notification History Is Private And Read Actions Require Csrf.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Lịch sử thông báo được cô lập riêng tư và hành động đánh dấu đã đọc yêu cầu bảo vệ CSRF.
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu của tác giả được phê duyệt sinh ra thông báo DOCUMENT_APPROVED trong hệ thống.</li>
+     *   <li><b>When:</b>
+     *     <ol>
+     *       <li>Tác giả và người dùng khác lần lượt truy vấn API lấy danh sách thông báo.</li>
+     *       <li>Thử gửi yêu cầu đánh dấu đã đọc khi thiếu token CSRF.</li>
+     *       <li>Người dùng khác cố tình gửi yêu cầu đánh dấu đã đọc trên ID thông báo của tác giả.</li>
+     *       <li>Tác giả gửi yêu cầu đánh dấu đã đọc hợp lệ kèm CSRF.</li>
+     *     </ol>
+     *   </li>
+     *   <li><b>Then:</b> Tác giả thấy thông báo nhưng người khác thấy danh sách rỗng; thiếu CSRF bị chặn 403; người khác không thể can thiệp; tác giả đánh dấu thành công giúp unread-count giảm từ 1 về 0.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Lịch sử thông báo được cô lập riêng tư và thao tác đánh dấu đã đọc yêu cầu CSRF")
     void notificationHistoryIsPrivateAndReadActionsRequireCsrf() throws Exception {
         User author = account();
         authorId = author.getId();

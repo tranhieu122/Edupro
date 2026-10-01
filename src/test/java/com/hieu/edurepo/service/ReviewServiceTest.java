@@ -10,6 +10,7 @@ import com.hieu.edurepo.enums.RoleName;
 import com.hieu.edurepo.repository.ApprovalHistoryRepository;
 import com.hieu.edurepo.repository.DocumentRepository;
 import com.hieu.edurepo.service.impl.ReviewServiceImpl;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,16 +26,26 @@ import static org.mockito.Mockito.when;
 
 /**
  * Kiểm thử dịch vụ thẩm định học liệu của Giảng viên (Review Service Test).
- * Kiểm tra công thức tính điểm Rubric có trọng số và chuyển đổi trạng thái duyệt bài.
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Xác thực vòng đời chuyển đổi trạng thái học liệu: SUBMITTED -> UNDER_REVIEW -> APPROVED / REVISION_REQUIRED / REJECTED -> PUBLISHED / ARCHIVED.</li>
+ *   <li>Kiểm tra phân quyền nghiêm ngặt: Chỉ Quản trị viên (ADMIN) mới có quyền xuất bản (PUBLISH) hoặc lưu trữ (ARCHIVE); người dùng thông thường (USER) bị cấm duyệt.</li>
+ *   <li>Lưu trữ lịch sử thẩm định chi tiết kèm phiếu chấm Rubric 3 tiêu chí: Chất lượng nội dung, Hiệu quả sư phạm, và Mức độ dễ tiếp cận.</li>
+ * </ul>
  */
 class ReviewServiceTest {
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức admin Can Publish Submitted Document Directly And Captures Statuses
-     * - Mục tiêu: Kiểm tra thực thi phương thức admin Can Publish Submitted Document Directly And Captures Statuses.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử Quản trị viên (ADMIN) có thể xuất bản trực tiếp tài liệu đang ở trạng thái SUBMITTED:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu ở trạng thái {@code SUBMITTED} và người thực hiện là {@code ADMIN}.</li>
+     *   <li><b>When:</b> Gọi {@code reviewService.review(2L, ReviewAction.PUBLISHED, "Công khai", admin)}.</li>
+     *   <li><b>Then:</b> Trạng thái tài liệu chuyển thành {@code PUBLISHED}, gán mốc thời gian xuất bản và ghi nhận lịch sử duyệt từ SUBMITTED sang PUBLISHED.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Admin xuất bản trực tiếp tài liệu SUBMITTED và lưu vết lịch sử chuyển đổi trạng thái")
     void adminCanPublishSubmittedDocumentDirectlyAndCapturesStatuses() {
         Fixture fixture = fixture(DocumentStatus.SUBMITTED);
 
@@ -49,11 +60,15 @@ class ReviewServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử Giảng viên duyệt tài liệu kèm lưu trữ điểm đánh giá Rubric:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đang trong trạng thái {@code UNDER_REVIEW} và người duyệt là {@code REVIEWER}.</li>
+     *   <li><b>When:</b> Phê duyệt với các điểm Rubric: Chất lượng nội dung = 5, Sư phạm = 4, Sử dụng = 3.</li>
+     *   <li><b>Then:</b> Trạng thái tài liệu chuyển sang {@code APPROVED} và bản ghi lịch sử lưu trữ đúng các điểm số Rubric thành phần.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Giảng viên phê duyệt tài liệu và lưu điểm Rubric (Nội dung, Sư phạm, Độ tiện dụng)")
     void approveRequiresUnderReviewAndStoresRubric() {
         Fixture fixture = fixture(DocumentStatus.UNDER_REVIEW);
 
@@ -71,22 +86,30 @@ class ReviewServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức revision Request And Rejection Use Expected Statuses
-     * - Mục tiêu: Kiểm tra thực thi phương thức revision Request And Rejection Use Expected Statuses.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử các thao tác yêu cầu chỉnh sửa và từ chối tài liệu chuyển đúng trạng thái đích:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đang trong tiến trình thẩm định {@code UNDER_REVIEW}.</li>
+     *   <li><b>When:</b> Giảng viên thẩm định yêu cầu chỉnh sửa {@code REVISION_REQUESTED} hoặc từ chối {@code REJECTED}.</li>
+     *   <li><b>Then:</b> Trạng thái tương ứng chuyển thành {@code REVISION_REQUIRED} hoặc {@code REJECTED} và lưu vào cơ sở dữ liệu.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Yêu cầu chỉnh sửa và từ chối tài liệu chuyển đổi đúng trạng thái (REVISION_REQUIRED / REJECTED)")
     void revisionRequestAndRejectionUseExpectedStatuses() {
         assertDecision(ReviewAction.REVISION_REQUESTED, DocumentStatus.REVISION_REQUIRED);
         assertDecision(ReviewAction.REJECTED, DocumentStatus.REJECTED);
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử Giảng viên có thể phê duyệt trực tiếp tài liệu ở trạng thái vừa gửi nộp (SUBMITTED):
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu mới nộp có trạng thái {@code SUBMITTED}.</li>
+     *   <li><b>When:</b> Giảng viên thẩm định chọn hành động {@code APPROVED}.</li>
+     *   <li><b>Then:</b> Trạng thái tài liệu chuyển sang {@code APPROVED} và lịch sử xét duyệt được khởi tạo thành công.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Giảng viên thẩm định có thể duyệt trực tiếp tài liệu vừa nộp (SUBMITTED)")
     void reviewerCanApproveSubmittedDocumentDirectly() {
         Fixture fixture = fixture(DocumentStatus.SUBMITTED);
 
@@ -97,11 +120,15 @@ class ReviewServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức only Admin Can Publish And Archive
-     * - Mục tiêu: Kiểm tra thực thi phương thức only Admin Can Publish And Archive.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử phân quyền độc quyền xuất bản và lưu trữ của Quản trị viên:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đã được thông qua {@code APPROVED}. Người duyệt REVIEWER cố gắng xuất bản hoặc lưu trữ.</li>
+     *   <li><b>When:</b> REVIEWER gọi lệnh PUBLISHED hoặc ARCHIVED.</li>
+     *   <li><b>Then:</b> Ném ngoại lệ {@link AccessDeniedException}. Chỉ khi ADMIN thực hiện mới chuyển trạng thái thành công.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Chỉ Quản trị viên (ADMIN) mới có đặc quyền Xuất bản (PUBLISH) và Lưu trữ (ARCHIVE)")
     void onlyAdminCanPublishAndArchive() {
         Fixture publish = fixture(DocumentStatus.APPROVED);
         assertThrows(AccessDeniedException.class,
@@ -117,11 +144,15 @@ class ReviewServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử ngăn chặn người dùng thông thường (USER) thực hiện thẩm định học liệu:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đang chờ duyệt và tài khoản người dùng chỉ có vai trò {@code ROLE_USER}.</li>
+     *   <li><b>When:</b> Người dùng cố gắng gọi hàm phê duyệt {@code review}.</li>
+     *   <li><b>Then:</b> Ném ngoại lệ bảo mật {@link AccessDeniedException} từ chối truy cập.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Người dùng thông thường (ROLE_USER) bị từ chối quyền tham gia thẩm định tài liệu")
     void ordinaryUserCannotReview() {
         Fixture fixture = fixture(DocumentStatus.SUBMITTED);
         User user = user(RoleName.USER);

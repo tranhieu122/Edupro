@@ -3,6 +3,7 @@ package com.hieu.edurepo.service;
 import com.hieu.edurepo.enums.OtpPurpose;
 import com.hieu.edurepo.observability.OperationalMetrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.MailSendException;
@@ -20,15 +21,26 @@ import static org.mockito.Mockito.when;
 
 /**
  * Kiểm thử dịch vụ gửi email xác thực OTP (Email Service Test).
- * Kiểm tra việc định dạng nội dung thư, gửi qua SMTP và xử lý ngoại lệ khi mất kết nối mạng.
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Đánh giá khả năng xử lý lỗi mất kết nối máy chủ gửi thư (SMTP SocketTimeoutException / MailSendException).</li>
+ *   <li>Đảm bảo hệ thống ghi nhận chỉ số Metric đếm số lần Timeout phục vụ giám sát vận hành.</li>
+ *   <li>Bảo mật dữ liệu nhạy cảm: Tuyệt đối không để lộ địa chỉ email, mã OTP hoặc mật khẩu SMTP trong các thẻ tag của Metric.</li>
+ * </ul>
  */
 class EmailServiceTest {
+
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức smtp Timeout Is Measured Without Sensitive Metric Tags
-     * - Mục tiêu: Kiểm tra thực thi phương thức smtp Timeout Is Measured Without Sensitive Metric Tags.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử ghi nhận lỗi Timeout gửi thư SMTP và bảo mật các trường thông tin nhạy cảm trong Metric:
+     * <ul>
+     *   <li><b>Given:</b> JavaMailSender giả lập ném ngoại lệ {@link SocketTimeoutException} khi gửi email chứa mã OTP.</li>
+     *   <li><b>When:</b> Gọi phương thức {@code service.sendOtp("person@example.test", "123456", OtpPurpose.PASSWORD_RESET)}.</li>
+     *   <li><b>Then:</b> Trả về {@code false}, tăng chỉ số đếm {@code edurepo.smtp.timeouts} và không chứa email, mã OTP hay mật khẩu trong các tag.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("SMTP Timeout: Ghi nhận chỉ số Metric lỗi kết nối và che giấu thông tin nhạy cảm (Email, OTP, Secret)")
     void smtpTimeoutIsMeasuredWithoutSensitiveMetricTags() {
         JavaMailSender sender = mock(JavaMailSender.class);
         @SuppressWarnings("unchecked") ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);

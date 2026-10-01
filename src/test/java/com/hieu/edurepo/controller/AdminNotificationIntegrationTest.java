@@ -8,6 +8,7 @@ import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -36,14 +37,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+/**
+ * Kiểm thử tích hợp trung tâm gửi và điều phối thông báo quản trị (Admin Notification Integration Test).
+ * <p>
+ * Đảm bảo:
+ * <ul>
+ *   <li>Quản trị viên (ADMIN) gửi thông báo đích danh tới người dùng cụ thể với mức độ ưu tiên xác định.</li>
+ *   <li>Xác thực tính toàn vẹn dữ liệu: Chặn gửi thông báo rỗng hoặc thiếu người nhận khi chọn hình thức gửi cá nhân.</li>
+ *   <li>Bảo mật phân quyền RBAC: Người dùng thường không thể truy cập trang tạo thông báo quản trị (403 Forbidden).</li>
+ *   <li>Tính riêng tư hộp thư người dùng: Người dùng chỉ thấy thông báo của chính mình và thao tác đánh dấu đã đọc cập nhật tức thì.</li>
+ *   <li>Kết xuất giao diện Thymeleaf cho danh sách và chi tiết thông báo người nhận.</li>
+ * </ul>
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-/**
- * Kiểm thử tích hợp thông báo quản trị (Admin Notification Integration Test).
- * Xác minh việc Quản trị viên gửi thông báo hệ thống và tự động tạo thông báo khi phê duyệt bài viết.
- */
 class AdminNotificationIntegrationTest {
+
     @Autowired private MockMvc mvc;
     @Autowired private UserRepository users;
     @Autowired private RoleRepository roles;
@@ -52,11 +62,15 @@ class AdminNotificationIntegrationTest {
     @Autowired private EntityManager entityManager;
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức admin Can Send Notification To Specific User
-     * - Mục tiêu: Kiểm tra thực thi phương thức admin Can Send Notification To Specific User.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Quản trị viên gửi thành công thông báo đích danh tới một người dùng cụ thể.
+     * <ul>
+     *   <li><b>Given:</b> Quản trị viên và người nhận tồn tại trong cơ sở dữ liệu.</li>
+     *   <li><b>When:</b> Admin gửi thông báo qua POST "/admin/notifications" với targetType="USER", mức độ "IMPORTANT".</li>
+     *   <li><b>Then:</b> Redirect về "/admin/notifications" kèm flash message thành công; người nhận có đúng 1 thông báo với đầy đủ nội dung.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Quản trị viên gửi thành công thông báo đích danh tới người dùng cụ thể")
     void adminCanSendNotificationToSpecificUser() throws Exception {
         User admin = account(RoleName.ADMIN);
         User receiver = account(RoleName.USER);
@@ -85,11 +99,15 @@ class AdminNotificationIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức blank Title Or Content Is Rejected
-     * - Mục tiêu: Kiểm tra thực thi phương thức blank Title Or Content Is Rejected.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Từ chối lưu thông báo khi tiêu đề hoặc nội dung chỉ chứa khoảng trắng.
+     * <ul>
+     *   <li><b>Given:</b> Form gửi thông báo chứa tiêu đề và nội dung toàn ký tự trắng (" ").</li>
+     *   <li><b>When:</b> Gửi yêu cầu tạo thông báo.</li>
+     *   <li><b>Then:</b> Form trả về lỗi xác thực trên cả hai trường "title" và "content"; không có thông báo nào được lưu.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Từ chối tạo thông báo khi tiêu đề hoặc nội dung chỉ chứa khoảng trắng")
     void blankTitleOrContentIsRejected() throws Exception {
         User admin = account(RoleName.ADMIN);
         User receiver = account(RoleName.USER);
@@ -111,11 +129,15 @@ class AdminNotificationIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức missing Receiver Target Is Rejected
-     * - Mục tiêu: Kiểm tra thực thi phương thức missing Receiver Target Is Rejected.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Báo lỗi khi chọn gửi cho người dùng cụ thể nhưng không chọn đối tượng nhận (receiverId).
+     * <ul>
+     *   <li><b>Given:</b> Hình thức gửi được chọn là targetType="USER" nhưng receiverId bị để trống.</li>
+     *   <li><b>When:</b> Quản trị viên bấm gửi thông báo.</li>
+     *   <li><b>Then:</b> Hệ thống trả về view kèm lỗi trường trên "receiverId".</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Báo lỗi khi gửi thông báo cá nhân mà thiếu thông tin người nhận")
     void missingReceiverTargetIsRejected() throws Exception {
         User admin = account(RoleName.ADMIN);
 
@@ -132,11 +154,15 @@ class AdminNotificationIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức normal User Cannot Open Admin Notification Page
-     * - Mục tiêu: Kiểm tra thực thi phương thức normal User Cannot Open Admin Notification Page.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Người dùng thông thường bị chặn truy cập trang điều phối thông báo của Quản trị viên (403 Forbidden).
+     * <ul>
+     *   <li><b>Given:</b> Tài khoản chỉ có vai trò USER tiêu chuẩn.</li>
+     *   <li><b>When:</b> Cố tình mở URL "/admin/notifications".</li>
+     *   <li><b>Then:</b> Spring Security chặn quyền với HTTP 403 Forbidden.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Người dùng thông thường bị từ chối truy cập trang quản trị thông báo")
     void normalUserCannotOpenAdminNotificationPage() throws Exception {
         User account = account(RoleName.USER);
 
@@ -145,11 +171,15 @@ class AdminNotificationIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức user Only Sees Own Notifications And Can Mark Read
-     * - Mục tiêu: Kiểm tra thực thi phương thức user Only Sees Own Notifications And Can Mark Read.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Người dùng chỉ nhìn thấy thông báo của riêng mình và có thể đánh dấu đã đọc.
+     * <ul>
+     *   <li><b>Given:</b> Admin gửi thông báo riêng cho User 1 và thông báo khác cho User 2.</li>
+     *   <li><b>When:</b> User 1 gọi API lấy danh sách thông báo, kiểm tra số chưa đọc, và thực hiện đánh dấu đã đọc.</li>
+     *   <li><b>Then:</b> User 1 chỉ thấy 1 thông báo của mình; sau khi gọi API /read, unread-count giảm từ 1 về 0 và cờ isRead chuyển thành true.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Người dùng chỉ thấy thông báo của mình và đánh dấu đã đọc thành công")
     void userOnlySeesOwnNotificationsAndCanMarkRead() throws Exception {
         User admin = account(RoleName.ADMIN);
         User first = account(RoleName.USER);
@@ -181,11 +211,15 @@ class AdminNotificationIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức notification Pages Render For User
-     * - Mục tiêu: Kiểm tra thực thi phương thức notification Pages Render For User.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Giao diện web danh sách thông báo và chi tiết thông báo render chính xác cho người dùng.
+     * <ul>
+     *   <li><b>Given:</b> Người nhận có thông báo "Trang thông báo" trong hộp thư.</li>
+     *   <li><b>When:</b> Người dùng truy cập "/notifications" và "/notifications/{id}".</li>
+     *   <li><b>Then:</b> Cả hai trang đều render thành công HTTP 200 OK với các view "notifications/index" và "notifications/detail".</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Giao diện danh sách và chi tiết thông báo người dùng kết xuất thành công")
     void notificationPagesRenderForUser() throws Exception {
         User admin = account(RoleName.ADMIN);
         User receiver = account(RoleName.USER);

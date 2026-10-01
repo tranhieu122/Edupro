@@ -33,9 +33,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Kiểm thử toàn diện dịch vụ tổng hợp Showcase nổi bật (FeaturedContentServiceTest).
- * Đảm bảo 100% các tiêu chuẩn: Clean Architecture, N+1 query prevention, Null Safety,
- * giới hạn số lượng và logic đan xen khóa học - tài liệu.
+ * Kiểm thử toàn diện dịch vụ trình diễn Showcase nổi bật (Featured Content Service Test).
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Thuật toán xếp chồng đan xen (Interleaving Algorithm): Kết hợp tuần tự 1 Khóa học - 1 Tài liệu để tạo trải nghiệm trực quan hài hòa.</li>
+ *   <li>Giới hạn số lượng hiển thị (Slide Limiting): Lấy tối đa 3 khóa học và 3 tài liệu nổi bật nhất (tối đa 6 slides).</li>
+ *   <li>An toàn tuyệt đối với giá trị Null (Null Safety): Xử lý dữ liệu khuyết thiếu về ảnh bìa, tác giả, danh mục và tóm tắt mà không bao giờ ném NullPointerException.</li>
+ *   <li>Chuẩn hóa đánh giá sao (Rating Null-Safety): Khóa học hoặc tài liệu chưa có đánh giá sẽ không hiển thị 0.0 sao giả tạo.</li>
+ * </ul>
  */
 class FeaturedContentServiceTest {
 
@@ -84,12 +90,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 1. Không có Course và Document -> featuredSlides rỗng
-     * - Mục tiêu: Kiểm tra thực thi phương thức empty Database Returns Empty List.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử cơ sở dữ liệu trống trả về danh sách slide rỗng an toàn:
+     * <ul>
+     *   <li><b>Given:</b> Không có bất kỳ khóa học hay tài liệu nào được xuất bản trong database.</li>
+     *   <li><b>When:</b> Gọi phương thức {@code service.getFeaturedSlides()}.</li>
+     *   <li><b>Then:</b> Trả về danh sách rỗng không null, không phát sinh ngoại lệ.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("1. Không có Course và Document -> featuredSlides rỗng")
+    @DisplayName("Cơ sở dữ liệu trống: Trả về danh sách slide rỗng an toàn")
     void emptyDatabaseReturnsEmptyList() {
         when(courseRepository.findTopFeaturedPublished(any(Pageable.class))).thenReturn(Collections.emptyList());
         when(documentRepository.findTopPublishedByViews(any(Pageable.class))).thenReturn(Collections.emptyList());
@@ -100,12 +109,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 2. Có 1 Course và 0 Document -> trả về đúng 1 slide dạng COURSE
-     * - Mục tiêu: Kiểm tra thực thi phương thức single Course Returns One Slide.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử khi chỉ có 1 khóa học và 0 tài liệu:
+     * <ul>
+     *   <li><b>Given:</b> 1 khóa học nổi bật "Lập trình Java Enterprise" và không có tài liệu nào.</li>
+     *   <li><b>When:</b> Lấy danh sách slides nổi bật.</li>
+     *   <li><b>Then:</b> Trả về đúng 1 slide dạng COURSE với đầy đủ thống kê học viên và số sao đánh giá.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("2. Có 1 Course và 0 Document -> trả về đúng 1 slide dạng COURSE")
+    @DisplayName("Chỉ có khóa học: Trả về đúng 1 slide dạng COURSE với đầy đủ số liệu thống kê")
     void singleCourseReturnsOneSlide() {
         Course course = createMockCourse(1L, "Lập trình Java Enterprise", "lap-trinh-java-enterprise", "Oracle Partner");
         when(courseRepository.findTopFeaturedPublished(any(Pageable.class))).thenReturn(List.of(course));
@@ -130,12 +142,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 3. Có 1 Document và 0 Course -> trả về đúng 1 slide dạng DOCUMENT
-     * - Mục tiêu: Kiểm tra thực thi phương thức single Document Returns One Slide.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử khi chỉ có 1 tài liệu và 0 khóa học:
+     * <ul>
+     *   <li><b>Given:</b> 1 tài liệu tiêu biểu "Giáo trình Cấu trúc dữ liệu" với 1500 lượt xem.</li>
+     *   <li><b>When:</b> Lấy danh sách slides nổi bật.</li>
+     *   <li><b>Then:</b> Trả về đúng 1 slide dạng DOCUMENT kèm nút kêu gọi "Xem tài liệu ngay".</li>
+     * </ul>
      */
     @Test
-    @DisplayName("3. Có 1 Document và 0 Course -> trả về đúng 1 slide dạng DOCUMENT")
+    @DisplayName("Chỉ có tài liệu: Trả về đúng 1 slide dạng DOCUMENT kèm liên kết và số lượt xem")
     void singleDocumentReturnsOneSlide() {
         Document doc = createMockDocument(100L, "Giáo trình Cấu trúc dữ liệu", 1500L);
         doc.setAuthorName("TS. Nguyễn Văn A");
@@ -160,12 +175,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 4. Có 3 Course + 3 Document -> kết hợp đan xen thành 6 slides chuẩn xác
-     * - Mục tiêu: Kiểm tra thực thi phương thức three Courses And Three Documents Are Interleaved.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử cơ chế đan xen hoàn hảo khi có 3 khóa học và 3 tài liệu:
+     * <ul>
+     *   <li><b>Given:</b> Danh sách gồm 3 khóa học và 3 tài liệu xuất bản nổi bật.</li>
+     *   <li><b>When:</b> Gọi lấy slides nổi bật.</li>
+     *   <li><b>Then:</b> Trả về 6 slides theo thứ tự xen kẽ tuần tự: Khóa học 1, Tài liệu 1, Khóa học 2, Tài liệu 2, Khóa học 3, Tài liệu 3.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("4. Có 3 Course + 3 Document -> kết hợp đan xen thành 6 slides chuẩn xác")
+    @DisplayName("Đan xen hoàn hảo: 3 Khóa học + 3 Tài liệu được kết hợp tuần tự thành 6 slides chuẩn xác")
     void threeCoursesAndThreeDocumentsAreInterleaved() {
         List<Course> courses = List.of(
                 createMockCourse(1L, "Course 1", "c-1", "Author 1"),
@@ -205,12 +223,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 5. Có nhiều hơn 3 Course và 3 Document -> Service chỉ lấy tối đa 3 mỗi loại và trả về tối đa 6 slides
-     * - Mục tiêu: Kiểm tra thực thi phương thức limits To Maximum Six Slides.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử áp đặt ngưỡng trần hiển thị tối đa 6 slides:
+     * <ul>
+     *   <li><b>Given:</b> Database chứa nhiều hơn 3 khóa học và 3 tài liệu.</li>
+     *   <li><b>When:</b> Gọi lấy slides nổi bật.</li>
+     *   <li><b>Then:</b> Dịch vụ áp dụng Pageable để chỉ truy vấn tối đa 3 item mỗi loại, tổng số slides không vượt quá 6.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("5. Có nhiều hơn 3 Course và 3 Document -> Service chỉ lấy tối đa 3 mỗi loại và trả về tối đa 6 slides")
+    @DisplayName("Giới hạn số lượng: Luôn áp đặt trần hiển thị tối đa không quá 6 slides trên trang chủ")
     void limitsToMaximumSixSlides() {
         List<Course> courses = new ArrayList<>();
         for (long i = 1; i <= 3; i++) {
@@ -229,12 +250,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 6. Xử lý triệt để Null Safety cho Rating: ratingCount = 0 hoặc ratingAvg = null không hiển thị 0.0 sao
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xử lý an toàn cho mục chưa có đánh giá sao:
+     * <ul>
+     *   <li><b>Given:</b> Khóa học chưa nhận được lượt đánh giá nào (review count = 0).</li>
+     *   <li><b>When:</b> Chuyển đổi sang slide DTO.</li>
+     *   <li><b>Then:</b> {@code hasRating()} trả về false, điểm trung bình là null để giao diện không hiển thị số sao 0.0 giả tạo.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("6. Xử lý triệt để Null Safety cho Rating: ratingCount = 0 hoặc ratingAvg = null không hiển thị 0.0 sao")
+    @DisplayName("Xử lý an toàn đánh giá sao: Chưa có đánh giá trả về hasRating=false, tránh hiển thị 0.0 sao")
     void ratingNullSafetyWhenNoReviews() {
         Course course = createMockCourse(1L, "Course không đánh giá", "course-khong-danh-gia", "Author");
         when(courseRepository.findTopFeaturedPublished(any(Pageable.class))).thenReturn(List.of(course));
@@ -251,12 +275,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 7. Xử lý an toàn khi Course hoặc Document không có thumbnail/image
-     * - Mục tiêu: Kiểm tra thực thi phương thức image Null Safety Triggers Fallback.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xử lý an toàn khi khóa học hoặc tài liệu thiếu ảnh bìa (Thumbnail/Image):
+     * <ul>
+     *   <li><b>Given:</b> Khóa học và tài liệu có thuộc tính thumbnail/image là null.</li>
+     *   <li><b>When:</b> Tạo slide DTO.</li>
+     *   <li><b>Then:</b> {@code hasImage()} trả về false và không làm ném ngoại lệ NullPointerException.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("7. Xử lý an toàn khi Course hoặc Document không có thumbnail/image")
+    @DisplayName("Xử lý an toàn khi thiếu ảnh bìa: hasImage trả về false, kích hoạt giao diện fallback")
     void imageNullSafetyTriggersFallback() {
         Course course = createMockCourse(1L, "Course No Image", "course-no-image", "Author");
         course.setThumbnailUrl(null);
@@ -277,12 +304,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 8. Xử lý an toàn khi Category là null -> có fallback dự phòng, không sinh ngoại lệ
-     * - Mục tiêu: Kiểm tra thực thi phương thức null Category Has Safe Fallback.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xử lý an toàn khi đối tượng Category là null:
+     * <ul>
+     *   <li><b>Given:</b> Khóa học hoặc tài liệu chưa được gắn danh mục (category = null).</li>
+     *   <li><b>When:</b> Sinh slide nổi bật.</li>
+     *   <li><b>Then:</b> Slide tự động cung cấp tên danh mục dự phòng hợp lý, không để trống hoặc lỗi.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("8. Xử lý an toàn khi Category là null -> có fallback dự phòng, không sinh ngoại lệ")
+    @DisplayName("Xử lý an toàn khi Category mang giá trị null: Tự động cung cấp danh mục mặc định dự phòng")
     void nullCategoryHasSafeFallback() {
         Course course = createMockCourse(1L, "Course No Category", "course-no-cat", "Author");
         course.setCategory(null);
@@ -304,12 +334,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 9. Xử lý an toàn khi Author là null -> có fallback dự phòng, không sinh ngoại lệ
-     * - Mục tiêu: Kiểm tra thực thi phương thức null Author Has Safe Fallback.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xử lý an toàn khi tên tác giả hoặc giảng viên bị null:
+     * <ul>
+     *   <li><b>Given:</b> Trường tên tác giả mang giá trị null trên cả khóa học và tài liệu.</li>
+     *   <li><b>When:</b> Chuyển đổi dữ liệu sang slide DTO.</li>
+     *   <li><b>Then:</b> Tự động gán nhãn tác giả mặc định của hệ thống ("EduPro" hoặc "EduRepo").</li>
+     * </ul>
      */
     @Test
-    @DisplayName("9. Xử lý an toàn khi Author là null -> có fallback dự phòng, không sinh ngoại lệ")
+    @DisplayName("Xử lý an toàn khi Author bị null: Tự động gán nhãn tác giả đại diện EduPro/EduRepo")
     void nullAuthorHasSafeFallback() {
         Course course = createMockCourse(1L, "Course No Author", "course-no-author", null);
         Document doc = createMockDocument(10L, "Doc No Author", 50L);
@@ -326,12 +359,15 @@ class FeaturedContentServiceTest {
     }
 
     /**
-     * Kiểm thử: 10. Xử lý an toàn khi Description là null -> trả về chuỗi rỗng không bị NPE
-     * - Mục tiêu: Kiểm tra thực thi phương thức null Description Handled Safely.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xử lý an toàn khi phần mô tả (Description) hoặc tóm tắt bị null:
+     * <ul>
+     *   <li><b>Given:</b> Các trường mô tả ngắn, mô tả chi tiết và tóm tắt đều là null.</li>
+     *   <li><b>When:</b> Sinh slide nổi bật.</li>
+     *   <li><b>Then:</b> Trả về chuỗi rỗng an toàn "", ngăn ngừa ngoại lệ NullPointerException khi render giao diện.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("10. Xử lý an toàn khi Description là null -> trả về chuỗi rỗng không bị NPE")
+    @DisplayName("Xử lý an toàn khi Description bị null: Trả về chuỗi rỗng an toàn, tránh lỗi render UI")
     void nullDescriptionHandledSafely() {
         Course course = createMockCourse(1L, "Course No Desc", "course-no-desc", "Author");
         course.setShortDescription(null);

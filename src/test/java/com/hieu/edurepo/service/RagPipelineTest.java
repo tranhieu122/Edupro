@@ -21,7 +21,14 @@ import static org.mockito.Mockito.when;
 
 /**
  * Kiểm thử các thành phần cốt lõi của đường ống RAG (RAG Pipeline Unit Test).
- * Đánh giá tính chính xác của thuật toán xếp hạng tương đồng Cosine và cơ chế fallback an toàn.
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Kiểm tra thuật toán phân đoạn văn bản tiếng Việt (DocumentChunker) bảo toàn ranh giới câu.</li>
+ *   <li>Xác thực bộ xây dựng ngữ cảnh (ContextBuilder) định dạng System Prompt và User Prompt kèm nguồn trích dẫn.</li>
+ *   <li>Đánh giá độ chính xác của hàm tính toán tương đồng Cosine (Cosine Similarity) với các vector góc, vector 0 và vector đối nghịch.</li>
+ *   <li>Kiểm tra đường ống tích hợp truy xuất (RetrievalService): Lọc ngưỡng Vector Search, dự phòng Lexical Search và xử lý biên an toàn.</li>
+ * </ul>
  */
 class RagPipelineTest {
 
@@ -30,39 +37,45 @@ class RagPipelineTest {
     // =========================================================================
 
     @Nested
-    @DisplayName("DocumentChunker")
+    @DisplayName("DocumentChunker: Kiểm thử thuật toán phân mảnh tài liệu")
     class ChunkerTests {
 
         private final DocumentChunker chunker = new DocumentChunker();
 
         /**
-         * Kiểm thử: Chunk Vietnamese text preserving sentence boundaries
-         * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử phân mảnh văn bản tiếng Việt bảo toàn dấu phân cách câu:
+         * <ul>
+         *   <li><b>Given:</b> Văn bản tiếng Việt gồm nhiều câu hoàn chỉnh về cơ sở dữ liệu và SQL.</li>
+         *   <li><b>When:</b> Chia nhỏ văn bản với kích thước chunk 80 ký tự và độ gối 20 ký tự.</li>
+         *   <li><b>Then:</b> Sinh ra các chunk không rỗng, không làm đứt gãy từ ngữ, độ dài nằm trong phạm vi cho phép kèm buffer.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Chunk Vietnamese text preserving sentence boundaries")
+        @DisplayName("Phân mảnh văn bản tiếng Việt bảo toàn ranh giới câu và cấu trúc ngữ nghĩa")
         void testChunkVietnameseText() {
             String text = "Cơ sở dữ liệu là tập hợp dữ liệu có tổ chức. " +
                     "Hệ quản trị cơ sở dữ liệu (DBMS) giúp quản lý dữ liệu hiệu quả. " +
                     "SQL là ngôn ngữ truy vấn chuẩn.";
 
             List<String> chunks = chunker.chunkText(text, 80, 20);
-            assertFalse(chunks.isEmpty(), "Should produce at least one chunk");
+            assertFalse(chunks.isEmpty(), "Phải sinh ra ít nhất một đoạn chunk");
             for (String chunk : chunks) {
-                assertFalse(chunk.isBlank(), "No chunk should be blank");
+                assertFalse(chunk.isBlank(), "Không đoạn chunk nào được phép rỗng");
                 assertTrue(chunk.length() <= 100,
-                        "Chunk length should be roughly within chunkSize + some buffer");
+                        "Độ dài chunk phải xấp xỉ trong phạm vi kích thước chunk kèm độ đệm hợp lý");
             }
         }
 
         /**
-         * Kiểm thử: Single short text returns single chunk
-         * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử văn bản ngắn hơn kích thước chunk:
+         * <ul>
+         *   <li><b>Given:</b> Chuỗi văn bản ngắn "Spring Boot là framework".</li>
+         *   <li><b>When:</b> Gọi hàm phân mảnh với kích thước chunk lớn (600 ký tự).</li>
+         *   <li><b>Then:</b> Trả về đúng 1 chunk duy nhất với nội dung nguyên vẹn.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Single short text returns single chunk")
+        @DisplayName("Văn bản ngắn hơn kích thước cấu hình trả về duy nhất 1 chunk nguyên vẹn")
         void testShortTextSingleChunk() {
             String text = "Spring Boot là framework";
             List<String> chunks = chunker.chunkText(text, 600, 100);
@@ -71,12 +84,15 @@ class RagPipelineTest {
         }
 
         /**
-         * Kiểm thử: Null and blank text returns empty
-         * - Mục tiêu: Kiểm tra thực thi phương thức Null Blank Text.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử xử lý chuỗi rỗng và chuỗi null:
+         * <ul>
+         *   <li><b>Given:</b> Đầu vào là chuỗi null hoặc chỉ chứa khoảng trắng "   ".</li>
+         *   <li><b>When:</b> Gọi phương thức {@code chunkText}.</li>
+         *   <li><b>Then:</b> Trả về danh sách rỗng an toàn, không ném lỗi.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Null and blank text returns empty")
+        @DisplayName("Đầu vào null hoặc khoảng trắng trả về danh sách rỗng an toàn")
         void testNullBlankText() {
             assertEquals(List.of(), chunker.chunkText(null, 600, 100));
             assertEquals(List.of(), chunker.chunkText("   ", 600, 100));
@@ -88,16 +104,19 @@ class RagPipelineTest {
     // =========================================================================
 
     @Nested
-    @DisplayName("ContextBuilder")
+    @DisplayName("ContextBuilder: Kiểm thử bộ định dạng ngữ cảnh và nguồn dẫn")
     class ContextBuilderTests {
 
         /**
-         * Kiểm thử: Build context with search results includes document info
-         * - Mục tiêu: Kiểm tra thực thi phương thức Build Context With Results.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử định dạng Prompt ngữ cảnh từ danh sách kết quả tìm kiếm:
+         * <ul>
+         *   <li><b>Given:</b> Câu hỏi "CSDL là gì?" và danh sách kết quả tìm kiếm gồm chunk của tài liệu "Giáo trình Cơ sở dữ liệu".</li>
+         *   <li><b>When:</b> Gọi {@code builder.buildContext("CSDL là gì?", results)}.</li>
+         *   <li><b>Then:</b> Prompt hệ thống và prompt người dùng chứa câu hỏi, nội dung chunk và đối tượng nguồn RagSource có ID tương ứng.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Build context with search results includes document info")
+        @DisplayName("Xây dựng ngữ cảnh Prompt hoàn chỉnh kèm thông tin nguồn trích dẫn từ kết quả tìm kiếm")
         void testBuildContextWithResults() {
             RagProperties props = new RagProperties();
             props.setMaxContextTokens(3000);
@@ -115,9 +134,9 @@ class RagPipelineTest {
 
             assertNotNull(ctx);
             assertFalse(ctx.systemPrompt().isBlank());
-            assertTrue(ctx.userPrompt().contains("CSDL là gì?"), "User question included");
-            assertTrue(ctx.userPrompt().contains("Cơ sở dữ liệu quan hệ"), "Chunk content included");
-            assertFalse(ctx.sources().isEmpty(), "Sources should not be empty");
+            assertTrue(ctx.userPrompt().contains("CSDL là gì?"), "Prompt người dùng phải chứa câu hỏi");
+            assertTrue(ctx.userPrompt().contains("Cơ sở dữ liệu quan hệ"), "Prompt người dùng phải chứa nội dung chunk");
+            assertFalse(ctx.sources().isEmpty(), "Danh sách nguồn trích dẫn không được rỗng");
 
             RagSource source = ctx.sources().get(0);
             assertEquals(1, source.sourceId());
@@ -127,12 +146,15 @@ class RagPipelineTest {
         }
 
         /**
-         * Kiểm thử: Build context with empty results returns not-found context
-         * - Mục tiêu: Kiểm tra thực thi phương thức Build Context Empty.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử xây dựng ngữ cảnh khi không tìm thấy tài liệu phù hợp:
+         * <ul>
+         *   <li><b>Given:</b> Danh sách kết quả tìm kiếm rỗng {@code List.of()}.</li>
+         *   <li><b>When:</b> Gọi {@code builder.buildContext("test question", List.of())}.</li>
+         *   <li><b>Then:</b> Prompt chứa thông báo "Không tìm thấy" và danh sách nguồn trích dẫn rỗng.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Build context with empty results returns not-found context")
+        @DisplayName("Xây dựng ngữ cảnh thông báo không tìm thấy khi danh sách kết quả tìm kiếm rỗng")
         void testBuildContextEmpty() {
             RagProperties props = new RagProperties();
             ContextBuilder builder = new ContextBuilder(props);
@@ -149,64 +171,79 @@ class RagPipelineTest {
     // =========================================================================
 
     @Nested
-    @DisplayName("RetrievalService - Cosine Similarity")
+    @DisplayName("RetrievalService - Cosine Similarity: Đánh giá toán học độ đo góc tương đồng")
     class CosineTests {
 
         /**
-         * Kiểm thử: Identical vectors return similarity 1.0
-         * - Mục tiêu: Kiểm tra thực thi phương thức Identical Vectors.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử hai vector trùng khớp trả về điểm tương đồng 1.0:
+         * <ul>
+         *   <li><b>Given:</b> Hai vector đồng nhất [1.0, 0.0, 0.0].</li>
+         *   <li><b>When:</b> Tính toán độ đo Cosine.</li>
+         *   <li><b>Then:</b> Trả về giá trị 1.0 với sai số delta 0.0001.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Identical vectors return similarity 1.0")
+        @DisplayName("Hai vector đồng nhất có độ tương đồng Cosine tuyệt đối 1.0")
         void testIdenticalVectors() {
             assertEquals(1.0, RetrievalServiceImpl.cosineSimilarity(
                     List.of(1.0, 0.0, 0.0), List.of(1.0, 0.0, 0.0)), 0.0001);
         }
 
         /**
-         * Kiểm thử: Orthogonal vectors return similarity 0.0
-         * - Mục tiêu: Kiểm tra thực thi phương thức Orthogonal Vectors.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử hai vector vuông góc trả về điểm tương đồng 0.0:
+         * <ul>
+         *   <li><b>Given:</b> Hai vector trực giao [1.0, 0.0] và [0.0, 1.0].</li>
+         *   <li><b>When:</b> Tính độ đo Cosine.</li>
+         *   <li><b>Then:</b> Trả về giá trị 0.0 biểu thị không có sự tương quan ngữ nghĩa.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Orthogonal vectors return similarity 0.0")
+        @DisplayName("Hai vector trực giao có độ tương đồng Cosine bằng 0.0")
         void testOrthogonalVectors() {
             assertEquals(0.0, RetrievalServiceImpl.cosineSimilarity(
                     List.of(1.0, 0.0), List.of(0.0, 1.0)), 0.0001);
         }
 
         /**
-         * Kiểm thử: Opposite vectors return similarity -1.0
-         * - Mục tiêu: Kiểm tra thực thi phương thức Opposite Vectors.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử hai vector ngược hướng trả về điểm tương đồng -1.0:
+         * <ul>
+         *   <li><b>Given:</b> Hai vector đối nghịch nhau [1.0, 0.0] và [-1.0, 0.0].</li>
+         *   <li><b>When:</b> Tính toán độ đo Cosine.</li>
+         *   <li><b>Then:</b> Trả về -1.0.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Opposite vectors return similarity -1.0")
+        @DisplayName("Hai vector ngược hướng tuyệt đối có độ tương đồng Cosine bằng -1.0")
         void testOppositeVectors() {
             assertEquals(-1.0, RetrievalServiceImpl.cosineSimilarity(
                     List.of(1.0, 0.0), List.of(-1.0, 0.0)), 0.0001);
         }
 
         /**
-         * Kiểm thử: Null or empty vectors return 0.0
-         * - Mục tiêu: Kiểm tra thực thi phương thức Null Vectors.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử vector null hoặc rỗng trả về giá trị an toàn 0.0:
+         * <ul>
+         *   <li><b>Given:</b> Một trong hai vector là null hoặc danh sách rỗng.</li>
+         *   <li><b>When:</b> Tính độ đo Cosine.</li>
+         *   <li><b>Then:</b> Trả về 0.0, không xảy ra lỗi NullPointerException hay chia cho 0.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Null or empty vectors return 0.0")
+        @DisplayName("Vector null hoặc rỗng được xử lý an toàn trả về 0.0")
         void testNullVectors() {
             assertEquals(0.0, RetrievalServiceImpl.cosineSimilarity((List<Double>) null, List.of(1.0)));
             assertEquals(0.0, RetrievalServiceImpl.cosineSimilarity(List.of(), List.of(1.0)));
         }
 
         /**
-         * Kiểm thử: double[] overload works correctly
-         * - Mục tiêu: Kiểm tra thực thi phương thức Double Array Overload.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử phương thức nạp chồng (overload) nhận mảng kiểu nguyên thủy double[]:
+         * <ul>
+         *   <li><b>Given:</b> Mảng nguyên thủy {@code double[]{1.0, 0.0}}.</li>
+         *   <li><b>When:</b> Gọi hàm tính Cosine với mảng đối số kép.</li>
+         *   <li><b>Then:</b> Kết quả tính toán chuẩn xác tương đương danh sách List&lt;Double&gt;.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("double[] overload works correctly")
+        @DisplayName("Hàm nạp chồng hỗ trợ mảng nguyên thủy double[] tính toán chính xác")
         void testDoubleArrayOverload() {
             assertEquals(1.0, RetrievalServiceImpl.cosineSimilarity(
                     new double[]{1.0, 0.0}, new double[]{1.0, 0.0}), 0.0001);
@@ -220,16 +257,19 @@ class RagPipelineTest {
     // =========================================================================
 
     @Nested
-    @DisplayName("RetrievalService - Retrieve")
+    @DisplayName("RetrievalService - Retrieve: Kiểm thử logic truy xuất và cơ chế dự phòng")
     class RetrieveTests {
 
         /**
-         * Kiểm thử: Vector search returns only chunks above similarity threshold
-         * - Mục tiêu: Kiểm tra thực thi phương thức Vector Search Filtering.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử truy xuất vector lọc kết quả vượt qua ngưỡng tương đồng tối thiểu:
+         * <ul>
+         *   <li><b>Given:</b> Cấu hình ngưỡng 0.5; chunk thứ nhất có điểm 1.0, chunk thứ hai có điểm 0.0.</li>
+         *   <li><b>When:</b> Tìm kiếm với từ khóa "Spring Boot".</li>
+         *   <li><b>Then:</b> Chỉ trả về 1 kết quả duy nhất của chunk thứ nhất có điểm tương đồng 1.0.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Vector search returns only chunks above similarity threshold")
+        @DisplayName("Vector Search chỉ trả về các đoạn trích có điểm tương đồng vượt ngưỡng quy định")
         void testVectorSearchFiltering() throws Exception {
             DocumentChunkRepository mockRepo = Mockito.mock(DocumentChunkRepository.class);
             EmbeddingService mockEmbedding = Mockito.mock(EmbeddingService.class);
@@ -259,12 +299,15 @@ class RagPipelineTest {
         }
 
         /**
-         * Kiểm thử: Falls back to keyword matching when no embedding available
-         * - Mục tiêu: Kiểm tra thực thi phương thức Keyword Fallback.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử kích hoạt cơ chế đối sánh từ khóa khi mô hình Embedding không khả dụng:
+         * <ul>
+         *   <li><b>Given:</b> Mô hình Embedding trả về danh sách rỗng (hết quota hoặc lỗi mạng).</li>
+         *   <li><b>When:</b> Thực hiện tìm kiếm với từ khóa "dữ liệu".</li>
+         *   <li><b>Then:</b> Tự động kích hoạt Lexical Matching và tìm thấy tài liệu phù hợp dựa trên nội dung text.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Falls back to keyword matching when no embedding available")
+        @DisplayName("Tự động chuyển sang đối sánh từ khóa (Keyword Fallback) khi Embedding API không trả về vector")
         void testKeywordFallback() {
             DocumentChunkRepository mockRepo = Mockito.mock(DocumentChunkRepository.class);
             EmbeddingService mockEmbedding = Mockito.mock(EmbeddingService.class);
@@ -287,17 +330,20 @@ class RagPipelineTest {
             RetrievalServiceImpl retrieval = new RetrievalServiceImpl(mockRepo, mockEmbedding, props, mapper);
             var results = retrieval.retrieve("dữ liệu");
 
-            assertFalse(results.isEmpty(), "Keyword fallback should find matching chunks");
+            assertFalse(results.isEmpty(), "Cơ chế dự phòng từ khóa phải tìm thấy đoạn trích phù hợp");
             assertEquals(2L, results.get(0).document().getId());
         }
 
         /**
-         * Kiểm thử: Blank query returns empty list
-         * - Mục tiêu: Kiểm tra thực thi phương thức Blank Query.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử truy vấn chuỗi trắng trả về danh sách rỗng an toàn:
+         * <ul>
+         *   <li><b>Given:</b> Đầu vào là chuỗi rỗng "", null hoặc chuỗi chứa khoảng trắng "   ".</li>
+         *   <li><b>When:</b> Thực hiện truy xuất với {@code retrieve}.</li>
+         *   <li><b>Then:</b> Trả về danh sách rỗng lập tức, tiết kiệm tài nguyên tính toán.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Blank query returns empty list")
+        @DisplayName("Truy vấn rỗng hoặc chứa khoảng trắng trả về danh sách kết quả rỗng an toàn")
         void testBlankQuery() {
             DocumentChunkRepository mockRepo = Mockito.mock(DocumentChunkRepository.class);
             EmbeddingService mockEmbedding = Mockito.mock(EmbeddingService.class);
@@ -311,12 +357,15 @@ class RagPipelineTest {
         }
 
         /**
-         * Kiểm thử: Chunks with null document are skipped
-         * - Mục tiêu: Kiểm tra thuật toán phân đoạn văn bản thông minh bảo toàn cấu trúc câu và từ.
-         * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+         * Kiểm thử bỏ qua các chunk mồ côi (không gắn với tài liệu cha):
+         * <ul>
+         *   <li><b>Given:</b> Một chunk tồn tại trong database nhưng trường document bị null.</li>
+         *   <li><b>When:</b> Thực hiện truy vấn tìm kiếm.</li>
+         *   <li><b>Then:</b> Hệ thống bỏ qua chunk mồ côi này, không gây ra NullPointerException.</li>
+         * </ul>
          */
         @Test
-        @DisplayName("Chunks with null document are skipped")
+        @DisplayName("Bỏ qua các đoạn chunk mồ côi không gắn với thực thể tài liệu cha")
         void testNullDocumentChunksSkipped() {
             DocumentChunkRepository mockRepo = Mockito.mock(DocumentChunkRepository.class);
             EmbeddingService mockEmbedding = Mockito.mock(EmbeddingService.class);
@@ -330,7 +379,7 @@ class RagPipelineTest {
 
             RetrievalServiceImpl retrieval = new RetrievalServiceImpl(mockRepo, mockEmbedding, props, mapper);
             assertTrue(retrieval.retrieve("orphan").isEmpty(),
-                    "Chunks with null document should be skipped");
+                    "Các đoạn chunk có document mang giá trị null phải bị bỏ qua an toàn");
         }
     }
 }

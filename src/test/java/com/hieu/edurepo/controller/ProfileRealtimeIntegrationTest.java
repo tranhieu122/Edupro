@@ -6,6 +6,7 @@ import com.hieu.edurepo.entity.*;
 import com.hieu.edurepo.enums.*;
 import com.hieu.edurepo.repository.*;
 import com.hieu.edurepo.service.*;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -15,6 +16,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.*;
@@ -26,22 +28,33 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.regex.Pattern;
+
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Kiểm thử tích hợp đồng bộ thông tin hồ sơ và phát sóng thời gian thực qua SSE (Profile Realtime & Security Integration Test).
+ * <p>
+ * Kiểm tra các cơ chế bảo mật và nghiệp vụ chuyên sâu:
+ * <ul>
+ *   <li>Phân quyền chỉnh sửa hồ sơ (Mass Assignment Defense): Ngăn chặn can thiệp vai trò, email, trạng thái kích hoạt qua form hồ sơ.</li>
+ *   <li>Quản lý ảnh đại diện (Avatar Lifecycle): Kiểm tra Magic Bytes, giới hạn kích thước, ngăn chặn Path Traversal và rò rỉ tệp chéo người dùng.</li>
+ *   <li>Đổi mật khẩu an toàn: Xác thực mật khẩu cũ, chính sách độ phức tạp, và lập tức hủy toàn bộ phiên làm việc đồng thời (Session Revocation).</li>
+ *   <li>Xóa tài khoản tuân thủ quyền riêng tư (Account Deletion & Data Scrubbing): Làm sạch thông tin nhạy cảm nhưng bảo toàn lịch sử duyệt bài học thuật.</li>
+ *   <li>Chặn xóa quản trị viên cuối cùng (Last Active Admin Protection).</li>
+ *   <li>Đồng bộ sự kiện thời gian thực (SSE Realtime Channel): Cô lập dữ liệu giữa 3 phiên kết nối đồng thời và đồng bộ lại sau khi tái kết nối.</li>
+ * </ul>
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:profile_realtime;MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000",
         "app.upload.dir=target/profile-test-uploads", "app.realtime.interval-ms=100"
 })
 @AutoConfigureMockMvc
-/**
- * Kiểm thử tích hợp đồng bộ thông tin hồ sơ theo thời gian thực (Profile Realtime Integration Test).
- * Xác minh việc cập nhật họ tên, đổi ảnh đại diện và phát sóng tín hiệu đồng bộ đa tab qua kênh SSE.
- */
 class ProfileRealtimeIntegrationTest {
+
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
     @Autowired RoleRepository roles;
@@ -63,11 +76,16 @@ class ProfileRealtimeIntegrationTest {
     @LocalServerPort int port;
 
     /**
-     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
-     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Mọi vai trò chỉ có thể chỉnh sửa các trường hồ sơ được phép và bị chặn can thiệp trường nhạy cảm.
+     * <ul>
+     *   <li><b>Given:</b> Người dùng thuộc tất cả các vai trò (USER, SUBMITTER, REVIEWER, ADMIN) đăng nhập phiên của mình.</li>
+     *   <li><b>When:</b> Gửi form cập nhật kèm theo các tham số chèn lén nguy hiểm (đổi role sang ADMIN, enabled=false, đổi email, path traversal avatar).</li>
+     *   <li><b>Then:</b> Chỉ fullName, phoneNumber, affiliation, bio được ghi nhận; các trường hệ thống bị bỏ qua hoàn toàn.</li>
+     * </ul>
      */
-    @Test void everyRoleCanEditOnlyAllowedFieldsOfItsOwnProfile() throws Exception {
+    @Test
+    @DisplayName("Chỉ cho phép cập nhật các trường hồ sơ hợp lệ và ngăn chặn leo quyền trái phép")
+    void everyRoleCanEditOnlyAllowedFieldsOfItsOwnProfile() throws Exception {
         User other = account(RoleName.USER);
         for (RoleName role : RoleName.values()) {
             User owner = account(role); var session = login(owner);
@@ -90,11 +108,16 @@ class ProfileRealtimeIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực
-     * - Mục tiêu: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Chặn truy cập nặc danh, thiếu CSRF token, dữ liệu không hợp lệ và URL của người khác.
+     * <ul>
+     *   <li><b>Given:</b> Các yêu cầu nặc danh, thiếu token bảo vệ CSRF, hoặc chứa mã kịch bản độc hại XSS.</li>
+     *   <li><b>When:</b> Gửi request tới các endpoint /profile, /events/stream, /events/snapshot hoặc can thiệp ID người dùng khác.</li>
+     *   <li><b>Then:</b> Bị từ chối với HTTP 3xx, HTTP 401 Unauthorized, HTTP 403 Forbidden, hoặc HTTP 400 Bad Request.</li>
+     * </ul>
      */
-    @Test void anonymousCsrfInvalidFieldsAndForeignUrlsAreRejected() throws Exception {
+    @Test
+    @DisplayName("Từ chối các yêu cầu nặc danh, thiếu CSRF, dữ liệu sai định dạng và URL người khác")
+    void anonymousCsrfInvalidFieldsAndForeignUrlsAreRejected() throws Exception {
         mvc.perform(get("/profile")).andExpect(status().is3xxRedirection());
         mvc.perform(get("/profile/avatar")).andExpect(status().is3xxRedirection());
         mvc.perform(get("/events/stream")).andExpect(status().isUnauthorized());
@@ -113,11 +136,16 @@ class ProfileRealtimeIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức avatar Validation Replacement Persistence And Ownership
-     * - Mục tiêu: Kiểm tra thực thi phương thức avatar Validation Replacement Persistence And Ownership.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Xác thực định dạng tệp ảnh đại diện, thay thế tệp an toàn và ngăn chặn can thiệp tệp người khác.
+     * <ul>
+     *   <li><b>Given:</b> Tệp ảnh PNG hợp lệ và các tệp giả mạo (SVG có script, file dung lượng > 2MB, ảnh quá rộng, rỗng).</li>
+     *   <li><b>When:</b> Tải ảnh lên endpoint /profile/avatar, sau đó tải ảnh JPG mới và gọi xóa avatar.</li>
+     *   <li><b>Then:</b> File không hợp lệ bị từ chối; file hợp lệ được lưu trữ; khi thay mới hoặc xóa thì tệp cũ bị dọn dẹp và trả về SVG mặc định.</li>
+     * </ul>
      */
-    @Test void avatarValidationReplacementPersistenceAndOwnership() throws Exception {
+    @Test
+    @DisplayName("Xác thực nghiêm ngặt ảnh đại diện, thay thế an toàn và bảo vệ quyền sở hữu tệp")
+    void avatarValidationReplacementPersistenceAndOwnership() throws Exception {
         User owner = account(RoleName.USER), other = account(RoleName.USER); var session = login(owner);
         byte[] png = png();
         mvc.perform(multipart("/profile/avatar").file(new MockMultipartFile("avatar", "face.png", "image/png", png))
@@ -138,7 +166,7 @@ class ProfileRealtimeIntegrationTest {
                     .andExpect(redirectedUrl("/profile")).andExpect(flash().attributeExists("error"));
             assertEquals(first, profiles.get(owner.getId()).avatarRevision());
         }
-        // Even a mistakenly supplied foreign storage key cannot remove another user's file.
+        // Thử xóa trái phép tệp của người khác bằng key giả mạo
         avatars.delete(other.getId(), first); avatars.delete(owner.getId(), "../default-avatar.svg");
         assertTrue(Files.exists(Path.of("target/profile-test-uploads/avatars", first)));
         mvc.perform(multipart("/profile/avatar").file(new MockMultipartFile("avatar", "next.jpg", "image/jpeg", imageBytes("jpeg", 16, 16)))
@@ -152,11 +180,16 @@ class ProfileRealtimeIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức password Change Requires Current Confirmation And Policy And Revokes Both Sessions
-     * - Mục tiêu: Kiểm tra thực thi phương thức password Change Requires Current Confirmation And Policy And Revokes Both Sessions.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Quy trình đổi mật khẩu yêu cầu xác thực mật khẩu cũ và lập tức thu hồi mọi phiên làm việc hiện tại.
+     * <ul>
+     *   <li><b>Given:</b> Người dùng đang có hai phiên đăng nhập đồng thời trên hai thiết bị khác nhau.</li>
+     *   <li><b>When:</b> Thử đổi mật khẩu sai mật khẩu cũ hoặc không khớp chính sách (bị từ chối); sau đó đổi thành công sang mật khẩu mới.</li>
+     *   <li><b>Then:</b> Cả hai phiên làm việc cũ đều bị hủy (invalidated), không thể dùng mật khẩu cũ để đăng nhập lại.</li>
+     * </ul>
      */
-    @Test void passwordChangeRequiresCurrentConfirmationAndPolicyAndRevokesBothSessions() throws Exception {
+    @Test
+    @DisplayName("Đổi mật khẩu thành công lập tức thu hồi toàn bộ các phiên làm việc hiện hữu")
+    void passwordChangeRequiresCurrentConfirmationAndPolicyAndRevokesBothSessions() throws Exception {
         User owner = account(RoleName.USER); var first = login(owner); var second = login(owner);
         for (String[] input : List.of(new String[]{"wrong", "NewPassword123", "NewPassword123"},
                 new String[]{"Password123", "NewPassword123", "mismatch"},
@@ -181,11 +214,16 @@ class ProfileRealtimeIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức deleting Test Account Reauthenticates Scrubs Private Data And Retains Business References
-     * - Mục tiêu: Kiểm tra thực thi phương thức deleting Test Account Reauthenticates Scrubs Private Data And Retains Business References.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Xóa tài khoản làm sạch dữ liệu cá nhân nhưng bảo toàn tính toàn vẹn của các tài liệu học thuật.
+     * <ul>
+     *   <li><b>Given:</b> Tài khoản REVIEWER có tài liệu xuất bản, lịch sử phê duyệt, bookmark và bộ sưu tập cá nhân.</li>
+     *   <li><b>When:</b> Nhập đúng mật khẩu và từ khóa xác nhận "XÓA TÀI KHOẢN" để thực hiện xóa.</li>
+     *   <li><b>Then:</b> Tên đổi thành 'Tài khoản đã xóa', xóa email/avatar/bookmark/collection cá nhân, nhưng giữ nguyên các tài liệu và lịch sử duyệt bài.</li>
+     * </ul>
      */
-    @Test void deletingTestAccountReauthenticatesScrubsPrivateDataAndRetainsBusinessReferences() throws Exception {
+    @Test
+    @DisplayName("Xóa tài khoản làm sạch thông tin nhạy cảm nhưng bảo tồn dữ liệu học thuật")
+    void deletingTestAccountReauthenticatesScrubsPrivateDataAndRetainsBusinessReferences() throws Exception {
         User owner = account(RoleName.REVIEWER), other = account(RoleName.USER);
         Document document = document(owner, DocumentStatus.PUBLISHED);
         var version = new DocumentVersion(); version.setDocument(document); version.setCreatedBy(owner);
@@ -224,11 +262,16 @@ class ProfileRealtimeIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
-     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Quản trị viên hoạt động duy nhất cuối cùng không thể tự xóa tài khoản của mình.
+     * <ul>
+     *   <li><b>Given:</b> Hệ thống chỉ còn đúng 1 tài khoản có vai trò ADMIN đang kích hoạt.</li>
+     *   <li><b>When:</b> Quản trị viên này gửi yêu cầu tự xóa tài khoản.</li>
+     *   <li><b>Then:</b> Ném ngoại lệ IllegalArgumentException ngăn chặn thao tác để tránh hệ thống mất quyền điều hành.</li>
+     * </ul>
      */
-    @Test void lastActiveAdminCannotDeleteItself() {
+    @Test
+    @DisplayName("Ngăn chặn tài khoản quản trị viên duy nhất cuối cùng tự xóa chính mình")
+    void lastActiveAdminCannotDeleteItself() {
         var existing = users.findAll().stream().filter(user -> user.isEnabled() && user.getRoles().stream().anyMatch(role -> role.getName() == RoleName.ADMIN)).toList();
         existing.forEach(user -> { user.setEnabled(false); users.saveAndFlush(user); });
         User admin = account(RoleName.ADMIN);
@@ -239,11 +282,16 @@ class ProfileRealtimeIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
-     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Tài khoản khởi tạo bootstrap đã xóa không bị tái tạo lại khi ứng dụng khởi chạy lại.
+     * <ul>
+     *   <li><b>Given:</b> Tài khoản người dùng đã được đánh dấu xóa hoàn toàn.</li>
+     *   <li><b>When:</b> DataInitializer thực thi lại khi khởi động ứng dụng.</li>
+     *   <li><b>Then:</b> Không tìm thấy email của tài khoản đã xóa, tài khoản không bị hồi sinh ngoài ý muốn.</li>
+     * </ul>
      */
-    @Test void deletedBootstrapLoginIsNotRecreatedAndStaleAdminEditPreservesProfile() throws Exception {
+    @Test
+    @DisplayName("Tài khoản khởi tạo hệ thống đã xóa không bị tái tạo lại khi ứng dụng khởi động lại")
+    void deletedBootstrapLoginIsNotRecreatedAndStaleAdminEditPreservesProfile() throws Exception {
         User owner = account(RoleName.USER);
         var initializer = new com.hieu.edurepo.config.DataInitializer(roles, users, faculties, departments, encoder,
                 "", "", owner.getEmail(), "Password123");
@@ -262,11 +310,16 @@ class ProfileRealtimeIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra phát sự kiện thời gian thực qua Server-Sent Events (SSE) và phục hồi kết nối
-     * - Mục tiêu: Kiểm tra phát sự kiện thời gian thực qua Server-Sent Events (SSE) và phục hồi kết nối.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử: Kênh SSE thời gian thực cô lập tuyệt đối dữ liệu giữa 3 phiên và tái đồng bộ sau khi kết nối lại.
+     * <ul>
+     *   <li><b>Given:</b> Ba kết nối SSE HTTP thực tế từ 3 người dùng: Tác giả A, Tác giả B và Kiểm duyệt viên C.</li>
+     *   <li><b>When:</b> A đổi tên hồ sơ, C duyệt tài liệu của A, A ngắt kết nối rồi kết nối lại, A đổi mật khẩu, B đăng xuất, C bị giáng quyền.</li>
+     *   <li><b>Then:</b> Dữ liệu nhận được qua SSE không rò rỉ chéo; cập nhật hiển thị ngay lập tức; phiên bị ngắt hợp lệ gửi sự kiện session-expired.</li>
+     * </ul>
      */
-    @Test void realHttpSseIsIsolatedAcrossThreeSessionsAndResynchronizesAfterReconnect() throws Exception {
+    @Test
+    @DisplayName("Kênh SSE cô lập tuyệt đối dữ liệu giữa các phiên và tái đồng bộ chính xác khi kết nối lại")
+    void realHttpSseIsIsolatedAcrossThreeSessionsAndResynchronizesAfterReconnect() throws Exception {
         User owner = account(RoleName.SUBMITTER), other = account(RoleName.SUBMITTER), reviewer = account(RoleName.REVIEWER);
         Document ownDoc = document(owner, DocumentStatus.UNDER_REVIEW), otherDoc = document(other, DocumentStatus.DRAFT);
         try (var first = new Browser(owner); var second = new Browser(other); var review = new Browser(reviewer);

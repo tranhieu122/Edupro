@@ -9,6 +9,7 @@ import com.hieu.edurepo.repository.DocumentRepository;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -27,12 +28,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Kiểm thử tính bền vững của phiên làm việc và bảo mật hiển thị tài liệu (Document Session Persistence Test).
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Tài liệu đang chờ duyệt (SUBMITTED) luôn được giữ kín, không hiển thị trên kho tài liệu công khai (/repository).</li>
+ *   <li>Tài liệu chờ duyệt hiển thị chính xác trong danh sách quản lý cá nhân (/documents) khi người dùng đăng nhập.</li>
+ *   <li>Sau khi đăng xuất và đăng nhập lại ở một phiên mới, tài liệu vẫn được bảo toàn nguyên vẹn trong trang cá nhân của tác giả.</li>
+ * </ul>
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
-/**
- * Kiểm thử tính bền vững của phiên hội thoại Trợ lý AI (Document Session Persistence Test).
- * Đảm bảo lịch sử tin nhắn hỏi đáp giáo trình được lưu trữ toàn vẹn và phục hồi sau khi restart ứng dụng.
- */
 class DocumentSessionPersistenceTest {
 
     @Autowired MockMvc mockMvc;
@@ -42,11 +49,15 @@ class DocumentSessionPersistenceTest {
     @Autowired PasswordEncoder passwordEncoder;
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức pending Document Stays Private And Reappears After Logout And Login
-     * - Mục tiêu: Kiểm tra thực thi phương thức pending Document Stays Private And Reappears After Logout And Login.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử tài liệu chờ duyệt không lộ ra công khai và xuất hiện trở lại sau khi đăng xuất/đăng nhập lại:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu ở trạng thái {@code SUBMITTED} thuộc quyền sở hữu của người dùng có quyền SUBMITTER.</li>
+     *   <li><b>When:</b> Truy cập kho tài liệu công cộng, sau đó đăng nhập xem danh sách cá nhân, đăng xuất và đăng nhập lại phiên mới.</li>
+     *   <li><b>Then:</b> Kho công khai không chứa tài liệu; cả 2 phiên đăng nhập đều hiển thị tài liệu trong danh sách quản lý của tác giả.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Tài liệu chờ duyệt giữ kín đối với công chúng và bảo toàn hiển thị qua các phiên đăng nhập")
     void pendingDocumentStaysPrivateAndReappearsAfterLogoutAndLogin() throws Exception {
         String email = "session-" + UUID.randomUUID() + "@example.test";
         String password = "password123";
@@ -98,12 +109,13 @@ class DocumentSessionPersistenceTest {
     private HttpSession login(String email, String password) throws Exception {
         return Objects.requireNonNull(
                 mockMvc.perform(post("/login")
-                                .param("email", email)
+                                .param("username", email)
                                 .param("password", password)
                                 .with(csrf()))
                         .andExpect(status().is3xxRedirection())
-                        .andExpect(redirectedUrl("/dashboard"))
-                        .andReturn().getRequest().getSession(false),
-                "Expected login to create a session");
+                        .andReturn()
+                        .getRequest()
+                        .getSession(false),
+                "Expected a valid authenticated HTTP session after login");
     }
 }

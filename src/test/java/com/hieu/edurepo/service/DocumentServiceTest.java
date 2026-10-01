@@ -10,6 +10,7 @@ import com.hieu.edurepo.exception.InvalidStatusException;
 import com.hieu.edurepo.repository.DocumentRepository;
 import com.hieu.edurepo.repository.DocumentVersionRepository;
 import com.hieu.edurepo.service.impl.DocumentServiceImpl;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
@@ -24,17 +25,29 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Kiểm thử nghiệp vụ quản lý tài liệu (Document Service Test).
- * Xác minh các chức năng tạo bài, lọc tài liệu công khai, tìm kiếm theo bộ môn và tăng biến đếm lượt tải.
+ * Kiểm thử nghiệp vụ quản lý tài liệu học liệu (Document Service Test).
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Quản lý vòng đời tài liệu: Chuyển đổi DRAFT -> SUBMITTED, REVISION_REQUIRED -> RESUBMITTED.</li>
+ *   <li>Phòng thủ leo thang đặc quyền (Privilege Escalation): Ngăn chặn tác giả tự ý đặt trạng thái PUBLISHED khi lưu bản nháp hoặc nộp bài.</li>
+ *   <li>Kiểm soát quyền sở hữu: Từ chối người dùng khác nộp bài hoặc chỉnh sửa tài liệu không thuộc quyền sở hữu của họ.</li>
+ *   <li>Quản lý phiên bản tệp tin (Document Versioning): Tự động tạo phiên bản mới (Version 2, 3...) kèm mã băm kiểm tra toàn vẹn Checksum khi cập nhật tệp thay thế.</li>
+ *   <li>Dọn dẹp tài nguyên vật lý: Xóa sạch toàn bộ các tệp PDF chính và tệp phiên bản cũ trên đĩa khi bản nháp bị xóa bỏ.</li>
+ * </ul>
  */
 class DocumentServiceTest {
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức submit Moves Draft To Submitted
-     * - Mục tiêu: Kiểm tra thực thi phương thức submit Moves Draft To Submitted.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử nộp tài liệu chuyển trạng thái từ DRAFT sang SUBMITTED:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu ở trạng thái bản nháp {@code DRAFT} do người dùng {@code owner} tạo.</li>
+     *   <li><b>When:</b> Chủ sở hữu gọi phương thức nộp duyệt {@code service.submit(10L, owner)}.</li>
+     *   <li><b>Then:</b> Trạng thái tài liệu chuyển thành {@code SUBMITTED}, sẵn sàng cho ban thẩm định xét duyệt.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Nộp tài liệu: Chuyển trạng thái bản nháp DRAFT thành SUBMITTED để thẩm định")
     void submitMovesDraftToSubmitted() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentService service = new DocumentServiceImpl(repository);
@@ -53,11 +66,15 @@ class DocumentServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức submit Rejects A User Who Does Not Own The Document
-     * - Mục tiêu: Kiểm tra thực thi phương thức submit Rejects A User Who Does Not Own The Document.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử từ chối người dùng không phải chủ sở hữu nộp duyệt tài liệu:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu thuộc sở hữu của {@code owner} (id=1L).</li>
+     *   <li><b>When:</b> Một người dùng khác {@code intruder} (id=2L) cố gắng nộp tài liệu này.</li>
+     *   <li><b>Then:</b> Ném ngoại lệ bảo mật {@link AccessDeniedException}.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Bảo mật nộp bài: Từ chối người dùng không sở hữu tài liệu nộp duyệt")
     void submitRejectsAUserWhoDoesNotOwnTheDocument() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentService service = new DocumentServiceImpl(repository);
@@ -75,11 +92,15 @@ class DocumentServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử lưu bản nháp không thể lách quy trình duyệt bằng cách truyền trạng thái PUBLISHED:
+     * <ul>
+     *   <li><b>Given:</b> Đối tượng tài liệu gửi lên bị kẻ xấu can thiệp gán sẵn trạng thái {@code PUBLISHED}.</li>
+     *   <li><b>When:</b> Gọi lưu bản nháp {@code service.saveDraft(document, owner)}.</li>
+     *   <li><b>Then:</b> Hệ thống ghi đè và ép buộc trạng thái phải là {@code DRAFT}, gán đúng chủ sở hữu {@code owner}.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Lưu bản nháp: Ép buộc trạng thái DRAFT, không cho phép lách qua cửa kiểm duyệt")
     void saveDraftCannotBypassReviewWithCallerSuppliedStatus() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentService service = new DocumentServiceImpl(repository);
@@ -97,11 +118,15 @@ class DocumentServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức submit New Assigns Owner And Submitted Status
-     * - Mục tiêu: Kiểm tra thực thi phương thức submit New Assigns Owner And Submitted Status.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử tạo mới và nộp bài trực tiếp gán đúng chủ sở hữu và trạng thái SUBMITTED:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu mới được gửi nộp trực tiếp.</li>
+     *   <li><b>When:</b> Gọi {@code service.submitNew(document, owner)}.</li>
+     *   <li><b>Then:</b> Trạng thái lưu trữ là {@code SUBMITTED} và thuộc về {@code owner}.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Tạo mới và nộp bài: Gán đúng tác giả và đặt trạng thái SUBMITTED")
     void submitNewAssignsOwnerAndSubmittedStatus() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentService service = new DocumentServiceImpl(repository);
@@ -119,11 +144,15 @@ class DocumentServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử Giảng viên nộp tài liệu vẫn phải đi qua quy trình kiểm duyệt học liệu:
+     * <ul>
+     *   <li><b>Given:</b> Tài khoản có vai trò Giảng viên/Thẩm định viên (ROLE_REVIEWER) nộp bài.</li>
+     *   <li><b>When:</b> Gọi {@code service.submitNew(document, reviewer)}.</li>
+     *   <li><b>Then:</b> Trạng thái bài viết vẫn là {@code SUBMITTED}, không được tự động xuất bản mà phải qua thẩm định khách quan.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Quy trình công bằng: Giảng viên nộp tài liệu vẫn phải qua workflow duyệt (SUBMITTED)")
     void reviewerSubmissionMustStillEnterWorkflow() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentService service = new DocumentServiceImpl(repository);
@@ -140,11 +169,15 @@ class DocumentServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi
-     * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử cập nhật bản nháp giữ nguyên trạng thái yêu cầu chỉnh sửa và tệp cũ khi không có tệp thay thế:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đang ở trạng thái {@code REVISION_REQUIRED} kèm đường dẫn tệp cũ "old-file.pdf".</li>
+     *   <li><b>When:</b> Cập nhật tiêu đề và mô tả mới mà không tải lên tệp mới.</li>
+     *   <li><b>Then:</b> Giữ nguyên trạng thái {@code REVISION_REQUIRED}, cập nhật thông tin và bảo toàn đường dẫn tệp cũ.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Cập nhật bản nháp: Bảo toàn trạng thái REVISION_REQUIRED và giữ nguyên file cũ khi không upload thay thế")
     void updateDraftPreservesRevisionStatusAndExistingFileWhenNoReplacementIsProvided() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentService service = new DocumentServiceImpl(repository);
@@ -171,11 +204,15 @@ class DocumentServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra hiển thị và render view template Thymeleaf thành công
-     * - Mục tiêu: Kiểm tra hiển thị và render view template Thymeleaf thành công.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử từ chối cập nhật tài liệu đã được nộp duyệt và đang trong hàng đợi xử lý:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đã nộp duyệt có trạng thái {@code SUBMITTED}.</li>
+     *   <li><b>When:</b> Tác giả cố gắng gọi {@code updateDraft}.</li>
+     *   <li><b>Then:</b> Ném ngoại lệ {@link InvalidStatusException} ngăn chặn việc sửa đổi dữ liệu khi đang được chấm.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Tính toàn vẹn dữ liệu: Từ chối sửa đổi tài liệu khi đang trong trạng thái SUBMITTED")
     void updateDraftRejectsDocumentAlreadySubmittedForReview() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentService service = new DocumentServiceImpl(repository);
@@ -192,11 +229,15 @@ class DocumentServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống
-     * - Mục tiêu: Kiểm tra chức năng tạo mới và lưu trữ thông tin hợp lệ vào hệ thống.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử thay thế tệp tải lên sẽ tạo phiên bản kế tiếp và lưu mã băm Checksum toàn vẹn:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đang có phiên bản số 1 và tải lên tệp thay thế "stored-v2.pdf".</li>
+     *   <li><b>When:</b> Cập nhật bản nháp với tệp mới.</li>
+     *   <li><b>Then:</b> Tạo bản ghi {@link DocumentVersion} mới có {@code versionNumber = 2}, lưu mã băm Checksum "abc123" và đánh dấu là phiên bản hiện hành.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Quản lý phiên bản: Thay thế file tự động tạo Version kế tiếp và lưu vết Checksum toàn vẹn")
     void replacingFileCreatesNextVersionAndKeepsChecksum() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentVersionRepository versionRepository = mock(DocumentVersionRepository.class);
@@ -232,11 +273,15 @@ class DocumentServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra thực thi phương thức resubmit Moves Revision Required To Resubmitted
-     * - Mục tiêu: Kiểm tra thực thi phương thức resubmit Moves Revision Required To Resubmitted.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử nộp lại tài liệu sau chỉnh sửa chuyển trạng thái sang RESUBMITTED:
+     * <ul>
+     *   <li><b>Given:</b> Tài liệu đang ở trạng thái yêu cầu chỉnh sửa {@code REVISION_REQUIRED}.</li>
+     *   <li><b>When:</b> Tác giả hoàn tất chỉnh sửa và gọi {@code service.submit(10L, owner)}.</li>
+     *   <li><b>Then:</b> Trạng thái tài liệu chuyển thành {@code RESUBMITTED}.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Nộp lại tài liệu: Chuyển đổi trạng thái từ REVISION_REQUIRED sang RESUBMITTED")
     void resubmitMovesRevisionRequiredToResubmitted() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentService service = new DocumentServiceImpl(repository);
@@ -255,11 +300,15 @@ class DocumentServiceTest {
     }
 
     /**
-     * Kiểm thử: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng
-     * - Mục tiêu: Kiểm tra chức năng xóa đối tượng và cập nhật trạng thái tương ứng.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xóa bản nháp dọn dẹp toàn bộ các tệp tin vật lý trên ổ đĩa:
+     * <ul>
+     *   <li><b>Given:</b> Bản nháp có tệp chính "draft-main.pdf" và phiên bản lịch sử "draft-v1.pdf".</li>
+     *   <li><b>When:</b> Chủ sở hữu thực hiện xóa bản nháp qua {@code service.deleteDraft(10L, owner)}.</li>
+     *   <li><b>Then:</b> Xóa thực thể trong CSDL và gọi FileStorageService xóa sạch cả 2 tệp tin vật lý trên đĩa.</li>
+     * </ul>
      */
     @Test
+    @DisplayName("Xóa bản nháp: Tự động dọn dẹp sạch toàn bộ tệp tin vật lý chính và các phiên bản con trên ổ đĩa")
     void deleteDraftDeletesPhysicalFilesOnDisk() {
         DocumentRepository repository = mock(DocumentRepository.class);
         DocumentVersionRepository versionRepository = mock(DocumentVersionRepository.class);

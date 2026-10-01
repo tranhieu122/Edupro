@@ -20,14 +20,20 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Kiểm thử an toàn luồng và phòng chống tấn công Race Condition khi xác thực OTP (OTP Concurrency Security Test).
+ * <p>
+ * Mục đích kiểm thử:
+ * <ul>
+ *   <li>Ngăn chặn tấn công tiêu thụ OTP trùng lặp (Double Spending): Khi 10 luồng gửi mã OTP đúng cùng 1 thời điểm, chỉ duy nhất 1 luồng được chấp thuận.</li>
+ *   <li>Phòng thủ tấn công dò quét vét cạn (Brute-Force Attack): Khóa token vĩnh viễn khi số lần thử vượt quá ngưỡng cho phép (maxAttempts = 5).</li>
+ *   <li>Kiểm tra chuẩn hóa định dạng Email (Case-Insensitive): Ngăn chặn việc lách luật phân biệt chữ hoa, chữ thường trong địa chỉ email.</li>
+ * </ul>
+ */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:otp_concurrency_test;MODE=MySQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000",
         "app.upload.dir=target/otp-concurrency-test-uploads"
 })
-/**
- * Kiểm thử an toàn luồng và chống tấn công Race Condition khi xác thực OTP.
- * Đảm bảo một mã OTP chỉ có thể được tiêu thụ một lần duy nhất khi có nhiều luồng cùng gửi đồng thời.
- */
 class OtpConcurrencySecurityTest {
 
     @Autowired
@@ -37,12 +43,15 @@ class OtpConcurrencySecurityTest {
     private AuthOtpTokenRepository tokenRepository;
 
     /**
-     * Kiểm thử: P1-CONC-01: High-concurrency OTP verification must prevent duplicate consumption
-     * - Mục tiêu: Kiểm tra quy trình sinh mã, băm bảo mật và xác thực OTP qua email.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử xác thực OTP đồng thời cao điểm ngăn chặn tái sử dụng mã (Race Condition Double-Spending):
+     * <ul>
+     *   <li><b>Given:</b> Một mã OTP hợp lệ được phát hành cho email đăng ký mới.</li>
+     *   <li><b>When:</b> Khởi chạy 10 luồng đồng thời thông qua {@link CountDownLatch} để cùng gọi {@code verify()} tại đúng 1 mili-giây.</li>
+     *   <li><b>Then:</b> Chỉ có duy nhất 1 luồng nhận kết quả {@code VALID}; 9 luồng còn lại bị từ chối; token được đánh dấu đã tiêu thụ (consumedAt != null).</li>
+     * </ul>
      */
     @Test
-    @DisplayName("P1-CONC-01: High-concurrency OTP verification must prevent duplicate consumption")
+    @DisplayName("P1-CONC-01: Xác thực OTP đồng thời cao điểm phải ngăn chặn việc tiêu thụ trùng lặp (chỉ 1 luồng thành công)")
     void concurrentOtpVerification_shouldAllowOnlyOneSuccess() throws InterruptedException {
         String email = "concurrent-verify-" + UUID.randomUUID() + "@edurepo.vn";
         OtpService.OtpIssue issue = otpService.issue(email, OtpPurpose.REGISTER);
@@ -91,12 +100,15 @@ class OtpConcurrencySecurityTest {
     }
 
     /**
-     * Kiểm thử: P1-SEC-02: Concurrent brute-force attempts must lock token and not exceed maxAttempts
-     * - Mục tiêu: Kiểm tra cơ chế phòng vệ Brute-Force, tự động khóa tài khoản khi nhập sai liên tiếp.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử dò quét mã đồng thời (Brute-Force) phải kích hoạt cơ chế khóa mã và không vượt quá số lần thử:
+     * <ul>
+     *   <li><b>Given:</b> Một mã OTP đặt lại mật khẩu với giới hạn thử tối đa.</li>
+     *   <li><b>When:</b> 15 luồng đồng thời gửi các mã sai ngẫu nhiên nhằm phá khóa.</li>
+     *   <li><b>Then:</b> Biến đếm số lần thử được ghi nhận đầy đủ, token bị vô hiệu hóa hoặc đánh dấu consumed; sau đó nhập mã đúng vẫn bị từ chối.</li>
+     * </ul>
      */
     @Test
-    @DisplayName("P1-SEC-02: Concurrent brute-force attempts must lock token and not exceed maxAttempts")
+    @DisplayName("P1-SEC-02: Tấn công Brute-force đồng thời phải kích hoạt khóa token và vô hiệu hóa các lần thử tiếp theo")
     void concurrentBruteForce_shouldLockToken() throws InterruptedException {
         String email = "bruteforce-" + UUID.randomUUID() + "@edurepo.vn";
         OtpService.OtpIssue issue = otpService.issue(email, OtpPurpose.PASSWORD_RESET);
@@ -140,12 +152,15 @@ class OtpConcurrencySecurityTest {
     }
 
     /**
-     * Kiểm thử: P2-SEC-03: Email normalization prevents case-variation bypass
-     * - Mục tiêu: Kiểm tra thực thi phương thức email Normalization_handles Casing Consistently.
-     * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
+     * Kiểm thử chuẩn hóa địa chỉ email không phân biệt chữ hoa, chữ thường:
+     * <ul>
+     *   <li><b>Given:</b> Email đăng ký sử dụng chữ hoa, chữ thường xen kẽ ("MixedCase...EduRepo.VN").</li>
+     *   <li><b>When:</b> Người dùng xác thực mã OTP bằng email viết thường hoàn toàn ("mixedcase...edurepo.vn").</li>
+     *   <li><b>Then:</b> Hệ thống tự động chuẩn hóa chữ thường và xác thực thành công (VALID).</li>
+     * </ul>
      */
     @Test
-    @DisplayName("P2-SEC-03: Email normalization prevents case-variation bypass")
+    @DisplayName("P2-SEC-03: Chuẩn hóa email ngăn chặn việc lách luật phân biệt chữ hoa, chữ thường")
     void emailNormalization_handlesCasingConsistently() {
         String baseEmail = "MixedCase." + UUID.randomUUID() + "@EduRepo.VN";
         OtpService.OtpIssue issue = otpService.issue(baseEmail, OtpPurpose.REGISTER);
