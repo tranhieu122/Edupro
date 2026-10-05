@@ -40,6 +40,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Bộ điều hướng giao diện Web cho hệ thống khóa học trực tuyến EduPro (Course Controller).
+ * <p>
+ * Quản lý các trang hiển thị Thymeleaf cho người học:
+ * <ul>
+ *   <li>Trang danh mục khóa học (/courses) với bộ lọc đa tiêu chí: danh mục, khoa, trình độ, ngôn ngữ.</li>
+ *   <li>Trang chi tiết khóa học (/courses/{slug}) hiển thị giáo trình đề cương, giảng viên và đánh giá.</li>
+ *   <li>Xử lý ghi danh khóa học (/courses/{id}/enroll).</li>
+ *   <li>Tiếp nhận nhận xét, đánh giá số sao và xóa đánh giá cá nhân.</li>
+ *   <li>Trang quản lý các khóa học đang theo học của học viên (/my-courses).</li>
+ * </ul>
+ * </p>
+ */
 @Controller
 public class CourseController {
 
@@ -52,6 +65,18 @@ public class CourseController {
     private final DepartmentRepository departmentRepository;
     private final AuditLogService auditLogs;
 
+    /**
+     * Khởi tạo CourseController với các dịch vụ quản lý khóa học, đề cương, ghi danh và kiểm toán.
+     *
+     * @param courseService Dịch vụ khóa học
+     * @param curriculumService Dịch vụ đề cương bài giảng
+     * @param enrollmentService Dịch vụ ghi danh học tập
+     * @param progressService Dịch vụ theo dõi tiến độ
+     * @param reviewService Dịch vụ đánh giá nhận xét
+     * @param categoryService Dịch vụ danh mục khóa học
+     * @param departmentRepository Repository khoa/bộ môn
+     * @param auditLogs Dịch vụ ghi nhật ký kiểm toán hệ thống
+     */
     public CourseController(CourseService courseService,
                             CourseCurriculumService curriculumService,
                             CourseEnrollmentService enrollmentService,
@@ -70,6 +95,13 @@ public class CourseController {
         this.auditLogs = auditLogs;
     }
 
+    /**
+     * Hiển thị trang danh sách khóa học kèm bộ lọc tìm kiếm nâng cao.
+     *
+     * @param filter Bộ lọc tìm kiếm theo từ khóa, chuyên mục, khoa đào tạo, cấp độ
+     * @param model Đối tượng chứa dữ liệu truyền sang giao diện
+     * @return Tên view hiển thị danh sách khóa học (courses/index)
+     */
     @GetMapping("/courses")
     public String index(@ModelAttribute("filter") CourseFilter filter, Model model) {
         Page<Course> page = courseService.getPublishedCourses(filter);
@@ -85,6 +117,14 @@ public class CourseController {
         return "courses/index";
     }
 
+    /**
+     * Hiển thị trang chi tiết khóa học theo đường dẫn định danh (Slug).
+     *
+     * @param slug Đường dẫn tĩnh thân thiện của khóa học
+     * @param principal Thông tin tài khoản người dùng đăng nhập hiện tại
+     * @param model Đối tượng chứa dữ liệu khóa học, đề cương, đánh giá
+     * @return Tên view chi tiết khóa học (courses/detail)
+     */
     @GetMapping("/courses/{slug}")
     public String detail(@PathVariable String slug,
                          @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -112,6 +152,14 @@ public class CourseController {
         return "courses/detail";
     }
 
+    /**
+     * Xử lý đăng ký ghi danh khóa học từ giao diện Web và chuyển tiếp vào phòng học.
+     *
+     * @param id ID của khóa học
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Chuyển hướng kèm flash attribute
+     * @return Đường dẫn chuyển hướng vào phòng học trực tuyến (/courses/{id}/learn)
+     */
     @PostMapping("/courses/{id}/enroll")
     public String enroll(@PathVariable Long id,
                          @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -130,6 +178,16 @@ public class CourseController {
         return "redirect:/courses/" + course.getId() + "/learn";
     }
 
+    /**
+     * Tiếp nhận và lưu trữ đánh giá nhận xét từ học viên cho khóa học.
+     *
+     * @param id ID của khóa học
+     * @param form Biểu mẫu đánh giá gồm điểm số (1-5 sao) và nhận xét
+     * @param bindingResult Kết quả kiểm tra dữ liệu
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Thông báo phản hồi sau khi chuyển hướng
+     * @return Đường dẫn chuyển về trang chi tiết khóa học tại mục nhận xét
+     */
     @PostMapping("/courses/{id}/reviews")
     public String submitReview(@PathVariable Long id,
                                @Valid @ModelAttribute("reviewForm") CourseReviewForm form,
@@ -156,6 +214,14 @@ public class CourseController {
         return "redirect:/courses/" + course.getSlug() + "#reviews";
     }
 
+    /**
+     * Xóa đánh giá nhận xét của chính học viên đang đăng nhập.
+     *
+     * @param id ID của khóa học
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Thông báo sau khi xóa
+     * @return Đường dẫn chuyển về trang chi tiết khóa học
+     */
     @PostMapping("/courses/{id}/reviews/delete")
     public String deleteMyReview(@PathVariable Long id,
                                  @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -167,6 +233,13 @@ public class CourseController {
         return "redirect:/courses/" + course.getSlug() + "#reviews";
     }
 
+    /**
+     * Hiển thị trang quản lý các khóa học mà học viên đã ghi danh kèm % tiến độ hoàn thành.
+     *
+     * @param principal Thông tin tài khoản người dùng
+     * @param model Đối tượng chứa danh sách ghi danh và tiến độ học tập
+     * @return Tên view hiển thị khóa học của tôi (courses/my-courses)
+     */
     @GetMapping("/my-courses")
     public String myCourses(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
         if (principal == null) return "redirect:/login";

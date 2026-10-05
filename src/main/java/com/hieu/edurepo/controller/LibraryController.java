@@ -33,6 +33,15 @@ public class LibraryController {
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
     private final com.hieu.edurepo.service.UserActivityService userActivityService;
 
+    /**
+     * Khởi tạo LibraryController với các dịch vụ thư viện, tài khoản, tài liệu, kiểm toán và lịch sử hoạt động.
+     *
+     * @param libraryService Dịch vụ thư viện và bộ sưu tập cá nhân
+     * @param userService Dịch vụ tài khoản người dùng
+     * @param documentService Dịch vụ tài liệu
+     * @param auditLogs Dịch vụ ghi log kiểm toán
+     * @param userActivityService Dịch vụ theo dõi lịch sử hoạt động
+     */
     public LibraryController(LibraryService libraryService, UserService userService,
                              com.hieu.edurepo.service.DocumentService documentService,
                              com.hieu.edurepo.service.AuditLogService auditLogs,
@@ -44,6 +53,13 @@ public class LibraryController {
         this.userActivityService = userActivityService;
     }
 
+    /**
+     * Hiển thị danh sách các tài liệu người dùng đã xem gần đây.
+     *
+     * @param principal Thông tin tài khoản người dùng đăng nhập hiện tại
+     * @param model Đối tượng chứa danh sách tài liệu truyền sang view
+     * @return Tên view hiển thị hoạt động người dùng (library/activity)
+     */
     @GetMapping("/recently-viewed")
     public String recentlyViewed(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
         model.addAttribute("items", userActivityService.recentlyViewed(requirePrincipal(principal).getId()));
@@ -51,6 +67,13 @@ public class LibraryController {
         return "library/activity";
     }
 
+    /**
+     * Hiển thị lịch sử các tài liệu mà người dùng đã tải về máy.
+     *
+     * @param principal Thông tin tài khoản người dùng đăng nhập
+     * @param model Đối tượng chứa dữ liệu truyền sang giao diện
+     * @return Tên view hiển thị lịch sử tải xuống (library/activity)
+     */
     @GetMapping("/download-history")
     public String downloadHistory(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
         model.addAttribute("items", userActivityService.downloadHistory(requirePrincipal(principal).getId()));
@@ -58,12 +81,26 @@ public class LibraryController {
         return "library/activity";
     }
 
+    /**
+     * Hiển thị danh sách toàn bộ các đánh giá và nhận xét mà người dùng đã đóng góp.
+     *
+     * @param principal Thông tin tài khoản người dùng đăng nhập
+     * @param model Đối tượng chứa danh sách đánh giá
+     * @return Tên view hiển thị nhận xét cá nhân (library/my-reviews)
+     */
     @GetMapping("/my-reviews")
     public String myReviews(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
         model.addAttribute("reviews", userActivityService.reviews(requirePrincipal(principal).getId()));
         return "library/my-reviews";
     }
 
+    /**
+     * Hiển thị không gian Thư viện học tập cá nhân (tài liệu đã lưu và các bộ sưu tập).
+     *
+     * @param principal Thông tin tài khoản người dùng
+     * @param model Đối tượng chứa danh sách bookmark và bộ sưu tập
+     * @return Tên view thư viện cá nhân (library/index)
+     */
     @GetMapping
     public String library(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
         Long userId = requirePrincipal(principal).getId();
@@ -72,6 +109,14 @@ public class LibraryController {
         return "library/index";
     }
 
+    /**
+     * Chuyển đổi trạng thái lưu/bỏ lưu tài liệu vào danh sách Bookmark cá nhân.
+     *
+     * @param documentId ID của tài liệu cần đánh dấu
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang chi tiết tài liệu (/repository/{documentId})
+     */
     @PostMapping("/bookmarks/{documentId}")
     public String toggleBookmark(@PathVariable Long documentId,
                                  @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -89,6 +134,16 @@ public class LibraryController {
         return "redirect:/repository/" + documentId;
     }
 
+    /**
+     * Tạo mới một bộ sưu tập tài liệu theo chủ đề học tập cá nhân.
+     *
+     * @param form Biểu mẫu thông tin bộ sưu tập (tên, mô tả)
+     * @param bindingResult Kết quả kiểm tra dữ liệu
+     * @param principal Thông tin tài khoản người dùng
+     * @param model Đối tượng truyền dữ liệu sang view nếu có lỗi
+     * @param redirectAttributes Flash attribute thông báo thành công
+     * @return Chuyển hướng về thư viện (/library) hoặc nạp lại khi lỗi
+     */
     @PostMapping("/collections")
     public String createCollection(@Valid @ModelAttribute("collectionForm") CollectionForm form,
                                    BindingResult bindingResult,
@@ -109,6 +164,14 @@ public class LibraryController {
         return "redirect:/library";
     }
 
+    /**
+     * Hiển thị chi tiết các tài liệu bên trong một bộ sưu tập cá nhân (bảo vệ chống IDOR).
+     *
+     * @param collectionId ID của bộ sưu tập
+     * @param principal Thông tin tài khoản chủ sở hữu
+     * @param model Đối tượng chứa thông tin bộ sưu tập và danh sách tài liệu con
+     * @return Tên view chi tiết bộ sưu tập (library/detail)
+     */
     @GetMapping("/collections/{collectionId}")
     public String collection(@PathVariable Long collectionId,
                              @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -126,6 +189,17 @@ public class LibraryController {
         return "library/detail";
     }
 
+    /**
+     * Cập nhật thông tin tên và mô tả của bộ sưu tập tài liệu.
+     *
+     * @param collectionId ID bộ sưu tập
+     * @param form Biểu mẫu chứa tên và mô tả mới
+     * @param result Kết quả kiểm tra dữ liệu
+     * @param principal Thông tin tài khoản chủ sở hữu
+     * @param model Đối tượng view nếu có lỗi
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang chi tiết bộ sưu tập
+     */
     @PostMapping("/collections/{collectionId}")
     public String updateCollection(@PathVariable Long collectionId,
                                    @Valid @ModelAttribute("collectionForm") CollectionForm form,
@@ -143,6 +217,15 @@ public class LibraryController {
         return "redirect:/library/collections/" + collectionId;
     }
 
+    /**
+     * Thêm một tài liệu vào bộ sưu tập cá nhân đã chỉ định.
+     *
+     * @param collectionId ID bộ sưu tập
+     * @param documentId ID tài liệu cần thêm
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang chi tiết tài liệu
+     */
     @PostMapping("/collections/{collectionId}/items/{documentId}")
     public String addToCollection(@PathVariable Long collectionId, @PathVariable Long documentId,
                                   @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -152,6 +235,15 @@ public class LibraryController {
         return "redirect:/repository/" + documentId;
     }
 
+    /**
+     * Xóa một tài liệu ra khỏi bộ sưu tập cá nhân.
+     *
+     * @param collectionId ID bộ sưu tập
+     * @param documentId ID tài liệu cần gỡ bỏ
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang chi tiết bộ sưu tập
+     */
     @PostMapping("/collections/{collectionId}/items/{documentId}/remove")
     public String removeFromCollection(@PathVariable Long collectionId, @PathVariable Long documentId,
                                        @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -161,6 +253,14 @@ public class LibraryController {
         return "redirect:/library/collections/" + collectionId;
     }
 
+    /**
+     * Xóa hoàn toàn một bộ sưu tập tài liệu cá nhân.
+     *
+     * @param collectionId ID bộ sưu tập cần xóa
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang thư viện chính (/library)
+     */
     @PostMapping("/collections/{collectionId}/delete")
     public String deleteCollection(@PathVariable Long collectionId,
                                    @AuthenticationPrincipal CustomUserPrincipal principal,

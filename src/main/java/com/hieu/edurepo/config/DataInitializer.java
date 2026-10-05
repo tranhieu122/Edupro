@@ -24,6 +24,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Khởi tạo dữ liệu hệ thống cơ bản ban đầu (System Data Initializer).
+ * <p>
+ * Chịu trách nhiệm thiết lập các dữ liệu cốt lõi trước khi ứng dụng đi vào hoạt động (Order 1):
+ * <ul>
+ *   <li>Đảm bảo các quyền người dùng chuẩn ({@link RoleName}: USER, SUBMITTER, REVIEWER, ADMIN) tồn tại trong CSDL.</li>
+ *   <li>Khởi tạo cơ cấu tổ chức trường học mẫu (Khoa và Bộ môn) khi CSDL mới hoàn toàn.</li>
+ *   <li>Khởi tạo tài khoản Quản trị viên (Admin) và Người dùng thử nghiệm (Demo User) theo cấu hình môi trường.</li>
+ *   <li>Sử dụng mã băm {@code bootstrapKey} (SHA-256) để bảo vệ tài khoản khỏi bị ghi đè sau các lần restart.</li>
+ * </ul>
+ * </p>
+ */
 @Component
 @Order(1)
 public class DataInitializer implements CommandLineRunner {
@@ -38,6 +50,19 @@ public class DataInitializer implements CommandLineRunner {
     private final String userEmail;
     private final String userPassword;
 
+    /**
+     * Khởi tạo DataInitializer với các dependency và thông tin cấu hình tài khoản mặc định.
+     *
+     * @param roleRepository Repository thao tác bảng vai trò
+     * @param userRepository Repository thao tác bảng người dùng
+     * @param facultyRepository Repository thao tác bảng khoa đào tạo
+     * @param departmentRepository Repository thao tác bảng bộ môn trực thuộc
+     * @param passwordEncoder Bộ mã hóa mật khẩu chuẩn BCrypt
+     * @param adminEmail Địa chỉ email của tài khoản Quản trị viên khởi tạo
+     * @param adminPassword Mật khẩu tài khoản Quản trị viên khởi tạo
+     * @param userEmail Địa chỉ email của tài khoản Người dùng thử nghiệm
+     * @param userPassword Mật khẩu tài khoản Người dùng thử nghiệm
+     */
     public DataInitializer(RoleRepository roleRepository,
                            UserRepository userRepository,
                            FacultyRepository facultyRepository,

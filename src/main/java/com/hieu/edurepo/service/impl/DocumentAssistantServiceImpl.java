@@ -43,7 +43,6 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
 
     private static final int FUZZY_CANDIDATE_LIMIT = 500;
     private static final String EMPTY_MESSAGE = "Bạn hãy nhập tên hoặc chủ đề tài liệu cần tìm.";
-    private static final String NO_RESULTS_MESSAGE = "Mình chưa thấy kết quả thật khớp với \"%s\". Bạn có thể thử từ khóa ngắn hơn hoặc xem các tài liệu mới nhất.";
     private static final String GREETING_MESSAGE = "Xin chào! Mình có thể giúp bạn tìm học liệu đang có trên EduRepo.";
     private static final String OUT_OF_SCOPE_MESSAGE = "Mình chỉ hỗ trợ tra cứu học liệu trên EduRepo. Bạn hãy thử nhập tên, chủ đề, tác giả hoặc năm xuất bản.";
     private static final List<String> DEFAULT_SUGGESTIONS = List.of(
@@ -570,28 +569,6 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
         return folded.matches("^(?:cai\\s+)?(?:pho bien|xem nhieu|tai nhieu)(?:\\s+thoi)?[!,.?\\s]*$");
     }
 
-    private boolean isStructuredIntent(DocumentAssistantQuery query, String normalized) {
-        if ("LATEST".equals(query.intent()) || "POPULAR".equals(query.intent())
-                || "TOP_RATED".equals(query.intent()) || "TOP_DOWNLOADED".equals(query.intent())
-                || "FILTERED_SEARCH".equals(query.intent())) {
-            return true;
-        }
-        if (LIST_ALL.matcher(normalized).matches()) {
-            return true;
-        }
-        String folded = fold(normalized);
-        if (isNewestFollowUp(folded) || isPopularFollowUp(folded)) {
-            return true;
-        }
-        if (folded.matches("^(?:tim\\s+)?(?:tai lieu\\s+)?cung (?:tac gia|chu de|danh muc)[!,.?\\s]*$")) {
-            return true;
-        }
-        if (folded.matches("^(?:xem\\s+)?(?:them|tiep|tat ca ket qua)[!,.?\\s]*$")) {
-            return true;
-        }
-        return false;
-    }
-
     /**
      * =========================================================================================
      * KIỂM TRA Ý ĐỊNH HỌC THUẬT / NỘI DUNG (CONTENT QUESTION DETECTION):
@@ -1050,10 +1027,6 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
             return "Mình tìm thấy " + total + " tài liệu " + languageLabel(query.languageCode()) + ".";
         }
         return "Mình tìm thấy " + total + " tài liệu phù hợp về " + subject + ".";
-    }
-
-    private String noResultMessage(DocumentAssistantQuery query) {
-        return NO_RESULTS_MESSAGE.formatted(queryText(query));
     }
 
     private String queryText(DocumentAssistantQuery query) {

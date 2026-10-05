@@ -27,7 +27,7 @@ if defined PORT_8080_PID (
         pause
         exit /b 1
     )
-)
+) 
 
 rem EduRepo is compiled and run with JDK 25.
 echo Dang tim JDK 25 tren may...

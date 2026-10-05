@@ -50,6 +50,21 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
+/**
+ * Bộ điều khiển Quản lý học liệu tác giả (Document Submissions Controller).
+ * <p>
+ * Quản lý toàn bộ vòng đời học liệu của Giảng viên / Tác giả (ROLE_SUBMITTER, ROLE_ADMIN):
+ * <ul>
+ *   <li>Xem danh sách học liệu cá nhân có phân trang, lọc theo trạng thái, chuyên mục, khoa, bộ môn.</li>
+ *   <li>Nộp học liệu mới kèm tải lên tệp tin (hỗ trợ kiểm tra định dạng MIME, Magic bytes, kích thước tối đa 200MB).</li>
+ *   <li>Xem chi tiết tiến trình thẩm định của tài liệu và danh sách các phiên bản đã nộp.</li>
+ *   <li>Chỉnh sửa nội dung tài liệu ở trạng thái Nháp hoặc khi bị Yêu cầu sửa đổi (Request Changes).</li>
+ *   <li>Nộp tài liệu vào hàng đợi kiểm duyệt để chuyển sang trạng thái SUBMITTED / RESUBMITTED.</li>
+ *   <li>Công bố hoặc lưu trữ tài liệu (dành riêng cho Quản trị viên).</li>
+ *   <li>Xóa bản nháp tài liệu kèm thu hồi tệp tin vật lý trên ổ đĩa.</li>
+ * </ul>
+ * </p>
+ */
 @Controller
 @RequestMapping("/documents")
 public class DocumentController {
@@ -65,6 +80,9 @@ public class DocumentController {
     private final ReviewService reviewService;
     private final AuditLogService auditLogs;
 
+    /**
+     * Khởi tạo DocumentController không có dịch vụ kiểm toán (dành cho kiểm thử đơn vị).
+     */
     public DocumentController(DocumentService documentService, UserService userService,
             CategoryService categoryService, DepartmentRepository departmentRepository,
             FacultyRepository facultyRepository, FileStorageService fileStorageService, ReviewService reviewService) {
@@ -72,6 +90,18 @@ public class DocumentController {
                 fileStorageService, reviewService, null);
     }
 
+    /**
+     * Khởi tạo DocumentController đầy đủ các thành phần phụ thuộc nghiệp vụ.
+     *
+     * @param documentService Dịch vụ quản lý học liệu
+     * @param userService Dịch vụ quản lý người dùng
+     * @param categoryService Dịch vụ danh mục chuyên ngành
+     * @param departmentRepository Repository bộ môn trực thuộc
+     * @param facultyRepository Repository khoa đào tạo
+     * @param fileStorageService Dịch vụ lưu trữ tệp tin vật lý
+     * @param reviewService Dịch vụ quy trình thẩm định học liệu
+     * @param auditLogs Dịch vụ ghi nhận lịch sử kiểm toán
+     */
     @Autowired
     public DocumentController(DocumentService documentService, UserService userService,
             CategoryService categoryService, DepartmentRepository departmentRepository,
@@ -87,6 +117,19 @@ public class DocumentController {
         this.auditLogs = auditLogs;
     }
 
+    /**
+     * Hiển thị danh sách học liệu cá nhân do người dùng hiện tại biên soạn / nộp lên.
+     *
+     * @param principal Thông tin tài khoản người dùng đăng nhập hiện tại
+     * @param model Đối tượng chứa dữ liệu truyền sang giao diện
+     * @param keyword Từ khóa tìm kiếm trong tài liệu cá nhân
+     * @param status Bộ lọc theo trạng thái tài liệu (DRAFT, SUBMITTED, APPROVED, PUBLISHED...)
+     * @param categoryId Lọc theo danh mục
+     * @param facultyId Lọc theo khoa đào tạo
+     * @param departmentId Lọc theo bộ môn
+     * @param page Số trang hiển thị (mặc định: 0)
+     * @return Tên view danh sách tài liệu của tôi (documents/my-documents)
+     */
     @GetMapping
     public String myDocuments(@AuthenticationPrincipal CustomUserPrincipal principal, Model model,
             @RequestParam(defaultValue = "") String keyword, @RequestParam(required = false) DocumentStatus status,
@@ -107,6 +150,12 @@ public class DocumentController {
         return "documents/my-documents";
     }
 
+    /**
+     * Hiển thị biểu mẫu nộp tài liệu học liệu mới.
+     *
+     * @param model Đối tượng chứa form và danh mục dữ liệu tham chiếu
+     * @return Tên view biểu mẫu nộp bài (documents/form)
+     */
     @GetMapping("/new")
     public String createForm(Model model) {
         DocumentForm form = new DocumentForm();
@@ -116,6 +165,17 @@ public class DocumentController {
         return "documents/form";
     }
 
+    /**
+     * Tiếp nhận và xử lý tải lên học liệu mới, kiểm tra tính hợp lệ của tệp và lưu vào cơ sở dữ liệu.
+     *
+     * @param form Biểu mẫu tài liệu chứa tiêu đề, mô tả, khoa/bộ môn và tệp tin
+     * @param bindingResult Kết quả kiểm tra dữ liệu
+     * @param intent Ý định nộp ("save" = lưu nháp, "submit" = gửi duyệt ngay)
+     * @param principal Thông tin tác giả đang đăng nhập
+     * @param model Đối tượng view
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Đường dẫn chuyển tiếp sau khi lưu hoặc view nạp lại khi lỗi
+     */
     @PostMapping
     public String create(@Valid @ModelAttribute("documentForm") DocumentForm form, BindingResult bindingResult,
             @RequestParam(defaultValue = "submit") String intent,
@@ -195,6 +255,16 @@ public class DocumentController {
         return "redirect:/documents";
     }
 
+    /**
+     * Hiển thị trang chi tiết học liệu cá nhân (kèm lịch sử các lần thẩm định và danh sách các phiên bản file).
+     *
+     * @param id ID tài liệu
+     * @param principal Thông tin tác giả hoặc quản trị viên đang đăng nhập
+     * @param historyPage Trang lịch sử thẩm định
+     * @param versionPage Trang danh sách phiên bản tệp
+     * @param model Đối tượng chứa dữ liệu truyền sang giao diện
+     * @return Tên view chi tiết tài liệu cá nhân (documents/detail)
+     */
     @GetMapping("/{id}")
     public String detail(@PathVariable Long id,
             @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -213,6 +283,14 @@ public class DocumentController {
         return "documents/detail";
     }
 
+    /**
+     * Hiển thị biểu mẫu chỉnh sửa thông tin tài liệu học liệu (chỉ áp dụng cho bản nháp hoặc bài bị yêu cầu sửa đổi).
+     *
+     * @param id ID tài liệu cần sửa
+     * @param principal Thông tin tài khoản chủ sở hữu
+     * @param model Đối tượng truyền dữ liệu sang view
+     * @return Tên view biểu mẫu chỉnh sửa (documents/form)
+     */
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable Long id,
             @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -240,6 +318,17 @@ public class DocumentController {
         return "documents/form";
     }
 
+    /**
+     * Tiếp nhận và thực hiện lưu cập nhật thông tin học liệu và tệp tin thay thế (nếu có).
+     *
+     * @param id ID tài liệu cần cập nhật
+     * @param form Biểu mẫu chứa thông tin sửa đổi và ghi chú phiên bản
+     * @param bindingResult Kết quả kiểm tra dữ liệu
+     * @param principal Thông tin tác giả
+     * @param model Đối tượng view
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang chi tiết tài liệu hoặc nạp lại form khi lỗi
+     */
     @PostMapping("/{id}")
     public String update(@PathVariable Long id,
             @Valid @ModelAttribute("documentForm") DocumentForm form,
@@ -291,6 +380,14 @@ public class DocumentController {
         return "redirect:/documents/" + id;
     }
 
+    /**
+     * Gửi tài liệu vào hàng đợi thẩm định của Giảng viên / Ban biên tập.
+     *
+     * @param id ID tài liệu cần nộp duyệt
+     * @param principal Thông tin tài khoản tác giả
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang danh sách tài liệu cá nhân
+     */
     @PostMapping("/{id}/submit")
     public String submit(@PathVariable Long id,
             @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -301,6 +398,14 @@ public class DocumentController {
         return "redirect:/documents";
     }
 
+    /**
+     * Quản trị viên công bố xuất bản tài liệu trực tiếp ra kho công khai (ROLE_ADMIN).
+     *
+     * @param id ID tài liệu cần công bố
+     * @param principal Thông tin tài khoản quản trị viên
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang chi tiết tài liệu
+     */
     @PostMapping("/{id}/publish")
     @PreAuthorize("hasRole('ADMIN')")
     public String publish(@PathVariable Long id,
@@ -312,6 +417,14 @@ public class DocumentController {
         return "redirect:/documents/" + id;
     }
 
+    /**
+     * Quản trị viên chuyển tài liệu vào kho lưu trữ (Archive) ngừng hiển thị công khai (ROLE_ADMIN).
+     *
+     * @param id ID tài liệu cần lưu trữ
+     * @param principal Thông tin quản trị viên
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang chi tiết tài liệu
+     */
     @PostMapping("/{id}/archive")
     @PreAuthorize("hasRole('ADMIN')")
     public String archive(@PathVariable Long id,
@@ -323,6 +436,14 @@ public class DocumentController {
         return "redirect:/documents/" + id;
     }
 
+    /**
+     * Xóa bản nháp tài liệu kèm dọn dẹp các tệp tin vật lý đã lưu trên đĩa lưu trữ.
+     *
+     * @param id ID bản nháp cần xóa
+     * @param principal Thông tin tài khoản chủ sở hữu
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang danh sách tài liệu cá nhân
+     */
     @PostMapping("/{id}/delete")
     public String deleteDraft(@PathVariable Long id,
             @AuthenticationPrincipal CustomUserPrincipal principal,

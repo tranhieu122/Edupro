@@ -24,10 +24,22 @@ import java.util.Objects;
 public class SubmitterRequestController {
     private final SubmitterRequestService service;
 
+    /**
+     * Khởi tạo controller với dịch vụ xử lý yêu cầu quyền nộp bài.
+     *
+     * @param service Dịch vụ quản lý yêu cầu cấp quyền Submitter
+     */
     public SubmitterRequestController(SubmitterRequestService service) {
         this.service = service;
     }
 
+    /**
+     * Hiển thị trang đăng ký quyền nộp tài liệu (Submitter Request).
+     *
+     * @param principal Thông tin tài khoản người dùng hiện tại từ Spring Security
+     * @param model Đối tượng chứa dữ liệu truyền sang giao diện
+     * @return Tên view hiển thị trang gửi yêu cầu (submitter-request/index)
+     */
     @GetMapping("/submitter-request")
     public String page(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
         Long userId = requirePrincipal(principal).getId();
@@ -41,6 +53,16 @@ public class SubmitterRequestController {
         return "submitter-request/index";
     }
 
+    /**
+     * Tiếp nhận và xử lý biểu mẫu đăng ký quyền nộp bài của người dùng.
+     *
+     * @param submitterRequestForm Biểu mẫu chứa lý do xin cấp quyền nộp tài liệu
+     * @param result Kết quả kiểm tra tính hợp lệ của dữ liệu đầu vào
+     * @param principal Thông tin tài khoản người dùng hiện tại
+     * @param model Đối tượng truyền dữ liệu sang view nếu có lỗi
+     * @param redirectAttributes Chứa thông báo flash sau khi chuyển trang
+     * @return Đường dẫn chuyển hướng hoặc tên view nạp lại khi có lỗi
+     */
     @PostMapping("/submitter-request")
     public String create(@Valid @ModelAttribute SubmitterRequestForm submitterRequestForm,
                          BindingResult result,

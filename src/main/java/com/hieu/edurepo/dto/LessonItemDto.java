@@ -3,18 +3,38 @@ package com.hieu.edurepo.dto;
 import com.hieu.edurepo.enums.LessonType;
 
 /**
- * DTO đại diện cho một bài học trong thanh sidebar học tập.
+ * DTO đại diện cho một bài học hiển thị trên thanh bên lộ trình (Learning Sidebar).
+ * <p>
+ * Lưu trữ trạng thái hoàn thành, bài học hiện tại đang xem và quyền xem thử miễn phí.
+ * </p>
  */
 public class LessonItemDto {
 
+    /** ID định danh của bài học */
     private Long id;
+
+    /** ID học phần chứa bài học này */
     private Long moduleId;
+
+    /** Tiêu đề của bài học */
     private String title;
+
+    /** Loại bài học (VIDEO, READING, QUIZ,...) */
     private LessonType lessonType;
+
+    /** Thời lượng ước tính của bài học (phút) */
     private int durationMinutes;
+
+    /** Đánh dấu học viên đã hoàn thành bài học này hay chưa */
     private boolean completed;
+
+    /** Đánh dấu đây có phải bài học đang được mở trên màn hình hay không */
     private boolean current;
+
+    /** Cờ cho phép xem thử mà không cần đăng ký khóa học */
     private boolean previewAllowed;
+
+    /** Thứ tự hiển thị trong học phần */
     private int displayOrder;
 
     public LessonItemDto() {}

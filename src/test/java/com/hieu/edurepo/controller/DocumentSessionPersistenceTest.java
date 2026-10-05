@@ -109,7 +109,7 @@ class DocumentSessionPersistenceTest {
     private HttpSession login(String email, String password) throws Exception {
         return Objects.requireNonNull(
                 mockMvc.perform(post("/login")
-                                .param("username", email)
+                                .param("email", email)
                                 .param("password", password)
                                 .with(csrf()))
                         .andExpect(status().is3xxRedirection())

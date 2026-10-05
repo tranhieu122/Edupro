@@ -13,17 +13,21 @@ import jakarta.validation.constraints.Size;
  */
 public class ProfileForm {
 
+    /** Họ và tên đầy đủ của người dùng (bắt buộc, tối đa 150 ký tự) */
     @NotBlank(message = "Vui lòng nhập họ tên.")
     @Size(max = 150, message = "Họ tên tối đa 150 ký tự.")
     private String fullName;
 
+    /** Số điện thoại liên hệ (tối đa 30 ký tự, hỗ trợ ký tự số và dấu gạch) */
     @Size(max = 30, message = "Số điện thoại tối đa 30 ký tự.")
     @Pattern(regexp = "[0-9+() .-]*", message = "Số điện thoại không hợp lệ.")
     private String phoneNumber;
 
+    /** Đơn vị công tác, trường đại học hoặc khoa (tối đa 150 ký tự) */
     @Size(max = 150, message = "Đơn vị tối đa 150 ký tự.")
     private String affiliation;
 
+    /** Tiểu sử tóm tắt giới thiệu bản thân (tối đa 1000 ký tự) */
     @Size(max = 1000, message = "Giới thiệu tối đa 1000 ký tự.")
     private String bio;
 

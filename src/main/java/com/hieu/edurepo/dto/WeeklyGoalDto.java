@@ -4,17 +4,31 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * DTO mục tiêu học tập hàng tuần (ví dụ: mục tiêu 5 ngày/tuần, T2-CN).
+ * DTO theo dõi mục tiêu học tập hàng tuần của học viên (ví dụ: mục tiêu học 5 ngày/tuần, từ Thứ 2 đến Chủ nhật).
+ * <p>
+ * Lưu trữ số ngày mục tiêu, số ngày thực tế đã học trong tuần, bản đồ trạng thái từng ngày trong tuần và chuỗi ngày học liên tục (streak).
+ * </p>
  */
 public class WeeklyGoalDto {
 
+    /** Số ngày mục tiêu cần học trong tuần (mặc định: 5 ngày) */
     private int targetDays = 5;
+
+    /** Số ngày đã học thực tế trong tuần hiện tại */
     private int activeDaysCount = 0;
-    // Map with keys "T2", "T3", "T4", "T5", "T6", "T7", "CN" -> Boolean true/false
+
+    /** Bản đồ trạng thái học theo từng thứ trong tuần ("T2", "T3", "T4", "T5", "T6", "T7", "CN" -> Boolean true/false) */
     private Map<String, Boolean> daysStatus = new LinkedHashMap<>();
+
+    /** Thông điệp tóm tắt tiến độ tuần (ví dụ: "Bạn đã học 3/5 ngày trong tuần này.") */
     private String summaryText;
+
+    /** Số ngày duy trì chuỗi học tập liên tục (Streak count) */
     private int currentStreak = 0;
 
+    /**
+     * Khởi tạo đối tượng mục tiêu tuần với mặc định ban đầu chưa học ngày nào.
+     */
     public WeeklyGoalDto() {
         daysStatus.put("T2", false);
         daysStatus.put("T3", false);

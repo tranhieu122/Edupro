@@ -25,6 +25,19 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.hieu.edurepo.service.PdfHighlightService;
 
 import java.nio.charset.StandardCharsets;
+/**
+ * Bộ điều khiển tải về và xem trước tài liệu học liệu (Download & View Controller).
+ * <p>
+ * Đảm nhiệm các chức năng phân phối tệp tin vật lý:
+ * <ul>
+ *   <li>Tải tài liệu công khai (/download/{id}) kèm tăng lượt tải và ghi nhận lịch sử học tập.</li>
+ *   <li>Xem trực tuyến tài liệu PDF (/view/{id}) trong iframe với tính năng tô sáng đoạn trích dẫn (Highlighting).</li>
+ *   <li>Tự động định vị trang chính xác chứa từ khóa tìm kiếm (AI Citation navigation).</li>
+ *   <li>Tải tệp tin trong hàng đợi kiểm duyệt dành cho Giám khảo / Quản trị viên (/reviews/**).</li>
+ *   <li>Tải các phiên bản sửa đổi lịch sử của tác giả (bảo vệ chống IDOR).</li>
+ * </ul>
+ * </p>
+ */
 @Controller
 public class DownloadController {
 
@@ -34,10 +47,25 @@ public class DownloadController {
     private final com.hieu.edurepo.service.UserActivityService userActivityService;
     private final PdfHighlightService pdfHighlightService;
 
+    /**
+     * Khởi tạo DownloadController với các dịch vụ cơ bản (phục vụ unit test).
+     *
+     * @param documentService Dịch vụ tài liệu
+     * @param fileStorageService Dịch vụ lưu trữ tệp tin
+     */
     public DownloadController(DocumentService documentService, FileStorageService fileStorageService) {
         this(documentService, fileStorageService, null, null, null);
     }
 
+    /**
+     * Khởi tạo DownloadController đầy đủ các thành phần phụ thuộc.
+     *
+     * @param documentService Dịch vụ quản lý tài liệu
+     * @param fileStorageService Dịch vụ lưu trữ và đọc tệp tin
+     * @param auditLogs Dịch vụ ghi log kiểm toán
+     * @param userActivityService Dịch vụ ghi nhận hoạt động người dùng
+     * @param pdfHighlightService Dịch vụ tô sáng văn bản PDF phục vụ trích dẫn AI
+     */
     @org.springframework.beans.factory.annotation.Autowired
     public DownloadController(DocumentService documentService, FileStorageService fileStorageService,
                               com.hieu.edurepo.service.AuditLogService auditLogs,
@@ -50,6 +78,13 @@ public class DownloadController {
         this.pdfHighlightService = pdfHighlightService;
     }
 
+    /**
+     * Tải về tệp tin tài liệu công khai (HTTP attachment).
+     *
+     * @param id ID của tài liệu cần tải
+     * @param principal Thông tin tài khoản người dùng đăng nhập (nếu có)
+     * @return {@link ResponseEntity} chứa luồng dữ liệu file Resource đính kèm
+     */
     @GetMapping("/download/{id}")
     public ResponseEntity<Resource> download(@PathVariable Long id,
                                              @AuthenticationPrincipal CustomUserPrincipal principal) {
@@ -74,6 +109,16 @@ public class DownloadController {
         return download(id, null);
     }
 
+    /**
+     * Xem trực tuyến nội dung tài liệu (HTTP inline).
+     * Hỗ trợ tự động tô màu (highlight) câu văn được trích dẫn từ chatbot AI.
+     *
+     * @param id ID tài liệu
+     * @param highlight Cụm từ cần tô sáng trên trang PDF
+     * @param search Từ khóa tìm kiếm thay thế nếu không có highlight
+     * @param page Số trang cần mở trực tiếp
+     * @return Luồng tài liệu PDF hiển thị trực tiếp trong trình duyệt
+     */
     @GetMapping("/view/{id}")
     public ResponseEntity<?> view(@PathVariable Long id,
                                   @RequestParam(value = "highlight", required = false) String highlight,
@@ -120,6 +165,14 @@ public class DownloadController {
                 .body(resource);
     }
 
+    /**
+     * API REST xác định số trang thực tế chứa cụm từ cần tìm trong tệp PDF.
+     *
+     * @param id ID tài liệu
+     * @param phrase Cụm từ cần định vị
+     * @param hintPage Trang gợi ý ban đầu
+     * @return Bản đồ JSON chứa số trang thực tế
+     */
     @GetMapping(value = "/view/{id}/locate", produces = MediaType.APPLICATION_JSON_VALUE)
     @org.springframework.web.bind.annotation.ResponseBody
     public ResponseEntity<java.util.Map<String, Object>> locateSnippet(
@@ -140,6 +193,12 @@ public class DownloadController {
         return ResponseEntity.ok(java.util.Map.of("page", actualPage != null ? actualPage : 1));
     }
 
+    /**
+     * Tải tệp tài liệu phục vụ quy trình kiểm duyệt (dành riêng cho Giám khảo / Reviewer).
+     *
+     * @param id ID tài liệu đang chờ duyệt
+     * @return Luồng tệp tin đính kèm
+     */
     @GetMapping("/reviews/{id}/download")
     public ResponseEntity<Resource> downloadForReview(@PathVariable Long id) {
         Document document = documentService.findById(id);
@@ -155,6 +214,13 @@ public class DownloadController {
         return response;
     }
 
+    /**
+     * Tải phiên bản cụ thể của tài liệu trong quá trình kiểm duyệt.
+     *
+     * @param id ID tài liệu
+     * @param versionId ID phiên bản
+     * @return Luồng tệp tin phiên bản đính kèm
+     */
     @GetMapping("/reviews/{id}/versions/{versionId}/download")
     public ResponseEntity<Resource> downloadVersionForReview(@PathVariable Long id, @PathVariable Long versionId) {
         Document document = documentService.findById(id);
@@ -169,6 +235,14 @@ public class DownloadController {
         return response;
     }
 
+    /**
+     * Tải phiên bản tài liệu cá nhân của chính tác giả hoặc của Admin (bảo vệ chống IDOR).
+     *
+     * @param id ID tài liệu
+     * @param versionId ID phiên bản
+     * @param principal Thông tin tài khoản người dùng đang đăng nhập
+     * @return Luồng tệp tin phiên bản đính kèm
+     */
     @GetMapping("/documents/{id}/versions/{versionId}/download")
     public ResponseEntity<Resource> downloadOwnVersion(@PathVariable Long id, @PathVariable Long versionId,
                                                         @AuthenticationPrincipal CustomUserPrincipal principal) {

@@ -5,18 +5,41 @@ import java.util.List;
 
 /**
  * DTO tổng quan tiến độ của khóa học (Course Progress & Module breakdown & Weekly Goal).
+ * <p>
+ * Lưu trữ tỷ lệ phần trăm hoàn thành, danh sách tiến độ chi tiết từng học phần (module),
+ * mục tiêu học tập hàng tuần và gợi ý bài học kế tiếp cần học.
+ * </p>
  */
 public class CourseProgressDto {
 
+    /** ID của khóa học */
     private Long courseId;
+
+    /** Tiêu đề của khóa học */
     private String courseTitle;
+
+    /** Đường dẫn định danh tĩnh slug của khóa học */
     private String courseSlug;
+
+    /** Tổng số lượng bài học trong toàn bộ khóa học */
     private int totalLessons;
+
+    /** Số lượng bài học học viên đã hoàn thành */
     private int completedLessons;
-    private int coursePercent; // 0 to 100
+
+    /** Tỷ lệ phần trăm tiến độ tổng thể (từ 0 đến 100%) */
+    private int coursePercent;
+
+    /** Trạng thái đã hoàn thành toàn bộ khóa học hay chưa */
     private boolean completed;
+
+    /** Danh sách tiến độ học tập chi tiết theo từng học phần */
     private List<ModuleProgressDto> moduleProgressList = new ArrayList<>();
+
+    /** Thông tin thống kê mục tiêu học tập hàng tuần của học viên */
     private WeeklyGoalDto weeklyGoal = new WeeklyGoalDto();
+
+    /** ID của bài học tiếp theo cần học trong lộ trình */
     private Long nextLessonId;
 
     public CourseProgressDto() {}

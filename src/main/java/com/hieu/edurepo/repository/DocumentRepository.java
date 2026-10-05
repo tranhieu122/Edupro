@@ -35,6 +35,7 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
 
     List<Document> findByCreatedByIdOrderByCreatedAtDesc(Long userId);
     boolean existsByCreatedById(Long userId);
+    @EntityGraph(attributePaths = {"category"})
     List<Document> findByStatus(DocumentStatus status);
     List<Document> findByStatusOrderBySubmittedAtAsc(DocumentStatus status);
     List<Document> findByStatusInOrderBySubmittedAtAsc(List<DocumentStatus> statuses);

@@ -19,8 +19,15 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.Objects;
 
 /**
- * Bộ điều hướng tiếp nhận đánh giá câu trả lời của Trợ lý AI (Document Feedback Controller).
- * Cho phép sinh viên bấm Thích/Không thích (Upvote/Downvote) và gửi nhận xét cải thiện chất lượng bot.
+ * Bộ điều hướng xử lý phản hồi và đánh giá tài liệu học liệu (Document Feedback Controller).
+ * <p>
+ * Tiếp nhận các tương tác của cộng đồng người dùng đối với học liệu trong kho:
+ * <ul>
+ *   <li>Đánh giá chất lượng tài liệu (số sao từ 1-5 sao và nhận xét chi tiết).</li>
+ *   <li>Chỉnh sửa và xóa đánh giá tài liệu cá nhân của người học.</li>
+ *   <li>Báo cáo vi phạm học liệu (nội dung sai lệch, vi phạm bản quyền, spam) để đội ngũ kiểm duyệt xem xét.</li>
+ * </ul>
+ * </p>
  */
 @Controller
 public class DocumentFeedbackController {
@@ -29,6 +36,14 @@ public class DocumentFeedbackController {
     private final UserService userService;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
 
+    /**
+     * Khởi tạo DocumentFeedbackController với các dịch vụ đánh giá, báo cáo, người dùng và kiểm toán.
+     *
+     * @param reviewService Dịch vụ đánh giá nhận xét tài liệu
+     * @param reportService Dịch vụ báo cáo vi phạm tài liệu
+     * @param userService Dịch vụ truy vấn thông tin người dùng
+     * @param auditLogs Dịch vụ ghi nhận lịch sử kiểm toán
+     */
     public DocumentFeedbackController(DocumentReviewService reviewService, DocumentReportService reportService,
                                       UserService userService, com.hieu.edurepo.service.AuditLogService auditLogs) {
         this.reviewService = reviewService;
@@ -37,6 +52,16 @@ public class DocumentFeedbackController {
         this.auditLogs = auditLogs;
     }
 
+    /**
+     * Tiếp nhận và lưu trữ đánh giá nhận xét mới cho tài liệu từ người dùng.
+     *
+     * @param documentId ID của tài liệu được đánh giá
+     * @param documentReviewForm Biểu mẫu đánh giá gồm số sao và bình luận
+     * @param bindingResult Kết quả kiểm tra tính hợp lệ dữ liệu
+     * @param principal Thông tin tài khoản người dùng đăng nhập hiện tại
+     * @param redirectAttributes Chuyển hướng kèm flash attribute thông báo
+     * @return Đường dẫn chuyển hướng về mục đánh giá trên trang chi tiết tài liệu
+     */
     @PostMapping("/document-reviews/{documentId}")
     public String createReview(@PathVariable Long documentId,
                                @Valid @ModelAttribute DocumentReviewForm documentReviewForm,
@@ -53,6 +78,17 @@ public class DocumentFeedbackController {
         return detail(documentId);
     }
 
+    /**
+     * Cập nhật nội dung đánh giá nhận xét đã gửi trước đó cho tài liệu.
+     *
+     * @param documentId ID tài liệu
+     * @param reviewId ID bản ghi đánh giá cần chỉnh sửa
+     * @param documentReviewForm Biểu mẫu đánh giá với nội dung cập nhật
+     * @param bindingResult Kết quả kiểm tra tính hợp lệ
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Flash attribute thông báo cập nhật
+     * @return Chuyển hướng về trang chi tiết tài liệu
+     */
     @PostMapping("/document-reviews/{documentId}/{reviewId}")
     public String updateReview(@PathVariable Long documentId, @PathVariable Long reviewId,
                                @Valid @ModelAttribute DocumentReviewForm documentReviewForm,
@@ -65,6 +101,15 @@ public class DocumentFeedbackController {
         return detail(documentId);
     }
 
+    /**
+     * Xóa đánh giá nhận xét của người dùng đối với tài liệu.
+     *
+     * @param documentId ID tài liệu
+     * @param reviewId ID đánh giá cần xóa
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Flash attribute thông báo xóa thành công
+     * @return Chuyển hướng về trang chi tiết tài liệu
+     */
     @PostMapping("/document-reviews/{documentId}/{reviewId}/delete")
     public String deleteReview(@PathVariable Long documentId, @PathVariable Long reviewId,
                                @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -74,6 +119,16 @@ public class DocumentFeedbackController {
         return detail(documentId);
     }
 
+    /**
+     * Tiếp nhận báo cáo vi phạm nội dung tài liệu từ người dùng gửi tới ban kiểm duyệt.
+     *
+     * @param documentId ID của tài liệu bị báo cáo
+     * @param documentReportForm Biểu mẫu báo cáo chứa lý do và mô tả vi phạm
+     * @param bindingResult Kết quả kiểm tra dữ liệu
+     * @param principal Thông tin tài khoản người dùng báo cáo
+     * @param redirectAttributes Flash attribute thông báo kết quả gửi báo cáo
+     * @return Chuyển hướng về trang chi tiết tài liệu
+     */
     @PostMapping("/document-reports/{documentId}")
     public String report(@PathVariable Long documentId,
                          @Valid @ModelAttribute DocumentReportForm documentReportForm,

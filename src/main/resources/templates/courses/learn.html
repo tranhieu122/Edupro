@@ -193,7 +193,7 @@
                     <!-- YouTube Embed with Fallback UI -->
                     <div th:if="${currentLesson.videoUrl.contains('youtube.com') or currentLesson.videoUrl.contains('youtu.be')}" style="width: 100%; height: 100%; display: flex; flex-direction: column;">
                         <iframe id="lessonVideoIframe"
-                                th:src="${currentLesson.videoUrl.replace('watch?v=', 'embed/').replace('youtu.be/', 'www.youtube.com/embed/')}"
+                                th:src="${currentLesson.videoUrl.contains('embed/') ? currentLesson.videoUrl : (currentLesson.videoUrl.contains('youtu.be/') ? 'https://www.youtube.com/embed/' + currentLesson.videoUrl.substring(currentLesson.videoUrl.lastIndexOf('/') + 1) : currentLesson.videoUrl.replace('watch?v=', 'embed/'))}"
                                 style="width: 100%; height: 100%; min-height: 480px; border: none; flex: 1;"
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                 allowfullscreen></iframe>
@@ -221,6 +221,7 @@
                 </div>
                 <div th:if="${currentLesson.videoUrl == null or currentLesson.videoUrl.isEmpty()}" class="coursera-reading-wrapper" style="min-height: 250px; display: flex; align-items: center; justify-content: center; text-align: center;">
                     <div>
+                        <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">🎥</div>
                         <h3 style="margin: 0 0 0.5rem; color: #1e293b;">Nội dung video bài học</h3>
                         <p style="color: #64748b; margin: 0;">Khóa học đang chuẩn bị video chất lượng cao cho bài học này.</p>
                     </div>
@@ -232,12 +233,45 @@
                 <iframe th:src="@{'/view/' + ${currentLesson.document.id}}" style="width: 100%; height: 650px; border: none;" title="Trình xem học liệu"></iframe>
             </div>
 
-            <!-- TYPE 3: READING / SLIDE LECTURE (Formatted Markdown to Clean HTML) -->
-            <div th:if="${currentLesson.lessonType.name() == 'READING' or (currentLesson.lessonType.name() == 'DOCUMENT' and currentLesson.document == null)}" class="coursera-reading-wrapper">
+            <div th:if="${currentLesson.lessonType.name() == 'DOCUMENT' and currentLesson.document == null}" class="coursera-reading-wrapper" style="min-height: 250px; display: flex; align-items: center; justify-content: center; text-align: center;">
+                <div>
+                    <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">📄</div>
+                    <h3 style="margin: 0 0 0.5rem; color: #1e293b;">Tài liệu đang được cập nhật</h3>
+                    <p style="color: #64748b; margin: 0;">Học liệu liên kết đang được đồng bộ từ thư viện EduRepo. Vui lòng quay lại sau.</p>
+                </div>
+            </div>
+
+            <!-- TYPE 3: READING / SLIDE LECTURE -->
+            <div th:if="${currentLesson.lessonType.name() == 'READING'}" class="coursera-reading-wrapper">
                 <div id="rawReadingContent" style="display: none;" th:text="${currentLesson.content}"></div>
                 <div id="renderedReadingContent" class="reading-article-content"></div>
                 <div th:if="${currentLesson.content == null or currentLesson.content.isEmpty()}" style="color: #64748b; font-style: italic;">
                     Nội dung tài liệu học tập đang được cập nhật...
+                </div>
+            </div>
+
+            <!-- TYPE 4: QUIZ / TEST -->
+            <div th:if="${currentLesson.lessonType.name() == 'QUIZ'}" class="coursera-reading-wrapper" style="padding: 2.5rem 1.5rem;">
+                <div style="max-width: 620px; margin: 0 auto; text-align: center;">
+                    <div style="width: 56px; height: 56px; background: #faf5ff; border: 2px solid #e9d5ff; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; color: #7e22ce; margin-bottom: 1rem;">
+                        ❓
+                    </div>
+                    <h2 style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin: 0 0 0.5rem 0;" th:text="${currentLesson.title}">Bài kiểm tra củng cố kiến thức</h2>
+                    <p style="color: #64748b; font-size: 0.925rem; margin-bottom: 1.5rem;" th:text="${currentLesson.description != null ? currentLesson.description : 'Hoàn thành câu hỏi trắc nghiệm để đánh giá mức độ hiểu bài của bạn.'}"></p>
+                    
+                    <div th:if="${currentLesson.content != null and !currentLesson.content.isEmpty()}" style="text-align: left; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; font-size: 0.925rem; line-height: 1.6;">
+                        <div id="rawReadingContent" style="display: none;" th:text="${currentLesson.content}"></div>
+                        <div id="renderedReadingContent" class="reading-article-content"></div>
+                    </div>
+
+                    <div style="display: flex; gap: 0.75rem; justify-content: center; align-items: center;">
+                        <form th:if="${nextLesson != null and isEnrolled}" th:action="@{'/courses/' + ${course.id} + '/learn/' + ${currentLesson.id} + '/complete'}" method="post">
+                            <input type="hidden" name="next" value="true">
+                            <button type="submit" class="coursera-next-primary-btn" style="padding: 0.65rem 1.5rem;">
+                                Hoàn thành bài tập &amp; Tiếp tục
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </section>
@@ -579,7 +613,7 @@
 
         // 1. Tự động cuộn đến bài học đang mở trong danh mục bên cạnh
         try {
-            var activeLessonRow = document.querySelector('.coursera-lesson-row.current');
+            var activeLessonRow = document.querySelector('.coursera-lesson-row.is-current');
             if (activeLessonRow) {
                 activeLessonRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }

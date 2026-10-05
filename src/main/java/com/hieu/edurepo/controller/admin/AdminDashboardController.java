@@ -20,6 +20,13 @@ public class AdminDashboardController {
     private final UserRepository userRepository;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
 
+    /**
+     * Khởi tạo bộ điều phối bảng điều khiển quản trị với các kho dữ liệu và dịch vụ kiểm toán.
+     *
+     * @param documentRepository kho dữ liệu tài liệu học liệu
+     * @param userRepository     kho dữ liệu người dùng hệ thống
+     * @param auditLogs          dịch vụ ghi nhận nhật ký kiểm toán hành vi
+     */
     public AdminDashboardController(DocumentRepository documentRepository,
                                     UserRepository userRepository,
                                     com.hieu.edurepo.service.AuditLogService auditLogs) {
@@ -28,6 +35,17 @@ public class AdminDashboardController {
         this.auditLogs = auditLogs;
     }
 
+    /**
+     * Tổng hợp và hiển thị toàn bộ số liệu thống kê quản trị (KPIs) của hệ thống EduRepo.
+     * <p>
+     * Bao gồm: số lượng tài liệu theo từng trạng thái (nháp, chờ duyệt, đã duyệt, đã xuất bản, từ chối),
+     * tỷ lệ hoàn thành duyệt, số thành viên, phân bố theo khoa/danh mục, các tài liệu xem/tải nhiều nhất,
+     * đồng thời ghi nhận hành vi truy cập trang dashboard vào nhật ký kiểm toán.
+     * </p>
+     *
+     * @param model đối tượng truyền tải số liệu KPI sang giao diện dashboard
+     * @return tên mẫu giao diện tổng quan quản trị ("admin/dashboard")
+     */
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
         long totalDocuments = documentRepository.count();
@@ -63,6 +81,13 @@ public class AdminDashboardController {
         return "admin/dashboard";
     }
 
+    /**
+     * Tính toán phần trăm tỷ lệ giữa giá trị thành phần và tổng số lượng, làm tròn số nguyên.
+     *
+     * @param value giá trị thành phần
+     * @param total tổng số lượng mẫu
+     * @return phần trăm (0 đến 100)
+     */
     private long percent(long value, long total) {
         return total == 0 ? 0 : Math.round(value * 100.0 / total);
     }

@@ -96,7 +96,15 @@ public class CourseCurriculumServiceImpl implements CourseCurriculumService {
     @Override
     public void deleteModule(Long moduleId) {
         CourseModule module = getModuleById(moduleId);
+        Long courseId = module.getCourse().getId();
         moduleRepository.delete(module);
+        moduleRepository.flush();
+
+        List<CourseModule> remaining = moduleRepository.findByCourseIdOrderByDisplayOrderAsc(courseId);
+        for (int i = 0; i < remaining.size(); i++) {
+            remaining.get(i).setDisplayOrder(i + 1);
+        }
+        moduleRepository.saveAll(remaining);
     }
 
     @Override
@@ -204,7 +212,15 @@ public class CourseCurriculumServiceImpl implements CourseCurriculumService {
     @Override
     public void deleteLesson(Long lessonId) {
         CourseLesson lesson = getLessonById(lessonId);
+        Long moduleId = lesson.getModule().getId();
         lessonRepository.delete(lesson);
+        lessonRepository.flush();
+
+        List<CourseLesson> remaining = lessonRepository.findByModuleIdOrderByDisplayOrderAsc(moduleId);
+        for (int i = 0; i < remaining.size(); i++) {
+            remaining.get(i).setDisplayOrder(i + 1);
+        }
+        lessonRepository.saveAll(remaining);
     }
 
     @Override

@@ -4,14 +4,17 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 /**
- * DTO chứa thông tin đăng nhập (email và mật khẩu) của người dùng.
+ * DTO tiếp nhận thông tin xác thực đăng nhập (email và mật khẩu) từ người dùng.
  */
 public class LoginRequest {
-    @NotBlank
-    @Email
+
+    /** Địa chỉ email tài khoản (bắt buộc, đúng định dạng email) */
+    @NotBlank(message = "Email không được để trống")
+    @Email(message = "Email không đúng định dạng")
     private String email;
 
-    @NotBlank
+    /** Mật khẩu đăng nhập (bắt buộc) */
+    @NotBlank(message = "Mật khẩu không được để trống")
     private String password;
 
     public String getEmail() {

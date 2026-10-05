@@ -116,8 +116,8 @@
                         <td style="padding: 0.85rem 1rem;" th:text="${c.createdAt != null ? #temporals.format(c.createdAt, 'dd/MM/yyyy') : 'Chưa cập nhật'}">01/01/2026</td>
                         <td style="padding: 0.85rem 1rem; text-align: right; white-space: nowrap;">
                             <div style="display: inline-flex; gap: 0.85rem; align-items: center; justify-content: flex-end;">
-                                <a th:href="@{'/admin/courses/' + ${c.id} + '/curriculum'}" class="table-action-link">
-                                    Nội dung
+                                <a th:href="@{'/admin/courses/' + ${c.id} + '/curriculum'}" class="table-action-link" style="color: #0056d2; font-weight: 700;">
+                                    Giáo trình
                                 </a>
                                 <a th:href="@{'/admin/courses/' + ${c.id} + '/edit'}" class="table-action-link">
                                     Sửa

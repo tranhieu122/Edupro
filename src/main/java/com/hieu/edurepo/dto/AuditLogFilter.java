@@ -8,18 +8,39 @@ import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 
 /**
- * DTO chứa các tiêu chí lọc và tra cứu lịch sử kiểm toán hệ thống.
+ * DTO chứa các tiêu chí lọc và tra cứu nâng cao lịch sử kiểm toán hệ thống (Audit Logs).
+ * <p>
+ * Phục vụ màn hình quản trị bảo mật của Admin, cho phép lọc theo loại hành vi ({@link AuditAction}),
+ * định danh hoặc vai trò của người thực hiện, đối tượng bị tác động ({@link AuditTargetType}),
+ * kết quả thực thi ({@link AuditResult}), khoảng thời gian và từ khóa tự do.
+ * </p>
  */
 public class AuditLogFilter {
+
+    /** Loại hành động kiểm toán cần lọc (ví dụ: LOGIN, DOCUMENT_CREATE, ROLE_UPDATE) */
     private AuditAction action;
+
+    /** ID của người dùng (User ID) đã thực hiện hành động */
     private Long actorId;
+
+    /** Vai trò của người thực hiện hành vi tại thời điểm ghi nhận (ADMIN, MODERATOR,...) */
     private String actorRole;
+
+    /** Phân loại đối tượng bị tác động (DOCUMENT, USER, SYSTEM,...) */
     private AuditTargetType targetType;
+
+    /** Kết quả của thao tác cần lọc (SUCCESS, FAILURE, WARNING) */
     private AuditResult result;
+
+    /** Ngày bắt đầu của khoảng thời gian tra cứu (định dạng YYYY-MM-DD) */
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate fromDate;
+
+    /** Ngày kết thúc của khoảng thời gian tra cứu (định dạng YYYY-MM-DD) */
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate toDate;
+
+    /** Từ khóa tìm kiếm tự do xuất hiện trong mô tả chi tiết, IP hoặc metadata */
     private String keyword;
 
     public AuditAction getAction() { return action; }

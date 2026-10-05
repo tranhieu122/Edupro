@@ -57,6 +57,16 @@ public class AuthController {
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
     private final OperationalMetrics metrics;
 
+    /**
+     * Khởi tạo AuthController với đầy đủ các dịch vụ người dùng, OTP, email và kiểm toán.
+     *
+     * @param userService Dịch vụ quản lý tài khoản người dùng
+     * @param otpService Dịch vụ phát hành và xác minh mã OTP bảo mật
+     * @param emailService Dịch vụ gửi thư điện tử chứa mã xác thực
+     * @param passwordEncoder Bộ mã hóa mật khẩu chuẩn BCrypt
+     * @param auditLogs Dịch vụ ghi nhận lịch sử nhật ký kiểm toán hệ thống
+     * @param metrics Bộ thu thập số liệu vận hành và quan sát hệ thống
+     */
     public AuthController(UserService userService, OtpService otpService, EmailService emailService,
                           PasswordEncoder passwordEncoder, com.hieu.edurepo.service.AuditLogService auditLogs,
                           OperationalMetrics metrics) {
@@ -68,18 +78,44 @@ public class AuthController {
         this.metrics = metrics;
     }
 
+    /**
+     * Hiển thị trang đăng nhập hệ thống.
+     *
+     * @return Tên view giao diện đăng nhập (auth/login)
+     */
     @GetMapping("/login")
     public String login() { return "auth/login"; }
 
+    /**
+     * Hiển thị trang thông báo từ chối quyền truy cập (HTTP 403 Forbidden).
+     *
+     * @return Tên view thông báo lỗi truy cập (auth/access-denied)
+     */
     @GetMapping("/access-denied")
     public String accessDenied() { return "auth/access-denied"; }
 
+    /**
+     * Hiển thị biểu mẫu đăng ký tài khoản thành viên mới.
+     *
+     * @param model Đối tượng chứa thuộc tính truyền sang view
+     * @return Tên view giao diện đăng ký (auth/register)
+     */
     @GetMapping("/register")
     public String register(Model model) {
         if (!model.containsAttribute("registerForm")) model.addAttribute("registerForm", new RegisterForm());
         return "auth/register";
     }
 
+    /**
+     * Tiếp nhận và xử lý bước 1 đăng ký tài khoản (xác thực dữ liệu, mã hóa mật khẩu tạm và gửi mã OTP).
+     *
+     * @param form Biểu mẫu đăng ký chứa họ tên, email, mật khẩu và xác nhận mật khẩu
+     * @param bindingResult Kết quả kiểm tra tính hợp lệ dữ liệu
+     * @param model Đối tượng truyền dữ liệu sang view nếu có lỗi
+     * @param redirectAttributes Chuyển hướng kèm flash attribute
+     * @param session Phiên làm việc tạm thời để lưu giữ thông tin đăng ký chờ xác thực OTP
+     * @return Đường dẫn chuyển tiếp đến trang nhập OTP (/register/verify) hoặc view nạp lại khi lỗi
+     */
     @PostMapping("/register")
     public String register(@Valid @ModelAttribute("registerForm") RegisterForm form,
                            BindingResult bindingResult, Model model,
@@ -118,6 +154,13 @@ public class AuthController {
         }
     }
 
+    /**
+     * Hiển thị giao diện xác thực mã OTP đăng ký tài khoản.
+     *
+     * @param model Đối tượng chứa thuộc tính truyền sang view
+     * @param session Phiên làm việc chứa thông tin đăng ký tạm
+     * @return Tên view nhập mã OTP (auth/verify-register) hoặc chuyển hướng /register nếu session hết hạn
+     */
     @GetMapping("/register/verify")
     public String verifyRegister(Model model, HttpSession session) {
         PendingRegistration pending = (PendingRegistration) session.getAttribute(PENDING_REGISTRATION);
@@ -127,6 +170,16 @@ public class AuthController {
         return "auth/verify-register";
     }
 
+    /**
+     * Xác thực mã OTP và chính thức khởi tạo tài khoản mới vào cơ sở dữ liệu.
+     *
+     * @param form Biểu mẫu chứa mã OTP 6 chữ số
+     * @param bindingResult Kết quả kiểm tra tính hợp lệ dữ liệu
+     * @param model Đối tượng truyền dữ liệu sang view
+     * @param session Phiên làm việc chứa thông tin đăng ký tạm
+     * @param redirectAttributes Chuyển hướng kèm flash attribute thông báo thành công
+     * @return Chuyển hướng về /login khi thành công hoặc trả lại view khi sai mã OTP
+     */
     @PostMapping("/register/verify")
     public String verifyRegister(@Valid @ModelAttribute("otpForm") OtpForm form,
                                  BindingResult bindingResult,
@@ -162,6 +215,13 @@ public class AuthController {
         }
     }
 
+    /**
+     * Gửi lại mã OTP xác thực đăng ký tài khoản mới.
+     *
+     * @param session Phiên làm việc chứa thông tin đăng ký tạm
+     * @param redirectAttributes Thông báo thời gian chờ nếu gửi quá nhanh
+     * @return Chuyển hướng về trang nhập OTP
+     */
     @PostMapping("/register/verify/resend")
     public String resendRegisterOtp(HttpSession session, RedirectAttributes redirectAttributes) {
         PendingRegistration pending = (PendingRegistration) session.getAttribute(PENDING_REGISTRATION);
@@ -174,9 +234,23 @@ public class AuthController {
         return "redirect:/register/verify";
     }
 
+    /**
+     * Hiển thị giao diện yêu cầu quên mật khẩu.
+     *
+     * @return Tên view quên mật khẩu (auth/forgot-password)
+     */
     @GetMapping("/forgot-password")
     public String forgotPassword() { return "auth/forgot-password"; }
 
+    /**
+     * Tiếp nhận yêu cầu quên mật khẩu và phát hành mã OTP gửi qua email.
+     * Áp dụng kỹ thuật Timing / Response Blind để ngăn chặn việc dò tìm email tồn tại.
+     *
+     * @param email Địa chỉ email yêu cầu cấp lại mật khẩu
+     * @param redirectAttributes Flash attribute thông báo đã gửi yêu cầu
+     * @param session Phiên làm việc lưu email tạm thời
+     * @return Chuyển hướng đến trang xác nhận OTP (/forgot-password/verify)
+     */
     @PostMapping("/forgot-password")
     public String forgotPassword(@RequestParam String email, RedirectAttributes redirectAttributes,
                                  HttpSession session) {
@@ -196,6 +270,13 @@ public class AuthController {
         return "redirect:/forgot-password/verify";
     }
 
+    /**
+     * Hiển thị giao diện nhập mã OTP để xác nhận đặt lại mật khẩu.
+     *
+     * @param model Đối tượng chứa thuộc tính truyền sang view
+     * @param session Phiên làm việc chứa email đang chờ đặt lại mật khẩu
+     * @return Tên view nhập mã OTP (auth/verify-reset)
+     */
     @GetMapping("/forgot-password/verify")
     public String verifyReset(Model model, HttpSession session) {
         String email = (String) session.getAttribute(PENDING_RESET_EMAIL);
@@ -205,6 +286,16 @@ public class AuthController {
         return "auth/verify-reset";
     }
 
+    /**
+     * Xác thực mã OTP đặt lại mật khẩu và cấp quyền truy cập vào màn hình đặt mật khẩu mới.
+     *
+     * @param form Biểu mẫu chứa mã OTP 6 chữ số
+     * @param bindingResult Kết quả kiểm tra tính hợp lệ dữ liệu
+     * @param model Đối tượng truyền dữ liệu sang view
+     * @param session Phiên làm việc nâng cấp trạng thái xác thực
+     * @param redirectAttributes Chuyển hướng kèm flash attribute
+     * @return Chuyển tiếp tới /reset-password nếu hợp lệ hoặc view lỗi nếu sai mã
+     */
     @PostMapping("/forgot-password/verify")
     public String verifyReset(@Valid @ModelAttribute("otpForm") OtpForm form,
                               BindingResult bindingResult,
@@ -227,6 +318,13 @@ public class AuthController {
         return "redirect:/reset-password";
     }
 
+    /**
+     * Gửi lại mã OTP đặt lại mật khẩu.
+     *
+     * @param session Phiên làm việc chứa email
+     * @param redirectAttributes Flash attribute thông báo thời gian đếm ngược
+     * @return Chuyển hướng lại trang nhập OTP
+     */
     @PostMapping("/forgot-password/verify/resend")
     public String resendResetOtp(HttpSession session, RedirectAttributes redirectAttributes) {
         String email = (String) session.getAttribute(PENDING_RESET_EMAIL);
@@ -242,6 +340,13 @@ public class AuthController {
         return "redirect:/forgot-password/verify";
     }
 
+    /**
+     * Hiển thị giao diện thiết lập mật khẩu mới sau khi xác thực OTP thành công.
+     *
+     * @param model Đối tượng chứa form đổi mật khẩu
+     * @param session Phiên làm việc chứa email đã qua xác thực OTP
+     * @return Tên view nhập mật khẩu mới (auth/reset-password)
+     */
     @GetMapping("/reset-password")
     public String resetPassword(Model model, HttpSession session) {
         if (session.getAttribute(VERIFIED_RESET_EMAIL) == null) return "redirect:/forgot-password";
@@ -249,6 +354,15 @@ public class AuthController {
         return "auth/reset-password";
     }
 
+    /**
+     * Tiếp nhận và thực hiện cập nhật mật khẩu mới của tài khoản vào cơ sở dữ liệu.
+     *
+     * @param form Biểu mẫu chứa mật khẩu mới và xác nhận mật khẩu
+     * @param bindingResult Kết quả kiểm tra độ mạnh và tính khớp của mật khẩu
+     * @param session Phiên làm việc
+     * @param redirectAttributes Flash attribute thông báo đổi mật khẩu thành công
+     * @return Chuyển hướng về trang đăng nhập (/login) hoặc trả lại view khi có lỗi
+     */
     @PostMapping("/reset-password")
     public String resetPassword(@Valid @ModelAttribute("resetPasswordForm") ResetPasswordForm form,
                                 BindingResult bindingResult,

@@ -36,6 +36,13 @@ public class UserManagementController {
     private final RoleRepository roleRepository;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
 
+    /**
+     * Khởi tạo bộ điều phối quản trị người dùng với các dịch vụ người dùng, phân quyền và kiểm toán.
+     *
+     * @param userService    dịch vụ xử lý nghiệp vụ tài khoản người dùng
+     * @param roleRepository kho dữ liệu vai trò phân quyền
+     * @param auditLogs      dịch vụ ghi nhận nhật ký kiểm toán hệ thống
+     */
     public UserManagementController(UserService userService, RoleRepository roleRepository,
                                     com.hieu.edurepo.service.AuditLogService auditLogs) {
         this.userService = userService;
@@ -43,6 +50,12 @@ public class UserManagementController {
         this.auditLogs = auditLogs;
     }
 
+    /**
+     * Hiển thị danh sách tất cả người dùng trong hệ thống kèm danh sách yêu cầu đặt lại mật khẩu.
+     *
+     * @param model đối tượng truyền dữ liệu người dùng sang giao diện
+     * @return tên mẫu giao diện danh sách người dùng ("admin/users")
+     */
     @GetMapping
     public String list(Model model) {
         var users = userService.findAll();
@@ -54,6 +67,12 @@ public class UserManagementController {
         return "admin/users";
     }
 
+    /**
+     * Mở biểu mẫu tạo mới tài khoản người dùng.
+     *
+     * @param model đối tượng nạp biểu mẫu và danh sách các vai trò hệ thống
+     * @return tên mẫu giao diện biểu mẫu người dùng ("admin/user-form")
+     */
     @GetMapping("/new")
     public String createForm(Model model) {
         model.addAttribute("userForm", new UserForm());
@@ -61,6 +80,13 @@ public class UserManagementController {
         return "admin/user-form";
     }
 
+    /**
+     * Mở biểu mẫu chỉnh sửa thông tin tài khoản và vai trò của một người dùng.
+     *
+     * @param id    mã định danh người dùng cần sửa
+     * @param model đối tượng nạp thông tin người dùng và danh sách vai trò
+     * @return tên mẫu giao diện biểu mẫu người dùng ("admin/user-form")
+     */
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable Long id, Model model) {
         User user = userService.findById(id);
@@ -78,6 +104,19 @@ public class UserManagementController {
         return "admin/user-form";
     }
 
+    /**
+     * Lưu thông tin người dùng mới hoặc cập nhật người dùng đã có (thay đổi họ tên, email, vai trò, mật khẩu, trạng thái).
+     * <p>
+     * Bảo vệ an ninh: Ngăn chặn quản trị viên tự khóa tài khoản hoặc tự tước quyền ADMIN của chính mình.
+     * </p>
+     *
+     * @param form               dữ liệu người dùng từ biểu mẫu
+     * @param bindingResult      kết quả xác thực dữ liệu
+     * @param authentication     thông tin xác thực phiên đăng nhập hiện tại
+     * @param model              đối tượng nạp lại dữ liệu khi có lỗi
+     * @param redirectAttributes truyền thông báo thành công
+     * @return chuyển hướng về trang danh sách người dùng hoặc render lại biểu mẫu
+     */
     @PostMapping("/save")
     public String save(@Valid @ModelAttribute("userForm") UserForm form, BindingResult bindingResult,
             Authentication authentication, Model model, RedirectAttributes redirectAttributes) {
@@ -146,6 +185,18 @@ public class UserManagementController {
         return "redirect:/admin/users";
     }
 
+    /**
+     * Xóa một người dùng khỏi hệ thống.
+     * <p>
+     * Ràng buộc an toàn: Không cho phép tự xóa tài khoản đang đăng nhập; chặn xóa người dùng
+     * đang có tài liệu hoặc có lịch sử kiểm duyệt trong hệ thống.
+     * </p>
+     *
+     * @param id                 mã định danh người dùng cần xóa
+     * @param authentication     thông tin phiên đăng nhập
+     * @param redirectAttributes truyền thông báo kết quả
+     * @return chuyển hướng về trang danh sách người dùng
+     */
     @PostMapping("/{id}/delete")
     public String delete(@PathVariable Long id, Authentication authentication,
             RedirectAttributes redirectAttributes) {
@@ -180,10 +231,23 @@ public class UserManagementController {
         return "redirect:/admin/users";
     }
 
+    /**
+     * Trích xuất tập hợp tên vai trò từ biểu mẫu người dùng.
+     *
+     * @param form biểu mẫu người dùng
+     * @return tập hợp các RoleName
+     */
     private Set<RoleName> resolveRoleNames(UserForm form) {
         return form.getRoles() == null ? Collections.emptySet() : form.getRoles();
     }
 
+    /**
+     * Kiểm tra xem người dùng được chỉ định có trùng với tài khoản hiện đang đăng nhập hay không.
+     *
+     * @param user           thực thể người dùng kiểm tra
+     * @param authentication thông tin xác thực phiên hiện tại
+     * @return true nếu cùng là một người dùng, ngược lại false
+     */
     private boolean isCurrentUser(User user, Authentication authentication) {
         if (authentication == null) {
             return false;
@@ -194,11 +258,25 @@ public class UserManagementController {
         return user.getEmail() != null && user.getEmail().equalsIgnoreCase(authentication.getName());
     }
 
+    /**
+     * Nạp lại danh mục vai trò vào Model khi biểu mẫu có lỗi nhập liệu.
+     *
+     * @param model đối tượng nạp thuộc tính
+     * @return tên mẫu giao diện "admin/user-form"
+     */
     private String renderForm(Model model) {
         model.addAttribute("roleNames", RoleName.values());
         return "admin/user-form";
     }
 
+    /**
+     * Ghi nhận sự kiện quản trị tài khoản người dùng vào nhật ký kiểm toán an ninh.
+     *
+     * @param action      hành động kiểm toán
+     * @param targetId    mã người dùng bị tác động
+     * @param description mô tả hành động
+     * @param result      kết quả hành động (thành công hoặc thất bại)
+     */
     private void audit(com.hieu.edurepo.enums.AuditAction action, Long targetId, String description,
                        com.hieu.edurepo.enums.AuditResult result) {
         String targetName = description == null || !description.contains(": ")

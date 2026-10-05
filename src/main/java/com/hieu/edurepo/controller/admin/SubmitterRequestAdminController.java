@@ -24,16 +24,35 @@ import java.util.Objects;
 public class SubmitterRequestAdminController {
     private final SubmitterRequestService service;
 
+    /**
+     * Khởi tạo bộ điều phối xét duyệt đơn cấp quyền đăng tài liệu.
+     *
+     * @param service dịch vụ nghiệp vụ xử lý yêu cầu xin quyền Submitter
+     */
     public SubmitterRequestAdminController(SubmitterRequestService service) {
         this.service = service;
     }
 
+    /**
+     * Hiển thị danh sách tất cả các đơn xin cấp quyền Submitter từ học viên/giảng viên.
+     *
+     * @param model đối tượng truyền danh sách yêu cầu sang giao diện
+     * @return tên mẫu giao diện danh sách đơn ("admin/submitter-requests")
+     */
     @GetMapping
     public String list(Model model) {
         model.addAttribute("requests", service.findAll());
         return "admin/submitter-requests";
     }
 
+    /**
+     * Phê duyệt đơn xin cấp quyền: gán vai trò ROLE_SUBMITTER cho người dùng yêu cầu.
+     *
+     * @param id         mã định danh đơn yêu cầu
+     * @param principal  thông tin quản trị viên thực hiện phê duyệt
+     * @param attributes truyền thông báo kết quả chuyển hướng
+     * @return chuyển hướng về trang danh sách đơn yêu cầu
+     */
     @PostMapping("/{id}/approve")
     public String approve(@PathVariable Long id,
                           @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -47,6 +66,15 @@ public class SubmitterRequestAdminController {
         return "redirect:/admin/submitter-requests";
     }
 
+    /**
+     * Từ chối đơn xin cấp quyền và lưu trữ lý do từ chối gửi tới người yêu cầu.
+     *
+     * @param id              mã định danh đơn yêu cầu
+     * @param rejectionReason lý do từ chối đơn
+     * @param principal       thông tin quản trị viên thực hiện
+     * @param attributes      truyền thông báo kết quả chuyển hướng
+     * @return chuyển hướng về trang danh sách đơn yêu cầu
+     */
     @PostMapping("/{id}/reject")
     public String reject(@PathVariable Long id, @RequestParam String rejectionReason,
                          @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -60,6 +88,13 @@ public class SubmitterRequestAdminController {
         return "redirect:/admin/submitter-requests";
     }
 
+    /**
+     * Kiểm tra và đảm bảo người dùng đã xác thực thông tin tài khoản hợp lệ.
+     *
+     * @param principal thông tin tài khoản phiên đăng nhập
+     * @return CustomUserPrincipal hợp lệ
+     * @throws NullPointerException nếu chưa đăng nhập
+     */
     private CustomUserPrincipal requirePrincipal(CustomUserPrincipal principal) {
         return Objects.requireNonNull(principal, "Bạn cần đăng nhập");
     }

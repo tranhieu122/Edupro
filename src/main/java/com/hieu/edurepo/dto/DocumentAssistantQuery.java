@@ -3,7 +3,16 @@ package com.hieu.edurepo.dto;
 import java.util.Map;
 
 /**
- * DTO đóng gói câu hỏi và các tham số truy vấn gửi tới Trợ lý AI Chatbot.
+ * DTO đóng gói câu hỏi và các tham số truy vấn ngữ cảnh gửi tới Trợ lý AI Chatbot.
+ *
+ * @param intent Ý định nhận diện của người dùng (ví dụ: SEARCH, EXPLAIN, SUMMARIZE)
+ * @param keyword Từ khóa chính của câu hỏi
+ * @param topic Chủ đề hoặc chuyên ngành cần tra cứu
+ * @param author Tên tác giả học liệu
+ * @param languageCode Mã ngôn ngữ của học liệu (ví dụ: "vi", "en")
+ * @param year Năm phát hành tài liệu cần tìm
+ * @param sortMode Chế độ sắp xếp ưu tiên (ví dụ: "relevance", "newest")
+ * @param page Chỉ số trang kết quả mong muốn
  */
 public record DocumentAssistantQuery(String intent, String keyword, String topic, String author, String languageCode,
                                      Integer year, String sortMode, int page) {

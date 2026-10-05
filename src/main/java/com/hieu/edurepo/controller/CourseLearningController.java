@@ -3,9 +3,7 @@ package com.hieu.edurepo.controller;
 import com.hieu.edurepo.dto.CourseProgressDto;
 import com.hieu.edurepo.entity.Course;
 import com.hieu.edurepo.entity.CourseLesson;
-import com.hieu.edurepo.entity.CourseModule;
 import com.hieu.edurepo.enums.AuditAction;
-import com.hieu.edurepo.enums.LessonType;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.AuditLogService;
 import com.hieu.edurepo.service.CourseCurriculumService;
@@ -21,6 +19,19 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+/**
+ * Bộ điều khiển không gian học tập trực tuyến (Course Learning Room Controller).
+ * <p>
+ * Đảm nhiệm giao diện học tập tương tác cho học viên:
+ * <ul>
+ *   <li>Điều hướng thông minh vào bài học dở dang gần nhất hoặc bài học đầu tiên (/courses/{id}/learn).</li>
+ *   <li>Phát nội dung bài học (Video bài giảng YouTube, nội dung tài liệu PDF đính kèm, lý thuyết).</li>
+ *   <li>Cơ chế bảo mật chống IDOR: Kiểm tra nghiêm ngặt bài học phải thuộc về đúng khóa học yêu cầu.</li>
+ *   <li>Kiểm tra quyền truy cập bài học (đã ghi danh hoặc bài học cho phép xem trước - Preview Allowed).</li>
+ *   <li>Đánh dấu hoàn thành hoặc hủy hoàn thành bài học kèm tính năng tự động chuyển bài tiếp theo.</li>
+ * </ul>
+ * </p>
+ */
 @Controller
 public class CourseLearningController {
 
@@ -30,6 +41,15 @@ public class CourseLearningController {
     private final CourseProgressService progressService;
     private final AuditLogService auditLogs;
 
+    /**
+     * Khởi tạo CourseLearningController với các dịch vụ khóa học, giáo trình, ghi danh và tiến độ.
+     *
+     * @param courseService Dịch vụ khóa học
+     * @param curriculumService Dịch vụ quản lý đề cương và bài giảng
+     * @param enrollmentService Dịch vụ xác thực ghi danh học viên
+     * @param progressService Dịch vụ ghi nhận và cập nhật tiến độ học tập
+     * @param auditLogs Dịch vụ ghi nhật ký kiểm toán hệ thống
+     */
     public CourseLearningController(CourseService courseService,
                                     CourseCurriculumService curriculumService,
                                     CourseEnrollmentService enrollmentService,
@@ -42,6 +62,14 @@ public class CourseLearningController {
         this.auditLogs = auditLogs;
     }
 
+    /**
+     * Điểm vào phòng học của khóa học: Tự động tìm và chuyển hướng tới bài học chưa hoàn thành gần nhất.
+     *
+     * @param id ID của khóa học
+     * @param principal Thông tin tài khoản người dùng hiện tại
+     * @param redirectAttributes Chuyển hướng kèm flash attribute thông báo
+     * @return Chuyển hướng đến URL bài học cụ thể (/courses/{id}/learn/{lessonId})
+     */
     @GetMapping("/courses/{id}/learn")
     public String enterLearningRoom(@PathVariable Long id,
                                    @AuthenticationPrincipal CustomUserPrincipal principal,
@@ -70,6 +98,16 @@ public class CourseLearningController {
         return "redirect:/courses/" + id + "/learn/" + nextLesson.getId();
     }
 
+    /**
+     * Hiển thị giao diện bài học cụ thể trong phòng học (hỗ trợ video, tài liệu, đề cương bài giảng).
+     *
+     * @param id ID của khóa học
+     * @param lessonId ID của bài học đang chọn
+     * @param principal Thông tin tài khoản người dùng
+     * @param model Đối tượng chứa dữ liệu bài học, đề cương, tiến độ
+     * @param redirectAttributes Chuyển hướng kèm thông báo lỗi nếu vi phạm bảo mật
+     * @return Tên view hiển thị phòng học (courses/learn)
+     */
     @GetMapping("/courses/{id}/learn/{lessonId}")
     public String learnLesson(@PathVariable Long id,
                              @PathVariable Long lessonId,
@@ -124,6 +162,16 @@ public class CourseLearningController {
         return "courses/learn";
     }
 
+    /**
+     * Đánh dấu hoàn thành một bài học và tùy chọn chuyển ngay sang bài học tiếp theo.
+     *
+     * @param id ID của khóa học
+     * @param lessonId ID của bài học hoàn thành
+     * @param goToNext Cờ xác định có chuyển ngay sang bài tiếp theo hay không
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Chuyển hướng kèm flash attribute
+     * @return Đường dẫn chuyển hướng đến bài học tiếp theo hoặc giữ nguyên bài học hiện tại
+     */
     @PostMapping("/courses/{id}/learn/{lessonId}/complete")
     public String toggleCompleteLesson(@PathVariable Long id,
                                        @PathVariable Long lessonId,
@@ -157,6 +205,15 @@ public class CourseLearningController {
         return "redirect:/courses/" + id + "/learn/" + lessonId;
     }
 
+    /**
+     * Hủy đánh dấu hoàn thành bài học để học lại hoặc làm lại bài tập.
+     *
+     * @param id ID của khóa học
+     * @param lessonId ID của bài học cần hủy hoàn thành
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Chuyển hướng kèm flash attribute
+     * @return Đường dẫn nạp lại bài học
+     */
     @PostMapping("/courses/{id}/learn/{lessonId}/uncomplete")
     public String uncompleteLesson(@PathVariable Long id,
                                    @PathVariable Long lessonId,

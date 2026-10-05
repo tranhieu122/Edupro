@@ -49,9 +49,7 @@ public class FindSnippetPageTest {
         assertEquals(74, located, "Số trang định vị được phải là trang 74");
 
         // 2. Kiểm thử lần gọi thứ 2 với bộ nhớ đệm (Cached Highlight)
-        long start2 = System.currentTimeMillis();
         var result2 = service.highlightWithResult(res, phrase, 6);
-        long dur2 = System.currentTimeMillis() - start2;
         
         assertNotNull(result2, "Kết quả bôi sáng không được null");
         assertEquals(74, result2.actualPage(), "Trang thực tế trong kết quả phải khớp với trang 74");

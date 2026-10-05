@@ -1,7 +1,17 @@
 package com.hieu.edurepo.dto;
 
 /**
- * DTO lưu trữ ngữ cảnh tài liệu đang mở để phục vụ hội thoại hỏi đáp với Trợ lý AI.
+ * DTO lưu trữ ngữ cảnh tài liệu đang mở để phục vụ hội thoại hỏi đáp nhiều lượt với Trợ lý AI.
+ *
+ * @param keyword Từ khóa tìm kiếm gần nhất trong phiên
+ * @param topic Chủ đề hoặc danh mục tài liệu đang tập trung
+ * @param author Tên tác giả học liệu đang thảo luận
+ * @param languageCode Mã ngôn ngữ của tài liệu
+ * @param year Năm phát hành tài liệu
+ * @param sortMode Chế độ sắp xếp kết quả liên quan
+ * @param page Trang kết quả hiện tại
+ * @param anchorAuthor Tác giả neo cố định ngữ cảnh
+ * @param anchorTopic Chủ đề neo cố định ngữ cảnh
  */
 public record DocumentAssistantContext(String keyword, String topic, String author, String languageCode,
                                        Integer year, String sortMode, int page,
@@ -18,6 +28,10 @@ public record DocumentAssistantContext(String keyword, String topic, String auth
         anchorTopic = clean(anchorTopic);
     }
 
+    /**
+     * Tạo một ngữ cảnh rỗng mặc định ban đầu.
+     * @return đối tượng DocumentAssistantContext rỗng
+     */
     public static DocumentAssistantContext empty() {
         return new DocumentAssistantContext("", "", "", "", null, "", 0, "", "");
     }

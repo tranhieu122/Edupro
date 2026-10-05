@@ -45,6 +45,14 @@ public class ReviewController {
     private final UserService userService;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
 
+    /**
+     * Khởi tạo ReviewController với các dịch vụ tài liệu, kiểm duyệt, tài khoản và kiểm toán.
+     *
+     * @param documentService Dịch vụ quản lý tài liệu
+     * @param reviewService Dịch vụ quy trình thẩm định học liệu
+     * @param userService Dịch vụ người dùng
+     * @param auditLogs Dịch vụ ghi nhận lịch sử kiểm toán
+     */
     public ReviewController(DocumentService documentService, ReviewService reviewService,
                             UserService userService, com.hieu.edurepo.service.AuditLogService auditLogs) {
         this.documentService = documentService;
@@ -53,6 +61,15 @@ public class ReviewController {
         this.auditLogs = auditLogs;
     }
 
+    /**
+     * Hiển thị hàng đợi thẩm định tài liệu dành cho Giảng viên / Ban biên tập.
+     *
+     * @param keyword Từ khóa tìm kiếm tài liệu cần duyệt
+     * @param status Trạng thái lọc (SUBMITTED, RESUBMITTED, UNDER_REVIEW, APPROVED)
+     * @param page Số trang hiển thị
+     * @param model Đối tượng chứa dữ liệu truyền sang giao diện
+     * @return Tên view hiển thị hàng chờ duyệt (reviews/pending)
+     */
     @GetMapping("/pending")
     public String pending(@RequestParam(defaultValue = "") String keyword,
                           @RequestParam(required = false) DocumentStatus status,
@@ -79,6 +96,15 @@ public class ReviewController {
         return "reviews/pending";
     }
 
+    /**
+     * Hiển thị màn hình thẩm định chi tiết một tài liệu kèm biểu mẫu Rubric và lịch sử các phiên bản.
+     *
+     * @param id ID tài liệu cần duyệt
+     * @param historyPage Trang lịch sử các lần thẩm định trước
+     * @param versionPage Trang danh sách các phiên bản tệp tin đính kèm
+     * @param model Đối tượng chứa dữ liệu truyền sang view
+     * @return Tên view chi tiết thẩm định (reviews/detail)
+     */
     @GetMapping("/{id}")
     public String detail(@PathVariable Long id,
                          @RequestParam(defaultValue = "0") int historyPage,
@@ -94,6 +120,17 @@ public class ReviewController {
         return "reviews/detail";
     }
 
+    /**
+     * Tiếp nhận và thực thi quyết định thẩm định học liệu (Duyệt, Yêu cầu sửa đổi, Từ chối, Xuất bản).
+     *
+     * @param id ID tài liệu thẩm định
+     * @param form Biểu mẫu thẩm định chứa điểm Rubric, nhận xét và hành động duyệt
+     * @param bindingResult Kết quả kiểm tra tính hợp lệ dữ liệu
+     * @param principal Thông tin kiểm duyệt viên thực hiện
+     * @param model Đối tượng view nạp lại khi lỗi
+     * @param redirectAttributes Flash attribute thông báo kết quả
+     * @return Chuyển hướng về trang chi tiết kho hoặc danh sách hàng chờ duyệt
+     */
     @PostMapping("/{id}")
     public String review(@PathVariable Long id, @Valid @ModelAttribute("reviewForm") ReviewForm form,
                          BindingResult bindingResult,

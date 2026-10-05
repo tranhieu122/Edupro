@@ -38,6 +38,11 @@ public class ChatSessionController {
 
     private final ChatSessionService sessionService;
 
+    /**
+     * Khởi tạo ChatSessionController với ChatSessionService.
+     *
+     * @param sessionService Dịch vụ quản lý các phiên hội thoại và tin nhắn chatbot
+     */
     public ChatSessionController(ChatSessionService sessionService) {
         this.sessionService = sessionService;
     }
@@ -51,6 +56,11 @@ public class ChatSessionController {
 
     /**
      * Lấy danh sách các phiên trò chuyện của người dùng hiện tại (sắp xếp mới nhất lên đầu).
+     *
+     * @param authentication Thông tin xác thực người dùng từ Spring Security
+     * @param page Số trang cần lấy (0-indexed, mặc định: 0)
+     * @param size Số lượng bản ghi trên một trang (mặc định: 50, tối đa: 100)
+     * @return Danh sách các phiên trò chuyện {@link ChatSessionDto} hoặc HTTP 401 nếu chưa đăng nhập
      */
     @GetMapping
     public ResponseEntity<?> getMySessions(
@@ -72,6 +82,10 @@ public class ChatSessionController {
 
     /**
      * Tạo một phiên trò chuyện mới cho người dùng.
+     *
+     * @param authentication Thông tin xác thực người dùng
+     * @param request Dữ liệu yêu cầu tạo phiên mới (tiêu đề, chế độ trợ lý)
+     * @return Thông tin phiên trò chuyện vừa tạo {@link ChatSessionDto} (HTTP 201 Created)
      */
     @PostMapping
     public ResponseEntity<?> createSession(
@@ -91,6 +105,10 @@ public class ChatSessionController {
 
     /**
      * Lấy chi tiết một phiên trò chuyện (kiểm tra quyền sở hữu chống IDOR).
+     *
+     * @param id ID của phiên trò chuyện cần lấy
+     * @param authentication Thông tin xác thực người dùng
+     * @return Thông tin chi tiết phiên trò chuyện hoặc mã lỗi 401/403/404
      */
     @GetMapping("/{id}")
     public ResponseEntity<?> getSession(
@@ -110,6 +128,12 @@ public class ChatSessionController {
 
     /**
      * Lấy danh sách tin nhắn của một phiên trò chuyện (kiểm tra quyền sở hữu chống IDOR).
+     *
+     * @param id ID của phiên trò chuyện
+     * @param authentication Thông tin xác thực người dùng
+     * @param page Số trang tin nhắn (mặc định: 0)
+     * @param size Số lượng tin nhắn mỗi trang (mặc định: 50, tối đa: 100)
+     * @return Danh sách tin nhắn {@link ChatMessageDto} hoặc mã lỗi 401/403/404
      */
     @GetMapping("/{id}/messages")
     public ResponseEntity<?> getSessionMessages(
@@ -131,7 +155,12 @@ public class ChatSessionController {
     }
 
     /**
-     * Đổi tên một phiên trò chuyện.
+     * Đổi tên một phiên trò chuyện (kiểm tra quyền sở hữu chống IDOR).
+     *
+     * @param id ID của phiên trò chuyện cần đổi tên
+     * @param authentication Thông tin xác thực người dùng
+     * @param request Yêu cầu cập nhật tiêu đề mới
+     * @return Thông tin phiên trò chuyện sau cập nhật {@link ChatSessionDto}
      */
     @PatchMapping("/{id}/title")
     public ResponseEntity<?> updateTitle(
@@ -151,7 +180,11 @@ public class ChatSessionController {
     }
 
     /**
-     * Xóa mềm (Soft Delete: ACTIVE -> DELETED) một phiên trò chuyện.
+     * Xóa mềm (Soft Delete: ACTIVE -> DELETED) một phiên trò chuyện (chống IDOR).
+     *
+     * @param id ID của phiên trò chuyện cần xóa
+     * @param authentication Thông tin xác thực người dùng
+     * @return Trạng thái thông báo xóa thành công
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteSession(
@@ -174,6 +207,12 @@ public class ChatSessionController {
 
     /**
      * Ghi nhận đánh giá phản hồi (Thumbs Up / Down) cho một tin nhắn trong session.
+     *
+     * @param id ID phiên hội thoại
+     * @param messageId ID tin nhắn được đánh giá
+     * @param payload Bản đồ chứa điểm đánh giá rating (+1 cho hữu ích, -1 cho không hữu ích)
+     * @param authentication Thông tin xác thực người dùng
+     * @return Trạng thái thành công
      */
     @PostMapping("/{id}/messages/{messageId}/feedback")
     public ResponseEntity<?> submitMessageFeedback(
@@ -197,6 +236,10 @@ public class ChatSessionController {
     /**
      * Đồng bộ/chuyển giao các phiên trò chuyện từ guest storage (localStorage) vào tài khoản khi người dùng đăng nhập.
      * Đảm bảo Idempotent.
+     *
+     * @param authentication Thông tin xác thực người dùng
+     * @param request Yêu cầu di chuyển phiên khách chứa danh sách các hội thoại vãng lai
+     * @return Số lượng phiên đã được di chuyển thành công
      */
     @PostMapping("/import-guest")
     public ResponseEntity<?> importGuestSessions(
@@ -218,6 +261,12 @@ public class ChatSessionController {
         ));
     }
 
+    /**
+     * Xử lý ngoại lệ ResourceNotFoundException trong controller (HTTP 404 Not Found).
+     *
+     * @param ex Ngoại lệ tài nguyên không tồn tại
+     * @return Mã lỗi 404 cùng thông điệp giải thích
+     */
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<?> handleNotFound(ResourceNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
@@ -226,6 +275,12 @@ public class ChatSessionController {
         ));
     }
 
+    /**
+     * Xử lý ngoại lệ AccessDeniedException khi người dùng truy cập phiên của người khác (HTTP 403 Forbidden).
+     *
+     * @param ex Ngoại lệ từ chối quyền truy cập
+     * @return Mã lỗi 403 cùng thông điệp bảo mật
+     */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<?> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(

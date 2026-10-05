@@ -4,29 +4,64 @@ import java.io.Serializable;
 import java.util.Objects;
 
 /**
- * Data Transfer Object hợp nhất đại diện cho Khóa học và Tài liệu
- * trong Carousel nổi bật (Featured Showcase) trên Trang chủ EduRepo.
+ * Data Transfer Object hợp nhất đại diện cho Khóa học (Course) và Tài liệu (Document)
+ * hiển thị trong Carousel nổi bật (Featured Showcase) trên Trang chủ EduRepo.
+ * <p>
+ * Đóng gói nhãn danh mục, tác giả/giảng viên, xếp hạng sao, số lượt tương tác và đường dẫn hành động nhanh (CTA).
+ * </p>
  */
 public class FeaturedSlideDto implements Serializable {
 
+    /**
+     * Phân loại mục tiêu của Slide nổi bật: Khóa học trực tuyến hoặc Tài liệu học liệu.
+     */
     public enum SlideType {
+        /** Khóa học trực tuyến */
         COURSE,
+        /** Tài liệu số / Giáo trình */
         DOCUMENT
     }
 
+    /** ID định danh của khóa học hoặc tài liệu */
     private Long id;
+
+    /** Loại nội dung nổi bật (COURSE hoặc DOCUMENT) */
     private SlideType type;
+
+    /** Văn bản hiển thị trên huy hiệu nổi bật (ví dụ: "Khóa học Hot", "Tài liệu tiêu biểu") */
     private String badgeText;
+
+    /** Tiêu đề chính của slide */
     private String title;
+
+    /** Tóm tắt mô tả ngắn gọn */
     private String description;
+
+    /** Tên giảng viên hướng dẫn hoặc tác giả tài liệu */
     private String authorOrInstructor;
+
+    /** Tên danh mục chuyên ngành */
     private String categoryName;
+
+    /** Tổng số lượt xem (áp dụng cho tài liệu) */
     private Long viewCount;
+
+    /** Tổng số lượt đăng ký học (áp dụng cho khóa học) */
     private Integer enrollmentCount;
+
+    /** Điểm đánh giá sao trung bình (1.0 - 5.0) */
     private Double ratingAvg;
+
+    /** Tổng số lượt đánh giá */
     private Long ratingCount;
+
+    /** Đường dẫn URL điều hướng khi người dùng nhấn vào slide */
     private String targetUrl;
+
+    /** Đường dẫn URL hình ảnh banner / thumbnail chất lượng cao */
     private String imageUrl;
+
+    /** Nhãn định danh vị trí nổi bật (ví dụ: "hero", "trending") */
     private String featuredTag;
 
     public FeaturedSlideDto() {}

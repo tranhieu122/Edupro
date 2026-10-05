@@ -57,6 +57,20 @@ public class HomeController {
     private final com.hieu.edurepo.repository.CourseRepository courseRepository;
     private final com.hieu.edurepo.service.FeaturedContentService featuredContentService;
 
+    /**
+     * Khởi tạo HomeController với đầy đủ các dịch vụ tài liệu, danh mục, thư viện, đánh giá, kiểm toán và nội dung nổi bật.
+     *
+     * @param documentService Dịch vụ quản lý tài liệu
+     * @param categoryService Dịch vụ quản lý danh mục
+     * @param documentRepository Repository thao tác bảng tài liệu
+     * @param libraryService Dịch vụ bộ sưu tập và đánh dấu tài liệu cá nhân
+     * @param documentReviewService Dịch vụ đánh giá nhận xét học liệu
+     * @param auditLogs Dịch vụ ghi nhận lịch sử kiểm toán
+     * @param userActivityService Dịch vụ ghi nhận lịch sử xem và tương tác của người dùng
+     * @param userRepository Repository người dùng
+     * @param courseRepository Repository khóa học
+     * @param featuredContentService Dịch vụ nội dung trình chiếu nổi bật
+     */
     public HomeController(DocumentService documentService, CategoryService categoryService,
                           DocumentRepository documentRepository, LibraryService libraryService,
                           DocumentReviewService documentReviewService,

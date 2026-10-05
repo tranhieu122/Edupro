@@ -16,7 +16,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,14 +30,20 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Controller REST API phục vụ Trợ lý tra cứu học liệu tự động (EduBot / Document Assistant).
+ * Controller REST API phục vụ Trợ lý tra cứu học liệu tự động (EduBot /
+ * Document Assistant).
  * 
  * Vai trò & Chức năng chính:
- * 1. Tiếp nhận tin nhắn tra cứu và bối cảnh hội thoại từ khung chat người dùng qua HTTP GET.
- * 2. Tiếp nhận ảnh chụp màn hình qua HTTP POST /vision, xác thực an toàn và trích xuất chữ qua OCR.
- * 3. Thực hiện Rate Limiting (Sliding Window) dựa trên địa chỉ IP client để phòng chống tấn công DoS.
- * 4. Chuẩn hóa độ dài câu hỏi (cắt ngắn tối đa 2000 ký tự) chống Mega-Prompt DoS.
- * 5. Điều hướng tới `DocumentAssistantService` để xử lý RAG / Tool Calling và trả về phản hồi JSON chuẩn hóa.
+ * 1. Tiếp nhận tin nhắn tra cứu và bối cảnh hội thoại từ khung chat người dùng
+ * qua HTTP GET.
+ * 2. Tiếp nhận ảnh chụp màn hình qua HTTP POST /vision, xác thực an toàn và
+ * trích xuất chữ qua OCR.
+ * 3. Thực hiện Rate Limiting (Sliding Window) dựa trên địa chỉ IP client để
+ * phòng chống tấn công DoS.
+ * 4. Chuẩn hóa độ dài câu hỏi (cắt ngắn tối đa 2000 ký tự) chống Mega-Prompt
+ * DoS.
+ * 5. Điều hướng tới `DocumentAssistantService` để xử lý RAG / Tool Calling và
+ * trả về phản hồi JSON chuẩn hóa.
  */
 @RestController
 @RequestMapping("/api/document-assistant")
@@ -49,7 +54,10 @@ public class DocumentAssistantController {
     /** Thông báo lỗi mặc định khi hệ thống gặp sự cố truy xuất dữ liệu */
     private static final String ERROR_MESSAGE = "Hiện chưa thể tải danh sách tài liệu. Bạn vui lòng thử lại sau.";
 
-    /** Giới hạn độ dài tối đa của câu hỏi đầu vào (ký tự) nhằm ngăn chặn tấn công Mega-Prompt DoS */
+    /**
+     * Giới hạn độ dài tối đa của câu hỏi đầu vào (ký tự) nhằm ngăn chặn tấn công
+     * Mega-Prompt DoS
+     */
     private static final int MAX_MESSAGE_LENGTH = 2000;
 
     /** Dung lượng tối đa của ảnh tải lên (5MB) */
@@ -61,7 +69,9 @@ public class DocumentAssistantController {
     /** Thành phần kiểm soát tần suất truy vấn text theo IP người dùng */
     private final DocumentAssistantRateLimiter rateLimiter;
 
-    /** Thành phần kiểm soát tần suất gửi ảnh Vision (5 ảnh/phút) để chống nghẽn CPU */
+    /**
+     * Thành phần kiểm soát tần suất gửi ảnh Vision (5 ảnh/phút) để chống nghẽn CPU
+     */
     private final DocumentAssistantRateLimiter visionRateLimiter;
 
     /** Dịch vụ nhận dạng quang học OCR */
@@ -81,7 +91,7 @@ public class DocumentAssistantController {
      * Constructor phục vụ kiểm thử đơn vị với Rate Limiter tùy chỉnh.
      */
     public DocumentAssistantController(DocumentAssistantService assistantService,
-                                       DocumentAssistantRateLimiter rateLimiter) {
+            DocumentAssistantRateLimiter rateLimiter) {
         this(assistantService, rateLimiter, null, null);
     }
 
@@ -89,8 +99,8 @@ public class DocumentAssistantController {
      * Constructor phục vụ kiểm thử đơn vị với OCR Service tùy chỉnh.
      */
     public DocumentAssistantController(DocumentAssistantService assistantService,
-                                       DocumentAssistantRateLimiter rateLimiter,
-                                       OcrService ocrService) {
+            DocumentAssistantRateLimiter rateLimiter,
+            OcrService ocrService) {
         this(assistantService, rateLimiter, ocrService, null);
     }
 
@@ -99,9 +109,9 @@ public class DocumentAssistantController {
      */
     @Autowired
     public DocumentAssistantController(DocumentAssistantService assistantService,
-                                       DocumentAssistantRateLimiter rateLimiter,
-                                       @Autowired(required = false) OcrService ocrService,
-                                       @Autowired(required = false) ChatMessageFeedbackService feedbackService) {
+            DocumentAssistantRateLimiter rateLimiter,
+            @Autowired(required = false) OcrService ocrService,
+            @Autowired(required = false) ChatMessageFeedbackService feedbackService) {
         this.assistantService = assistantService;
         this.rateLimiter = rateLimiter != null ? rateLimiter : new DocumentAssistantRateLimiter(20);
         this.visionRateLimiter = new DocumentAssistantRateLimiter(5);
@@ -112,19 +122,25 @@ public class DocumentAssistantController {
     /**
      * Endpoint HTTP GET tiếp nhận câu hỏi hoặc yêu cầu tra cứu từ khung chat.
      * 
-     * @param message Tin nhắn người dùng nhập vào khung chat.
-     * @param contextKeyword Từ khóa đã lọc trước đó từ ngữ cảnh hội thoại.
-     * @param contextTopic Chủ đề/môn học đã được neo trong ngữ cảnh.
-     * @param contextAuthor Tác giả đang được tìm kiếm.
+     * @param message             Tin nhắn người dùng nhập vào khung chat.
+     * @param contextKeyword      Từ khóa đã lọc trước đó từ ngữ cảnh hội thoại.
+     * @param contextTopic        Chủ đề/môn học đã được neo trong ngữ cảnh.
+     * @param contextAuthor       Tác giả đang được tìm kiếm.
      * @param contextLanguageCode Ngôn ngữ ("vi" hoặc "en").
-     * @param contextYear Năm xuất bản tài liệu.
-     * @param contextSortMode Chế độ sắp xếp ("newest", "popular", "rating", "downloaded", "relevant").
-     * @param contextPage Số trang hiện tại khi xem tiếp ("Xem thêm").
-     * @param contextAnchorAuthor Tác giả neo khi hỏi các câu tiếp theo ("tài liệu cùng tác giả").
-     * @param contextAnchorTopic Chủ đề neo khi hỏi các câu tiếp theo ("tài liệu cùng chủ đề").
-     * @param request Yêu cầu HTTP Servlet để trích xuất địa chỉ IP client
-     * @param response Phản hồi HTTP Servlet để thiết lập HTTP Status 429 và Header Retry-After
-     * @return Đối tượng DocumentAssistantResponse chứa câu trả lời AI, danh sách tài liệu hoặc gợi ý.
+     * @param contextYear         Năm xuất bản tài liệu.
+     * @param contextSortMode     Chế độ sắp xếp ("newest", "popular", "rating",
+     *                            "downloaded", "relevant").
+     * @param contextPage         Số trang hiện tại khi xem tiếp ("Xem thêm").
+     * @param contextAnchorAuthor Tác giả neo khi hỏi các câu tiếp theo ("tài liệu
+     *                            cùng tác giả").
+     * @param contextAnchorTopic  Chủ đề neo khi hỏi các câu tiếp theo ("tài liệu
+     *                            cùng chủ đề").
+     * @param request             Yêu cầu HTTP Servlet để trích xuất địa chỉ IP
+     *                            client
+     * @param response            Phản hồi HTTP Servlet để thiết lập HTTP Status 429
+     *                            và Header Retry-After
+     * @return Đối tượng DocumentAssistantResponse chứa câu trả lời AI, danh sách
+     *         tài liệu hoặc gợi ý.
      */
     @GetMapping
     public DocumentAssistantResponse searchRequest(
@@ -159,9 +175,9 @@ public class DocumentAssistantController {
                     List.of("Tài liệu mới nhất", "Thử lại sau ít phút"),
                     false,
                     "",
-                    new DocumentAssistantContext(contextKeyword, contextTopic, contextAuthor, contextLanguageCode, contextYear, contextSortMode, contextPage, contextAnchorAuthor, contextAnchorTopic),
-                    List.of()
-            );
+                    new DocumentAssistantContext(contextKeyword, contextTopic, contextAuthor, contextLanguageCode,
+                            contextYear, contextSortMode, contextPage, contextAnchorAuthor, contextAnchorTopic),
+                    List.of());
         }
 
         // 2. Chuẩn hóa & cắt ngắn câu hỏi nếu vượt quá hạn mức độ dài an toàn
@@ -177,7 +193,8 @@ public class DocumentAssistantController {
     }
 
     /**
-     * Endpoint HTTP GET /stream truyền phát phản hồi trực tiếp tới người dùng qua Server-Sent Events (SSE).
+     * Endpoint HTTP GET /stream truyền phát phản hồi trực tiếp tới người dùng qua
+     * Server-Sent Events (SSE).
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamRequest(
@@ -209,10 +226,11 @@ public class DocumentAssistantController {
             try {
                 emitter.send(SseEmitter.event().name("error").data(Map.of(
                         "type", "RATE_LIMITED",
-                        "message", "Bạn đang gửi câu hỏi quá nhanh. Vui lòng đợi " + retryAfter + " giây rồi thử lại nhé."
-                )));
+                        "message",
+                        "Bạn đang gửi câu hỏi quá nhanh. Vui lòng đợi " + retryAfter + " giây rồi thử lại nhé.")));
                 emitter.complete();
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
             return emitter;
         }
 
@@ -231,14 +249,17 @@ public class DocumentAssistantController {
         });
         emitter.onError(e -> LOGGER.debug("SSE stream error for client {}: {}", clientIp, e.getMessage()));
 
-        Long userId = (authentication != null && authentication.getPrincipal() instanceof CustomUserPrincipal p) ? p.getId() : null;
+        Long userId = (authentication != null && authentication.getPrincipal() instanceof CustomUserPrincipal p)
+                ? p.getId()
+                : null;
         assistantService.streamResponse(safeMessage, context, scopedDocumentId, sessionId, userId, emitter);
         return emitter;
     }
 
     /**
      * Endpoint HTTP GET /api/document-assistant/chunks/{chunkId}
-     * Truy xuất chính xác nội dung chunk và số trang tương ứng khi người dùng click/hover vào citation [1], [2], [4]...
+     * Truy xuất chính xác nội dung chunk và số trang tương ứng khi người dùng
+     * click/hover vào citation [1], [2], [4]...
      */
     @GetMapping("/chunks/{chunkId}")
     public ResponseEntity<?> getChunkDetail(
@@ -249,13 +270,13 @@ public class DocumentAssistantController {
                 .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(404).body(Map.of(
                         "error", "NOT_FOUND",
-                        "message", "Không tìm thấy đoạn trích dẫn (chunkId=" + chunkId + ")."
-                )));
+                        "message", "Không tìm thấy đoạn trích dẫn (chunkId=" + chunkId + ").")));
     }
 
     /**
      * Endpoint HTTP GET /api/document-assistant/citation
-     * Alias endpoint hỗ trợ truy vấn citation theo query params (?chunkId=...&citationIndex=...)
+     * Alias endpoint hỗ trợ truy vấn citation theo query params
+     * (?chunkId=...&citationIndex=...)
      */
     @GetMapping("/citation")
     public ResponseEntity<?> getCitationByParam(
@@ -269,7 +290,8 @@ public class DocumentAssistantController {
     }
 
     /**
-     * Endpoint HTTP POST /feedback tiếp nhận đánh giá phản hồi (Thumbs Up / Down) từ người dùng.
+     * Endpoint HTTP POST /feedback tiếp nhận đánh giá phản hồi (Thumbs Up / Down)
+     * từ người dùng.
      */
     @PostMapping("/feedback")
     public ResponseEntity<?> submitFeedback(
@@ -296,15 +318,16 @@ public class DocumentAssistantController {
         return ResponseEntity.ok(responseBody);
     }
 
-
     /**
-     * Endpoint HTTP POST /vision tiếp nhận ảnh chụp màn hình (PrtScn / Clipboard) và câu hỏi kèm theo.
+     * Endpoint HTTP POST /vision tiếp nhận ảnh chụp màn hình (PrtScn / Clipboard)
+     * và câu hỏi kèm theo.
      * 
      * Quy trình xử lý:
      * 1. Rate Limiting chuyên biệt cho Vision (5 requests/phút/IP).
      * 2. Kiểm tra dung lượng (tối đa 5MB) và Magic Bytes (PNG, JPEG, WebP).
      * 3. Gọi OcrService để trích xuất chữ trong ảnh.
-     * 4. Tổng hợp văn bản từ ảnh và câu hỏi của người dùng đưa vào luồng RAG tra cứu học liệu.
+     * 4. Tổng hợp văn bản từ ảnh và câu hỏi của người dùng đưa vào luồng RAG tra
+     * cứu học liệu.
      */
     @PostMapping(value = "/vision", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public DocumentAssistantResponse searchWithImage(
@@ -332,26 +355,30 @@ public class DocumentAssistantController {
             }
             return new DocumentAssistantResponse(
                     "RATE_LIMITED",
-                    "Bạn đang gửi yêu cầu nhận diện ảnh quá nhanh. Vui lòng đợi " + retryAfter + " giây rồi thử lại nhé.",
+                    "Bạn đang gửi yêu cầu nhận diện ảnh quá nhanh. Vui lòng đợi " + retryAfter
+                            + " giây rồi thử lại nhé.",
                     message,
                     Map.of("retryAfterSeconds", String.valueOf(retryAfter)),
                     List.of(),
                     List.of("Thử lại sau ít phút"),
                     false,
                     "",
-                    new DocumentAssistantContext(contextKeyword, contextTopic, contextAuthor, contextLanguageCode, contextYear, contextSortMode, contextPage, contextAnchorAuthor, contextAnchorTopic),
-                    List.of()
-            );
+                    new DocumentAssistantContext(contextKeyword, contextTopic, contextAuthor, contextLanguageCode,
+                            contextYear, contextSortMode, contextPage, contextAnchorAuthor, contextAnchorTopic),
+                    List.of());
         }
 
         // 2. Validate tệp rỗng hoặc kích thước vượt quá 5MB
         if (image == null || image.isEmpty()) {
-            if (response != null) response.setStatus(400);
+            if (response != null)
+                response.setStatus(400);
             return DocumentAssistantResponse.message("BAD_REQUEST", "Tệp hình ảnh không được để trống.");
         }
         if (image.getSize() > MAX_IMAGE_SIZE) {
-            if (response != null) response.setStatus(400);
-            return DocumentAssistantResponse.message("PAYLOAD_TOO_LARGE", "Kích thước ảnh vượt quá giới hạn cho phép (tối đa 5MB).");
+            if (response != null)
+                response.setStatus(400);
+            return DocumentAssistantResponse.message("PAYLOAD_TOO_LARGE",
+                    "Kích thước ảnh vượt quá giới hạn cho phép (tối đa 5MB).");
         }
 
         byte[] bytes;
@@ -359,14 +386,17 @@ public class DocumentAssistantController {
             bytes = image.getBytes();
         } catch (Exception e) {
             LOGGER.warn("Failed to read image bytes: {}", e.getMessage());
-            if (response != null) response.setStatus(400);
+            if (response != null)
+                response.setStatus(400);
             return DocumentAssistantResponse.message("BAD_REQUEST", "Không thể đọc dữ liệu tệp ảnh tải lên.");
         }
 
         // 3. Kiểm tra chữ ký byte đầu (Magic Bytes) chống đổi đuôi file độc hại
         if (!isSupportedImage(bytes)) {
-            if (response != null) response.setStatus(400);
-            return DocumentAssistantResponse.message("UNSUPPORTED_MEDIA_TYPE", "Định dạng tệp không hợp lệ. Hệ thống chỉ hỗ trợ ảnh PNG, JPEG hoặc WebP.");
+            if (response != null)
+                response.setStatus(400);
+            return DocumentAssistantResponse.message("UNSUPPORTED_MEDIA_TYPE",
+                    "Định dạng tệp không hợp lệ. Hệ thống chỉ hỗ trợ ảnh PNG, JPEG hoặc WebP.");
         }
 
         // 4. Trích xuất văn bản từ ảnh thông qua OcrService
@@ -398,10 +428,12 @@ public class DocumentAssistantController {
                     "Chatbot không nhận diện được chữ trong ảnh chụp. Bạn vui lòng chụp rõ nét phần câu hỏi/bài tập cần tra cứu, hoặc gõ kèm câu hỏi vào khung chat nhé!");
         }
 
-        // Nếu không đọc được chữ từ ảnh và câu hỏi nhập kèm quá ngắn/chung chung (vd: "là gì")
+        // Nếu không đọc được chữ từ ảnh và câu hỏi nhập kèm quá ngắn/chung chung (vd:
+        // "là gì")
         if (safeOcrText.isEmpty() && safeMessage.length() < 5) {
             return DocumentAssistantResponse.message("INSUFFICIENT_INPUT",
-                    "Chatbot chưa nhận diện được chữ trong ảnh và câu hỏi \"" + safeMessage + "\" chưa đủ thông tin để tra cứu. "
+                    "Chatbot chưa nhận diện được chữ trong ảnh và câu hỏi \"" + safeMessage
+                            + "\" chưa đủ thông tin để tra cứu. "
                             + "Bạn hãy nhập cụ thể tên chủ đề hoặc khái niệm (ví dụ: 'Cấu trúc dữ liệu là gì?') nhé!");
         }
 
@@ -452,7 +484,8 @@ public class DocumentAssistantController {
     }
 
     /**
-     * Bóc tách địa chỉ IP thực tế của client từ ServletRequest (xử lý qua Reverse Proxy / Load Balancer).
+     * Bóc tách địa chỉ IP thực tế của client từ ServletRequest (xử lý qua Reverse
+     * Proxy / Load Balancer).
      * 
      * @param request Yêu cầu HTTP
      * @return Chuỗi IP client (ví dụ: "192.168.1.1" hoặc "127.0.0.1")
@@ -482,7 +515,8 @@ public class DocumentAssistantController {
     }
 
     /**
-     * Chuyển tiếp câu hỏi sang `assistantService` và bắt các ngoại lệ runtime để bảo vệ an toàn hệ thống.
+     * Chuyển tiếp câu hỏi sang `assistantService` và bắt các ngoại lệ runtime để
+     * bảo vệ an toàn hệ thống.
      */
     private DocumentAssistantResponse search(String message, DocumentAssistantContext context, Long scopedDocumentId) {
         try {
@@ -493,11 +527,10 @@ public class DocumentAssistantController {
                     ? assistantService.respond(message, context)
                     : assistantService.respond(message);
         } catch (RuntimeException exception) {
-            // Không ghi nội dung chi tiết câu hỏi người dùng vào log nhằm bảo mật thông tin cá nhân
+            // Không ghi nội dung chi tiết câu hỏi người dùng vào log nhằm bảo mật thông tin
+            // cá nhân
             LOGGER.error("Document assistant search failed ({})", exception.getClass().getSimpleName());
             return DocumentAssistantResponse.message("ERROR", ERROR_MESSAGE);
         }
     }
 }
-
-

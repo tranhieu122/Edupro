@@ -58,9 +58,11 @@
 
             <div th:unless="${isEnrolled}">
                 <div sec:authorize="isAuthenticated()">
-                    <button type="button" class="course-enroll-btn" onclick="openEnrollModal()">
-                        Đăng ký học ngay
-                    </button>
+                    <form th:action="@{'/courses/' + ${course.id} + '/enroll'}" method="post" style="margin: 0;">
+                        <button type="submit" class="course-enroll-btn">
+                            Đăng ký học ngay
+                        </button>
+                    </form>
                 </div>
                 <div sec:authorize="isAnonymous()">
                     <a th:href="@{/login(redirect=@{'/courses/' + ${course.slug}})}" class="course-enroll-btn" style="display: flex; justify-content: center; align-items: center; text-decoration: none;">
@@ -95,8 +97,8 @@
                     <strong>PDF Tải về đầy đủ</strong>
                 </div>
                 <div class="course-enroll-card-row">
-                    <span>Chứng nhận hoàn thành:</span>
-                    <strong>Có sẵn</strong>
+                    <span>Thời hạn truy cập:</span>
+                    <strong>Trọn đời</strong>
                 </div>
             </div>
         </aside>
@@ -169,19 +171,45 @@
             </div>
 
             <div class="syllabus-accordion">
-                <div th:each="moduleItem, iterStat : ${modules}" class="syllabus-module-card">
-                    <div class="syllabus-module-header">
-                        <div class="syllabus-module-title" th:text="${'Chương ' + (iterStat.index + 1) + ': ' + moduleItem.title}">Chương 1</div>
-                        <div class="syllabus-module-meta">
-                            <span th:text="${#lists.size(moduleItem.lessons) + ' bài học'}">3 bài</span>
-                            <span th:if="${moduleItem.estimatedDurationMinutes > 0}" th:text="${moduleItem.estimatedDurationMinutes + ' phút'}">60 phút</span>
+                <div th:each="moduleItem, iterStat : ${modules}" class="syllabus-module-card" style="margin-bottom: 1rem; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #ffffff;">
+                    <div class="syllabus-module-header"
+                         th:onclick="'toggleSyllabusModule(' + ${iterStat.index} + ')'"
+                         style="padding: 1rem 1.25rem; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <span th:id="'sylChev_' + ${iterStat.index}" style="font-size: 0.85rem; color: #64748b; transition: transform 0.2s ease;">▼</span>
+                            <div class="syllabus-module-title" style="font-weight: 700; color: #0f172a; font-size: 1rem;"
+                                 th:text="${'Chương ' + (iterStat.index + 1) + ': ' + moduleItem.title}">Chương 1</div>
+                        </div>
+                        <div class="syllabus-module-meta" style="font-size: 0.85rem; color: #64748b; display: flex; gap: 0.75rem;">
+                            <span th:text="${moduleItem.lessons != null ? moduleItem.lessons.size() : 0} + ' bài học'">3 bài</span>
+                            <span th:if="${moduleItem.estimatedDurationMinutes > 0}" th:text="'· ' + ${moduleItem.estimatedDurationMinutes} + ' phút'">60 phút</span>
                         </div>
                     </div>
-                    <div class="syllabus-lessons-list">
-                        <div th:each="l : ${moduleItem.lessons}" class="syllabus-lesson-row">
-                            <div class="syllabus-lesson-info">
-                                <span th:text="${l.title}">Tên bài học</span>
+                    <div class="syllabus-lessons-list" th:id="'sylLessons_' + ${iterStat.index}" style="padding: 0;">
+                        <div th:each="l : ${moduleItem.lessons}" class="syllabus-lesson-row"
+                             style="padding: 0.85rem 1.25rem; border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center;">
+                            
+                            <!-- Accessible Lesson Link (if enrolled or preview allowed) -->
+                            <a th:if="${isEnrolled or l.previewAllowed}"
+                               th:href="@{'/courses/' + ${course.id} + '/learn/' + ${l.id}}"
+                               style="display: flex; align-items: center; gap: 0.65rem; text-decoration: none; color: inherit; flex: 1;">
+                                <span th:if="${l.lessonType != null and l.lessonType.name() == 'DOCUMENT'}" style="color: #0056d2; font-size: 0.9rem;" title="Học liệu EduRepo">📄</span>
+                                <span th:if="${l.lessonType != null and l.lessonType.name() == 'VIDEO'}" style="color: #e11d48; font-size: 0.9rem;" title="Video bài giảng">🎥</span>
+                                <span th:if="${l.lessonType != null and l.lessonType.name() == 'READING'}" style="color: #16a34a; font-size: 0.9rem;" title="Bài đọc">📝</span>
+                                <span th:text="${l.title}" style="font-weight: 600; color: #1e293b; font-size: 0.925rem;">Tên bài học</span>
+                                <span th:if="${l.previewAllowed and !isEnrolled}"
+                                      style="background: #dcfce7; color: #15803d; font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 4px; margin-left: 0.35rem;">
+                                    Học thử
+                                </span>
+                            </a>
+
+                            <!-- Locked Lesson (if not enrolled and not preview allowed) -->
+                            <div th:unless="${isEnrolled or l.previewAllowed}"
+                                 style="display: flex; align-items: center; gap: 0.65rem; color: #64748b; flex: 1;">
+                                <span style="font-size: 0.85rem;" title="Yêu cầu đăng ký">🔒</span>
+                                <span th:text="${l.title}" style="font-size: 0.925rem;">Tên bài học</span>
                             </div>
+
                             <span style="font-size: 0.825rem; color: #64748b;" th:if="${l.durationMinutes > 0}" th:text="${l.durationMinutes + ' phút'}">15 phút</span>
                         </div>
                     </div>
@@ -363,6 +391,19 @@
             });
             btn.textContent = 'Thu gọn đánh giá';
             btn.setAttribute('data-expanded', 'true');
+        }
+    }
+
+    function toggleSyllabusModule(index) {
+        var list = document.getElementById('sylLessons_' + index);
+        var chev = document.getElementById('sylChev_' + index);
+        if (!list) return;
+        if (list.style.display === 'none') {
+            list.style.display = 'block';
+            if (chev) chev.textContent = '▼';
+        } else {
+            list.style.display = 'none';
+            if (chev) chev.textContent = '▶';
         }
     }
 </script>

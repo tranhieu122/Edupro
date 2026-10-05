@@ -18,20 +18,44 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Map;
 
+/**
+ * Bộ điều hướng Trung tâm thông báo người dùng (Notification Controller).
+ * <p>
+ * Cung cấp cả giao diện HTML và các REST API phục vụ cập nhật thời gian thực:
+ * <ul>
+ *   <li>Trang danh sách thông báo phân trang (/notifications).</li>
+ *   <li>Trang chi tiết thông báo (/notifications/{id}).</li>
+ *   <li>Đánh dấu đã đọc một thông báo hoặc tất cả thông báo.</li>
+ *   <li>REST API lấy số lượng thông báo chưa đọc (/notifications/api/unread-count).</li>
+ *   <li>REST API phục vụ tải thông báo bất đồng bộ (/notifications/api).</li>
+ * </ul>
+ * </p>
+ */
 @Controller
 @RequestMapping("/notifications")
 @PreAuthorize("isAuthenticated()")
-/**
- * Bộ điều hướng Trung tâm thông báo người dùng (Notification Controller).
- * Cung cấp danh sách thông báo cá nhân, đánh dấu đã đọc và xóa thông báo.
- */
 public class NotificationController {
+
     private final NotificationService notifications;
 
+    /**
+     * Khởi tạo NotificationController với NotificationService.
+     *
+     * @param notifications Dịch vụ quản lý thông báo hệ thống
+     */
     public NotificationController(NotificationService notifications) {
         this.notifications = notifications;
     }
 
+    /**
+     * Hiển thị trang danh sách thông báo cá nhân có phân trang.
+     *
+     * @param principal Thông tin tài khoản người dùng đăng nhập hiện tại
+     * @param model Đối tượng chứa dữ liệu truyền sang giao diện
+     * @param page Số trang hiển thị (mặc định: 0)
+     * @param size Số lượng thông báo mỗi trang (mặc định: 20)
+     * @return Tên view hiển thị danh sách thông báo (notifications/index)
+     */
     @GetMapping
     public String index(@AuthenticationPrincipal CustomUserPrincipal principal, Model model,
                         @RequestParam(defaultValue = "0") int page,
@@ -41,6 +65,14 @@ public class NotificationController {
         return "notifications/index";
     }
 
+    /**
+     * Hiển thị trang chi tiết một thông báo cụ thể.
+     *
+     * @param principal Thông tin tài khoản người dùng
+     * @param id ID của thông báo
+     * @param model Đối tượng chứa dữ liệu thông báo
+     * @return Tên view chi tiết thông báo (notifications/detail)
+     */
     @GetMapping("/{id}")
     public String detail(@AuthenticationPrincipal CustomUserPrincipal principal,
                          @PathVariable Long id, Model model) {
@@ -49,6 +81,14 @@ public class NotificationController {
         return "notifications/detail";
     }
 
+    /**
+     * Đánh dấu một thông báo là đã đọc và chuyển hướng về trang chi tiết.
+     *
+     * @param principal Thông tin tài khoản người dùng
+     * @param id ID của thông báo
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang chi tiết thông báo
+     */
     @PostMapping("/{id}/read")
     public String markRead(@AuthenticationPrincipal CustomUserPrincipal principal,
                            @PathVariable Long id, RedirectAttributes redirectAttributes) {
@@ -57,6 +97,13 @@ public class NotificationController {
         return "redirect:/notifications/" + id;
     }
 
+    /**
+     * Đánh dấu tất cả thông báo của người dùng là đã đọc.
+     *
+     * @param principal Thông tin tài khoản người dùng
+     * @param redirectAttributes Flash attribute thông báo
+     * @return Chuyển hướng về trang danh sách thông báo
+     */
     @PostMapping("/read-all")
     public String markAllReadPage(@AuthenticationPrincipal CustomUserPrincipal principal,
                                   RedirectAttributes redirectAttributes) {
@@ -65,6 +112,14 @@ public class NotificationController {
         return "redirect:/notifications";
     }
 
+    /**
+     * API REST lấy danh sách thông báo phân trang dưới định dạng JSON (dùng cho Notification Popover).
+     *
+     * @param principal Thông tin tài khoản người dùng
+     * @param page Số trang
+     * @param size Kích thước trang
+     * @return Đối tượng {@link NotificationPage} chứa danh sách thông báo
+     */
     @GetMapping("/api")
     @ResponseBody
     public NotificationPage list(@AuthenticationPrincipal CustomUserPrincipal principal,
@@ -73,12 +128,25 @@ public class NotificationController {
         return notifications.list(principal.getId(), page, size);
     }
 
+    /**
+     * API REST lấy số lượng thông báo chưa đọc để hiển thị Badge trên thanh điều hướng Header.
+     *
+     * @param principal Thông tin tài khoản người dùng
+     * @return Bản đồ JSON chứa số lượng chưa đọc (count)
+     */
     @GetMapping("/api/unread-count")
     @ResponseBody
     public Map<String, Long> unreadCount(@AuthenticationPrincipal CustomUserPrincipal principal) {
         return Map.of("count", notifications.unreadCount(principal.getId()));
     }
 
+    /**
+     * API REST đánh dấu một thông báo là đã đọc (không chuyển trang).
+     *
+     * @param principal Thông tin tài khoản người dùng
+     * @param id ID thông báo
+     * @return {@link ResponseEntity} mã 204 No Content
+     */
     @PostMapping("/api/{id}/read")
     @ResponseBody
     public ResponseEntity<Void> markReadApi(@AuthenticationPrincipal CustomUserPrincipal principal,
@@ -87,6 +155,12 @@ public class NotificationController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * API REST đánh dấu tất cả thông báo là đã đọc (không chuyển trang).
+     *
+     * @param principal Thông tin tài khoản người dùng
+     * @return {@link ResponseEntity} mã 204 No Content
+     */
     @PostMapping("/api/read-all")
     @ResponseBody
     public ResponseEntity<Void> markAllReadApi(@AuthenticationPrincipal CustomUserPrincipal principal) {

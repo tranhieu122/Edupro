@@ -25,6 +25,13 @@ public class GlobalModelAttributes {
     private final ZoneId appZoneId;
     private final DateTimeFormatter displayFormatter;
 
+    /**
+     * Khởi tạo advice với Clock hệ thống, múi giờ và mẫu định dạng thời gian tiếng Việt.
+     *
+     * @param clock Đồng hồ thời gian hệ thống
+     * @param zoneId Múi giờ ứng dụng (mặc định: Asia/Ho_Chi_Minh)
+     * @param displayFormat Chuỗi mẫu định dạng ngày giờ hiển thị (mặc định: dd/MM/yyyy HH:mm)
+     */
     public GlobalModelAttributes(
             Clock clock,
             @Value("${app.time.zone:Asia/Ho_Chi_Minh}") String zoneId,
@@ -34,6 +41,11 @@ public class GlobalModelAttributes {
         this.displayFormatter = DateTimeFormatter.ofPattern(displayFormat, VIETNAMESE_LOCALE);
     }
 
+    /**
+     * Nạp các thông tin thời gian hiện tại theo múi giờ chuẩn của ứng dụng vào Model của mọi request.
+     *
+     * @param model Đối tượng chứa dữ liệu truyền tới giao diện Thymeleaf
+     */
     @ModelAttribute
     public void addGlobalAttributes(Model model) {
         ZonedDateTime currentDateTime = ZonedDateTime.now(clock).withZoneSameInstant(appZoneId);

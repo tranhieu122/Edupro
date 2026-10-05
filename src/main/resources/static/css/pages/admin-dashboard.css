@@ -231,16 +231,18 @@
 .dashboard-kpi a {
     margin-top: auto;
     padding-top: 1rem;
-    color: var(--kpi-color, #0056d2);
+    color: #475569;
     font-size: 0.84rem;
-    font-weight: 700;
+    font-weight: 600;
     text-decoration: none;
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    transition: color 0.15s ease;
 }
 
 .dashboard-kpi a:hover {
+    color: #0f172a;
     text-decoration: underline;
 }
 
