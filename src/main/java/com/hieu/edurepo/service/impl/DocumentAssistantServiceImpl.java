@@ -204,7 +204,7 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
 
             if (retrievalService != null && contextBuilder != null && openAiService != null && openAiService.isAvailable()) {
                 List<com.hieu.edurepo.dto.RagSearchResult> scopedResults = retrievalService.retrieveForDocument(scopedDocumentId, normalized);
-                var builtContext = contextBuilder.buildScopedContext(normalized, scopedDocumentId, scopedDoc.getTitle(), scopedResults);
+                var builtContext = contextBuilder.buildScopedContext(normalized, scopedDocumentId, scopedDoc.getTitle(), scopedDoc.getDescription(), scopedResults, "");
                 String llmAnswer = openAiService.generateChatCompletion(builtContext.systemPrompt(), builtContext.userPrompt());
                 String cleanedAnswer = stripAnswerStatus(llmAnswer);
                 Map<String, String> meta = Map.of("model", "gpt-5.6-luna", "scope", "document", "documentId", String.valueOf(scopedDocumentId));
@@ -1212,7 +1212,7 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
                     List<com.hieu.edurepo.dto.RagSearchResult> scopedResults = (retrievalService != null)
                             ? retrievalService.retrieveForDocument(scopedDocumentId, normalized)
                             : List.of();
-                    var builtContext = contextBuilder.buildScopedContext(normalized, scopedDocumentId, scopedDoc.getTitle(), scopedResults, conversationHistory);
+                    var builtContext = contextBuilder.buildScopedContext(normalized, scopedDocumentId, scopedDoc.getTitle(), scopedDoc.getDescription(), scopedResults, conversationHistory);
 
                     // Gửi event START
                     java.util.Map<String, Object> startMap = new java.util.HashMap<>();

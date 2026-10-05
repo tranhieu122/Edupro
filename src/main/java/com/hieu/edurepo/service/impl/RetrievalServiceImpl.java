@@ -187,8 +187,40 @@ public class RetrievalServiceImpl implements RetrievalService {
             }
         }
 
-        keywordResults.sort(Comparator.comparingDouble(RagSearchResult::similarity).reversed());
-        return keywordResults.stream().limit(topK).toList();
+        if (!keywordResults.isEmpty()) {
+            keywordResults.sort(Comparator.comparingDouble(RagSearchResult::similarity).reversed());
+            return keywordResults.stream().limit(topK).toList();
+        }
+
+        // 3. Fallback cho câu hỏi tổng quan (Overview / Summary Fallback):
+        // Nếu người dùng hỏi câu hỏi tổng quát về tài liệu (ví dụ: "tài liệu như thế nào", "tóm tắt", "giới thiệu", "chủ đề", "nội dung")
+        // ta tự động lấy các chunk mở đầu (chunk 0, 1, 2) của chính tài liệu này để LLM có dữ liệu thực tế tóm tắt.
+        String lowerQuery = query.toLowerCase(Locale.ROOT);
+        boolean isOverviewQuery = lowerQuery.contains("nhu the nao")
+                || lowerQuery.contains("như thế nào")
+                || lowerQuery.contains("la gi")
+                || lowerQuery.contains("là gì")
+                || lowerQuery.contains("gioi thieu")
+                || lowerQuery.contains("giới thiệu")
+                || lowerQuery.contains("tom tat")
+                || lowerQuery.contains("tóm tắt")
+                || lowerQuery.contains("tong quan")
+                || lowerQuery.contains("tổng quan")
+                || lowerQuery.contains("tai lieu")
+                || lowerQuery.contains("tài liệu")
+                || lowerQuery.contains("noi dung")
+                || lowerQuery.contains("nội dung");
+
+        if (isOverviewQuery) {
+            return docChunks.stream()
+                    .filter(ic -> ic.chunk != null)
+                    .sorted(Comparator.comparingInt(ic -> ic.chunk.getChunkIndex()))
+                    .limit(Math.min(topK, 3))
+                    .map(ic -> new RagSearchResult(ic.chunk.getDocument(), ic.chunk, 0.45))
+                    .toList();
+        }
+
+        return List.of();
     }
 
     /**
