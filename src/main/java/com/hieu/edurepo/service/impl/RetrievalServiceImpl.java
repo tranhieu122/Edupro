@@ -196,20 +196,15 @@ public class RetrievalServiceImpl implements RetrievalService {
         // Nếu người dùng hỏi câu hỏi tổng quát về tài liệu (ví dụ: "tài liệu như thế nào", "tóm tắt", "giới thiệu", "chủ đề", "nội dung")
         // ta tự động lấy các chunk mở đầu (chunk 0, 1, 2) của chính tài liệu này để LLM có dữ liệu thực tế tóm tắt.
         String lowerQuery = query.toLowerCase(Locale.ROOT);
-        boolean isOverviewQuery = lowerQuery.contains("nhu the nao")
-                || lowerQuery.contains("như thế nào")
-                || lowerQuery.contains("la gi")
-                || lowerQuery.contains("là gì")
-                || lowerQuery.contains("gioi thieu")
-                || lowerQuery.contains("giới thiệu")
-                || lowerQuery.contains("tom tat")
-                || lowerQuery.contains("tóm tắt")
-                || lowerQuery.contains("tong quan")
-                || lowerQuery.contains("tổng quan")
-                || lowerQuery.contains("tai lieu")
-                || lowerQuery.contains("tài liệu")
-                || lowerQuery.contains("noi dung")
-                || lowerQuery.contains("nội dung");
+        boolean explicitOverview = lowerQuery.contains("tóm tắt") || lowerQuery.contains("tom tat")
+                || lowerQuery.contains("giới thiệu") || lowerQuery.contains("gioi thieu")
+                || lowerQuery.contains("tổng quan") || lowerQuery.contains("tong quan");
+        boolean mentionsDocument = lowerQuery.contains("tài liệu") || lowerQuery.contains("tai lieu")
+                || lowerQuery.contains("giáo trình") || lowerQuery.contains("giao trinh");
+        boolean asksWhatItIs = lowerQuery.contains("như thế nào") || lowerQuery.contains("nhu the nao")
+                || lowerQuery.contains("nói về") || lowerQuery.contains("noi ve")
+                || lowerQuery.contains("là gì") || lowerQuery.contains("la gi");
+        boolean isOverviewQuery = explicitOverview || (mentionsDocument && asksWhatItIs);
 
         if (isOverviewQuery) {
             return docChunks.stream()
