@@ -76,6 +76,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Yêu cầu kế tiếp chuyển hướng về "/login?expired" và session bị hủy bỏ hoàn toàn.</li>
      * </ul>
      */
+    // Test Case: IT213
     @Test
     @DisplayName("Tài khoản bị vô hiệu hóa lập tức bị hủy phiên làm việc đang hoạt động")
     void disabledAccountCannotReuseItsLoggedInSession() throws Exception {
@@ -95,6 +96,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Truy cập trang quản lý người dùng lập tức bị chuyển hướng về "/login?expired".</li>
      * </ul>
      */
+    // Test Case: ST19
     @Test
     @DisplayName("Tài khoản bị tước vai trò quản trị bị vô hiệu hóa phiên truy cập trang admin")
     void removedAdminRoleCannotReuseItsLoggedInSession() throws Exception {
@@ -113,6 +115,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Mọi yêu cầu tiếp theo từ phiên cũ đều bị chuyển hướng về "/login?expired".</li>
      * </ul>
      */
+    // Test Case: UT40
     @Test
     @DisplayName("Đổi mật khẩu hoặc xóa tài khoản lập tức làm mất hiệu lực các phiên làm việc")
     void changedPasswordAndDeletedAccountInvalidateSessions() throws Exception {
@@ -136,6 +139,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Đăng ký thành công và hai tài khoản có ID định danh hoàn toàn riêng biệt.</li>
      * </ul>
      */
+    // Test Case: IT06
     @Test
     @DisplayName("Địa chỉ email cũ có thể được đăng ký lại sau khi tài khoản trước đã đổi email")
     void oldEmailCanBeRegisteredAfterAnEmailChange() {
@@ -156,6 +160,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Form trả về lỗi xác thực trên trường password nhằm bảo vệ hệ thống khỏi lỗi băm mật khẩu.</li>
      * </ul>
      */
+    // Test Case: IT51
     @Test
     @DisplayName("Từ chối mật khẩu vượt giới hạn độ dài an toàn để bảo vệ thuật toán băm")
     void oversizedAsciiAndUnicodePasswordsReturnFieldErrors() throws Exception {
@@ -180,6 +185,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Cờ passwordResetRequestedAt được xóa về null và mật khẩu mới được băm an toàn.</li>
      * </ul>
      */
+    // Test Case: ST83
     @Test
     @DisplayName("Yêu cầu khôi phục mật khẩu sinh mã OTP và xóa cờ yêu cầu sau khi đặt mật khẩu mới")
     void recoveryRequestsCreateOtpAndCloseAdminQueueAfterPasswordChange() throws Exception {
@@ -212,6 +218,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Số lượng Khoa, Bộ môn và mối quan hệ phân cấp mới tùy chỉnh được bảo tồn nguyên vẹn.</li>
      * </ul>
      */
+    // Test Case: IT51
     @Test
     @DisplayName("Dữ liệu cơ cấu tổ chức tùy biến không bị ghi đè khi DataInitializer khởi chạy lại")
     void organizationEditsSurviveInitializerReplay() {
@@ -240,6 +247,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Giấy phép CC_BY không bị mất và trạng thái chuyển thành SUBMITTED thành công.</li>
      * </ul>
      */
+    // Test Case: IT99
     @Test
     @DisplayName("Bản nháp cho phép cập nhật không làm mất giấy phép bản quyền và nộp duyệt thành công")
     void serverDraftCanBeEditedWithoutLosingLicenseAndThenSubmitted() throws Exception {
@@ -274,6 +282,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Trả về HTTP 404 Not Found và downloadCount vẫn duy trì bằng 0.</li>
      * </ul>
      */
+    // Test Case: IT61
     @Test
     @DisplayName("Tải tệp không tồn tại trả về lỗi 404 và không tăng lượt tải về")
     void missingDownloadDoesNotIncreaseUsageCount() throws Exception {
@@ -292,6 +301,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Reviewer không thấy nút phát hành "/publish"; chỉ Quản trị viên mới có nút phát hành công khai.</li>
      * </ul>
      */
+    // Test Case: ST70
     @Test
     @DisplayName("Chỉ quản trị viên mới có quyền công bố phát hành tài liệu đã được duyệt")
     void approvedReviewPageOffersPublishingOnlyToAdmin() throws Exception {
@@ -312,6 +322,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Quyết định đầu tiên được commit thành công; quyết định cạnh tranh thứ hai bị ném InvalidStatusException và rollback.</li>
      * </ul>
      */
+    // Test Case: IT149
     @Test
     @DisplayName("Ngăn chặn hai quyết định kiểm duyệt đồng thời cùng commit trên cùng một tài liệu")
     void competingReviewDecisionsCannotBothCommit() throws Exception {
@@ -357,6 +368,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Thuộc tính active chuyển thành true thành công.</li>
      * </ul>
      */
+    // Test Case: ST19
     @Test
     @DisplayName("Cho phép chỉnh sửa thông tin và kích hoạt lại danh mục đã ngừng hoạt động")
     void categoriesCanBeEditedAndReactivated() throws Exception {
@@ -382,6 +394,7 @@ class AuditFixRegressionTest {
      *   <li><b>Then:</b> Tên bộ sưu tập được cập nhật an toàn cho chủ sở hữu; chặn đặt trùng tên với bộ sưu tập khác của cùng người dùng.</li>
      * </ul>
      */
+    // Test Case: UT18
     @Test
     @DisplayName("Bộ sưu tập cá nhân chỉ có thể được chỉnh sửa bởi chính chủ sở hữu")
     void collectionsCanBeEditedOnlyByTheirOwner() throws Exception {

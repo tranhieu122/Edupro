@@ -32,6 +32,7 @@ class OperationalMetricsTest {
      *       và không chứa bất kỳ chuỗi nhạy cảm nào liên quan đến email hoặc mã OTP.</li>
      * </ul>
      */
+    // Test Case: UT24
     @Test
     @DisplayName("Chỉ số vận hành OTP và SMTP chỉ chứa các thẻ tag hữu hạn, không lộ PII nhạy cảm")
     void otpMetricsContainOnlyFiniteOperationalTags() {

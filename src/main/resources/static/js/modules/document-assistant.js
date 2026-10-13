@@ -53,7 +53,7 @@ function loadOpenState() {
 function saveOpenState(open) {
     try {
         sessionStorage.setItem(STORAGE_OPEN_KEY, String(open));
-    } catch {}
+    } catch { }
 }
 
 function clearStorage() {
@@ -61,7 +61,7 @@ function clearStorage() {
         localStorage.removeItem(STORAGE_HISTORY_KEY);
         localStorage.removeItem(STORAGE_CONTEXT_KEY);
         sessionStorage.removeItem(STORAGE_OPEN_KEY);
-    } catch {}
+    } catch { }
 }
 
 function element(tag, className, text) {
@@ -320,7 +320,7 @@ async function highlightDocumentSnippetOnPage(source) {
     copyBtn.title = "Sao chép đoạn trích dẫn";
     copyBtn.addEventListener("click", () => {
         navigator.clipboard.writeText(snippetText);
-        copyBtn.textContent = "Đã chép ✓";
+        copyBtn.textContent = "Đã chép";
         setTimeout(() => copyBtn.textContent = "Sao chép", 2000);
     });
     actions.append(copyBtn);
@@ -515,8 +515,8 @@ async function navigateToCitation(source) {
     const pageDocEl = document.querySelector("[data-page-doc-id]");
     const currentPageDocId = pageDocEl ? pageDocEl.dataset.pageDocId : null;
 
-    const targetDocId = source.documentId != null 
-        ? String(source.documentId) 
+    const targetDocId = source.documentId != null
+        ? String(source.documentId)
         : (source.detailUrl ? (source.detailUrl.match(/\/repository\/(\d+)/)?.[1] || null) : null);
 
     const isSamePage = (currentPageDocId && targetDocId && String(currentPageDocId) === String(targetDocId))
@@ -554,9 +554,8 @@ function showCitationTooltip(targetElement, source) {
     const popover = element("div", "assistant-citation-popover");
     popover.setAttribute("role", "tooltip");
 
-    // Header của popover: icon tài liệu + badge nguồn [Nguồn X] + tên tài liệu + trang + chunk
+    // Header của popover: badge nguồn [Nguồn X] + tên tài liệu + trang + chunk (thuần text, không icon)
     const header = element("div", "assistant-citation-popover-header");
-    const docIcon = element("span", "assistant-citation-popover-icon", "📄");
 
     const metaWrap = element("div", "assistant-citation-popover-meta");
     metaWrap.style.flex = "1";
@@ -604,7 +603,7 @@ function showCitationTooltip(targetElement, source) {
     }
 
     metaWrap.append(topRow, subRow);
-    header.append(docIcon, metaWrap);
+    header.append(metaWrap);
 
     // Body của popover: CHÍNH XÁC nội dung chunk từ source (không dùng ảnh thumbnail trang đầu, không dùng mục lục)
     let snippetText = (source.content || source.snippet || source.excerpt || "").trim();
@@ -614,9 +613,9 @@ function showCitationTooltip(targetElement, source) {
     const cleanSnippet = snippetText.replace(/^[“"']+|[”"']+$/g, "").trim();
     const body = element("div", "assistant-citation-popover-snippet", `“${cleanSnippet}”`);
 
-    // Footer của popover: Nút "Xem tài liệu →"
+    // Footer của popover: Nút "Xem tài liệu"
     const footer = element("div", "assistant-citation-popover-footer");
-    const viewLink = element("a", "assistant-citation-popover-link", "Xem tài liệu →");
+    const viewLink = element("a", "assistant-citation-popover-link", "Xem tài liệu");
     viewLink.href = citationUrl(source);
     viewLink.target = "_blank";
     viewLink.rel = "noopener";
@@ -631,8 +630,8 @@ function showCitationTooltip(targetElement, source) {
 
     // Truy vấn ngầm chi tiết chính xác từ backend theo chunkId để làm giàu dữ liệu
     if (source.chunkId) {
-        const targetDocId = source.documentId != null 
-            ? String(source.documentId) 
+        const targetDocId = source.documentId != null
+            ? String(source.documentId)
             : (source.detailUrl ? (source.detailUrl.match(/\/repository\/(\d+)/)?.[1] || null) : null);
         const chunkApiUrl = "/api/document-assistant/chunks/" + source.chunkId + "?citationIndex=" + citationIndex + "&documentId=" + (targetDocId || "");
         fetch(chunkApiUrl)
@@ -1113,23 +1112,37 @@ function parseMarkdownToHtml(rawText) {
  */
 function sanitizeAnswerText(text) {
     if (!text) return "";
-    let cleaned = text.replace(/^STATUS:\s*(ANSWERED|INSUFFICIENT)\s*/i, "").trim();
+    // 0. Gọt bỏ prefix STATUS: (ANSWERED|INSUFFICIENT) cùng mọi dấu câu phân cách (. : - ,)
+    let cleaned = text.replace(/^STATUS:\s*(?:ANSWERED|INSUFFICIENT)[.:,\s-]*/i, "").trim();
 
-    // Chuyển đổi "Theo Context [1]" -> "Theo tài liệu [1]"
+    // 1. Chuyển đổi "Theo Context [1]" -> "Theo tài liệu [1]"
     cleaned = cleaned.replace(/^(?:\*\*)?(?:theo|dựa\s+(?:trên|vào))\s+(?:retrieved\s+)?context\s*(\[\d+\])/i, "Theo tài liệu $1");
 
-    // Gọt bỏ "Theo Context,", "Dựa trên Context,", "**Theo Context:**", "Trong Context,"
+    // 2. Gọt bỏ "Theo Context,", "Dựa trên Context,", "**Theo Context:**", "Trong Context,"
     cleaned = cleaned.replace(/^(?:\*\*)?(?:theo|dựa\s+(?:trên|vào)|căn\s+cứ\s+(?:vào)?|trong)\s+(?:retrieved\s+)?context(?:\s+được\s+cung\s+cấp)?[,:]?(?:\*\*)?[\s,:—–-]+\s*/i, "");
 
+    // 3. Gọt bỏ mọi dấu câu phân cách còn sót lại ở đầu câu (như dấu chấm, hai chấm, gạch ngang)
+    cleaned = cleaned.replace(/^[.:,\s—–-]+/, "").trim();
+
+    // 4. Gọt bỏ câu phủ định rào đón máy móc: "Kho học liệu EduRepo không chứa thông tin cụ thể về... Tuy nhiên, "
+    cleaned = cleaned.replace(/^Kho\s+học\s+liệu\s+EduRepo\s+(?:không\s+chứa|chưa\s+có)\s+thông\s+tin\s+(?:cụ\s+thể\s+)?về(?: khái niệm)?\s*["“]?[^."”]+["”]?\.\s*(?:Tuy\s+nhiên,?\s*)?/i, "");
+
+    // 5. Viết hoa lại chữ cái đầu
     if (cleaned && cleaned[0] === cleaned[0].toLowerCase()) {
         cleaned = cleaned[0].toUpperCase() + cleaned.slice(1);
     }
 
-    // Thay thế các từ context máy móc còn sót lại trong nội dung thành "tài liệu"
+    // 6. Thay thế các từ context máy móc còn sót lại trong nội dung thành "tài liệu"
     cleaned = cleaned.replace(/\btheo\s+(?:retrieved\s+)?context\b/gi, "theo tài liệu");
     cleaned = cleaned.replace(/\btrong\s+(?:retrieved\s+)?context\b/gi, "trong tài liệu");
     cleaned = cleaned.replace(/\btừ\s+(?:retrieved\s+)?context\b/gi, "từ tài liệu");
     cleaned = cleaned.replace(/\bdựa\s+trên\s+(?:retrieved\s+)?context\b/gi, "dựa trên tài liệu");
+
+    // 7. Gọt bỏ câu tiếng Nga / ký tự Cyrillic bị trôi ngôn ngữ ở cuối
+    cleaned = cleaned.replace(/[\u0400-\u04FF].*$/gm, "").trim();
+
+    // 8. Gọt bỏ câu kết sáo rỗng
+    cleaned = cleaned.replace(/(?:Nếu\s+bạn\s+có\s+bất\s+kỳ\s+câu\s+hỏi\s+nào\s+khác|Nếu\s+có\s+gì\s+thắc\s+mắc|Nếu\s+bạn\s+cần\s+thêm\s+thông\s+tin)[,.\s!]*$/i, "").trim();
 
     return cleaned.trim();
 }
@@ -1240,6 +1253,160 @@ function createMessageFooter(rawAnswerText, timeStr, messageId, savedRating, onF
     return footer;
 }
 
+/**
+ * Làm sạch và chuẩn hóa tiêu đề tài liệu (loại bỏ đuôi file, chuyển đổi gạch dưới/gạch nối)
+ */
+function formatDocumentTitle(rawTitle) {
+    if (!rawTitle) return "Tài liệu học tập";
+    let title = String(rawTitle).trim();
+    title = title.replace(/\.(pdf|docx?|pptx?|xlsx?|txt|epub)$/i, "");
+    title = title.replace(/[_-]+/g, " ");
+    title = title.replace(/\s+/g, " ").trim();
+    if (title && !/[À-ỹ]/.test(title)) {
+        title = title.replace(/\b([a-z])/g, (c) => c.toUpperCase());
+    }
+    return title;
+}
+
+/**
+ * Làm sạch đoạn trích dẫn / mô tả tài liệu (loại bỏ tiền tố máy móc như Tiêu đề: ... Mô tả: ...)
+ */
+function formatDocumentDescription(rawDesc) {
+    if (!rawDesc) return "Tài liệu học tập và nghiên cứu lưu trữ tại kho học liệu EduRepo.";
+    let desc = String(rawDesc).trim();
+    desc = desc.replace(/^(?:tiêu\s+đề|tên\s+tài\s+liệu)\s*:[^.\n]+?(?:mô\s+tả|tóm\s+tắt|nội\s+dung)\s*:\s*/i, "");
+    desc = desc.replace(/^(?:tiêu\s+đề|tên\s+tài\s+liệu|mô\s+tả|tóm\s+tắt|nội\s+dung|snippet)\s*:\s*/i, "");
+    desc = desc.replace(/^[–—\-:\s.,]+/, "").trim();
+    return desc || "Tài liệu học tập và nghiên cứu lưu trữ tại kho học liệu EduRepo.";
+}
+
+/**
+ * Chuẩn hóa tên tác giả hiển thị gọn gàng
+ */
+function formatDocumentAuthor(rawAuthor) {
+    if (!rawAuthor) return "EduRepo";
+    let a = String(rawAuthor).trim();
+    a = a.replace(/^Tác\s+giả\s+/i, "").trim();
+    return a || "EduRepo";
+}
+
+/**
+ * Chuyển đổi danh sách trích dẫn RagSource sang định dạng thẻ tài liệu nếu chưa có items đầy đủ.
+ */
+function sourcesToDocumentItems(sources) {
+    if (!Array.isArray(sources) || sources.length === 0) return [];
+    const seen = new Set();
+    const items = [];
+    sources.forEach((src) => {
+        const docId = src.documentId;
+        const key = docId != null ? String(docId) : (src.title || "");
+        if (key && !seen.has(key)) {
+            seen.add(key);
+            const detailUrl = src.detailUrl || (docId ? `/repository/${docId}` : "/repository");
+            items.push({
+                id: docId,
+                title: formatDocumentTitle(src.title),
+                description: formatDocumentDescription(src.excerpt || src.snippet),
+                detailUrl: detailUrl,
+                category: src.category || src.sectionTitle || "Học liệu",
+                author: src.author || "EduRepo",
+                averageRating: null,
+                reviewCount: 0,
+                viewCount: "-",
+                downloadCount: "-"
+            });
+        }
+    });
+    return items;
+}
+
+/**
+ * Render danh sách thẻ tài liệu kết quả tìm kiếm / trích dẫn với giao diện hiện đại, chuyên nghiệp (không dùng icon).
+ */
+function renderDocumentCards(group, documents) {
+    if (!group || !Array.isArray(documents) || documents.length === 0) return;
+    const list = element("div", "assistant-result-list");
+    documents.forEach((item) => {
+        const cleanTitle = formatDocumentTitle(item.title);
+        const cleanDesc = formatDocumentDescription(item.description);
+        const cleanAuthor = formatDocumentAuthor(item.author);
+        const detailHref = item.detailUrl || (item.id ? `/repository/${item.id}` : "/repository");
+
+        const card = element("article", "assistant-result-card");
+
+        // Khối thân thẻ
+        const body = element("div", "assistant-card-body");
+
+        // Thanh phụ trên cùng: Category Tag + Ngày xuất bản (nếu có)
+        const topBar = element("div", "assistant-card-topbar");
+        const categoryBadge = element("span", "assistant-card-category-badge", item.category || "Học liệu");
+        topBar.append(categoryBadge);
+
+        if (item.publishedAt) {
+            const dateBadge = element("span", "assistant-card-meta-text", formatDate(item.publishedAt));
+            topBar.append(dateBadge);
+        }
+
+        // Tiêu đề tài liệu dạng link hover
+        const heading = element("h3", "assistant-card-title");
+        const titleLink = element("a", "", cleanTitle);
+        titleLink.href = detailHref;
+        titleLink.setAttribute("aria-label", `Xem tài liệu ${cleanTitle}`);
+        heading.append(titleLink);
+
+        // Mô tả / trích dẫn tóm tắt
+        const desc = element("p", "assistant-card-desc", cleanDesc);
+
+        // Hàng thẻ thông tin chữ nhỏ (Chips: Tác giả, Đánh giá, Lượt xem...) - hoàn toàn không có icon
+        const chips = element("div", "assistant-card-chips");
+
+        const authorChip = element("span", "assistant-card-chip", cleanAuthor);
+        chips.append(authorChip);
+
+        if (item.averageRating) {
+            const ratingText = `${Number(item.averageRating).toFixed(1)}/5${item.reviewCount ? ` (${item.reviewCount})` : ""}`;
+            const ratingChip = element("span", "assistant-card-chip chip-rating", ratingText);
+            chips.append(ratingChip);
+        }
+
+        if (item.viewCount && item.viewCount !== "-") {
+            const viewChip = element("span", "assistant-card-chip", `${item.viewCount} lượt xem`);
+            chips.append(viewChip);
+        }
+
+        body.append(topBar, heading, desc, chips);
+
+        // Chân thẻ: Nút CTA văn bản và thao tác nhanh (Quick actions)
+        const footer = element("div", "assistant-result-footer");
+        const actionLink = element("a", "assistant-result-link", "Xem tài liệu");
+        actionLink.href = detailHref;
+        actionLink.setAttribute("aria-label", `Xem tài liệu ${cleanTitle}`);
+        footer.append(actionLink);
+
+        if (Array.isArray(item.actions) && item.actions.length > 0) {
+            const quickActions = element("div", "assistant-result-actions");
+            item.actions.forEach((action) => {
+                if (!action?.label || !action?.message) return;
+                const button = element("button", "", action.label);
+                button.type = "button";
+                button.dataset.assistantSuggestion = action.message;
+                quickActions.append(button);
+            });
+            footer.append(quickActions);
+        }
+
+        card.append(body, footer);
+        list.append(card);
+    });
+    group.append(list);
+}
+const RenderDocumentCards = renderDocumentCards;
+if (typeof window !== "undefined") {
+    window.renderDocumentCards = renderDocumentCards;
+    window.RenderDocumentCards = renderDocumentCards;
+    window.sourcesToDocumentItems = sourcesToDocumentItems;
+}
+
 function appendAssistantResponse(container, response, timeStr, messageId, savedRating, onFeedback) {
     const group = element("div", "assistant-response");
     const row = element("div", "assistant-message-row assistant-message-row-system");
@@ -1257,54 +1424,24 @@ function appendAssistantResponse(container, response, timeStr, messageId, savedR
     row.append(createSystemAvatar(), content);
     group.append(row);
 
-    // Chỉ hiển thị thẻ tài liệu khi người dùng chủ động tìm kiếm danh mục (RESULTS), không hiển thị khi đang hỏi đáp hội thoại
-    const isConversationalAnswer = response.type === "RAG_ANSWER" || response.type === "RAG_INSUFFICIENT";
+    // Hiển thị thẻ tài liệu nếu có danh sách documents hoặc sources
+    const docsToRender = (Array.isArray(response.documents) && response.documents.length > 0)
+        ? response.documents
+        : (Array.isArray(response.sources) && response.sources.length > 0
+            ? sourcesToDocumentItems(response.sources)
+            : []);
 
-    if (!isConversationalAnswer && Array.isArray(response.documents) && response.documents.length > 0) {
-        const list = element("div", "assistant-result-list");
-        response.documents.forEach((item) => {
-            const card = element("article", "assistant-result-card");
-            const heading = element("h3", "", item.title || "Tài liệu");
-            const description = element("p", "", item.description || "Chưa có mô tả cho tài liệu này.");
-            const metadata = element("dl", "assistant-result-meta");
-            [["Danh mục", item.category], ["Tác giả", item.author], ["Xuất bản", formatDate(item.publishedAt)],
-                ["Đánh giá", item.averageRating ? `${Number(item.averageRating).toFixed(1)}/5 (${item.reviewCount || 0})` : "Chưa có"],
-                ["Lượt xem", item.viewCount], ["Lượt tải", item.downloadCount]]
-                .forEach(([label, value]) => {
-                    const rowItem = element("div");
-                    rowItem.append(element("dt", "", label), element("dd", "", value || "Chưa cập nhật"));
-                    metadata.append(rowItem);
-                });
-            const link = element("a", "assistant-result-link", "Xem tài liệu");
-            link.href = item.detailUrl;
-            link.setAttribute("aria-label", `Xem tài liệu ${item.title || ""}`.trim());
-            link.append(element("span", "", " →"));
-            const footer = element("div", "assistant-result-footer");
-            footer.append(link);
-            if (Array.isArray(item.actions) && item.actions.length > 0) {
-                const quickActions = element("div", "assistant-result-actions");
-                item.actions.forEach((action) => {
-                    if (!action?.label || !action?.message) return;
-                    const button = element("button", "", action.label);
-                    button.type = "button";
-                    button.dataset.assistantSuggestion = action.message;
-                    quickActions.append(button);
-                });
-                footer.append(quickActions);
-            }
-            card.append(heading, description, metadata, footer);
-            list.append(card);
-        });
-        group.append(list);
+    if (docsToRender.length > 0) {
+        renderDocumentCards(group, docsToRender);
     }
 
-    if (!isConversationalAnswer && response.hasMore && response.allResultsUrl) {
-        const allResults = element("a", "assistant-all-results", "Xem tất cả kết quả →");
+    if (response.hasMore && response.allResultsUrl) {
+        const allResults = element("a", "assistant-all-results", "Xem tất cả kết quả");
         allResults.href = response.allResultsUrl;
         group.append(allResults);
     }
 
-    if (!isConversationalAnswer && Array.isArray(response.suggestions) && response.suggestions.length > 0) {
+    if (Array.isArray(response.suggestions) && response.suggestions.length > 0) {
         const suggestions = element("div", "assistant-suggestions assistant-suggestions-response");
         const label = element("p", "", "Bạn có thể thử");
         const actions = element("div");
@@ -1421,7 +1558,7 @@ async function streamAssistantResponse({
                     let startData = null;
                     try {
                         startData = JSON.parse(dataStr);
-                    } catch {}
+                    } catch { }
                     onStart && onStart(startData);
                 } else if (currentEvent === "citation") {
                     try {
@@ -1440,7 +1577,7 @@ async function streamAssistantResponse({
                         } else if (parsed && typeof parsed.content === "string") {
                             token = parsed.content;
                         }
-                    } catch {}
+                    } catch { }
                     onToken && onToken(token);
                 } else if (currentEvent === "done") {
                     try {
@@ -1528,7 +1665,7 @@ export function initDocumentAssistant() {
         try {
             const raw = localStorage.getItem(GUEST_SESSIONS_KEY);
             if (raw) return JSON.parse(raw);
-        } catch {}
+        } catch { }
         try {
             const oldHistory = localStorage.getItem(STORAGE_HISTORY_KEY);
             if (oldHistory) {
@@ -1555,7 +1692,7 @@ export function initDocumentAssistant() {
                     return converted;
                 }
             }
-        } catch {}
+        } catch { }
         return [];
     };
 
@@ -1847,9 +1984,13 @@ export function initDocumentAssistant() {
                     if (msg.senderType === "USER") {
                         appendUserMessage(messages, msg.content, timeStr, null);
                     } else if (msg.senderType === "ASSISTANT") {
+                        const docs = (msg.documents && Array.isArray(msg.documents) && msg.documents.length > 0)
+                            ? msg.documents
+                            : sourcesToDocumentItems(msg.citations || []);
                         const payload = {
                             answer: msg.content,
                             sources: msg.citations || [],
+                            documents: docs,
                             messageId: msg.clientMessageId || `msg-${msg.id}`
                         };
                         appendAssistantResponse(messages, payload, timeStr, payload.messageId, msg.feedbackRating, handleFeedbackClick);
@@ -2252,7 +2393,7 @@ export function initDocumentAssistant() {
         if (currentFile) {
             try {
                 thumbDataUrl = await createThumbnailDataUrl(currentFile);
-            } catch {}
+            } catch { }
         }
 
         appendUserMessage(messages, message, userTime, currentPreviewUrl || thumbDataUrl);
@@ -2340,6 +2481,7 @@ export function initDocumentAssistant() {
         let accumulatedText = "";
         let collectedSources = [];
         let messageId = null;
+        let donePayloadData = null;
 
         try {
             await streamAssistantResponse({
@@ -2384,23 +2526,53 @@ export function initDocumentAssistant() {
                 },
                 onDone: (donePayload) => {
                     messageId = donePayload?.messageId || `msg-${Date.now()}`;
+                    donePayloadData = donePayload;
                 },
                 onError: (errText) => {
                     throw new Error(errText);
                 }
             });
 
-            // Hoàn tất câu trả lời: Render Markdown + KaTeX + Citations + Footer
+            // Hoàn tất câu trả lời: Render Markdown + KaTeX + Citations + Footer + Thẻ tài liệu
             const assistantTime = currentTime();
+            const docs = (donePayloadData && Array.isArray(donePayloadData.documents) && donePayloadData.documents.length > 0)
+                ? donePayloadData.documents
+                : (collectedSources && collectedSources.length > 0
+                    ? sourcesToDocumentItems(collectedSources)
+                    : []);
+
             const cleanPayload = {
+                type: "RAG_ANSWER",
                 answer: accumulatedText,
                 sources: collectedSources,
-                messageId: messageId
+                documents: docs,
+                messageId: messageId,
+                suggestions: (donePayloadData && Array.isArray(donePayloadData.suggestions)) ? donePayloadData.suggestions : []
             };
             bubble.innerHTML = "";
             appendAnswerContent(bubble, cleanPayload);
             const footer = createMessageFooter(accumulatedText, assistantTime, messageId, null, handleFeedbackClick);
             content.append(footer);
+
+            // Render thẻ tài liệu trực tiếp dưới câu trả lời
+            if (docs.length > 0) {
+                renderDocumentCards(group, docs);
+            }
+
+            // Render danh sách gợi ý thử câu hỏi tiếp theo
+            if (cleanPayload.suggestions.length > 0) {
+                const suggestions = element("div", "assistant-suggestions assistant-suggestions-response");
+                const label = element("p", "", "Bạn có thể thử");
+                const actions = element("div");
+                cleanPayload.suggestions.slice(0, 4).forEach((text) => {
+                    const button = element("button", "", text);
+                    button.type = "button";
+                    button.dataset.assistantSuggestion = text;
+                    actions.append(button);
+                });
+                suggestions.append(label, actions);
+                group.append(suggestions);
+            }
 
             history.push({ type: "assistant", payload: cleanPayload, time: assistantTime });
             saveHistory(history);

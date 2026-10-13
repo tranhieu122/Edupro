@@ -46,6 +46,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> Trả về chính xác tài liệu "Giáo trình Java căn bản".</li>
      * </ul>
      */
+    // Test Case: ST26
     @Test
     @DisplayName("Tìm kiếm tài liệu đã xuất bản theo tiêu đề không phân biệt chữ hoa, chữ thường")
     void findsPublishedDocumentByTitleWithoutCaseSensitivity() {
@@ -66,6 +67,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> Tất cả các truy vấn đều tìm thấy chính xác tài liệu này.</li>
      * </ul>
      */
+    // Test Case: ST17
     @Test
     @DisplayName("Tìm kiếm đa trường: Khớp nội dung theo mô tả, từ khóa, danh mục hoặc tác giả")
     void findsByDescriptionKeywordsCategoryAndAuthor() {
@@ -96,6 +98,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> Kết quả tìm kiếm trả về danh sách rỗng (empty).</li>
      * </ul>
      */
+    // Test Case: UT190
     @Test
     @DisplayName("Bảo mật tài liệu: Tuyệt đối không bao giờ trả về tài liệu chưa xuất bản (APPROVED/DRAFT)")
     void neverReturnsUnpublishedDocuments() {
@@ -113,6 +116,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> Chỉ duy nhất tài liệu "Java công khai" xuất hiện trong danh sách ứng viên.</li>
      * </ul>
      */
+    // Test Case: UT74
     @Test
     @DisplayName("Tập hợp ứng viên đối sánh mờ chỉ chứa tài liệu đã công bố (PUBLISHED)")
     void fuzzyCandidatePoolContainsOnlyPublishedDocuments() {
@@ -134,6 +138,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> Kết quả trả về trang rỗng không có phần tử nào.</li>
      * </ul>
      */
+    // Test Case: UT74
     @Test
     @DisplayName("Từ khóa không tồn tại trả về kết quả rỗng an toàn")
     void returnsNoResultForUnknownKeyword() {
@@ -150,6 +155,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> Trang đầu tiên chứa đúng 5 tài liệu, cờ {@code hasNext()} là true và tổng số là 7.</li>
      * </ul>
      */
+    // Test Case: UT74
     @Test
     @DisplayName("Phân trang kết quả: Giới hạn tối đa 5 tài liệu cho mỗi câu trả lời của Trợ lý AI")
     void limitsOneAssistantResponseToFiveDocuments() {
@@ -172,6 +178,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> Trả về chính xác tài liệu "Giáo trình SQL".</li>
      * </ul>
      */
+    // Test Case: ST17
     @Test
     @DisplayName("Tìm kiếm có cấu trúc: Kết hợp lọc đa điều kiện theo chủ đề, tác giả và năm xuất bản")
     void structuredSearchCanFilterByTopicAuthorAndYear() {
@@ -198,6 +205,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> Tài liệu B ("Java căn bản") được xếp đứng trước Tài liệu A ("Kiến trúc phần mềm").</li>
      * </ul>
      */
+    // Test Case: UT74
     @Test
     @DisplayName("Xếp hạng tương quan: Ưu tiên tài liệu trùng khớp tiêu đề đứng trước trùng khớp mô tả")
     void relevanceSearchPrefersTitleBeforeDescriptionMatches() {
@@ -224,6 +232,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> "Tài liệu nhiều xem" đứng đầu danh sách kết quả.</li>
      * </ul>
      */
+    // Test Case: ST95
     @Test
     @DisplayName("Sắp xếp mức độ phổ biến: Ưu tiên tài liệu có lượt xem và lượt tải cao hơn lên trước")
     void structuredSearchSupportsPopularSorting() {
@@ -256,6 +265,7 @@ class DocumentAssistantRepositoryTest {
      *   <li><b>Then:</b> Chỉ trả về duy nhất tài liệu tiếng Anh.</li>
      * </ul>
      */
+    // Test Case: UT74
     @Test
     @DisplayName("Tìm kiếm có cấu trúc hỗ trợ lọc chính xác theo mã ngôn ngữ (languageCode)")
     void structuredSearchCanFilterByLanguageCode() {

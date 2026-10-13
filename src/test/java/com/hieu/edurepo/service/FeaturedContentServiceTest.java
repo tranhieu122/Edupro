@@ -97,6 +97,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> Trả về danh sách rỗng không null, không phát sinh ngoại lệ.</li>
      * </ul>
      */
+    // Test Case: UT94
     @Test
     @DisplayName("Cơ sở dữ liệu trống: Trả về danh sách slide rỗng an toàn")
     void emptyDatabaseReturnsEmptyList() {
@@ -116,6 +117,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> Trả về đúng 1 slide dạng COURSE với đầy đủ thống kê học viên và số sao đánh giá.</li>
      * </ul>
      */
+    // Test Case: ST93
     @Test
     @DisplayName("Chỉ có khóa học: Trả về đúng 1 slide dạng COURSE với đầy đủ số liệu thống kê")
     void singleCourseReturnsOneSlide() {
@@ -149,6 +151,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> Trả về đúng 1 slide dạng DOCUMENT kèm nút kêu gọi "Xem tài liệu ngay".</li>
      * </ul>
      */
+    // Test Case: UT31
     @Test
     @DisplayName("Chỉ có tài liệu: Trả về đúng 1 slide dạng DOCUMENT kèm liên kết và số lượt xem")
     void singleDocumentReturnsOneSlide() {
@@ -182,6 +185,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> Trả về 6 slides theo thứ tự xen kẽ tuần tự: Khóa học 1, Tài liệu 1, Khóa học 2, Tài liệu 2, Khóa học 3, Tài liệu 3.</li>
      * </ul>
      */
+    // Test Case: UT121
     @Test
     @DisplayName("Đan xen hoàn hảo: 3 Khóa học + 3 Tài liệu được kết hợp tuần tự thành 6 slides chuẩn xác")
     void threeCoursesAndThreeDocumentsAreInterleaved() {
@@ -230,6 +234,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> Dịch vụ áp dụng Pageable để chỉ truy vấn tối đa 3 item mỗi loại, tổng số slides không vượt quá 6.</li>
      * </ul>
      */
+    // Test Case: IT94
     @Test
     @DisplayName("Giới hạn số lượng: Luôn áp đặt trần hiển thị tối đa không quá 6 slides trên trang chủ")
     void limitsToMaximumSixSlides() {
@@ -257,6 +262,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> {@code hasRating()} trả về false, điểm trung bình là null để giao diện không hiển thị số sao 0.0 giả tạo.</li>
      * </ul>
      */
+    // Test Case: IT52
     @Test
     @DisplayName("Xử lý an toàn đánh giá sao: Chưa có đánh giá trả về hasRating=false, tránh hiển thị 0.0 sao")
     void ratingNullSafetyWhenNoReviews() {
@@ -282,6 +288,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> {@code hasImage()} trả về false và không làm ném ngoại lệ NullPointerException.</li>
      * </ul>
      */
+    // Test Case: UT36
     @Test
     @DisplayName("Xử lý an toàn khi thiếu ảnh bìa: hasImage trả về false, kích hoạt giao diện fallback")
     void imageNullSafetyTriggersFallback() {
@@ -311,6 +318,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> Slide tự động cung cấp tên danh mục dự phòng hợp lý, không để trống hoặc lỗi.</li>
      * </ul>
      */
+    // Test Case: UT38
     @Test
     @DisplayName("Xử lý an toàn khi Category mang giá trị null: Tự động cung cấp danh mục mặc định dự phòng")
     void nullCategoryHasSafeFallback() {
@@ -341,6 +349,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> Tự động gán nhãn tác giả mặc định của hệ thống ("EduPro" hoặc "EduRepo").</li>
      * </ul>
      */
+    // Test Case: UT38
     @Test
     @DisplayName("Xử lý an toàn khi Author bị null: Tự động gán nhãn tác giả đại diện EduPro/EduRepo")
     void nullAuthorHasSafeFallback() {
@@ -366,6 +375,7 @@ class FeaturedContentServiceTest {
      *   <li><b>Then:</b> Trả về chuỗi rỗng an toàn "", ngăn ngừa ngoại lệ NullPointerException khi render giao diện.</li>
      * </ul>
      */
+    // Test Case: UT197
     @Test
     @DisplayName("Xử lý an toàn khi Description bị null: Trả về chuỗi rỗng an toàn, tránh lỗi render UI")
     void nullDescriptionHandledSafely() {

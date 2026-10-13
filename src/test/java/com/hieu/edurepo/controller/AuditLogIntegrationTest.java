@@ -83,6 +83,7 @@ class AuditLogIntegrationTest {
      *   <li><b>Then:</b> Admin truy cập thành công với HTTP 200 view admin/audit-logs và admin/audit-log-detail; USER bị Spring Security chặn 403 Forbidden.</li>
      * </ul>
      */
+    // Test Case: IT76
     @Test
     @DisplayName("Chỉ quản trị viên mới có quyền xem trang danh sách và chi tiết nhật ký kiểm toán")
     void adminCanViewAuditPageAndRegularUserCannot() throws Exception {
@@ -107,6 +108,7 @@ class AuditLogIntegrationTest {
      *   <li><b>Then:</b> Bản ghi AuditLog được tạo với hành động DOCUMENT_SUBMITTED, targetId là id tài liệu và kết quả SUCCESS.</li>
      * </ul>
      */
+    // Test Case: IT04
     @Test
     @DisplayName("Nộp tài liệu kiểm duyệt tự động sinh bản ghi nhật ký DOCUMENT_SUBMITTED")
     void submittingDocumentCreatesAuditLog() throws Exception {
@@ -131,6 +133,7 @@ class AuditLogIntegrationTest {
      *   <li><b>Then:</b> Sinh đầy đủ 3 bản ghi audit: DOCUMENT_UPLOADED, DOCUMENT_SUBMITTED, và DOCUMENT_DOWNLOADED tương ứng với ID tài liệu.</li>
      * </ul>
      */
+    // Test Case: IT04
     @Test
     @DisplayName("Toàn bộ chuỗi hành động Tải lên, Nộp bài và Tải xuống đều được lưu vết kiểm toán")
     void uploadSubmitAndDownloadArePersistedAsAuditLogs() throws Exception {
@@ -189,6 +192,7 @@ class AuditLogIntegrationTest {
      *   <li><b>Then:</b> Sinh đầy đủ các bản ghi kiểm toán: REVIEW_QUEUE_VIEWED, REVIEW_DOCUMENT_VIEWED, DOCUMENT_APPROVED, và DOCUMENT_REJECTED.</li>
      * </ul>
      */
+    // Test Case: IT04
     @Test
     @DisplayName("Thao tác phê duyệt và từ chối tài liệu của kiểm duyệt viên được ghi log đầy đủ")
     void reviewerApprovalAndRejectionCreateAuditLogs() throws Exception {
@@ -222,6 +226,7 @@ class AuditLogIntegrationTest {
      *   <li><b>Then:</b> Ghi nhận HOME_VIEWED với vai trò GUEST; yêu cầu trái phép bị chặn 403 không sinh bản ghi REVIEW_QUEUE_VIEWED.</li>
      * </ul>
      */
+    // Test Case: IT04
     @Test
     @DisplayName("Lượt xem trang chủ của khách được ghi log và hành vi trái phép không sinh log thành công")
     void guestViewsAreLoggedButUnauthorizedReviewerActionIsNot() throws Exception {
@@ -246,6 +251,7 @@ class AuditLogIntegrationTest {
      *   <li><b>Then:</b> Sinh lần lượt các bản ghi BOOKMARK_SAVED và BOOKMARK_REMOVED gắn với targetId và tiêu đề của tài liệu.</li>
      * </ul>
      */
+    // Test Case: IT04
     @Test
     @DisplayName("Thao tác đánh dấu và gỡ bỏ Bookmark được ghi nhật ký kèm thông tin tài liệu mục tiêu")
     void userBookmarkActionsAreLoggedWithDocumentTarget() throws Exception {
@@ -273,6 +279,7 @@ class AuditLogIntegrationTest {
      *   <li><b>Then:</b> Trả về chính xác 1 bản ghi duy nhất khớp toàn bộ các tiêu chí lọc.</li>
      * </ul>
      */
+    // Test Case: IT04
     @Test
     @DisplayName("Lọc nhật ký kiểm toán chính xác theo Hành động, Tác nhân và Khoảng thời gian")
     void filtersByActionActorAndDate() throws Exception {

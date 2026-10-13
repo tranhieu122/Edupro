@@ -29,6 +29,7 @@ class FileValidationUtilTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link FileStorageException} do chữ ký nhị phân (magic bytes) không khớp với đặc tả tài liệu.</li>
      * </ul>
      */
+    // Test Case: UT11, UT61, ST11
     @Test
     @DisplayName("Từ chối tệp tin văn bản thuần giả mạo phần mở rộng PDF hoặc Word")
     void rejectsTextDisguisedAsPdfOrDoc() {
@@ -46,6 +47,7 @@ class FileValidationUtilTest {
      *   <li><b>Then:</b> Phương thức thực thi thành công không ném bất kỳ ngoại lệ nào.</li>
      * </ul>
      */
+    // Test Case: UT09, UT12
     @Test
     @DisplayName("Chấp thuận tệp PDF và DOC có Magic Bytes và Header hợp lệ")
     void recognizesPdfAndOleContainerSignatures() {
@@ -64,6 +66,7 @@ class FileValidationUtilTest {
      *   <li><b>Then:</b> Tệp Word chuẩn được chấp thuận, tệp zip không chứa cấu trúc Word bị từ chối với {@link FileStorageException}.</li>
      * </ul>
      */
+    // Test Case: UT82
     @Test
     @DisplayName("Tệp DOCX phải chứa cấu trúc thư mục và XML đặc thù của Word")
     void wordArchiveRequiresWordDocumentAndContentTypes() throws Exception {
@@ -81,6 +84,7 @@ class FileValidationUtilTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link FileStorageException} báo lỗi dung lượng vượt quá giới hạn hệ thống.</li>
      * </ul>
      */
+    // Test Case: IT94
     @Test
     @DisplayName("Từ chối tệp có dung lượng vượt ngưỡng giới hạn tối đa (>200MB)")
     void rejectsOversizedMultipartEvenOutsideHttpController() {
@@ -109,6 +113,7 @@ class FileValidationUtilTest {
      *   <li><b>Then:</b> Trả về chuỗi định dạng chữ thường chuẩn hóa "pdf".</li>
      * </ul>
      */
+    // Test Case: UT83
     @Test
     @DisplayName("Chuẩn hóa định dạng phần mở rộng về chữ thường (document.PDF -> pdf)")
     void acceptsSupportedExtensionIgnoringCase() {
@@ -126,6 +131,7 @@ class FileValidationUtilTest {
      *   <li><b>Then:</b> Tất cả các trường hợp bất thường đều ném ngoại lệ {@link FileStorageException}.</li>
      * </ul>
      */
+    // Test Case: UT82
     @Test
     @DisplayName("Từ chối tệp tin rỗng (0 bytes), định dạng không hỗ trợ (.exe) hoặc tên quá dài")
     void rejectsEmptyUnsupportedAndOverlongFileNames() {
@@ -152,6 +158,7 @@ class FileValidationUtilTest {
      *   <li><b>Then:</b> Phát hiện chuỗi đường dẫn tương đối độc hại và ném ngoại lệ {@link FileStorageException}.</li>
      * </ul>
      */
+    // Test Case: UT57
     @Test
     @DisplayName("Phát hiện và ngăn chặn tấn công Path Traversal (../)")
     void rejectsUnsafeOriginalFileName() {
@@ -170,6 +177,7 @@ class FileValidationUtilTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link FileStorageException} bảo vệ hệ thống tệp và người dùng cuối.</li>
      * </ul>
      */
+    // Test Case: UT82
     @Test
     @DisplayName("Từ chối MIME không khớp, tên thiết bị dành riêng của Windows (CON) hoặc ký tự BiDi RTLO")
     void rejectsMismatchedMimeAndDangerousWindowsOrBidiNames() {
@@ -190,6 +198,7 @@ class FileValidationUtilTest {
      *   <li><b>Then:</b> Ném {@link FileStorageException} nhằm ngăn chặn giải nén ghi đè lên các thư mục hệ thống.</li>
      * </ul>
      */
+    // Test Case: UT82
     @Test
     @DisplayName("Phát hiện và từ chối tệp DOCX chứa phần tử Zip Slip điều hướng thư mục (../payload.exe)")
     void rejectsDocxWithTraversalEntry() throws Exception {

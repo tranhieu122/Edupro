@@ -69,6 +69,7 @@ class AdminNotificationIntegrationTest {
      *   <li><b>Then:</b> Redirect về "/admin/notifications" kèm flash message thành công; người nhận có đúng 1 thông báo với đầy đủ nội dung.</li>
      * </ul>
      */
+    // Test Case: IT55
     @Test
     @DisplayName("Quản trị viên gửi thành công thông báo đích danh tới người dùng cụ thể")
     void adminCanSendNotificationToSpecificUser() throws Exception {
@@ -106,6 +107,7 @@ class AdminNotificationIntegrationTest {
      *   <li><b>Then:</b> Form trả về lỗi xác thực trên cả hai trường "title" và "content"; không có thông báo nào được lưu.</li>
      * </ul>
      */
+    // Test Case: IT55
     @Test
     @DisplayName("Từ chối tạo thông báo khi tiêu đề hoặc nội dung chỉ chứa khoảng trắng")
     void blankTitleOrContentIsRejected() throws Exception {
@@ -136,6 +138,7 @@ class AdminNotificationIntegrationTest {
      *   <li><b>Then:</b> Hệ thống trả về view kèm lỗi trường trên "receiverId".</li>
      * </ul>
      */
+    // Test Case: IT55
     @Test
     @DisplayName("Báo lỗi khi gửi thông báo cá nhân mà thiếu thông tin người nhận")
     void missingReceiverTargetIsRejected() throws Exception {
@@ -161,6 +164,7 @@ class AdminNotificationIntegrationTest {
      *   <li><b>Then:</b> Spring Security chặn quyền với HTTP 403 Forbidden.</li>
      * </ul>
      */
+    // Test Case: IT224
     @Test
     @DisplayName("Người dùng thông thường bị từ chối truy cập trang quản trị thông báo")
     void normalUserCannotOpenAdminNotificationPage() throws Exception {
@@ -178,6 +182,7 @@ class AdminNotificationIntegrationTest {
      *   <li><b>Then:</b> User 1 chỉ thấy 1 thông báo của mình; sau khi gọi API /read, unread-count giảm từ 1 về 0 và cờ isRead chuyển thành true.</li>
      * </ul>
      */
+    // Test Case: IT55
     @Test
     @DisplayName("Người dùng chỉ thấy thông báo của mình và đánh dấu đã đọc thành công")
     void userOnlySeesOwnNotificationsAndCanMarkRead() throws Exception {
@@ -218,6 +223,7 @@ class AdminNotificationIntegrationTest {
      *   <li><b>Then:</b> Cả hai trang đều render thành công HTTP 200 OK với các view "notifications/index" và "notifications/detail".</li>
      * </ul>
      */
+    // Test Case: IT55
     @Test
     @DisplayName("Giao diện danh sách và chi tiết thông báo người dùng kết xuất thành công")
     void notificationPagesRenderForUser() throws Exception {

@@ -744,11 +744,6 @@
     border-bottom: 1px solid #f1f5f9;
 }
 
-.assistant-citation-popover-icon {
-    font-size: 0.95rem;
-    flex-shrink: 0;
-}
-
 .assistant-citation-popover-title {
     font-weight: 700;
     color: #0f172a;
@@ -891,51 +886,155 @@
 }
 
 .assistant-result-list {
-    display: grid;
-    gap: 0.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
     padding-left: 2.45rem;
 }
 
 .assistant-result-card {
     position: relative;
-    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.95rem 1.1rem;
     border: 1px solid #e2e8f0;
-    border-radius: 0.95rem;
+    border-radius: 1rem;
     background: #ffffff;
-    box-shadow: 0 4px 14px -3px rgba(15, 23, 42, 0.06);
-    transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
+    transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    overflow: hidden;
+}
+
+.assistant-result-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3.5px;
+    height: 100%;
+    background: linear-gradient(180deg, #0056d2 0%, #38bdf8 100%);
+    opacity: 0;
+    transition: opacity 200ms ease;
 }
 
 .assistant-result-card:hover {
-    border-color: #a5b4fc;
+    border-color: #93c5fd;
     transform: translateY(-2px);
-    box-shadow: 0 10px 24px -4px rgba(0, 86, 210, 0.12);
+    box-shadow: 0 12px 28px -4px rgba(0, 86, 210, 0.12), 0 4px 12px -2px rgba(0, 86, 210, 0.05);
 }
 
-.assistant-result-card h3 {
-    margin: 0 0 0.35rem;
-    color: #0f172a;
-    font-size: 0.88rem;
+.assistant-result-card:hover::before {
+    opacity: 1;
+}
+
+
+
+.assistant-card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.assistant-card-topbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.assistant-card-category-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    font-size: 0.68rem;
     font-weight: 700;
-    line-height: 1.35;
+    line-height: 1;
 }
 
+.assistant-card-meta-text {
+    font-size: 0.68rem;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.assistant-card-title,
+.assistant-result-card h3 {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.38;
+    color: #0f172a;
+}
+
+.assistant-card-title a,
+.assistant-result-card h3 a {
+    color: #0f172a;
+    text-decoration: none;
+    transition: color 150ms ease;
+}
+
+.assistant-card-title a:hover,
+.assistant-result-card h3 a:hover {
+    color: #0056d2;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.assistant-card-desc,
 .assistant-result-card>p {
+    margin: 0;
     display: -webkit-box;
-    margin: 0 0 0.55rem;
-    overflow: hidden;
-    color: #64748b;
-    font-size: 0.76rem;
-    line-height: 1.45;
-    -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    color: #475569;
+    font-size: 0.77rem;
+    line-height: 1.5;
 }
 
+.assistant-card-chips {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    margin-top: 0.15rem;
+}
+
+.assistant-card-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.55rem;
+    border-radius: 0.45rem;
+    background: #f8fafc;
+    border: 1px solid #f1f5f9;
+    color: #64748b;
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+.assistant-card-chip.chip-rating {
+    background: #fffbeb;
+    border-color: #fef3c7;
+    color: #b45309;
+    font-weight: 700;
+}
+
+/* Tương thích ngược với thẻ metadata cũ nếu có */
 .assistant-result-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem 0.85rem;
-    margin: 0 0 0.65rem;
+    margin: 0 0 0.5rem;
     padding: 0.45rem 0.6rem;
     border-radius: 0.55rem;
     background: #f8fafc;
@@ -964,34 +1063,36 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.6rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid #f1f5f9;
 }
 
 .assistant-result-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.42rem 0.85rem;
-    border-radius: 0.65rem;
-    color: #ffffff;
-    background: linear-gradient(135deg, #0056d2 0%, #0056d2 100%);
-    text-decoration: none;
-    font-size: 0.74rem;
-    font-weight: 700;
-    box-shadow: 0 2px 6px rgba(0, 86, 210, 0.25);
-    transition: all 160ms ease;
+    gap: 0.4rem;
+    padding: 0.42rem 0.95rem;
+    border-radius: 9999px;
+    color: #ffffff !important;
+    background: linear-gradient(135deg, #0056d2 0%, #0284c7 100%);
+    text-decoration: none !important;
+    font-size: 0.75rem;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 86, 210, 0.22);
+    transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .assistant-result-link:hover {
-    color: #ffffff;
-    background: linear-gradient(135deg, #00419e 0%, #0056d2 100%);
+    background: linear-gradient(135deg, #0045a8 0%, #0369a1 100%);
     transform: translateY(-1px);
-    box-shadow: 0 4px 10px rgba(0, 86, 210, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 86, 210, 0.35);
 }
+
 
 .assistant-result-actions {
     display: flex;
-    gap: 0.3rem;
+    gap: 0.35rem;
     overflow-x: auto;
     scrollbar-width: none;
 }
@@ -1003,21 +1104,22 @@
 .assistant-result-actions button {
     flex: 0 0 auto;
     min-height: 1.95rem;
-    padding: 0.35rem 0.55rem;
+    padding: 0.35rem 0.65rem;
     border: 1px solid #e2e8f0;
-    border-radius: 0.6rem;
+    border-radius: 9999px;
     color: #475569;
     background: #f8fafc;
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 140ms ease;
+    transition: all 150ms ease;
 }
 
 .assistant-result-actions button:hover {
-    border-color: #cbd5e1;
-    color: #1e293b;
-    background: #f1f5f9;
+    border-color: #93c5fd;
+    color: #0056d2;
+    background: #eff6ff;
+    transform: translateY(-1px);
 }
 
 .assistant-all-results {
@@ -1447,6 +1549,15 @@
 
     .document-assistant-composer-meta {
         justify-content: flex-end;
+    }
+
+    .assistant-result-list {
+        padding-left: 0;
+    }
+
+    .assistant-all-results {
+        width: 100%;
+        margin-left: 0;
     }
 }
 

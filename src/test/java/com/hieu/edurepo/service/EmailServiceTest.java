@@ -39,6 +39,7 @@ class EmailServiceTest {
      *   <li><b>Then:</b> Trả về {@code false}, tăng chỉ số đếm {@code edurepo.smtp.timeouts} và không chứa email, mã OTP hay mật khẩu trong các tag.</li>
      * </ul>
      */
+    // Test Case: IT77
     @Test
     @DisplayName("SMTP Timeout: Ghi nhận chỉ số Metric lỗi kết nối và che giấu thông tin nhạy cảm (Email, OTP, Secret)")
     void smtpTimeoutIsMeasuredWithoutSensitiveMetricTags() {

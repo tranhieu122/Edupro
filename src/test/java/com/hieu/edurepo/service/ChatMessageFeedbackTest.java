@@ -52,6 +52,7 @@ class ChatMessageFeedbackTest {
      *   <li><b>Then:</b> Khởi tạo đối tượng {@link ChatMessageFeedback} mới và lưu vào cơ sở dữ liệu.</li>
      * </ul>
      */
+    // Test Case: UT216
     @Test
     @DisplayName("Tạo mới phản hồi khi chưa từng vote cho tin nhắn này")
     void createsNewFeedbackWhenNotVotedBefore() {
@@ -79,6 +80,7 @@ class ChatMessageFeedbackTest {
      *   <li><b>Then:</b> Bản ghi hiện có được cập nhật lại đánh giá DOWN, lưu lý do và bình luận mới mà không sinh thêm hàng mới.</li>
      * </ul>
      */
+    // Test Case: UT216
     @Test
     @DisplayName("Cập nhật lại đánh giá khi người dùng đổi vote (Upsert, không tạo duplicate)")
     void updatesExistingFeedbackWhenUserChangesVote() {
@@ -108,6 +110,7 @@ class ChatMessageFeedbackTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link IllegalArgumentException}.</li>
      * </ul>
      */
+    // Test Case: UT14
     @Test
     @DisplayName("Từ chối request khi thiếu messageId")
     void rejectsWhenMessageIdIsMissing() {

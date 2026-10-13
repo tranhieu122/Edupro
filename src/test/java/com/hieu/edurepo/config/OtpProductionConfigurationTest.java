@@ -39,6 +39,7 @@ class OtpProductionConfigurationTest {
      * OTP_HASH_PEPPER".</li>
      * </ul>
      */
+    // Test Case: UT66
     @Test
     @DisplayName("Dừng khởi động ngay lập tức (Fail-Fast) khi thiếu khóa bí mật Pepper trên Production")
     void productionFailsFastWhenPepperIsMissing() {
@@ -59,6 +60,7 @@ class OtpProductionConfigurationTest {
      * nào.</li>
      * </ul>
      */
+    // Test Case: UT66
     @Test
     @DisplayName("Chấp thuận và khởi động thành công khi khóa Pepper đạt chuẩn bảo mật từ 32 ký tự")
     void productionAcceptsStrongPepper() {
@@ -76,6 +78,7 @@ class OtpProductionConfigurationTest {
      * đạt ít nhất 32 ký tự.</li>
      * </ul>
      */
+    // Test Case: UT64
     @Test
     @DisplayName("Từ chối khởi động khi khóa Pepper không đạt độ dài tối thiểu 32 ký tự")
     void productionRejectsShortPepper() {

@@ -39,6 +39,20 @@
 
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
+        <!-- Alert banner for pending submitter requests -->
+        <div th:if="${pendingSubmitterCount > 0}" class="dashboard-alert-banner" style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 1px solid #93c5fd; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <span style="display: inline-flex; width: 32px; height: 32px; border-radius: 50%; background: #2563eb; color: #fff; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem;" th:text="${pendingSubmitterCount}">1</span>
+                <div>
+                    <strong style="color: #1e3a8a; font-size: 0.95rem;">Yêu cầu cấp quyền Submitter đang chờ duyệt</strong>
+                    <p style="margin: 0; color: #2563eb; font-size: 0.82rem;">Có thành viên đang đăng ký quyền đóng góp tài liệu cần xét duyệt.</p>
+                </div>
+            </div>
+            <a th:href="@{/admin/submitter-requests}" class="button button-sm" style="background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px; padding: 0.45rem 0.9rem; font-weight: 600; white-space: nowrap;">
+                Xem yêu cầu →
+            </a>
+        </div>
+
         <!-- 6 Core KPI Metrics (Clean, Minimalist, No Emojis) -->
         <section class="dashboard-v2-metrics" aria-label="Chỉ số chính">
             <article class="dashboard-kpi kpi-users">
@@ -258,6 +272,16 @@
                     </div>
                 </header>
                 <nav class="dashboard-quick-links" aria-label="Công cụ quản trị">
+                    <a th:href="@{/admin/submitter-requests}">
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 0.4rem;">
+                                <strong>Duyệt quyền Submitter</strong>
+                                <span th:if="${pendingSubmitterCount > 0}" style="background: #ef4444; color: #fff; font-size: 0.7rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-weight: 700;" th:text="${pendingSubmitterCount}">0</span>
+                            </div>
+                            <small>Xét duyệt yêu cầu nộp tài liệu</small>
+                        </div>
+                        <b>→</b>
+                    </a>
                     <a th:href="@{/admin/users}">
                         <div>
                             <strong>Người dùng</strong>

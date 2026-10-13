@@ -88,6 +88,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK với template "public/repository", dữ liệu trang đầu tiên được tải an toàn.</li>
      * </ul>
      */
+    // Test Case: IT50
     @Test
     @DisplayName("Tham số phân trang âm tự động chuyển hướng về trang đầu tiên an toàn")
     void negativeRepositoryPageFallsBackToFirstPage() throws Exception {
@@ -104,6 +105,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK, view template "library/index" chứa tiêu đề "Thư viện của tôi".</li>
      * </ul>
      */
+    // Test Case: IT50
     @Test
     @DisplayName("Người dùng đã xác thực mở giao diện thư viện cá nhân thành công")
     void authenticatedUserCanOpenPersonalLibrary() throws Exception {
@@ -123,6 +125,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Tiêu đề tài liệu xuất hiện trong danh sách sẵn sàng cho quyết định công bố.</li>
      * </ul>
      */
+    // Test Case: ST13
     @Test
     @WithMockUser(roles = "REVIEWER")
     @DisplayName("Tài liệu đã phê duyệt vẫn nằm trong hàng đợi để chờ phát hành công bố")
@@ -142,6 +145,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Template kết xuất trơn tru tên tài liệu, tên tác giả và tên danh mục mà không gặp lỗi LazyInitializationException.</li>
      * </ul>
      */
+    // Test Case: IT50
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("Hàng đợi duyệt bài kết xuất quan hệ thực thể an toàn sau khi đóng transaction")
@@ -174,6 +178,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Trả về HTTP 404 Not Found, ngăn chặn kiểm duyệt viên xem tài liệu chưa được nộp chính thức.</li>
      * </ul>
      */
+    // Test Case: ST10
     @Test
     @WithMockUser(roles = "REVIEWER")
     @DisplayName("Kiểm duyệt viên không thể mở trực tiếp URL tài liệu đang là bản nháp")
@@ -193,6 +198,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Trả về mã lỗi HTTP 403 Forbidden.</li>
      * </ul>
      */
+    // Test Case: IT50
     @Test
     @WithMockUser(roles = "SUBMITTER")
     @DisplayName("Người nộp bài bị chặn không thể dùng endpoint tải tệp của kiểm duyệt viên")
@@ -209,6 +215,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Hệ thống trả về HTTP 403 Forbidden với trang giao diện "error/403".</li>
      * </ul>
      */
+    // Test Case: IT50
     @Test
     @DisplayName("Vi phạm quyền sở hữu trả về mã lỗi 403 Forbidden thay vì lỗi 400")
     void ownerViolationReturnsForbiddenInsteadOfBadRequest() throws Exception {
@@ -230,6 +237,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Thao tác bị chặn, chuyển hướng về danh sách và tài khoản admin vẫn tồn tại trong DB.</li>
      * </ul>
      */
+    // Test Case: ST19
     @Test
     @DisplayName("Quản trị viên không thể tự xóa tài khoản của chính mình")
     void adminCannotDeleteOwnAccount() throws Exception {
@@ -252,6 +260,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Form trả về lỗi xác thực mô hình và trạng thái enabled của admin vẫn là true.</li>
      * </ul>
      */
+    // Test Case: IT65
     @Test
     @DisplayName("Quản trị viên không thể tự vô hiệu hóa tài khoản của chính mình")
     void adminCannotDisableOwnAccount() throws Exception {
@@ -280,6 +289,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Redirect về danh sách kèm flash attribute lỗi: "Không thể xóa người dùng đã có tài liệu hoặc lịch sử kiểm duyệt".</li>
      * </ul>
      */
+    // Test Case: ST12
     @Test
     @DisplayName("Xóa người dùng đang có tài liệu liên kết trả về thông báo lỗi thân thiện")
     void deletingReferencedUserReturnsFriendlyError() throws Exception {
@@ -304,6 +314,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Form hiển thị lỗi xác thực trường name và không có danh mục rỗng nào được lưu vào DB.</li>
      * </ul>
      */
+    // Test Case: IT50
     @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Từ chối tạo danh mục có tên rỗng hoặc toàn khoảng trắng")
@@ -328,6 +339,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Hệ thống nhận diện trùng lặp, trả về lỗi trường name trên giao diện người dùng.</li>
      * </ul>
      */
+    // Test Case: IT50
     @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Tạo danh mục trùng lặp tên trả về lỗi trường nhập liệu thay vì lỗi hệ thống")
@@ -353,6 +365,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Giao diện admin/user-form hiển thị lỗi xác thực trên trường email.</li>
      * </ul>
      */
+    // Test Case: UT08
     @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Tạo tài khoản với email trùng lặp hiển thị lỗi nhập liệu rõ ràng")
@@ -379,6 +392,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Form trả về lỗi xác thực trên cả hai trường "roles" và "password".</li>
      * </ul>
      */
+    // Test Case: UT02
     @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Tạo người dùng yêu cầu chọn ít nhất một vai trò và mật khẩu đạt chuẩn")
@@ -402,6 +416,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Đăng nhập thành công và chuyển hướng về trang "/dashboard".</li>
      * </ul>
      */
+    // Test Case: UT21
     @Test
     @DisplayName("Đăng nhập tự động chuẩn hóa chữ hoa thường và khoảng trắng trong email")
     void loginNormalizesEmailCaseAndWhitespace() throws Exception {
@@ -430,6 +445,7 @@ class BackendRegressionTest {
      *   <li><b>Then:</b> Không phát sinh ngoại lệ trùng lặp username nhờ cơ chế tự sinh định danh từ email.</li>
      * </ul>
      */
+    // Test Case: UT17
     @Test
     @DisplayName("Cho phép người dùng có cùng phần đầu email ở hai tên miền khác nhau")
     void adminCreatedUsersCanShareEmailLocalPart() {

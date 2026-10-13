@@ -42,6 +42,7 @@ class DownloadControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200, truyền phát đúng tài nguyên nhị phân và header Content-Disposition chứa tên tệp gốc "document.pdf".</li>
      * </ul>
      */
+    // Test Case: IT12
     @Test
     @DisplayName("Giảng viên thẩm định có thể tải tài liệu đang chờ duyệt (SUBMITTED) qua endpoint bảo vệ")
     void reviewerCanDownloadSubmittedDocumentThroughProtectedEndpoint() {
@@ -70,6 +71,7 @@ class DownloadControllerTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link ResourceNotFoundException} bảo vệ tài liệu khỏi rò rỉ.</li>
      * </ul>
      */
+    // Test Case: IT60
     @Test
     @DisplayName("Endpoint công khai từ chối tải tài liệu chưa xuất bản (SUBMITTED)")
     void publicEndpointStillRejectsUnpublishedDocument() {
@@ -88,6 +90,7 @@ class DownloadControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200 kèm tài nguyên nhị phân hoàn chỉnh.</li>
      * </ul>
      */
+    // Test Case: IT60
     @Test
     @DisplayName("Endpoint công khai cho phép tải xuống tài liệu đã được xuất bản (PUBLISHED)")
     void publicEndpointDownloadsPublishedDocument() {
@@ -113,6 +116,7 @@ class DownloadControllerTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link ResourceNotFoundException} vì tài liệu nháp chưa được nộp.</li>
      * </ul>
      */
+    // Test Case: IT99
     @Test
     @DisplayName("Endpoint thẩm định từ chối tải tài liệu đang ở trạng thái bản nháp (DRAFT)")
     void reviewerEndpointRejectsDraftDocument() {

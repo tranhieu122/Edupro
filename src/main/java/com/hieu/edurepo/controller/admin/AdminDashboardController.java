@@ -1,7 +1,9 @@
 package com.hieu.edurepo.controller.admin;
 
 import com.hieu.edurepo.enums.DocumentStatus;
+import com.hieu.edurepo.enums.SubmitterRequestStatus;
 import com.hieu.edurepo.repository.DocumentRepository;
+import com.hieu.edurepo.repository.SubmitterRequestRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,20 +20,24 @@ public class AdminDashboardController {
 
     private final DocumentRepository documentRepository;
     private final UserRepository userRepository;
+    private final SubmitterRequestRepository submitterRequestRepository;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
 
     /**
      * Khởi tạo bộ điều phối bảng điều khiển quản trị với các kho dữ liệu và dịch vụ kiểm toán.
      *
-     * @param documentRepository kho dữ liệu tài liệu học liệu
-     * @param userRepository     kho dữ liệu người dùng hệ thống
-     * @param auditLogs          dịch vụ ghi nhận nhật ký kiểm toán hành vi
+     * @param documentRepository        kho dữ liệu tài liệu học liệu
+     * @param userRepository            kho dữ liệu người dùng hệ thống
+     * @param submitterRequestRepository kho dữ liệu yêu cầu quyền Submitter
+     * @param auditLogs                 dịch vụ ghi nhận nhật ký kiểm toán hành vi
      */
     public AdminDashboardController(DocumentRepository documentRepository,
                                     UserRepository userRepository,
+                                    SubmitterRequestRepository submitterRequestRepository,
                                     com.hieu.edurepo.service.AuditLogService auditLogs) {
         this.documentRepository = documentRepository;
         this.userRepository = userRepository;
+        this.submitterRequestRepository = submitterRequestRepository;
         this.auditLogs = auditLogs;
     }
 
@@ -55,9 +61,11 @@ public class AdminDashboardController {
         long publishedCount = documentRepository.countByStatus(DocumentStatus.PUBLISHED);
         long revisionCount = documentRepository.countByStatus(DocumentStatus.REVISION_REQUIRED);
         long rejectedCount = documentRepository.countByStatus(DocumentStatus.REJECTED);
+        long pendingSubmitterCount = submitterRequestRepository.countByStatus(SubmitterRequestStatus.PENDING);
 
         model.addAttribute("userCount", userRepository.count());
         model.addAttribute("documentCount", totalDocuments);
+        model.addAttribute("pendingSubmitterCount", pendingSubmitterCount);
         model.addAttribute("draftCount", draftCount);
         model.addAttribute("pendingCount", submittedCount);
         model.addAttribute("publishedCount", publishedCount);

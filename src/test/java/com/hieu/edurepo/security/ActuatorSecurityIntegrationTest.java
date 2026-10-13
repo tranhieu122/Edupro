@@ -56,6 +56,7 @@ class ActuatorSecurityIntegrationTest {
      *       và header X-Request-Id được server ghi đè bằng một chuỗi UUID chuẩn.</li>
      * </ul>
      */
+    // Test Case: IT62
     @Test
     @DisplayName("Endpoint /actuator/health công khai chỉ hiển thị trạng thái tối giản và gán UUID Request-Id an toàn")
     void publicHealthIsMinimalAndGetsServerGeneratedRequestId() throws Exception {
@@ -88,6 +89,7 @@ class ActuatorSecurityIntegrationTest {
      *   <li><b>Then:</b> Bị chuyển hướng Redirect 3xx về trang đăng nhập login.</li>
      * </ul>
      */
+    // Test Case: IT62
     @Test
     @DisplayName("Người dùng chưa đăng nhập bị chuyển hướng khi truy cập các cổng giám sát Prometheus/DB Health")
     void anonymousCannotAccessManagementEndpoints() throws Exception {
@@ -105,6 +107,7 @@ class ActuatorSecurityIntegrationTest {
      *   <li><b>Then:</b> Nhận phản hồi HTTP 403 Forbidden.</li>
      * </ul>
      */
+    // Test Case: IT62
     @Test
     @DisplayName("Người dùng thường (ROLE_USER) bị từ chối 403 Forbidden khi truy cập /actuator/prometheus")
     @WithMockUser(roles = "USER")
@@ -121,6 +124,7 @@ class ActuatorSecurityIntegrationTest {
      *   <li><b>Then:</b> Nhận phản hồi HTTP 200 OK cùng dữ liệu metrics định dạng Prometheus.</li>
      * </ul>
      */
+    // Test Case: IT62
     @Test
     @DisplayName("Quản trị viên (ROLE_ADMIN) truy cập thành công endpoint /actuator/prometheus (200 OK)")
     @WithMockUser(roles = "ADMIN")

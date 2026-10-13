@@ -36,9 +36,17 @@
                 <div><dt>Thời gian tạo</dt><dd th:text="${#temporals.format(notification.createdAt, 'dd/MM/yyyy HH:mm')}">--</dd></div>
                 <div><dt>Thời gian đọc</dt><dd th:text="${notification.readAt == null ? 'Chưa đọc' : #temporals.format(notification.readAt, 'dd/MM/yyyy HH:mm')}">--</dd></div>
             </dl>
-            <form th:if="${!notification.read}" th:action="@{/notifications/{id}/read(id=${notification.id})}" method="post">
-                <button class="button" type="submit">Đánh dấu đã đọc</button>
-            </form>
+            <div style="display: flex; gap: 0.75rem; align-items: center; margin-top: 1.25rem;">
+                <a th:if="${notification.type != null && notification.type.name() == 'SUBMITTER_REQUEST_CREATED'}"
+                   th:href="@{/admin/submitter-requests}"
+                   class="button">Xem danh sách xét duyệt →</a>
+                <a th:if="${notification.type != null && (notification.type.name() == 'SUBMITTER_REQUEST_APPROVED' || notification.type.name() == 'SUBMITTER_REQUEST_REJECTED')}"
+                   th:href="@{/submitter-request}"
+                   class="button">Xem trạng thái yêu cầu →</a>
+                <form th:if="${!notification.read}" th:action="@{/notifications/{id}/read(id=${notification.id})}" method="post" style="margin: 0;">
+                    <button class="button button-secondary" type="submit">Đánh dấu đã đọc</button>
+                </form>
+            </div>
         </article>
     </main>
 </div>

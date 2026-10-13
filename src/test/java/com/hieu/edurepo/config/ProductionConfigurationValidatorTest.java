@@ -30,6 +30,7 @@ class ProductionConfigurationValidatorTest {
      * - Mục tiêu: Cơ chế Fail-Fast dừng khởi động ngay khi phát hiện cấu hình không hợp lệ hoặc thiếu dữ liệu bắt buộc.
      * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
      */
+    // Test Case: UT64
     @Test
     void productionFailsFastWhenDatabaseCredentialIsMissing() {
         context.withPropertyValues("spring.datasource.password=").run(result -> {
@@ -45,6 +46,7 @@ class ProductionConfigurationValidatorTest {
      * - Mục tiêu: Cơ chế Fail-Fast dừng khởi động ngay khi phát hiện cấu hình không hợp lệ hoặc thiếu dữ liệu bắt buộc.
      * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
      */
+    // Test Case: UT64
     @Test
     void productionFailsFastWhenAuthenticatedSmtpCredentialIsMissing() {
         context.withPropertyValues("spring.mail.password=").run(result -> {
@@ -60,6 +62,7 @@ class ProductionConfigurationValidatorTest {
      * - Mục tiêu: Kiểm tra phát sự kiện thời gian thực qua Server-Sent Events (SSE) và phục hồi kết nối.
      * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
      */
+    // Test Case: UT198
     @Test
     void validProductionConfigurationPassesWithoutExposingValues() {
         context.run(result -> assertThat(result).hasNotFailed());
@@ -70,6 +73,7 @@ class ProductionConfigurationValidatorTest {
      * - Mục tiêu: Xác minh người dùng chưa đăng nhập bị chặn truy cập và chuyển hướng về trang xác thực.
      * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
      */
+    // Test Case: ST127
     @Test
     void unauthenticatedSmtpDoesNotRequireCredentials() {
         context.withPropertyValues(

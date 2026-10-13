@@ -74,6 +74,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Redirect về trang chi tiết kèm flash message thành công; bản ghi review được lưu vào DB với rating 5 và helpful=true.</li>
      * </ul>
      */
+    // Test Case: IT52
     @Test
     @DisplayName("Người dùng đã đăng nhập đánh giá thành công tài liệu đã công bố")
     void authenticatedUserCanReviewPublishedDocument() throws Exception {
@@ -100,6 +101,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Hệ thống chuyển hướng HTTP 3xx về trang đăng nhập; không có bản ghi review nào được tạo trong cơ sở dữ liệu.</li>
      * </ul>
      */
+    // Test Case: IT52
     @Test
     @DisplayName("Khách vãng lai chưa đăng nhập bị chặn khi gửi đánh giá tài liệu")
     void anonymousUserCannotReview() throws Exception {
@@ -117,6 +119,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Bị từ chối với flash attribute thông báo lỗi nghiệp vụ; số lượng review trong DB duy trì bằng 0.</li>
      * </ul>
      */
+    // Test Case: IT52
     @Test
     @DisplayName("Tài liệu chưa công bố công khai không thể được đánh giá")
     void unpublishedDocumentCannotBeReviewed() throws Exception {
@@ -137,6 +140,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Hệ thống phát hiện vi phạm tính duy nhất, trả về lỗi cảnh báo yêu cầu chỉnh sửa bản ghi hiện có; tổng số review không tăng.</li>
      * </ul>
      */
+    // Test Case: UT17
     @Test
     @DisplayName("Từ chối tạo đánh giá trùng lặp từ cùng một người dùng")
     void duplicateReviewIsRejected() throws Exception {
@@ -159,6 +163,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Điểm số được cập nhật chính xác thành 5 sao; sau khi gọi xóa, bản ghi bị xóa hoàn toàn khỏi cơ sở dữ liệu.</li>
      * </ul>
      */
+    // Test Case: IT52
     @Test
     @DisplayName("Tác giả có thể cập nhật và xóa đánh giá của chính mình")
     void ownerCanEditAndDeleteOwnReview() throws Exception {
@@ -186,6 +191,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Hệ thống trả về mã lỗi HTTP 403 Forbidden; dữ liệu đánh giá ban đầu được bảo toàn nguyên vẹn.</li>
      * </ul>
      */
+    // Test Case: IT52
     @Test
     @DisplayName("Chặn người dùng sửa hoặc xóa đánh giá của người khác (403 Forbidden)")
     void userCannotEditOrDeleteAnotherUsersReview() throws Exception {
@@ -211,6 +217,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Lần đầu thành công đưa vào danh sách kiểm duyệt (tài liệu vẫn giữ trạng thái PUBLISHED); lần hai bị từ chối với thông báo trùng lặp.</li>
      * </ul>
      */
+    // Test Case: IT114
     @Test
     @DisplayName("Tiếp nhận báo cáo vi phạm và từ chối báo cáo trùng lặp cùng lý do")
     void reportCanBeSentButDuplicateReasonIsRejected() throws Exception {
@@ -240,6 +247,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Trả về HTTP 200 trang moderation/reports; báo cáo được cập nhật người xử lý và trạng thái RESOLVED; đánh giá chuyển thành hidden=true.</li>
      * </ul>
      */
+    // Test Case: IT171
     @Test
     @DisplayName("Kiểm duyệt viên xử lý báo cáo vi phạm và ẩn bình luận độc hại")
     void reviewerCanViewAndProcessReportsAndHideReviews() throws Exception {
@@ -272,6 +280,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Spring Security phát hiện thiếu quyền REVIEWER/ADMIN và chặn với HTTP 403 Forbidden.</li>
      * </ul>
      */
+    // Test Case: IT224
     @Test
     @WithMockUser(roles = "USER")
     @DisplayName("Người dùng thông thường bị từ chối truy cập trang quản lý kiểm duyệt (403 Forbidden)")
@@ -287,6 +296,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> View template render cảnh báo trực quan 'Nhiều báo cáo nghiêm trọng chưa đóng'.</li>
      * </ul>
      */
+    // Test Case: IT52
     @Test
     @DisplayName("Hiển thị cảnh báo quản trị khi tài liệu nhận từ 3 báo cáo nghiêm trọng chưa đóng")
     void threeOpenSeriousReportsShowAdministrativeWarning() throws Exception {
@@ -309,6 +319,7 @@ class DocumentFeedbackIntegrationTest {
      *   <li><b>Then:</b> Model chứa DTO reviewSummary với điểm trung bình là 4.0 và tổng số lượt đánh giá hiển thị là 2.</li>
      * </ul>
      */
+    // Test Case: IT52
     @Test
     @DisplayName("Trang chi tiết tính điểm trung bình và số lượng đánh giá chính xác loại trừ đánh giá bị ẩn")
     void detailShowsCorrectAverageAndVisibleReviewCount() throws Exception {

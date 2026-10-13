@@ -39,9 +39,17 @@ export function initNotifications() {
             if (response.ok) setUnread((await response.json()).count);
         } catch { /* A reconnect or page refresh will try again. */ }
     };
-    const openDocument = item => item.documentId
-        ? `${item.type === "DOCUMENT_SUBMITTED" ? root.dataset.reviewDetailUrl : root.dataset.documentsUrl}/${item.documentId}`
-        : null;
+    const openDocument = item => {
+        if (item.type === "SUBMITTER_REQUEST_CREATED") {
+            return "/admin/submitter-requests";
+        }
+        if (item.type === "SUBMITTER_REQUEST_APPROVED" || item.type === "SUBMITTER_REQUEST_REJECTED") {
+            return "/submitter-request";
+        }
+        return item.documentId
+            ? `${item.type === "DOCUMENT_SUBMITTED" ? root.dataset.reviewDetailUrl : root.dataset.documentsUrl}/${item.documentId}`
+            : null;
+    };
     const refreshList = async () => {
         if (loading) return;
         loading = true;

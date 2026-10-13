@@ -66,6 +66,7 @@ class UserModulePagesIntegrationTest {
      *   <li><b>Then:</b> Render view template "library/index" kèm các khối gợi ý: "Kệ tài liệu đang chờ bạn", "Chưa có bộ sưu tập", "Tìm học liệu đầu tiên".</li>
      * </ul>
      */
+    // Test Case: IT64
     @Test
     @DisplayName("Thư viện cá nhân hiển thị trạng thái trống và gợi ý hữu ích cho người dùng mới")
     void libraryRendersHelpfulEmptyStatesForANewReader() throws Exception {
@@ -86,6 +87,7 @@ class UserModulePagesIntegrationTest {
      *   <li><b>Then:</b> Toàn bộ thông tin hoạt động render chính xác, đồng bộ dữ liệu và hiển thị đầy đủ trên giao diện.</li>
      * </ul>
      */
+    // Test Case: IT64
     @Test
     @DisplayName("Kết xuất chính xác lịch sử hoạt động, bộ sưu tập và quản lý yêu cầu quyền tác giả")
     void userAndAdminPagesRenderPopulatedActivity() throws Exception {

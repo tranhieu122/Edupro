@@ -20,6 +20,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,7 +40,8 @@ class SubmitterRequestServiceTest {
     private final SubmitterRequestRepository requests = mock(SubmitterRequestRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final RoleRepository roles = mock(RoleRepository.class);
-    private final SubmitterRequestService service = new SubmitterRequestServiceImpl(requests, users, roles);
+    private final NotificationService notificationService = mock(NotificationService.class);
+    private final SubmitterRequestService service = new SubmitterRequestServiceImpl(requests, users, roles, notificationService);
 
     /**
      * Kiểm thử người dùng chỉ được tạo duy nhất một yêu cầu cấp quyền chờ xử lý (PENDING):
@@ -49,6 +51,7 @@ class SubmitterRequestServiceTest {
      *   <li><b>Then:</b> Yêu cầu thứ nhất được lưu thành công; yêu cầu thứ hai bị chặn và ném {@link InvalidStatusException}.</li>
      * </ul>
      */
+    // Test Case: UT99
     @Test
     @DisplayName("Người dùng chỉ được phép duy trì 1 yêu cầu trở thành Submitter ở trạng thái PENDING")
     void userCanCreateOnePendingRequestOnly() {
@@ -63,6 +66,7 @@ class SubmitterRequestServiceTest {
         verify(requests).save(captor.capture());
         assertEquals("Tôi muốn đóng góp giáo trình Java.", captor.getValue().getReason());
         assertEquals(SubmitterRequestStatus.PENDING, captor.getValue().getStatus());
+        verify(notificationService).submitterRequestCreated(any(SubmitterRequest.class));
         assertThrows(InvalidStatusException.class, () -> service.create(7L, "Yêu cầu thứ hai"));
     }
 
@@ -74,6 +78,7 @@ class SubmitterRequestServiceTest {
      *   <li><b>Then:</b> Đơn chuyển thành APPROVED, người dùng sở hữu đồng thời cả ROLE_USER và ROLE_SUBMITTER.</li>
      * </ul>
      */
+    // Test Case: UT50
     @Test
     @DisplayName("Phê duyệt đơn thành công: Cấp thêm quyền ROLE_SUBMITTER mà không làm mất các vai trò hiện có")
     void approvalAddsSubmitterWithoutRemovingExistingRoles() {
@@ -92,6 +97,7 @@ class SubmitterRequestServiceTest {
         assertTrue(requester.getRoles().stream().anyMatch(role -> role.getName() == RoleName.USER));
         assertTrue(requester.getRoles().stream().anyMatch(role -> role.getName() == RoleName.SUBMITTER));
         verify(users).save(requester);
+        verify(notificationService).submitterRequestApproved(request);
     }
 
     /**
@@ -102,6 +108,7 @@ class SubmitterRequestServiceTest {
      *   <li><b>Then:</b> Ném {@link IllegalArgumentException} khi lý do rỗng; chuyển sang REJECTED và lưu lý do khi hợp lệ.</li>
      * </ul>
      */
+    // Test Case: UT50
     @Test
     @DisplayName("Từ chối đơn: Bắt buộc cung cấp lý do bác bỏ và cập nhật trạng thái REJECTED")
     void rejectionRequiresAndStoresAReason() {
@@ -117,6 +124,7 @@ class SubmitterRequestServiceTest {
         service.reject(10L, 1L, "  Chưa mô tả rõ nguồn học liệu.  ");
         assertEquals(SubmitterRequestStatus.REJECTED, request.getStatus());
         assertEquals("Chưa mô tả rõ nguồn học liệu.", request.getRejectionReason());
+        verify(notificationService).submitterRequestRejected(request, "Chưa mô tả rõ nguồn học liệu.");
     }
 
     private User user(Long id, RoleName roleName) {

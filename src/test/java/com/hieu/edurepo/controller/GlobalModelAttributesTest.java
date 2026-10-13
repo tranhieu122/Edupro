@@ -31,6 +31,7 @@ class GlobalModelAttributesTest {
      *   <li><b>Then:</b> Thuộc tính appZoneId là "Asia/Ho_Chi_Minh", chuỗi ngày giờ hiển thị là "12/09/2026 10:45" và currentDateTime phản ánh đúng múi giờ địa phương.</li>
      * </ul>
      */
+    // Test Case: UT222
     @Test
     @DisplayName("Nạp thuộc tính múi giờ Việt Nam và thời gian định dạng vào Controller Model")
     void addsVietnamTimeAndConfiguredTextToEveryControllerModel() {

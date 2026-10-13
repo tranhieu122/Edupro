@@ -53,6 +53,7 @@ class CourseAdminControllerRenderingTest {
      *   <li><b>Then:</b> Spring Security chặn lại và chuyển hướng Redirect 3xx về trang đăng nhập.</li>
      * </ul>
      */
+    // Test Case: IT92
     @Test
     @DisplayName("Người dùng chưa đăng nhập truy cập /admin/courses phải bị chuyển hướng đến trang login (302 Redirect)")
     void unauthenticatedAccessToAdminCoursesRedirectsToLogin() throws Exception {
@@ -68,6 +69,7 @@ class CourseAdminControllerRenderingTest {
      *   <li><b>Then:</b> Nhận phản hồi HTTP 403 Forbidden, không lộ dữ liệu quản trị.</li>
      * </ul>
      */
+    // Test Case: IT98
     @Test
     @DisplayName("Người dùng có role USER truy cập /admin/courses phải bị từ chối 403 Forbidden")
     @WithMockUser(roles = "USER")
@@ -85,6 +87,7 @@ class CourseAdminControllerRenderingTest {
      *       chứa các chuỗi tiêu đề tiếng Việt chuẩn và không bị lỗi Lazy Loading Hibernate.</li>
      * </ul>
      */
+    // Test Case: IT64
     @Test
     @DisplayName("Admin truy cập /admin/courses render template admin/courses/index thành công không lỗi lazy load")
     @WithMockUser(roles = "ADMIN")

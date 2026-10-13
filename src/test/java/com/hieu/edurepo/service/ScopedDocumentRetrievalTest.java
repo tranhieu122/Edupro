@@ -20,13 +20,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Kiểm thử tính năng truy xuất tài liệu theo phạm vi định danh (Scoped Document Retrieval Test).
+ * Kiểm thử tính năng truy xuất tài liệu theo phạm vi định danh (Scoped Document
+ * Retrieval Test).
  * <p>
  * Mục đích kiểm thử:
  * <ul>
- *   <li>Đảm bảo tính cô lập dữ liệu tuyệt đối: Khi tra cứu theo documentId cụ thể, chỉ trả về các đoạn trích của đúng tài liệu đó.</li>
- *   <li>Ngăn ngừa rò rỉ ngữ cảnh: Tuyệt đối không lấy nhầm dữ liệu hoặc đoạn trích từ các tài liệu khác trong kho học liệu.</li>
- *   <li>Xử lý an toàn các trường hợp biên: Mã tài liệu không tồn tại, không có chunk, hoặc chuỗi truy vấn rỗng/null.</li>
+ * <li>Đảm bảo tính cô lập dữ liệu tuyệt đối: Khi tra cứu theo documentId cụ
+ * thể, chỉ trả về các đoạn trích của đúng tài liệu đó.</li>
+ * <li>Ngăn ngừa rò rỉ ngữ cảnh: Tuyệt đối không lấy nhầm dữ liệu hoặc đoạn
+ * trích từ các tài liệu khác trong kho học liệu.</li>
+ * <li>Xử lý an toàn các trường hợp biên: Mã tài liệu không tồn tại, không có
+ * chunk, hoặc chuỗi truy vấn rỗng/null.</li>
  * </ul>
  */
 class ScopedDocumentRetrievalTest {
@@ -73,13 +77,18 @@ class ScopedDocumentRetrievalTest {
     }
 
     /**
-     * Kiểm thử chỉ trả về chunk thuộc về documentId được chỉ định, không rò rỉ tài liệu khác:
+     * Kiểm thử chỉ trả về chunk thuộc về documentId được chỉ định, không rò rỉ tài
+     * liệu khác:
      * <ul>
-     *   <li><b>Given:</b> Hai tài liệu riêng biệt: docA (id=100) và docB (id=200).</li>
-     *   <li><b>When:</b> Tìm kiếm nội dung "QuickSort" trong phạm vi docA và "Spring Security" trong docB.</li>
-     *   <li><b>Then:</b> Kết quả của docA chỉ chứa chunk có id=100L; kết quả của docB chỉ chứa chunk có id=200L, bảo đảm tính cô lập.</li>
+     * <li><b>Given:</b> Hai tài liệu riêng biệt: docA (id=100) và docB
+     * (id=200).</li>
+     * <li><b>When:</b> Tìm kiếm nội dung "QuickSort" trong phạm vi docA và "Spring
+     * Security" trong docB.</li>
+     * <li><b>Then:</b> Kết quả của docA chỉ chứa chunk có id=100L; kết quả của docB
+     * chỉ chứa chunk có id=200L, bảo đảm tính cô lập.</li>
      * </ul>
      */
+    // Test Case: ST05
     @Test
     @DisplayName("Chỉ trả về chunk của documentId chỉ định, tuyệt đối không rò rỉ dữ liệu của tài liệu khác")
     void retrievesOnlyChunksBelongingToRequestedDocument() {
@@ -97,13 +106,18 @@ class ScopedDocumentRetrievalTest {
     }
 
     /**
-     * Kiểm thử trả về danh sách rỗng an toàn khi mã tài liệu không có bất kỳ chunk nào trong kho:
+     * Kiểm thử trả về danh sách rỗng an toàn khi mã tài liệu không có bất kỳ chunk
+     * nào trong kho:
      * <ul>
-     *   <li><b>Given:</b> Mã tài liệu 999L không tồn tại hoặc chưa được phân mảnh.</li>
-     *   <li><b>When:</b> Gọi {@code retrievalService.retrieveForDocument(999L, "QuickSort")}.</li>
-     *   <li><b>Then:</b> Trả về danh sách rỗng (empty list), không ném ngoại lệ hệ thống.</li>
+     * <li><b>Given:</b> Mã tài liệu 999L không tồn tại hoặc chưa được phân
+     * mảnh.</li>
+     * <li><b>When:</b> Gọi
+     * {@code retrievalService.retrieveForDocument(999L, "QuickSort")}.</li>
+     * <li><b>Then:</b> Trả về danh sách rỗng (empty list), không ném ngoại lệ hệ
+     * thống.</li>
      * </ul>
      */
+    // Test Case: ST05
     @Test
     @DisplayName("Trả về danh sách rỗng an toàn khi documentId không tồn tại trong kho chunk")
     void returnsEmptyWhenDocumentHasNoChunks() {
@@ -114,11 +128,14 @@ class ScopedDocumentRetrievalTest {
     /**
      * Kiểm thử xử lý an toàn khi chuỗi truy vấn null hoặc chỉ chứa khoảng trắng:
      * <ul>
-     *   <li><b>Given:</b> Tham số query là null hoặc chuỗi khoảng trắng "   ".</li>
-     *   <li><b>When:</b> Gọi tìm kiếm tài liệu theo phạm vi với {@code retrieveForDocument}.</li>
-     *   <li><b>Then:</b> Lập tức trả về danh sách rỗng mà không cần tốn tài nguyên tìm kiếm.</li>
+     * <li><b>Given:</b> Tham số query là null hoặc chuỗi khoảng trắng " ".</li>
+     * <li><b>When:</b> Gọi tìm kiếm tài liệu theo phạm vi với
+     * {@code retrieveForDocument}.</li>
+     * <li><b>Then:</b> Lập tức trả về danh sách rỗng mà không cần tốn tài nguyên
+     * tìm kiếm.</li>
      * </ul>
      */
+    // Test Case: UT01
     @Test
     @DisplayName("Trả về danh sách rỗng an toàn khi câu truy vấn là null hoặc chuỗi khoảng trắng")
     void returnsEmptyWhenQueryIsBlank() {

@@ -27,20 +27,28 @@ public record RagSource(
         String excerpt,
         Integer chunkIndex,
         Integer pageNumber,
-        String sectionTitle) {
+        String sectionTitle,
+        String category,
+        String author) {
+
+    public RagSource(Integer sourceId, Long documentId, Long chunkId, String title,
+                     Double relevance, String detailUrl, String excerpt, Integer chunkIndex,
+                     Integer pageNumber, String sectionTitle) {
+        this(sourceId, documentId, chunkId, title, relevance, detailUrl, excerpt, chunkIndex, pageNumber, sectionTitle, null, null);
+    }
 
     public RagSource(Integer sourceId, Long documentId, Long chunkId, String title,
                      Double relevance, String detailUrl, String excerpt, Integer chunkIndex, Integer pageNumber) {
-        this(sourceId, documentId, chunkId, title, relevance, detailUrl, excerpt, chunkIndex, pageNumber, null);
+        this(sourceId, documentId, chunkId, title, relevance, detailUrl, excerpt, chunkIndex, pageNumber, null, null, null);
     }
 
     public RagSource(Long documentId, String title, Double relevance, String detailUrl,
                      String excerpt, Integer chunkIndex, Integer pageNumber) {
-        this(null, documentId, null, title, relevance, detailUrl, excerpt, chunkIndex, pageNumber, null);
+        this(null, documentId, null, title, relevance, detailUrl, excerpt, chunkIndex, pageNumber, null, null, null);
     }
 
     public RagSource(Long documentId, String title, double relevance, String detailUrl) {
-        this(null, documentId, null, title, relevance, detailUrl, "", null, null, null);
+        this(null, documentId, null, title, relevance, detailUrl, "", null, null, null, null, null);
     }
 
     public RagSource {

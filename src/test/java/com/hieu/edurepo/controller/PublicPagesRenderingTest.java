@@ -79,6 +79,7 @@ class PublicPagesRenderingTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK, view template "public/home", model chứa featuredSlides và HTML có các thuộc tính hỗ trợ tiếp cận (ARIA).</li>
      * </ul>
      */
+    // Test Case: IT74
     @Test
     @DisplayName("Trang chủ kết xuất thành công danh sách khóa học nổi bật và carousel ARIA")
     void homePageRendersCourseraCoursesTracks() throws Exception {
@@ -111,6 +112,7 @@ class PublicPagesRenderingTest {
      *   <li><b>Then:</b> Header chứa liên kết điều hướng tới "/repository" với nhãn văn bản "Tài liệu" và aria-label khám phá tài liệu.</li>
      * </ul>
      */
+    // Test Case: IT74
     @Test
     @DisplayName("Thanh điều hướng Header hiển thị nhãn chuẩn hóa Tài liệu")
     void headerDisplaysTaiLieuInsteadOfHocLieu() throws Exception {
@@ -129,6 +131,7 @@ class PublicPagesRenderingTest {
      *   <li><b>Then:</b> Carousel render các nút bấm chuyển slide, đường dẫn trực tiếp tới khóa học (/courses/...) và tài liệu (/repository/...).</li>
      * </ul>
      */
+    // Test Case: ST10
     @Test
     @DisplayName("Carousel nổi bật trình chiếu kết hợp cả Khóa học và Tài liệu học tập")
     void featuredShowcaseCarouselRendersWithBothCourseAndDocument() throws Exception {
@@ -171,6 +174,7 @@ class PublicPagesRenderingTest {
      *   <li><b>Then:</b> Tất cả các endpoint đều trả về mã HTTP và template tương ứng, không có lỗi phân tích cú pháp Thymeleaf.</li>
      * </ul>
      */
+    // Test Case: IT74
     @Test
     @DisplayName("Toàn bộ các trang công khai và thông báo lỗi render thành công")
     void publicPagesRenderWithPublishedDocument() throws Exception {
@@ -251,6 +255,7 @@ class PublicPagesRenderingTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK và chứa mã nguồn import module phù hợp.</li>
      * </ul>
      */
+    // Test Case: IT92
     @Test
     @DisplayName("Máy chủ phân phối chính xác toàn bộ tài nguyên CSS và Javascript Modules")
     void frontendEntryPointsAndModulesAreServed() throws Exception {
@@ -296,6 +301,7 @@ class PublicPagesRenderingTest {
      *   <li><b>Then:</b> Render thành công các form nhập liệu, bảo vệ CSRF và cập nhật trạng thái tài liệu sang PUBLISHED.</li>
      * </ul>
      */
+    // Test Case: ST66
     @Test
     @WithMockUser(roles = {"ADMIN", "REVIEWER", "SUBMITTER"})
     @DisplayName("Khu vực làm việc nội bộ render thành công cho quản trị viên và quy trình phê duyệt")
@@ -413,6 +419,7 @@ class PublicPagesRenderingTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK với các template Thymeleaf "courses/detail" và "courses/learn".</li>
      * </ul>
      */
+    // Test Case: IT74
     @Test
     @DisplayName("Trang chi tiết khóa học và màn hình học tập tương tác render thành công")
     void courseDetailPageRendersSuccessfully() throws Exception {

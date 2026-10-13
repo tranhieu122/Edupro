@@ -23,5 +23,14 @@ public enum NotificationType {
     DOCUMENT_REVISION_REQUIRED,
 
     /** Học liệu đã chính thức được công bố trên kho tài nguyên chung */
-    DOCUMENT_PUBLISHED
+    DOCUMENT_PUBLISHED,
+
+    /** Yêu cầu cấp quyền Submitter mới từ người dùng */
+    SUBMITTER_REQUEST_CREATED,
+
+    /** Yêu cầu cấp quyền Submitter đã được phê duyệt */
+    SUBMITTER_REQUEST_APPROVED,
+
+    /** Yêu cầu cấp quyền Submitter bị từ chối */
+    SUBMITTER_REQUEST_REJECTED
 }

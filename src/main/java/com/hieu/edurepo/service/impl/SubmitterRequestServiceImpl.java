@@ -10,6 +10,7 @@ import com.hieu.edurepo.exception.ResourceNotFoundException;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.SubmitterRequestRepository;
 import com.hieu.edurepo.repository.UserRepository;
+import com.hieu.edurepo.service.NotificationService;
 import com.hieu.edurepo.service.SubmitterRequestService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -31,12 +32,14 @@ public class SubmitterRequestServiceImpl implements SubmitterRequestService {
     private final SubmitterRequestRepository requests;
     private final UserRepository users;
     private final RoleRepository roles;
+    private final NotificationService notificationService;
 
     public SubmitterRequestServiceImpl(SubmitterRequestRepository requests, UserRepository users,
-                                       RoleRepository roles) {
+                                       RoleRepository roles, NotificationService notificationService) {
         this.requests = requests;
         this.users = users;
         this.roles = roles;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -57,7 +60,12 @@ public class SubmitterRequestServiceImpl implements SubmitterRequestService {
         SubmitterRequest request = new SubmitterRequest();
         request.setRequester(requester);
         request.setReason(normalizedReason);
-        return requests.save(request);
+        SubmitterRequest saved = requests.save(request);
+        SubmitterRequest target = saved != null ? saved : request;
+        if (notificationService != null) {
+            notificationService.submitterRequestCreated(target);
+        }
+        return target;
     }
 
     @Override
@@ -90,7 +98,12 @@ public class SubmitterRequestServiceImpl implements SubmitterRequestService {
         requester.getRoles().add(submitterRole);
         users.save(requester);
         complete(request, adminId, SubmitterRequestStatus.APPROVED, null);
-        return requests.save(request);
+        SubmitterRequest saved = requests.save(request);
+        SubmitterRequest target = saved != null ? saved : request;
+        if (notificationService != null) {
+            notificationService.submitterRequestApproved(target);
+        }
+        return target;
     }
 
     @Override
@@ -102,7 +115,12 @@ public class SubmitterRequestServiceImpl implements SubmitterRequestService {
         }
         SubmitterRequest request = requirePending(requestId);
         complete(request, adminId, SubmitterRequestStatus.REJECTED, normalizedReason);
-        return requests.save(request);
+        SubmitterRequest saved = requests.save(request);
+        SubmitterRequest target = saved != null ? saved : request;
+        if (notificationService != null) {
+            notificationService.submitterRequestRejected(target, normalizedReason);
+        }
+        return target;
     }
 
     private SubmitterRequest requirePending(Long requestId) {

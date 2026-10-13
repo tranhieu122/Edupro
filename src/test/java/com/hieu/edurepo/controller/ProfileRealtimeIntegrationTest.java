@@ -83,6 +83,7 @@ class ProfileRealtimeIntegrationTest {
      *   <li><b>Then:</b> Chỉ fullName, phoneNumber, affiliation, bio được ghi nhận; các trường hệ thống bị bỏ qua hoàn toàn.</li>
      * </ul>
      */
+    // Test Case: IT53
     @Test
     @DisplayName("Chỉ cho phép cập nhật các trường hồ sơ hợp lệ và ngăn chặn leo quyền trái phép")
     void everyRoleCanEditOnlyAllowedFieldsOfItsOwnProfile() throws Exception {
@@ -115,6 +116,7 @@ class ProfileRealtimeIntegrationTest {
      *   <li><b>Then:</b> Bị từ chối với HTTP 3xx, HTTP 401 Unauthorized, HTTP 403 Forbidden, hoặc HTTP 400 Bad Request.</li>
      * </ul>
      */
+    // Test Case: IT53
     @Test
     @DisplayName("Từ chối các yêu cầu nặc danh, thiếu CSRF, dữ liệu sai định dạng và URL người khác")
     void anonymousCsrfInvalidFieldsAndForeignUrlsAreRejected() throws Exception {
@@ -143,6 +145,7 @@ class ProfileRealtimeIntegrationTest {
      *   <li><b>Then:</b> File không hợp lệ bị từ chối; file hợp lệ được lưu trữ; khi thay mới hoặc xóa thì tệp cũ bị dọn dẹp và trả về SVG mặc định.</li>
      * </ul>
      */
+    // Test Case: IT53
     @Test
     @DisplayName("Xác thực nghiêm ngặt ảnh đại diện, thay thế an toàn và bảo vệ quyền sở hữu tệp")
     void avatarValidationReplacementPersistenceAndOwnership() throws Exception {
@@ -187,6 +190,7 @@ class ProfileRealtimeIntegrationTest {
      *   <li><b>Then:</b> Cả hai phiên làm việc cũ đều bị hủy (invalidated), không thể dùng mật khẩu cũ để đăng nhập lại.</li>
      * </ul>
      */
+    // Test Case: UT40
     @Test
     @DisplayName("Đổi mật khẩu thành công lập tức thu hồi toàn bộ các phiên làm việc hiện hữu")
     void passwordChangeRequiresCurrentConfirmationAndPolicyAndRevokesBothSessions() throws Exception {
@@ -221,6 +225,7 @@ class ProfileRealtimeIntegrationTest {
      *   <li><b>Then:</b> Tên đổi thành 'Tài khoản đã xóa', xóa email/avatar/bookmark/collection cá nhân, nhưng giữ nguyên các tài liệu và lịch sử duyệt bài.</li>
      * </ul>
      */
+    // Test Case: IT40
     @Test
     @DisplayName("Xóa tài khoản làm sạch thông tin nhạy cảm nhưng bảo tồn dữ liệu học thuật")
     void deletingTestAccountReauthenticatesScrubsPrivateDataAndRetainsBusinessReferences() throws Exception {
@@ -269,6 +274,7 @@ class ProfileRealtimeIntegrationTest {
      *   <li><b>Then:</b> Ném ngoại lệ IllegalArgumentException ngăn chặn thao tác để tránh hệ thống mất quyền điều hành.</li>
      * </ul>
      */
+    // Test Case: IT08
     @Test
     @DisplayName("Ngăn chặn tài khoản quản trị viên duy nhất cuối cùng tự xóa chính mình")
     void lastActiveAdminCannotDeleteItself() {
@@ -289,6 +295,7 @@ class ProfileRealtimeIntegrationTest {
      *   <li><b>Then:</b> Không tìm thấy email của tài khoản đã xóa, tài khoản không bị hồi sinh ngoài ý muốn.</li>
      * </ul>
      */
+    // Test Case: IT81
     @Test
     @DisplayName("Tài khoản khởi tạo hệ thống đã xóa không bị tái tạo lại khi ứng dụng khởi động lại")
     void deletedBootstrapLoginIsNotRecreatedAndStaleAdminEditPreservesProfile() throws Exception {
@@ -317,6 +324,7 @@ class ProfileRealtimeIntegrationTest {
      *   <li><b>Then:</b> Dữ liệu nhận được qua SSE không rò rỉ chéo; cập nhật hiển thị ngay lập tức; phiên bị ngắt hợp lệ gửi sự kiện session-expired.</li>
      * </ul>
      */
+    // Test Case: IT53
     @Test
     @DisplayName("Kênh SSE cô lập tuyệt đối dữ liệu giữa các phiên và tái đồng bộ chính xác khi kết nối lại")
     void realHttpSseIsIsolatedAcrossThreeSessionsAndResynchronizesAfterReconnect() throws Exception {

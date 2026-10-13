@@ -49,6 +49,7 @@ class ToolCallingAssistantTest {
      *   <li><b>Then:</b> Trả về chuỗi kết quả có chứa thông tin giờ, dấu hai chấm phân cách và tên múi giờ.</li>
      * </ul>
      */
+    // Test Case: UT222
     @Test
     @DisplayName("TimeService: Trả về chuỗi thời gian định dạng chuẩn cho múi giờ Asia/Ho_Chi_Minh")
     void testTimeService() {
@@ -68,6 +69,7 @@ class ToolCallingAssistantTest {
      *   <li><b>Then:</b> Không ném ngoại lệ kết nối, trả về thông điệp thời tiết dự phòng chứa thông tin địa danh Hà Nội.</li>
      * </ul>
      */
+    // Test Case: UT225
     @Test
     @DisplayName("WeatherService: Trả về thông tin thời tiết dự phòng khi API key rỗng")
     void testWeatherServiceFallback() {
@@ -89,6 +91,7 @@ class ToolCallingAssistantTest {
      *   <li><b>Then:</b> OpenAI phát hiện ý định gọi hàm get_weather, thực thi công cụ và trả về câu trả lời hoàn chỉnh.</li>
      * </ul>
      */
+    // Test Case: UT44
     @Test
     @DisplayName("OpenAI Service: Gọi trực tiếp Tool Calling API thực tế khi có biến môi trường OPENAI_API_KEY")
     void testOpenAiToolCallingDirect() {
@@ -127,6 +130,7 @@ class ToolCallingAssistantTest {
      *   <li><b>Then:</b> Trả về chính xác 3 công cụ: search_documents, get_weather, và get_current_time.</li>
      * </ul>
      */
+    // Test Case: UT44
     @Test
     @DisplayName("ToolExecutorService: Khai báo đầy đủ 3 công cụ (search_documents, get_weather, get_current_time)")
     void testToolDefinitions() {
@@ -159,6 +163,7 @@ class ToolCallingAssistantTest {
      *   <li><b>Then:</b> Trích xuất tham số JSON chính xác, gọi service tương ứng và trả về chuỗi kết quả mong đợi.</li>
      * </ul>
      */
+    // Test Case: UT44
     @Test
     @DisplayName("ToolExecutorService: Phân tích JSON và thực thi chính xác get_weather và get_current_time")
     void testToolExecutionWeatherAndTime() {
@@ -188,6 +193,7 @@ class ToolCallingAssistantTest {
      *   <li><b>Then:</b> Trả về {@link ToolExecutionResult} bao gồm danh sách nguồn RagSource và thực thể Document hợp lệ.</li>
      * </ul>
      */
+    // Test Case: UT44
     @Test
     @DisplayName("ToolExecutorService: Thực thi search_documents và trích xuất danh sách nguồn RagSources")
     void testToolExecutionSearchDocuments() {
@@ -225,6 +231,7 @@ class ToolCallingAssistantTest {
      *   <li><b>Then:</b> Phản hồi trả về kiểu ASSISTANT_ANSWER và metadata bộ lọc ghi nhận tool get_weather đã được kích hoạt.</li>
      * </ul>
      */
+    // Test Case: UT33
     @Test
     @DisplayName("DocumentAssistantService: Tự động phân luồng câu hỏi thời tiết tới Tool Calling")
     void testDocumentAssistantRoutesWeatherQuery() {
@@ -260,6 +267,7 @@ class ToolCallingAssistantTest {
      *   <li><b>Then:</b> Trả về kiểu RAG_ANSWER, nội dung chứa ký hiệu trích dẫn [1] và danh sách nguồn kèm tài liệu chuẩn xác.</li>
      * </ul>
      */
+    // Test Case: IT33
     @Test
     @DisplayName("DocumentAssistantService: Phân luồng câu hỏi đa công cụ (Weather + Documents) kèm trích dẫn Citations")
     void testDocumentAssistantMultiToolQueryWithCitations() {

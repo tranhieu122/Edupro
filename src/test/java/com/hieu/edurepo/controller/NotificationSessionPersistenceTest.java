@@ -79,6 +79,7 @@ class NotificationSessionPersistenceTest {
      *   <li><b>Then:</b> Bản ghi thông báo tồn tại trong DB, hiển thị trên giao diện của người nhận, và sinh đầy đủ AuditLog cho gửi thông báo, đăng xuất và đăng nhập thành công.</li>
      * </ul>
      */
+    // Test Case: IT70
     @Test
     @DisplayName("Thông báo phát sóng toàn sàn lưu bền vững và hiển thị chính xác sau khi đăng nhập lại")
     void broadcastRemainsInDatabaseAndVisibleAfterLogoutAndLogin() throws Exception {

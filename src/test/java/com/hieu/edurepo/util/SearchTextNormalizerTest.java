@@ -24,6 +24,7 @@ class SearchTextNormalizerTest {
      *   <li><b>Then:</b> Trả về chuỗi chuẩn hóa dạng thường không dấu: "co so du lieu", "dang van a".</li>
      * </ul>
      */
+    // Test Case: UT243
     @Test
     @DisplayName("Chuẩn hóa tiếng Việt: Bỏ dấu thanh, chuyển chữ Đ thành d và chuyển thành chữ thường")
     void foldsVietnameseDiacriticsAndD() {

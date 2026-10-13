@@ -134,6 +134,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Bản ghi ghi danh mới được lưu vào CSDL với trạng thái {@code ACTIVE}.</li>
      * </ul>
      */
+    // Test Case: UT124
     @Test
     @DisplayName("Đăng ký mới thành công: Tạo enrollment ACTIVE với tiến độ 0%")
     void testEnroll_NewEnrollment_Success() {
@@ -161,6 +162,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Trả về bản ghi ghi danh hiện có mà không lưu thêm bản ghi trùng lặp nào vào DB.</li>
      * </ul>
      */
+    // Test Case: UT124
     @Test
     @DisplayName("Đăng ký khóa học đã đăng ký: Idempotent, không sinh duplicate")
     void testEnroll_AlreadyEnrolled_ReturnsExisting() {
@@ -188,6 +190,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Tiến độ toàn khóa học đạt chính xác 75%; Module 1 đạt 100% (completed=true); Module 2 đạt 50% (completed=false).</li>
      * </ul>
      */
+    // Test Case: UT128
     @Test
     @DisplayName("Tính toán tiến độ khóa học chính xác: 20 bài học, 15 hoàn thành = 75%")
     void testCalculateCourseProgress_15of20Lessons_Yields75Percent() {
@@ -272,6 +275,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Trạng thái bài học chuyển thành COMPLETED, trạng thái ghi danh chuyển thành COMPLETED và gán mốc thời gian {@code completedAt}.</li>
      * </ul>
      */
+    // Test Case: UT129
     @Test
     @DisplayName("Hoàn thành bài học cuối cùng: Course progress đạt 100% và kích hoạt COMPLETED")
     void testCompleteLesson_AllCompleted_SetsEnrollmentCompleted() {
@@ -312,6 +316,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Trả về tiến độ hiện có và tuyệt đối không chèn thêm bản ghi hoạt động học tập mới vào DB.</li>
      * </ul>
      */
+    // Test Case: UT127
     @Test
     @DisplayName("Idempotency: Gọi markLessonComplete lần 2 trên bài đã hoàn thành không tăng gấp đôi thời gian học")
     void testMarkLessonComplete_Idempotency() {
@@ -349,6 +354,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link IllegalStateException} với thông điệp từ chối truy cập.</li>
      * </ul>
      */
+    // Test Case: UT131
     @Test
     @DisplayName("Người dùng chưa đăng ký không được gửi đánh giá: Throws IllegalStateException")
     void testReview_NotEnrolled_ThrowsException() {
@@ -373,6 +379,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Bản ghi cũ được cập nhật điểm số và nhận xét mới trên cùng đối tượng, không sinh hàng trùng lặp.</li>
      * </ul>
      */
+    // Test Case: UT216
     @Test
     @DisplayName("Người dùng đã đánh giá gửi lại: Cập nhật đánh giá cũ thay vì tạo mới")
     void testReview_AlreadyReviewed_UpdatesExisting() {
@@ -405,6 +412,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link org.springframework.security.access.AccessDeniedException}.</li>
      * </ul>
      */
+    // Test Case: UT55
     @Test
     @DisplayName("Bảo mật đánh giá: User không được xóa đánh giá của người khác")
     void testDeleteReview_OtherUser_ThrowsAccessDeniedException() {
@@ -430,6 +438,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Thống kê trả về chính xác số lượng từng mức sao và điểm trung bình toàn khóa.</li>
      * </ul>
      */
+    // Test Case: UT132
     @Test
     @DisplayName("Tối ưu hóa thống kê đánh giá: Gom nhóm 1 truy vấn tính toán chính xác")
     void testGetReviewStats_WithGroupByQuery_CalculatesAccurately() {
@@ -464,6 +473,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Mục tiêu 5 ngày, số ngày đã học là 3; các ngày T2, T3, T4 có trạng thái true; T5 là false.</li>
      * </ul>
      */
+    // Test Case: IT26
     @Test
     @DisplayName("Theo dõi mục tiêu học tập hàng tuần (T2 - CN, mục tiêu 5 ngày)")
     void testWeeklyGoal_CalculatesDaysStudiedAccurately() {
@@ -501,6 +511,7 @@ class CourseSystemTest {
      *   <li><b>Then:</b> Trạng thái chuyển tương ứng thành {@code PUBLISHED} kèm ngày xuất bản, sau đó chuyển thành {@code ARCHIVED}.</li>
      * </ul>
      */
+    // Test Case: ST85
     @Test
     @DisplayName("Quy trình xuất bản và lưu trữ khóa học")
     void testCourseLifecycle_PublishAndArchive() {

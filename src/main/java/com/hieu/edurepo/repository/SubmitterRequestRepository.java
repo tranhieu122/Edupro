@@ -17,6 +17,7 @@ import java.util.Optional;
  */
 public interface SubmitterRequestRepository extends JpaRepository<SubmitterRequest, Long> {
     boolean existsByRequesterIdAndStatus(Long requesterId, SubmitterRequestStatus status);
+    long countByStatus(SubmitterRequestStatus status);
     @EntityGraph(attributePaths = {"requester", "reviewedBy"})
     List<SubmitterRequest> findByRequesterIdOrderByCreatedAtDesc(Long requesterId);
     @EntityGraph(attributePaths = {"requester", "reviewedBy"})

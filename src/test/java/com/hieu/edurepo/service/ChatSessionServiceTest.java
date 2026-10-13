@@ -91,6 +91,7 @@ class ChatSessionServiceTest {
      *   <li><b>Then:</b> Hệ thống ném {@link ResourceNotFoundException}, ngăn chặn hoàn toàn việc rò rỉ hoặc can thiệp dữ liệu trái phép.</li>
      * </ul>
      */
+    // Test Case: UT18
     @Test
     @DisplayName("Chống IDOR: User B không thể truy cập, xem hoặc chỉnh sửa session của User A")
     void idorProtectionPreventsUserBAccessingUserASession() {
@@ -124,6 +125,7 @@ class ChatSessionServiceTest {
      *   <li><b>Then:</b> Trả về {@link ChatSessionDto} với đúng tiêu đề và phạm vi (GLOBAL).</li>
      * </ul>
      */
+    // Test Case: UT210
     @Test
     @DisplayName("User A truy cập hợp lệ session của chính mình thành công")
     void userAAccessesOwnSessionSuccessfully() {
@@ -149,6 +151,7 @@ class ChatSessionServiceTest {
      *   <li><b>Then:</b> Trạng thái phiên chuyển sang DELETED và gọi save, không bao giờ gọi hàm delete vật lý.</li>
      * </ul>
      */
+    // Test Case: UT208
     @Test
     @DisplayName("Xóa mềm phiên (Soft Delete): Trạng thái chuyển sang DELETED, không xóa vật lý khỏi database")
     void softDeleteSetsStatusToDeleted() {
@@ -177,6 +180,7 @@ class ChatSessionServiceTest {
      *   <li><b>Then:</b> Trích xuất chính xác 6-8 từ đầu tiên làm tiêu đề, tự động gán 'Cuộc trò chuyện mới' khi câu hỏi rỗng.</li>
      * </ul>
      */
+    // Test Case: UT30
     @Test
     @DisplayName("Sinh tiêu đề tất định từ câu hỏi ban đầu (trích xuất 6-8 từ đầu, không tốn token LLM)")
     void deterministicTitleGeneration() {
@@ -201,6 +205,7 @@ class ChatSessionServiceTest {
      *   <li><b>Then:</b> Lưu trữ thành công và trường {@code citationsJson} lưu đúng tên file và ID của chunk.</li>
      * </ul>
      */
+    // Test Case: UT211
     @Test
     @DisplayName("Lưu câu trả lời của trợ lý kèm citations JSON chính xác để phục vụ Hover Preview")
     void saveAssistantMessageWithCitations() {
@@ -231,6 +236,7 @@ class ChatSessionServiceTest {
      *   <li><b>Then:</b> Trả về bản ghi đã lưu trước đó và không bao giờ gọi hàm save để ghi đè.</li>
      * </ul>
      */
+    // Test Case: UT12
     @Test
     @DisplayName("Tính Idempotent: clientMessageId đã tồn tại thì không lưu trùng lặp")
     void idempotentMessageSave() {

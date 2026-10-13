@@ -62,6 +62,7 @@ class DocumentAssistantStreamTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK và gọi phương thức {@code streamResponse} của assistantService để bắt đầu đẩy token.</li>
      * </ul>
      */
+    // Test Case: IT183
     @Test
     @DisplayName("Endpoint /stream khởi tạo thành công kết nối Server-Sent Events (SSE)")
     void streamEndpointReturnsEventStream() throws Exception {
@@ -80,6 +81,7 @@ class DocumentAssistantStreamTest {
      *   <li><b>Then:</b> HTTP 200 OK và dịch vụ streamResponse nhận đúng tham số scopedDocumentId bằng 55L để cô lập ngữ cảnh tìm kiếm.</li>
      * </ul>
      */
+    // Test Case: IT41
     @Test
     @DisplayName("Endpoint /stream chuyển tiếp chính xác scopedDocumentId khi hỏi đáp theo ngữ cảnh tài liệu")
     void streamEndpointForwardsScopedDocumentId() throws Exception {
@@ -99,6 +101,7 @@ class DocumentAssistantStreamTest {
      *   <li><b>Then:</b> HTTP 200 OK và trả về JSON xác nhận status="SUCCESS", rating="UP".</li>
      * </ul>
      */
+    // Test Case: IT44
     @Test
     @DisplayName("Endpoint /feedback ghi nhận đánh giá chất lượng phản hồi AI hợp lệ")
     void feedbackEndpointAcceptsValidVote() throws Exception {

@@ -2,10 +2,15 @@ package com.hieu.edurepo.controller;
 
 import com.hieu.edurepo.dto.SubmitterRequestForm;
 import com.hieu.edurepo.exception.InvalidStatusException;
+import com.hieu.edurepo.enums.RoleName;
+import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.SubmitterRequestService;
 import jakarta.validation.Valid;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -23,14 +28,17 @@ import java.util.Objects;
 @Controller
 public class SubmitterRequestController {
     private final SubmitterRequestService service;
+    private final UserRepository users;
 
     /**
-     * Khởi tạo controller với dịch vụ xử lý yêu cầu quyền nộp bài.
+     * Khởi tạo controller với dịch vụ xử lý yêu cầu quyền nộp bài và kho người dùng.
      *
      * @param service Dịch vụ quản lý yêu cầu cấp quyền Submitter
+     * @param users   Kho lưu trữ thông tin người dùng
      */
-    public SubmitterRequestController(SubmitterRequestService service) {
+    public SubmitterRequestController(SubmitterRequestService service, UserRepository users) {
         this.service = service;
+        this.users = users;
     }
 
     /**
@@ -48,8 +56,24 @@ public class SubmitterRequestController {
         }
         model.addAttribute("requests", service.findForUser(userId));
         model.addAttribute("hasPendingRequest", service.hasPending(userId));
-        model.addAttribute("alreadySubmitter", principal.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_SUBMITTER")));
+
+        boolean alreadySubmitter = principal.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_SUBMITTER"));
+        if (!alreadySubmitter && users != null) {
+            var freshUser = users.findById(userId).orElse(null);
+            alreadySubmitter = freshUser != null && freshUser.getRoles().stream()
+                    .anyMatch(role -> role.getName() == RoleName.SUBMITTER);
+            if (alreadySubmitter) {
+                CustomUserPrincipal updated = CustomUserPrincipal.from(freshUser);
+                Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+                if (auth != null) {
+                    Authentication newAuth = new UsernamePasswordAuthenticationToken(
+                            updated, auth.getCredentials(), updated.getAuthorities());
+                    SecurityContextHolder.getContext().setAuthentication(newAuth);
+                }
+            }
+        }
+        model.addAttribute("alreadySubmitter", alreadySubmitter);
         return "submitter-request/index";
     }
 

@@ -5,6 +5,7 @@ import com.hieu.edurepo.dto.NotificationPage;
 import com.hieu.edurepo.dto.NotificationView;
 import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.entity.Notification;
+import com.hieu.edurepo.entity.SubmitterRequest;
 import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.enums.NotificationLevel;
 import com.hieu.edurepo.enums.NotificationType;
@@ -144,6 +145,53 @@ public class NotificationService {
         create(author, type, document, eventKey, title(type), document.getTitle());
     }
 
+    public void submitterRequestCreated(SubmitterRequest request) {
+        if (request == null || request.getId() == null) return;
+        List<User> admins = users.findActiveByRoles(Set.of(RoleName.ADMIN));
+        String requesterName = request.getRequester() != null && request.getRequester().getFullName() != null
+                ? request.getRequester().getFullName()
+                : "Người dùng";
+        String message = requesterName + " đã gửi yêu cầu cấp quyền Submitter (nộp tài liệu): " + request.getReason();
+        if (message.length() > 950) {
+            message = message.substring(0, 950) + "...";
+        }
+        String baseKey = "submitter-request:created:" + request.getId();
+        for (User admin : admins) {
+            String eventKey = baseKey + ":" + admin.getId();
+            if (notifications.existsByEventKey(eventKey)) {
+                continue;
+            }
+            create(admin, NotificationType.SUBMITTER_REQUEST_CREATED, null, eventKey,
+                    title(NotificationType.SUBMITTER_REQUEST_CREATED), message);
+        }
+    }
+
+    public void submitterRequestApproved(SubmitterRequest request) {
+        if (request == null || request.getId() == null) return;
+        User requester = request.getRequester();
+        if (requester == null || requester.getDeletedAt() != null) return;
+        String eventKey = "submitter-request:approved:" + request.getId();
+        if (notifications.existsByEventKey(eventKey)) return;
+        String message = "Yêu cầu cấp quyền người nộp tài liệu (Submitter) của bạn đã được phê duyệt. Bạn có thể bắt đầu đăng tải tài liệu ngay bây giờ.";
+        create(requester, NotificationType.SUBMITTER_REQUEST_APPROVED, null, eventKey,
+                title(NotificationType.SUBMITTER_REQUEST_APPROVED), message);
+    }
+
+    public void submitterRequestRejected(SubmitterRequest request, String reason) {
+        if (request == null || request.getId() == null) return;
+        User requester = request.getRequester();
+        if (requester == null || requester.getDeletedAt() != null) return;
+        String eventKey = "submitter-request:rejected:" + request.getId();
+        if (notifications.existsByEventKey(eventKey)) return;
+        String message = "Yêu cầu cấp quyền người nộp tài liệu (Submitter) của bạn đã bị từ chối."
+                + (reason != null && !reason.isBlank() ? " Lý do: " + reason.trim() : "");
+        if (message.length() > 950) {
+            message = message.substring(0, 950) + "...";
+        }
+        create(requester, NotificationType.SUBMITTER_REQUEST_REJECTED, null, eventKey,
+                title(NotificationType.SUBMITTER_REQUEST_REJECTED), message);
+    }
+
     private List<User> resolveReceivers(AdminNotificationForm form) {
         Map<Long, User> unique = new LinkedHashMap<>();
         List<User> candidates = switch (form.getTargetType()) {
@@ -170,7 +218,7 @@ public class NotificationService {
         notification.setRecipient(recipient);
         notification.setType(type);
         notification.setLevel(NotificationLevel.NORMAL);
-        notification.setDocumentId(document.getId());
+        notification.setDocumentId(document != null ? document.getId() : null);
         notification.setEventKey(eventKey);
         notification.setTitle(title);
         notification.setMessage(message);
@@ -191,6 +239,9 @@ public class NotificationService {
             case DOCUMENT_REVISION_REQUIRED -> "Tài liệu cần chỉnh sửa";
             case DOCUMENT_PUBLISHED -> "Tài liệu đã được công bố";
             case DOCUMENT_SUBMITTED -> "Tài liệu mới chờ duyệt";
+            case SUBMITTER_REQUEST_CREATED -> "Yêu cầu cấp quyền nộp tài liệu mới";
+            case SUBMITTER_REQUEST_APPROVED -> "Yêu cầu cấp quyền Submitter đã được phê duyệt";
+            case SUBMITTER_REQUEST_REJECTED -> "Yêu cầu cấp quyền Submitter bị từ chối";
         };
     }
 

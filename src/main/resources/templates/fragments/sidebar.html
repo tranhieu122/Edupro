@@ -37,7 +37,7 @@
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
         <span>Hồ sơ cá nhân</span>
     </a>
-    <a sec:authorize="hasRole('USER')" th:href="@{/submitter-request}" data-sidebar-link aria-label="Yêu cầu quyền nộp tài liệu">
+    <a sec:authorize="hasRole('USER') and !hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/submitter-request}" data-sidebar-link aria-label="Yêu cầu quyền nộp tài liệu">
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5"/><rect x="4" y="18" width="16" height="3" rx="1"/></svg></span>
         <span>Yêu cầu quyền nộp</span>
     </a>

@@ -26,6 +26,7 @@ class DocumentAssistantRateLimiterTest {
      *       kết quả trả về {@code false} và thời gian chờ {@code retryAfterSeconds} lớn hơn 0.</li>
      * </ul>
      */
+    // Test Case: IT45
     @Test
     @DisplayName("Cấp phép request trong hạn mức và chặn đứng ở request vượt ngưỡng kèm thời gian retry")
     void allowsRequestsWithinLimit() {
@@ -48,6 +49,7 @@ class DocumentAssistantRateLimiterTest {
      *   <li><b>Then:</b> Client B vẫn gửi được bình thường, chứng minh hạn mức được tính độc lập theo từng client.</li>
      * </ul>
      */
+    // Test Case: UT46
     @Test
     @DisplayName("Hạn mức độc lập giữa các Client: Client A bị chặn không ảnh hưởng đến Client B")
     void isolatesDifferentClients() {
@@ -73,6 +75,7 @@ class DocumentAssistantRateLimiterTest {
      *   <li><b>Then:</b> Không ném lỗi NullPointerException, gom vào nhóm fallback chung và vẫn áp dụng rate limit khi pool đầy.</li>
      * </ul>
      */
+    // Test Case: UT46
     @Test
     @DisplayName("Xử lý an toàn và bền bỉ khi clientKey bị null hoặc chuỗi khoảng trắng")
     void handlesNullOrBlankClientKeyGracefully() {

@@ -56,6 +56,7 @@ class DocumentSessionPersistenceTest {
      *   <li><b>Then:</b> Kho công khai không chứa tài liệu; cả 2 phiên đăng nhập đều hiển thị tài liệu trong danh sách quản lý của tác giả.</li>
      * </ul>
      */
+    // Test Case: ST09
     @Test
     @DisplayName("Tài liệu chờ duyệt giữ kín đối với công chúng và bảo toàn hiển thị qua các phiên đăng nhập")
     void pendingDocumentStaysPrivateAndReappearsAfterLogoutAndLogin() throws Exception {

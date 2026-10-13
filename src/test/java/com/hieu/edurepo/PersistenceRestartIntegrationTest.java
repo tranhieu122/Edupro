@@ -44,6 +44,7 @@ class PersistenceRestartIntegrationTest {
      *   <li><b>Then:</b> Đọc lại dữ liệu thành công; thông tin tài liệu, tệp PDF, hồ sơ cá nhân và tệp ảnh đại diện tồn tại đầy đủ và nguyên vẹn.</li>
      * </ul>
      */
+    // Test Case: IT03, ST03
     @Test
     @DisplayName("Dữ liệu người dùng, hồ sơ và tệp đính kèm tồn tại bền vững qua chu kỳ khởi động lại máy chủ")
     void userDocumentRecordAndUploadedFileSurviveApplicationRestart() throws Exception {

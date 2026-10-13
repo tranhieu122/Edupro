@@ -35,6 +35,7 @@ class UserModuleAuthorizationTest {
      *   <li><b>Then:</b> Spring Security chặn lại với mã lỗi HTTP 403 Forbidden.</li>
      * </ul>
      */
+    // Test Case: IT68
     @Test
     @DisplayName("Người dùng thường (ROLE_USER) không được phép mở trang đăng tải học liệu (403 Forbidden)")
     @WithMockUser(roles = "USER")
@@ -51,6 +52,7 @@ class UserModuleAuthorizationTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK cho phép soạn thảo và nộp tài liệu.</li>
      * </ul>
      */
+    // Test Case: IT68
     @Test
     @DisplayName("Tác giả nộp bài (ROLE_SUBMITTER) mở trang đăng tải học liệu thành công (200 OK)")
     @WithMockUser(roles = "SUBMITTER")

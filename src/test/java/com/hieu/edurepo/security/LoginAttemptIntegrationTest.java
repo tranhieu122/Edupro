@@ -57,6 +57,7 @@ class LoginAttemptIntegrationTest {
      * - Mục tiêu: Kiểm tra cơ chế phòng vệ Brute-Force, tự động khóa tài khoản khi nhập sai liên tiếp.
      * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
      */
+    // Test Case: IT66
     @Test
     void fifthInvalidPasswordLocksLoginAndSuccessfulLoginAfterExpiryResetsState() throws Exception {
         User user = account();
@@ -94,6 +95,7 @@ class LoginAttemptIntegrationTest {
      * - Mục tiêu: Kiểm tra chức năng cập nhật và đồng bộ thông tin thay đổi.
      * - Kết quả mong đợi: Các ràng buộc nghiệp vụ và assertions thực thi thành công.
      */
+    // Test Case: IT66
     @Test
     void concurrentFailuresCannotLoseUpdatesOrExceedConfiguredThreshold() throws Exception {
         User user = account();

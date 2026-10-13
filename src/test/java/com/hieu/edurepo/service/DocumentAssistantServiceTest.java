@@ -52,6 +52,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Trả về phản hồi kiểu {@code INVALID_INPUT} và không thực hiện bất kỳ truy vấn CSDL nào.</li>
      * </ul>
      */
+    // Test Case: UT190
     @Test
     @DisplayName("Từ chối tin nhắn rỗng hoặc quá dài (>200 ký tự) trước khi truy vấn cơ sở dữ liệu")
     void rejectsEmptyAndOverlongMessagesBeforeQuerying() {
@@ -71,6 +72,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Trả về kiểu {@code GREETING} kèm danh sách câu hỏi gợi ý, hoặc kiểu {@code OUT_OF_SCOPE}.</li>
      * </ul>
      */
+    // Test Case: UT204
     @Test
     @DisplayName("Phản hồi lời chào và chặn yêu cầu ngoài phạm vi mà không cần truy vấn DB")
     void handlesGreetingAndOutOfScopeRequestWithoutQuerying() {
@@ -94,6 +96,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Bóc tách đúng trường tác giả "Nguyễn Văn A", thực hiện tìm kiếm và trả về danh sách kết quả RESULTS.</li>
      * </ul>
      */
+    // Test Case: ST65
     @Test
     @DisplayName("Bóc tách ý định tìm kiếm tài liệu theo tên tác giả")
     void parsesAuthorRequest() {
@@ -121,6 +124,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Trích xuất chủ đề "cơ sở dữ liệu", gắn vào bộ lọc topic và tạo URL xem tất cả kết quả chuẩn hóa.</li>
      * </ul>
      */
+    // Test Case: ST170
     @Test
     @DisplayName("Bóc tách ý định tìm kiếm tài liệu theo môn học / chủ đề")
     void parsesTopicRequest() {
@@ -147,6 +151,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Gán ý định LATEST, chế độ sắp xếp newest và cấu hình Sort theo {@code publishedAt} giảm dần.</li>
      * </ul>
      */
+    // Test Case: UT20
     @Test
     @DisplayName("Bóc tách ý định tìm tài liệu mới nhất và kích hoạt sắp xếp giảm dần theo publishedAt")
     void parsesNewestRequestAndSortsByPublishedDate() {
@@ -175,6 +180,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Tự động gán ý định LATEST với từ khóa trống để liệt kê tài liệu mới nhất hiện có.</li>
      * </ul>
      */
+    // Test Case: ST28
     @Test
     @DisplayName("Câu hỏi tìm tài liệu hiện có được tự động định tuyến thành danh sách mới nhất")
     void treatsExistingDocumentsRequestAsNewestList() {
@@ -201,6 +207,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Gán mã ngôn ngữ {@code languageCode = "en"} và thực hiện lọc tương ứng trong kho tài liệu.</li>
      * </ul>
      */
+    // Test Case: ST45
     @Test
     @DisplayName("Bóc tách ý định lọc học liệu theo ngôn ngữ tiếng Anh (en)")
     void parsesEnglishLanguageRequest() {
@@ -228,6 +235,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Gán ý định POPULAR, chế độ sắp xếp popular và sắp xếp giảm dần theo {@code viewCount}.</li>
      * </ul>
      */
+    // Test Case: ST95
     @Test
     @DisplayName("Bóc tách ý định tìm tài liệu phổ biến và sắp xếp theo lượt xem (viewCount) giảm dần")
     void parsesPopularRequestAndSortsByCountersWhenSupported() {
@@ -254,6 +262,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Nhận diện chính xác năm xuất bản là 2025 và truyền vào bộ lọc repository.</li>
      * </ul>
      */
+    // Test Case: ST41
     @Test
     @DisplayName("Bóc tách chính xác năm xuất bản từ câu hỏi tự nhiên của người dùng (2025)")
     void parsesPublicationYearRequest() {
@@ -279,6 +288,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Tự động giữ nguyên từ khóa "Java", kết hợp bộ lọc mới nhất (newest) và sắp xếp theo ngày xuất bản.</li>
      * </ul>
      */
+    // Test Case: UT188
     @Test
     @DisplayName("Kế thừa từ khóa và ngữ cảnh từ lượt chat trước khi người dùng hỏi tiếp nối (Follow-up)")
     void appliesNewestFollowUpToPreviousKeyword() {
@@ -307,6 +317,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Tìm thấy chính xác tài liệu tiếng Việt có dấu tương ứng.</li>
      * </ul>
      */
+    // Test Case: UT21
     @Test
     @DisplayName("Tìm kiếm dự phòng hỗ trợ nhập liệu tiếng Việt không dấu chính xác")
     void findsVietnameseTextWithoutDiacriticsUsingLightweightFallback() {
@@ -330,6 +341,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Tự động mở rộng thành "Spring Boot" để tìm kiếm chính xác và cung cấp các gợi ý liên quan.</li>
      * </ul>
      */
+    // Test Case: UT94
     @Test
     @DisplayName("Tự động nhận diện và mở rộng từ khóa viết liền (springboot -> Spring Boot)")
     void expandsJoinedSpringBootAlias() {
@@ -355,6 +367,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Trả về tài liệu "Lập trình web căn bản" nhờ thuật toán đối sánh mờ khoảng cách Levenshtein.</li>
      * </ul>
      */
+    // Test Case: IT80
     @Test
     @DisplayName("Khả năng chịu lỗi: Nhận diện chính xác tài liệu dù người dùng gõ sai chính tả nhẹ")
     void toleratesASmallKeywordTypo() {
@@ -378,6 +391,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Trả về kiểu NO_RESULTS, thông báo rõ ràng và đưa ra các chủ đề gợi ý có sẵn trong hệ thống ("Vật lý").</li>
      * </ul>
      */
+    // Test Case: UT32
     @Test
     @DisplayName("Không tìm thấy kết quả: Cung cấp thông báo thân thiện và danh sách chủ đề học tập gợi ý")
     void noMatchReturnsSuggestions() {
@@ -405,6 +419,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Gán ý định TOP_RATED và xếp tài liệu B lên vị trí đầu tiên kèm điểm đánh giá 4.8 sao.</li>
      * </ul>
      */
+    // Test Case: ST75
     @Test
     @DisplayName("Xếp hạng tài liệu theo điểm đánh giá trung bình từ cao xuống thấp (TOP_RATED)")
     void ranksTopRatedDocumentsUsingVisibleReviewAverage() {
@@ -436,6 +451,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Tự động kích hoạt luồng RAG, gọi OpenAI sinh lời giải đáp chi tiết kiểu RAG_ANSWER kèm tài liệu nguồn.</li>
      * </ul>
      */
+    // Test Case: UT32
     @Test
     @DisplayName("Câu hỏi học thuật có tiền tố tìm kiếm tự động kích hoạt đường ống RAG và LLM")
     void academicQuestionWithSearchPrefixTriggersRagPipeline() {
@@ -478,6 +494,7 @@ class DocumentAssistantServiceTest {
      *   <li><b>Then:</b> Trả về kết quả phản hồi kiểu RAG_ANSWER và đính kèm tài liệu học liệu liên quan.</li>
      * </ul>
      */
+    // Test Case: IT162
     @Test
     @DisplayName("Cơ chế dự phòng ngữ nghĩa (Semantic Fallback) khi tìm kiếm từ khóa SQL trả về rỗng")
     void semanticFallbackWhenStructuredSearchReturnsEmpty() {
@@ -526,6 +543,26 @@ class DocumentAssistantServiceTest {
 
     private void stubSuggestions(DocumentAssistantRepository repository, List<String> suggestions) {
         when(repository.suggestPublishedCategories(anyString(), any(Pageable.class))).thenReturn(suggestions);
+    }
+
+    @Test
+    @DisplayName("Loại bỏ dấu chấm đầu câu và câu tiếng Nga trôi ngôn ngữ ở cuối phản hồi AI")
+    void testStripAnswerStatusCleaning() {
+        DocumentAssistantRepository repository = mock(DocumentAssistantRepository.class);
+        DocumentAssistantServiceImpl service = new DocumentAssistantServiceImpl(repository);
+
+        String rawLlmResponse = "STATUS: INSUFFICIENT. Kho học liệu EduRepo không chứa thông tin cụ thể về khái niệm \"âm tính giả\". "
+                + "Tuy nhiên, trong bối cảnh IDPS, âm tính giả là False Negative. "
+                + "Если есть что-то еще, о чем вы хотите поговорить или спросить, дайте знать!";
+
+        String cleaned = service.stripAnswerStatus(rawLlmResponse);
+
+        assertFalse(cleaned.startsWith("."));
+        assertFalse(cleaned.contains("Kho học liệu EduRepo không chứa thông tin cụ thể"));
+        assertTrue(cleaned.startsWith("Trong bối cảnh IDPS"));
+        assertFalse(cleaned.contains("Если"));
+        assertFalse(cleaned.contains("знать!"));
+        assertTrue(cleaned.contains("âm tính giả là False Negative."));
     }
 
     private Document publishedDocument(Long id, String title) {

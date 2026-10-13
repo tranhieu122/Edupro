@@ -46,6 +46,7 @@ class ConversationMemoryServiceTest {
      *   <li><b>Then:</b> Trả về chuỗi rỗng (""), không bị null hay ném lỗi ngoại lệ.</li>
      * </ul>
      */
+    // Test Case: UT94
     @Test
     @DisplayName("Danh sách tin nhắn rỗng: Trả về chuỗi rỗng an toàn")
     void emptyListReturnsEmptyString() {
@@ -62,6 +63,7 @@ class ConversationMemoryServiceTest {
      *   <li><b>Then:</b> Chuỗi kết quả đảo ngược đúng trình tự: User hỏi trước -> Assistant trả lời sau.</li>
      * </ul>
      */
+    // Test Case: UT212
     @Test
     @DisplayName("Định dạng lịch sử hội thoại theo đúng thứ tự thời gian tự nhiên (User trước, Assistant sau)")
     void formatsTurnsCorrectly() {
@@ -92,6 +94,7 @@ class ConversationMemoryServiceTest {
      *   <li><b>Then:</b> Câu trả lời bị cắt ngắn còn khoảng 450 ký tự kèm dấu ba chấm (…), tránh làm quá tải token.</li>
      * </ul>
      */
+    // Test Case: UT211
     @Test
     @DisplayName("Tự động cắt ngắn câu trả lời quá dài của Assistant để tối ưu chi phí token LLM")
     void truncatesLongAssistantReplies() {
@@ -119,6 +122,7 @@ class ConversationMemoryServiceTest {
      *   <li><b>Then:</b> Lượt 1 và lượt 2 bị loại bỏ, chỉ giữ lại chính xác lượt 3, 4, 5 mới nhất.</li>
      * </ul>
      */
+    // Test Case: UT212
     @Test
     @DisplayName("Tuân thủ nghiêm ngặt giới hạn cửa sổ trượt tối đa 3 lượt (6 tin nhắn)")
     void respectsTurnLimit() {

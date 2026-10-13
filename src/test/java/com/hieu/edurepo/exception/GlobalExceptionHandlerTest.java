@@ -28,6 +28,7 @@ class GlobalExceptionHandlerTest {
      *   <li><b>Then:</b> Trả về đúng tên view lỗi ("error/400", "error/413") và gán thông điệp giải thích vào model.</li>
      * </ul>
      */
+    // Test Case: UT68
     @Test
     @DisplayName("Ngoại lệ nghiệp vụ và tệp quá lớn được điều hướng đúng trang lỗi 400 và 413 tương ứng")
     void badRequestAndOversizedUploadUseMatchingErrorPages() {

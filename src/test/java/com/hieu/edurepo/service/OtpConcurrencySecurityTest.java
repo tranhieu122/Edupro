@@ -50,6 +50,7 @@ class OtpConcurrencySecurityTest {
      *   <li><b>Then:</b> Chỉ có duy nhất 1 luồng nhận kết quả {@code VALID}; 9 luồng còn lại bị từ chối; token được đánh dấu đã tiêu thụ (consumedAt != null).</li>
      * </ul>
      */
+    // Test Case: UT67
     @Test
     @DisplayName("P1-CONC-01: Xác thực OTP đồng thời cao điểm phải ngăn chặn việc tiêu thụ trùng lặp (chỉ 1 luồng thành công)")
     void concurrentOtpVerification_shouldAllowOnlyOneSuccess() throws InterruptedException {
@@ -107,6 +108,7 @@ class OtpConcurrencySecurityTest {
      *   <li><b>Then:</b> Biến đếm số lần thử được ghi nhận đầy đủ, token bị vô hiệu hóa hoặc đánh dấu consumed; sau đó nhập mã đúng vẫn bị từ chối.</li>
      * </ul>
      */
+    // Test Case: UT67
     @Test
     @DisplayName("P1-SEC-02: Tấn công Brute-force đồng thời phải kích hoạt khóa token và vô hiệu hóa các lần thử tiếp theo")
     void concurrentBruteForce_shouldLockToken() throws InterruptedException {
@@ -159,6 +161,7 @@ class OtpConcurrencySecurityTest {
      *   <li><b>Then:</b> Hệ thống tự động chuẩn hóa chữ thường và xác thực thành công (VALID).</li>
      * </ul>
      */
+    // Test Case: UT67
     @Test
     @DisplayName("P2-SEC-03: Chuẩn hóa email ngăn chặn việc lách luật phân biệt chữ hoa, chữ thường")
     void emailNormalization_handlesCasingConsistently() {

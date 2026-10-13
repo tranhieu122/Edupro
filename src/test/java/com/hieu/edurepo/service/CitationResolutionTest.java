@@ -39,6 +39,7 @@ class CitationResolutionTest {
      *   <li><b>Then:</b> Trả về chính xác số trang 42.</li>
      * </ul>
      */
+    // Test Case: UT169
     @Test
     @DisplayName("Ưu tiên phân giải số trang trực tiếp từ trường pageNumber của chunk")
     void testResolveChunkPageNumberDirect() {
@@ -59,6 +60,7 @@ class CitationResolutionTest {
      *   <li><b>Then:</b> Hệ thống sử dụng giá trị {@code startPage} thay thế thành công.</li>
      * </ul>
      */
+    // Test Case: UT169
     @Test
     @DisplayName("Phân giải số trang dự phòng từ trường startPage khi pageNumber là null")
     void testResolveChunkPageNumberStartPage() {
@@ -80,6 +82,7 @@ class CitationResolutionTest {
      *   <li><b>Then:</b> Hệ thống regex bóc tách thành công số trang 517 từ nội dung văn bản.</li>
      * </ul>
      */
+    // Test Case: UT170
     @Test
     @DisplayName("Phân giải số trang bằng Regex từ nội dung văn bản khi cả pageNumber và startPage đều null")
     void testResolveChunkPageNumberFromText() {
@@ -102,6 +105,7 @@ class CitationResolutionTest {
      *   <li><b>Then:</b> Trả về {@link CitationDetailDto} đầy đủ thông tin: tiêu đề tài liệu, tên chương, đoạn trích, URL dẫn thẳng tới số trang.</li>
      * </ul>
      */
+    // Test Case: UT193
     @Test
     @DisplayName("Lấy chi tiết nguồn trích dẫn thành công: trả về đầy đủ DTO, số trang và URL liên kết")
     void testGetCitationDetailSuccess() {
@@ -146,6 +150,7 @@ class CitationResolutionTest {
      *   <li><b>Then:</b> Trả về {@link Optional#empty()} an toàn, không ném ngoại lệ NullPointerException.</li>
      * </ul>
      */
+    // Test Case: UT166
     @Test
     @DisplayName("Chunk không tồn tại: Trả về Optional.empty() an toàn")
     void testGetCitationDetailNotFound() {

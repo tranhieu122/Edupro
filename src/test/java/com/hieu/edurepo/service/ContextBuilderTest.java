@@ -31,6 +31,7 @@ class ContextBuilderTest {
      *   <li><b>Then:</b> System prompt không null, User prompt chứa câu hỏi và danh sách nguồn trích dẫn rỗng.</li>
      * </ul>
      */
+    // Test Case: UT42
     @Test
     @DisplayName("Xây dựng ngữ cảnh khi không tìm thấy kết quả: Trả về prompt an toàn và sources rỗng")
     void testBuildContextWithEmptyResults() {
@@ -51,6 +52,7 @@ class ContextBuilderTest {
      *   <li><b>Then:</b> Prompt chứa nhãn "[Document 1]", tiêu đề tài liệu, trích dẫn nội dung và danh sách nguồn {@link com.hieu.edurepo.dto.RagSource} đầy đủ.</li>
      * </ul>
      */
+    // Test Case: UT42
     @Test
     @DisplayName("Xây dựng ngữ cảnh hoàn chỉnh từ kết quả tìm kiếm kèm trích dẫn nguồn RagSource")
     void testBuildContextWithResults() {
@@ -86,6 +88,7 @@ class ContextBuilderTest {
      *   <li><b>Then:</b> System prompt áp dụng chỉ dẫn SCOPED DOCUMENT Q&A nghiêm ngặt, chỉ trả lời dựa trên tài liệu chỉ định và gán nguồn ID=25L.</li>
      * </ul>
      */
+    // Test Case: UT42
     @Test
     @DisplayName("Xây dựng ngữ cảnh hỏi đáp thu hẹp theo phạm vi tài liệu cụ thể (Scoped Document Q&A)")
     void testBuildScopedContext() {

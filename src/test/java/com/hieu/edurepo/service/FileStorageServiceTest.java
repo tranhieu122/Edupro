@@ -52,6 +52,7 @@ class FileStorageServiceTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link IllegalStateException} trước khi chuyển đổi sang thư mục làm việc.</li>
      * </ul>
      */
+    // Test Case: UT57
     @Test
     @DisplayName("Từ chối khởi tạo dịch vụ lưu trữ với đường dẫn thư mục trống")
     void rejectsBlankUploadDirectoryBeforeResolvingItToTheWorkingDirectory() {
@@ -66,6 +67,7 @@ class FileStorageServiceTest {
      *   <li><b>Then:</b> Mọi luồng dữ liệu mở đều được đóng an toàn (close=true); tệp giả mạo bị ném {@link FileStorageException}.</li>
      * </ul>
      */
+    // Test Case: UT57
     @Test
     @DisplayName("Đóng toàn bộ InputStream và từ chối lưu trữ tệp tin có nội dung giả mạo")
     void closesEveryOpenedStreamAndRejectsFakeContent() throws Exception {
@@ -95,6 +97,7 @@ class FileStorageServiceTest {
      *   <li><b>Then:</b> Ném {@link FileStorageException}, đảm bảo đóng luồng và thư mục không còn sót lại tệp rác.</li>
      * </ul>
      */
+    // Test Case: UT57
     @Test
     @DisplayName("Tự động xóa tệp dở dang và đóng luồng khi xảy ra sự cố đọc ghi đĩa")
     void failedCopyRemovesPartialFileAndClosesInput() throws Exception {
@@ -124,6 +127,7 @@ class FileStorageServiceTest {
      *   <li><b>Then:</b> Tệp được tạo trên đĩa, đọc được nội dung chính xác, sau khi xóa tệp biến mất và không thể nạp lại.</li>
      * </ul>
      */
+    // Test Case: UT59
     @Test
     @DisplayName("Vòng đời tệp tin: Lưu trữ thành công, đọc nạp tài nguyên và xóa an toàn khỏi ổ đĩa")
     void storesLoadsAndDeletesFileInsideConfiguredDirectory() throws Exception {
@@ -154,6 +158,7 @@ class FileStorageServiceTest {
      *   <li><b>Then:</b> Ném {@link FileStorageException} nhằm ngăn chặn việc đọc trộm hoặc xóa nhầm tệp hệ thống.</li>
      * </ul>
      */
+    // Test Case: UT57
     @Test
     @DisplayName("Ngăn chặn tấn công Path Traversal bên ngoài thư mục chỉ định khi load hoặc delete")
     void rejectsPathTraversalOutsideUploadDirectory() {
@@ -172,6 +177,7 @@ class FileStorageServiceTest {
      *   <li><b>Then:</b> Bị từ chối với {@link FileStorageException} và thư mục tạm thời được xóa sạch không để lại tệp rác.</li>
      * </ul>
      */
+    // Test Case: UT57
     @Test
     @DisplayName("Bộ quét mã độc từ chối tệp không an toàn và dọn sạch hoàn toàn dấu vết trên đĩa")
     void scannerCanRejectStagedFileWithoutLeavingArtifacts() throws Exception {
@@ -192,6 +198,7 @@ class FileStorageServiceTest {
      *   <li><b>Then:</b> Chỉ số đếm tăng với lý do chuẩn UNSUPPORTED_EXTENSION và tuyệt đối không rò rỉ tên tệp cá nhân vào tags.</li>
      * </ul>
      */
+    // Test Case: UT57
     @Test
     @DisplayName("Chỉ số đo lường tải tệp chuẩn hóa thẻ tag lý do và bảo mật tên tệp riêng tư của người dùng")
     void uploadMetricsUseOnlyBoundedReasonTags() {
@@ -217,6 +224,7 @@ class FileStorageServiceTest {
      *   <li><b>Then:</b> Tệp tạm bị xóa hoàn toàn; tệp tài liệu chính thức vẫn được bảo toàn nguyên vẹn.</li>
      * </ul>
      */
+    // Test Case: IT03
     @Test
     @DisplayName("Khởi tạo dịch vụ chỉ dọn sạch các tệp tạm bị gián đoạn (.tmp) và bảo toàn tệp tài liệu chính thức")
     void startupRemovesOnlyInterruptedUploadStagingFiles() throws Exception {

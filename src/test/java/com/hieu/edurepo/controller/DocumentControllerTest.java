@@ -57,6 +57,7 @@ class DocumentControllerTest {
      *   <li><b>Then:</b> Trả về view "documents/my-documents" và dịch vụ searchByOwner được gọi với đúng ID = 7.</li>
      * </ul>
      */
+    // Test Case: IT18
     @Test
     @DisplayName("Truy vấn tài liệu cá nhân sử dụng chính xác ID người dùng đã xác thực")
     void myDocumentsUsesAuthenticatedUserId() {
@@ -91,6 +92,7 @@ class DocumentControllerTest {
      *   <li><b>Then:</b> Quay trở về giao diện nhập liệu "documents/form" và tuyệt đối không lưu tệp vào ổ đĩa.</li>
      * </ul>
      */
+    // Test Case: IT10
     @Test
     @DisplayName("Từ chối lưu tệp khi thông tin bộ môn không hợp lệ")
     void invalidDepartmentIsRejectedBeforeTheFileIsStored() {
@@ -114,6 +116,7 @@ class DocumentControllerTest {
      *   <li><b>Then:</b> Yêu cầu bị từ chối, hiển thị lại form "documents/form" và không ghi tệp xuống hệ thống lưu trữ.</li>
      * </ul>
      */
+    // Test Case: IT10
     @Test
     @DisplayName("Từ chối lưu tệp khi danh mục tài liệu đã ngừng hoạt động")
     void inactiveCategoryIsRejectedBeforeTheFileIsStored() {
@@ -140,6 +143,7 @@ class DocumentControllerTest {
      *   <li><b>Then:</b> Ngoại lệ được kiểm soát an toàn, người dùng nhận lại view "documents/form" kèm thông báo lỗi.</li>
      * </ul>
      */
+    // Test Case: IT03
     @Test
     @DisplayName("Bắt lỗi xác thực tệp lưu trữ và quay lại màn hình nộp tài liệu")
     void storageValidationErrorReturnsToTheUploadForm() {
@@ -162,6 +166,7 @@ class DocumentControllerTest {
      *   <li><b>Then:</b> Ném ngoại lệ ra ngoài và verify chắc chắn rằng fileStorageService.delete("stored.pdf") đã được gọi để tránh rác ổ đĩa.</li>
      * </ul>
      */
+    // Test Case: UT59
     @Test
     @DisplayName("Tự động xóa tệp vật lý vừa lưu nếu bước ghi database gặp lỗi")
     void failedDatabaseSaveRemovesTheStoredFile() {
@@ -187,6 +192,7 @@ class DocumentControllerTest {
      *   <li><b>Then:</b> Redirect về danh sách tài liệu "redirect:/documents"; dữ liệu Document lưu vào DB khớp toàn bộ thông số metadata.</li>
      * </ul>
      */
+    // Test Case: IT09
     @Test
     @DisplayName("Nộp tài liệu hợp lệ ghi nhận đầy đủ siêu dữ liệu gắn với tác giả")
     void validUploadPersistsExpectedMetadataForAuthenticatedOwner() {
@@ -220,6 +226,7 @@ class DocumentControllerTest {
      *   <li><b>Then:</b> Chuyển hướng về trang chi tiết "/documents/10", tiêu đề được đổi và tệp cũ "old-file.pdf" không bị xóa.</li>
      * </ul>
      */
+    // Test Case: IT99
     @Test
     @DisplayName("Cho phép cập nhật thông tin tài liệu cần chỉnh sửa mà không đổi tệp đính kèm")
     void revisionRequestedDocumentCanBeUpdatedWithoutReplacingItsFile() {
@@ -251,6 +258,7 @@ class DocumentControllerTest {
      *   <li><b>Then:</b> Dịch vụ updateDraft được kích hoạt lưu bản mới; tệp cũ "old-file.pdf" không bao giờ bị xóa khỏi đĩa.</li>
      * </ul>
      */
+    // Test Case: IT11
     @Test
     @DisplayName("Bảo tồn tệp cũ để lưu vết lịch sử phiên bản khi tải lên tệp thay thế")
     void replacingAFileKeepsTheOldFileForVersionHistory() {
@@ -277,6 +285,7 @@ class DocumentControllerTest {
      *   <li><b>Then:</b> Bắt lỗi, xóa dọn dẹp tệp mới "stored.pdf" và đảm bảo tệp cũ "old-file.pdf" vẫn nguyên vẹn.</li>
      * </ul>
      */
+    // Test Case: UT12
     @Test
     @DisplayName("Chỉ xóa tệp mới tải lên nếu cập nhật database lỗi và bảo vệ tệp gốc")
     void failedReplacementUpdateDeletesOnlyTheNewlyStoredFile() {

@@ -29,6 +29,7 @@ class DocumentChunkerTest {
      *   <li><b>Then:</b> Trả về danh sách rỗng (empty list), không ném ngoại lệ NullPointerException.</li>
      * </ul>
      */
+    // Test Case: UT41
     @Test
     @DisplayName("Văn bản rỗng hoặc null: Trả về danh sách chunk rỗng an toàn")
     void testEmptyOrBlankText() {
@@ -45,6 +46,7 @@ class DocumentChunkerTest {
      *   <li><b>Then:</b> Trả về đúng 1 chunk duy nhất có nội dung nguyên vẹn với văn bản gốc.</li>
      * </ul>
      */
+    // Test Case: UT41
     @Test
     @DisplayName("Văn bản ngắn: Trả về đúng 1 chunk nguyên vẹn")
     void testShortTextReturnsSingleChunk() {
@@ -62,6 +64,7 @@ class DocumentChunkerTest {
      *   <li><b>Then:</b> Sinh ra nhiều chunks, mỗi chunk đều có nội dung hợp lệ và kích thước nằm trong giới hạn cho phép.</li>
      * </ul>
      */
+    // Test Case: UT41
     @Test
     @DisplayName("Văn bản dài: Phân tách thành nhiều chunks kèm độ gối overlap bảo toàn ngữ cảnh")
     void testLongTextChunkingWithOverlap() {

@@ -51,6 +51,7 @@ class UserActivityServiceTest {
      *   <li><b>Then:</b> Lần 1 khởi tạo bản ghi mới; lần 2 cập nhật lại mốc thời gian {@code viewedAt} trên chính đối tượng cũ mà không chèn thêm hàng mới vào DB.</li>
      * </ul>
      */
+    // Test Case: UT52
     @Test
     @DisplayName("Lịch sử xem: Lần đầu tạo bản ghi mới, xem lặp lại cập nhật mốc thời gian trên hàng hiện có")
     void firstViewCreatesHistoryAndARepeatedViewUpdatesTheSameRow() {
@@ -84,6 +85,7 @@ class UserActivityServiceTest {
      *   <li><b>Then:</b> Số lượt tải tăng lên thành 4, cập nhật thời điểm tải mới nhất và lưu vào repository.</li>
      * </ul>
      */
+    // Test Case: UT52
     @Test
     @DisplayName("Lịch sử tải về: Tăng luỹ tiến số lần tải (downloadCount) và cập nhật thời điểm mới nhất")
     void downloadsAreRecordedOncePerDocumentAndCounted() {

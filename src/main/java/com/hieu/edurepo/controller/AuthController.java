@@ -3,6 +3,7 @@ package com.hieu.edurepo.controller;
 import com.hieu.edurepo.dto.RegisterForm;
 import com.hieu.edurepo.dto.OtpForm;
 import com.hieu.edurepo.dto.ResetPasswordForm;
+import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.enums.OtpPurpose;
 import com.hieu.edurepo.observability.OperationalMetrics;
 import com.hieu.edurepo.service.EmailService;
@@ -28,9 +29,9 @@ import java.util.Objects;
  *
  * <h3>Luồng đăng ký:</h3>
  * <ol>
- *   <li>Người dùng điền form đăng ký → validate → mã hóa mật khẩu → lưu vào session.</li>
- *   <li>Gửi OTP đến email → người dùng nhập mã.</li>
- *   <li>Nếu OTP hợp lệ → tạo tài khoản thật trong CSDL → chuyển đến trang đăng nhập.</li>
+ *   <li>Người dùng điền form đăng ký → validate (chính sách mật khẩu, email trùng).</li>
+ *   <li>Tạo tài khoản trực tiếp trong CSDL → ghi audit log → chuyển đến trang đăng nhập.</li>
+ *   <li>Các URL OTP đăng ký cũ ({@code /register/verify}) chỉ còn chuyển hướng về /login.</li>
  * </ol>
  *
  * <h3>Luồng quên mật khẩu:</h3>
@@ -46,7 +47,6 @@ import java.util.Objects;
 public class AuthController {
     // Các khóa session này lưu trạng thái tạm của luồng OTP.
     // Dữ liệu chỉ nằm trong phiên trình duyệt, không tạo user/reset password trước khi xác thực mã.
-    private static final String PENDING_REGISTRATION = "PENDING_REGISTRATION";
     private static final String PENDING_RESET_EMAIL = "PENDING_RESET_EMAIL";
     private static final String VERIFIED_RESET_EMAIL = "VERIFIED_RESET_EMAIL";
 
@@ -107,20 +107,18 @@ public class AuthController {
     }
 
     /**
-     * Tiếp nhận và xử lý bước 1 đăng ký tài khoản (xác thực dữ liệu, mã hóa mật khẩu tạm và gửi mã OTP).
+     * Tiếp nhận và xử lý đăng ký tài khoản mới trực tiếp (xác thực dữ liệu và tạo tài khoản).
      *
      * @param form Biểu mẫu đăng ký chứa họ tên, email, mật khẩu và xác nhận mật khẩu
      * @param bindingResult Kết quả kiểm tra tính hợp lệ dữ liệu
      * @param model Đối tượng truyền dữ liệu sang view nếu có lỗi
-     * @param redirectAttributes Chuyển hướng kèm flash attribute
-     * @param session Phiên làm việc tạm thời để lưu giữ thông tin đăng ký chờ xác thực OTP
-     * @return Đường dẫn chuyển tiếp đến trang nhập OTP (/register/verify) hoặc view nạp lại khi lỗi
+     * @param redirectAttributes Chuyển hướng kèm flash attribute thông báo thành công
+     * @return Chuyển hướng về /login khi thành công hoặc trả lại view khi có lỗi
      */
     @PostMapping("/register")
     public String register(@Valid @ModelAttribute("registerForm") RegisterForm form,
                            BindingResult bindingResult, Model model,
-                           RedirectAttributes redirectAttributes,
-                           HttpSession session) {
+                           RedirectAttributes redirectAttributes) {
         if (!com.hieu.edurepo.util.PasswordPolicy.isValid(form.getPassword())) {
             bindingResult.rejectValue("password", "password.policy", com.hieu.edurepo.util.PasswordPolicy.MESSAGE);
         }
@@ -129,18 +127,16 @@ public class AuthController {
         }
         if (bindingResult.hasErrors()) return "auth/register";
         try {
-            // Kiểm tra email trước khi gửi OTP để không tạo mã cho tài khoản chắc chắn bị từ chối.
             if (userService.emailExists(form.getEmail())) {
                 bindingResult.rejectValue("email", "email.exists", "Email này đã được đăng ký");
                 return "auth/register";
             }
-            // Chưa lưu tài khoản vào database ở bước này.
-            // Mật khẩu được mã hóa trước khi đưa vào session để tránh giữ plain text lâu hơn cần thiết.
-            PendingRegistration pending = new PendingRegistration(form.getFullName(), form.getEmail(),
-                    passwordEncoder.encode(form.getPassword()));
-            session.setAttribute(PENDING_REGISTRATION, pending);
-            sendOtp(form.getEmail(), OtpPurpose.REGISTER, redirectAttributes);
-            return "redirect:/register/verify";
+            User registeredUser = userService.register(form.getFullName(), form.getEmail(), form.getPassword());
+            auditLogs.recordAsUser(registeredUser, com.hieu.edurepo.enums.AuditAction.USER_REGISTERED,
+                    com.hieu.edurepo.enums.AuditTargetType.USER, registeredUser.getId(),
+                    "Đăng ký tài khoản mới", com.hieu.edurepo.enums.AuditResult.SUCCESS);
+            redirectAttributes.addFlashAttribute("registered", true);
+            return "redirect:/login";
         } catch (IllegalStateException exception) {
             if ("EMAIL_EXISTS".equals(exception.getMessage())) {
                 bindingResult.rejectValue("email", "email.exists", "Email này đã được đăng ký");
@@ -148,90 +144,25 @@ public class AuthController {
             }
             model.addAttribute("errorMessage", exception.getMessage());
             return "auth/register";
-        } catch (OtpService.OtpCooldownException exception) {
-            redirectAttributes.addFlashAttribute("otpCooldownSeconds", exception.getSecondsRemaining());
-            return "redirect:/register/verify";
         }
     }
 
     /**
-     * Hiển thị giao diện xác thực mã OTP đăng ký tài khoản.
-     *
-     * @param model Đối tượng chứa thuộc tính truyền sang view
-     * @param session Phiên làm việc chứa thông tin đăng ký tạm
-     * @return Tên view nhập mã OTP (auth/verify-register) hoặc chuyển hướng /register nếu session hết hạn
+     * Chuyển hướng khi người dùng truy cập trang xác thực OTP đăng ký cũ về trang đăng nhập.
      */
     @GetMapping("/register/verify")
-    public String verifyRegister(Model model, HttpSession session) {
-        PendingRegistration pending = (PendingRegistration) session.getAttribute(PENDING_REGISTRATION);
-        if (pending == null) return "redirect:/register";
-        if (!model.containsAttribute("otpForm")) model.addAttribute("otpForm", new OtpForm());
-        model.addAttribute("email", pending.email());
-        return "auth/verify-register";
+    public String verifyRegister() {
+        return "redirect:/login";
     }
 
-    /**
-     * Xác thực mã OTP và chính thức khởi tạo tài khoản mới vào cơ sở dữ liệu.
-     *
-     * @param form Biểu mẫu chứa mã OTP 6 chữ số
-     * @param bindingResult Kết quả kiểm tra tính hợp lệ dữ liệu
-     * @param model Đối tượng truyền dữ liệu sang view
-     * @param session Phiên làm việc chứa thông tin đăng ký tạm
-     * @param redirectAttributes Chuyển hướng kèm flash attribute thông báo thành công
-     * @return Chuyển hướng về /login khi thành công hoặc trả lại view khi sai mã OTP
-     */
     @PostMapping("/register/verify")
-    public String verifyRegister(@Valid @ModelAttribute("otpForm") OtpForm form,
-                                 BindingResult bindingResult,
-                                 Model model,
-                                 HttpSession session,
-                                 RedirectAttributes redirectAttributes) {
-        PendingRegistration pending = (PendingRegistration) session.getAttribute(PENDING_REGISTRATION);
-        if (pending == null) return "redirect:/register";
-        model.addAttribute("email", pending.email());
-        if (bindingResult.hasErrors()) return "auth/verify-register";
-        OtpService.OtpVerification verification = otpService.verify(pending.email(), OtpPurpose.REGISTER, form.getCode());
-        if (verification != OtpService.OtpVerification.VALID) {
-            bindingResult.rejectValue("code", "otp.invalid", otpMessage(verification));
-            return "auth/verify-register";
-        }
-        try {
-            // Chỉ khi OTP hợp lệ mới tạo user thật trong database.
-            // Cách này tránh rác tài khoản chưa xác thực và bảo đảm email thuộc về người đăng ký.
-            var registeredUser = userService.registerWithEncodedPassword(pending.fullName(), pending.email(), pending.encodedPassword());
-            auditLogs.recordAsUser(registeredUser, com.hieu.edurepo.enums.AuditAction.USER_REGISTERED,
-                    com.hieu.edurepo.enums.AuditTargetType.USER, registeredUser.getId(),
-                    "Đăng ký tài khoản mới", com.hieu.edurepo.enums.AuditResult.SUCCESS);
-            session.removeAttribute(PENDING_REGISTRATION);
-            redirectAttributes.addFlashAttribute("registered", true);
-            return "redirect:/login";
-        } catch (IllegalStateException exception) {
-            if ("EMAIL_EXISTS".equals(exception.getMessage())) {
-                session.removeAttribute(PENDING_REGISTRATION);
-                redirectAttributes.addFlashAttribute("errorMessage", "Email này đã được đăng ký");
-                return "redirect:/register";
-            }
-            throw exception;
-        }
+    public String verifyRegisterPost() {
+        return "redirect:/login";
     }
 
-    /**
-     * Gửi lại mã OTP xác thực đăng ký tài khoản mới.
-     *
-     * @param session Phiên làm việc chứa thông tin đăng ký tạm
-     * @param redirectAttributes Thông báo thời gian chờ nếu gửi quá nhanh
-     * @return Chuyển hướng về trang nhập OTP
-     */
     @PostMapping("/register/verify/resend")
-    public String resendRegisterOtp(HttpSession session, RedirectAttributes redirectAttributes) {
-        PendingRegistration pending = (PendingRegistration) session.getAttribute(PENDING_REGISTRATION);
-        if (pending == null) return "redirect:/register";
-        try {
-            sendOtp(pending.email(), OtpPurpose.REGISTER, redirectAttributes);
-        } catch (OtpService.OtpCooldownException exception) {
-            redirectAttributes.addFlashAttribute("otpCooldownSeconds", exception.getSecondsRemaining());
-        }
-        return "redirect:/register/verify";
+    public String resendRegisterOtp() {
+        return "redirect:/login";
     }
 
     /**
@@ -417,9 +348,5 @@ public class AuthController {
             case LOCKED -> "Bạn đã nhập sai quá nhiều lần. Hãy gửi lại mã mới.";
             default -> "Mã OTP không đúng";
         };
-    }
-
-    private record PendingRegistration(String fullName, String email, String encodedPassword)
-            implements java.io.Serializable {
     }
 }

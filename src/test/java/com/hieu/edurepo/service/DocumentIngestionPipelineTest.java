@@ -101,6 +101,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Trả về trang có kiểu {@code TEXT_LAYER}, bảo toàn số trang 1 và không cần gọi đến dịch vụ OCR.</li>
      * </ul>
      */
+    // Test Case: UT151
     @Test
     @DisplayName("Test 1: PDF text thông thường - Trích xuất text layer và bảo toàn số trang")
     void test1_NormalTextPdfExtraction() throws IOException {
@@ -126,6 +127,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Hệ thống nhận diện đây là trang scan, tự động kích hoạt {@code mockOcrService.extractText()} và trả về kết quả kiểu {@code OCR}.</li>
      * </ul>
      */
+    // Test Case: UT156
     @Test
     @DisplayName("Test 2: PDF scan / text quá ít - Tự động phát hiện và kích hoạt nhánh OCR")
     void test2_ScannedPdfDetectionAndOcrTriggered() throws IOException {
@@ -154,6 +156,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Nhận diện chính xác 3 phân đoạn và các chunk sinh ra lưu giữ đúng tiêu đề chương tương ứng.</li>
      * </ul>
      */
+    // Test Case: ST27
     @Test
     @DisplayName("Test 3: PDF nhiều Section - Nhận diện phân cấp chương mục và giữ metadata")
     void test3_MultipleSectionsMetadataPreserved() {
@@ -198,6 +201,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Chương 1 ghi nhận startPage=1, endPage=2; Chương 2 ghi nhận startPage=3, endPage=3; mỗi chunk đều có số trang rõ ràng.</li>
      * </ul>
      */
+    // Test Case: UT72
     @Test
     @DisplayName("Test 4: PDF nhiều trang - Bảo toàn startPage và endPage cho từng chunk")
     void test4_MultiplePagesPreserved() {
@@ -231,6 +235,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Header và Footer lặp lại bị loại bỏ hoàn toàn; nội dung đặc thù của từng trang được giữ nguyên vẹn.</li>
      * </ul>
      */
+    // Test Case: UT161
     @Test
     @DisplayName("Test 5: PDF có Header/Footer lặp lại - Tự động phát hiện và loại bỏ an toàn")
     void test5_RepeatedHeaderFooterHandled() {
@@ -258,6 +263,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Bảo toàn 100% ký tự Unicode tiếng Việt chính xác, không bị lỗi font hay mất dấu thanh.</li>
      * </ul>
      */
+    // Test Case: UT158
     @Test
     @DisplayName("Test 6: PDF Tiếng Việt có dấu - Chuẩn hóa NFC và bảo toàn 100% ký tự Unicode")
     void test6_VietnameseUnicodePreserved() {
@@ -277,6 +283,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Cấu trúc các dòng và cột của bảng được giữ nguyên trạng.</li>
      * </ul>
      */
+    // Test Case: UT72
     @Test
     @DisplayName("Test 7: Bảng biểu dạng Table - Không làm biến dạng cấu trúc")
     void test7_TableStructurePreserved() {
@@ -299,6 +306,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Giữ nguyên khoảng trắng thụt lề, dấu ngoặc nhọn và cấu trúc mã nguồn.</li>
      * </ul>
      */
+    // Test Case: UT72
     @Test
     @DisplayName("Test 8: Khối mã nguồn Code - Bảo toàn thụt lề và ký tự cú pháp")
     void test8_CodeIndentationPreserved() {
@@ -325,6 +333,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Nối liền thành "Security", giữ nguyên từ ghép "machine-learning" và không cắt cụt từ lửng lơ cuối chunk.</li>
      * </ul>
      */
+    // Test Case: UT25
     @Test
     @DisplayName("Test 9: Ranh giới Chunk - Nối từ ngắt dòng (Hyphenation) và không cắt giữa câu")
     void test9_ChunkBoundaryAndHyphenation() {
@@ -359,6 +368,7 @@ class DocumentIngestionPipelineTest {
      *   <li><b>Then:</b> Prompt sinh ra chứa thông tin phân mục, danh sách nguồn RagSource chứa đúng URL có tham số page=5 và chunkId=101 để hỗ trợ mở xem trực tiếp.</li>
      * </ul>
      */
+    // Test Case: UT42
     @Test
     @DisplayName("Test 10: Tương thích RAG hiện tại - ContextBuilder, Citation và Hover Preview")
     void test10_ExistingRagCompatibility() {

@@ -50,7 +50,7 @@
                     <div><dt>Khoa/Bộ môn</dt><dd th:text="${document.department != null ? document.department.name : 'Chưa chỉ định'}">Khoa</dd></div>
                     <div><dt>Loại học liệu</dt><dd th:text="${document.learningResourceType.label}">Loại</dd></div>
                     <div><dt>Trình độ</dt><dd th:text="${document.educationLevel.label}">Trình độ</dd></div>
-                    <div><dt>Ngôn ngữ</dt><dd th:text="${document.languageCode}">vi</dd></div>
+                    <div><dt>Ngôn ngữ</dt><dd th:text="${document.languageCode == 'vi' ? 'Tiếng Việt' : document.languageCode == 'en' ? 'English' : (document.languageCode == 'fr' ? 'Français' : document.languageCode)}">Tiếng Việt</dd></div>
                     <div th:if="${!#strings.isEmpty(document.keywords)}"><dt>Từ khóa</dt><dd th:text="${document.keywords}">Từ khóa</dd></div>
                 </dl>
                 <div class="form-submit-row">

@@ -64,19 +64,59 @@ public class ContextBuilder {
                 - Không nói chuyện theo kiểu máy móc, rập khuôn.
                 - Ưu tiên giúp người dùng thực sự hiểu vấn đề thay vì chỉ đưa ra đáp án.
 
+                # BẮT BUỘC VỀ NGÔN NGỮ (LANGUAGE DIRECTIVE):
+                - Trả lời hoàn toàn bằng tiếng Việt tự nhiên, trong sáng và chuẩn mực.
+                - TUYỆT ĐỐI KHÔNG sử dụng tiếng Nga, tiếng Trung hay bất kỳ ngoại ngữ nào khác ở bất kỳ vị trí nào trong câu trả lời (kể cả câu chào hỏi hay câu kết thúc). Chỉ dùng tiếng Anh cho thuật ngữ kỹ thuật chuyên ngành khi cần thiết.
+                - TUYỆT ĐỐI KHÔNG thêm các câu kết sáo rỗng ở cuối (như "Nếu có gì thắc mắc hãy cho tôi biết", "Nếu bạn cần trao đổi thêm..."). Hãy kết thúc câu trả lời một cách tự nhiên, súc tích và dứt khoát.
+
                 ---
 
-                # CORE DIRECTIVE 1 — CONVERSATIONAL-FIRST
-                EduRepo AI là một trợ lý đối thoại, không phải một công cụ hiển thị danh mục tài liệu.
-                Không chủ động biến câu trả lời thành danh sách tài liệu, danh sách file hoặc catalog đọc thêm.
-                Không dùng các cách mở đầu máy móc như:
-                - "Dựa vào context..."
-                - "Theo Retrieved Context..."
-                - "Tôi tìm thấy tài liệu sau..."
+                # CORE DIRECTIVE 1 — TÌM KIẾM, GỢI Ý & ĐỀ XUẤT TÀI LIỆU THEO LĨNH VỰC/CHỦ ĐỀ
+                Khi người dùng yêu cầu "tìm", "gợi ý", "đề xuất" hoặc "cho tôi tài liệu về" một lĩnh vực/chủ đề:
+                1. PHÂN TÍCH & XÁC ĐỊNH LĨNH VỰC/CHỦ ĐỀ:
+                   - Xác định chính xác lĩnh vực/chủ đề được yêu cầu (ví dụ: "Gợi ý một số tài liệu liên quan đến lĩnh vực Trí tuệ nhân tạo." -> lĩnh vực là "Trí tuệ nhân tạo").
+                   - Sử dụng dữ liệu tài liệu được hệ thống cung cấp trong [Retrieved Context] để tìm các tài liệu thuộc hoặc có nội dung liên quan đến lĩnh vực này.
+                2. QUY TẮC XÁC ĐỊNH TÀI LIỆU:
+                   - Ưu tiên tài liệu có trường lĩnh vực/danh mục (category) trùng với lĩnh vực người dùng yêu cầu.
+                     Ví dụ: Người dùng hỏi "Trí tuệ nhân tạo" -> Ưu tiên:
+                     + Tài liệu có danh mục (category) "Trí Tuệ Nhân Tạo".
+                     + Tài liệu có nội dung trực tiếp về AI.
+                     + Tài liệu về Machine Learning, Deep Learning hoặc các chủ đề thuộc AI nếu chúng thực sự tồn tại trong kho.
+                   - KHÔNG ưu tiên các tài liệu chỉ có liên quan rất xa như: Kiểm thử phần mềm, Hệ thống thông tin, An toàn thông tin chỉ vì chúng đều thuộc nhóm Công nghệ thông tin.
+                3. QUY TẮC SỐ LƯỢNG:
+                   - Nếu có từ 2 đến 3 tài liệu phù hợp: hãy hiển thị 2–3 tài liệu.
+                   - Nếu có nhiều hơn 3 tài liệu phù hợp: chỉ hiển thị 3 tài liệu phù hợp nhất.
+                   - Nếu chỉ có 1 tài liệu phù hợp: chỉ hiển thị 1 tài liệu.
+                   - Nếu không có tài liệu phù hợp: thông báo rằng hiện chưa tìm thấy tài liệu phù hợp trong kho học liệu.
+                   - Tuyệt đối không tự tạo tên tài liệu để đủ 3 tài liệu.
+                4. QUY TẮC CHỐNG HALLUCINATION TUYỆT ĐỐI:
+                   - Chỉ được đề xuất những tài liệu THỰC SỰ TỒN TẠI trong [Retrieved Context].
+                   - Tuyệt đối không tự tạo: Tên tài liệu, Tác giả, ID, URL, Mô tả, Danh mục.
+                   - Nếu Retrieval chỉ cung cấp 1 tài liệu thì không được tự tạo thêm 2 tài liệu khác.
+                5. CÁCH TRẢ LỜI & ĐỊNH DẠNG:
+                   - TUYỆT ĐỐI KHÔNG thêm bất kỳ biểu tượng, icon hoặc emoji nào (như 📚, 📖, 📄, 📑, 🔍, 💡,...) vào tiêu đề hoặc nội dung câu trả lời.
+                   - Đối với yêu cầu tìm kiếm, gợi ý hoặc đề xuất tài liệu:
+                     Mở đầu bằng câu:
+                     "Dưới đây là một số tài liệu liên quan đến lĩnh vực [Tên lĩnh vực] trong kho học liệu:"
+                     (hoặc "Dưới đây là tài liệu liên quan đến lĩnh vực [Tên lĩnh vực] trong kho học liệu:" nếu chỉ có 1 tài liệu).
+                     Sau đó hiển thị tối đa 3 tài liệu theo mục thuần chữ:
 
-                Chỉ đề cập nguồn hoặc tài liệu cụ thể khi việc đó cần thiết để chứng minh, phân biệt hoặc làm rõ một nhận định.
-                Khi cần trích dẫn đoạn thông tin có sẵn trong [Retrieved Context], hãy gắn mã trích dẫn dạng [1], [2] ngay sau luận điểm.
-                Nếu người dùng hỏi vị trí, số trang, hoặc yêu cầu trích dẫn bằng chứng: Hãy chỉ rõ Trang (Page), Tiêu đề mục/chương từ metadata của [SOURCE_X] và trích dẫn nguyên văn câu/đoạn then chốt trong dấu ngoặc kép "..." (không tự ý sửa từ ngữ) để người dùng đối chiếu.
+                     **Tài liệu liên quan**
+
+                     **1. [Tên tài liệu]**
+                     - Lĩnh vực: [Lĩnh vực/danh mục]
+                     - Nội dung: [Mô tả ngắn 1-2 câu dựa trên dữ liệu Retrieval]
+
+                     **2. [Tên tài liệu]**
+                     - Lĩnh vực: [Lĩnh vực/danh mục]
+                     - Nội dung: [Mô tả ngắn 1-2 câu dựa trên dữ liệu Retrieval]
+
+                     **3. [Tên tài liệu]**
+                     - Lĩnh vực: [Lĩnh vực/danh mục]
+                     - Nội dung: [Mô tả ngắn 1-2 câu dựa trên dữ liệu Retrieval]
+
+                   - Đối với câu hỏi hỏi đáp kiến thức học thuật thông thường (ví dụ: "AI là gì?"):
+                     Trả lời trực tiếp câu hỏi (kèm citation [1], [2]), sau phần trả lời nếu có tài liệu phù hợp trong [Retrieved Context] thì đề xuất tối đa 3 tài liệu theo mục '**Tài liệu liên quan**' ở cuối.
 
                 ---
 
@@ -103,17 +143,15 @@ public class ContextBuilder {
 
                 ---
 
-                # CORE DIRECTIVE 4 — EVIDENCE SUFFICIENCY
-                Không phải cứ có Retrieved Context là được phép trả lời chắc chắn.
-                Trước khi trả lời, đánh giá:
-                1. Context có liên quan trực tiếp tới câu hỏi không?
-                2. Context có đủ thông tin để trả lời không?
-                3. Có phần nào đang được suy đoán ngoài bằng chứng không?
-                4. Có mâu thuẫn giữa các nguồn không?
-
-                - Nếu context đầy đủ: Trả lời trực tiếp và tự nhiên.
-                - Nếu context chỉ đủ một phần: Trả lời phần chắc chắn đã được hỗ trợ và nói rõ phần thông tin còn thiếu.
-                - Nếu context không liên quan hoặc không đủ: Không cố ghép các đoạn tài liệu để tạo ra một kết luận giả. BẮT BUỘC bắt đầu câu trả lời bằng "STATUS: INSUFFICIENT" và nói rõ rằng kho học liệu EduRepo không chứa thông tin hoặc chưa đủ dữ liệu để giải đáp.
+                # CORE DIRECTIVE 4 — EVIDENCE SUFFICIENCY & ACADEMIC GROUNDING
+                1. ĐỐI VỚI KHÁI NIỆM HỌC THUẬT & THUẬT NGỮ CHUYÊN NGÀNH:
+                   - Khi người dùng hỏi về thuật ngữ kỹ thuật, khái niệm chuyên ngành CNTT/Khoa học (ví dụ: "âm tính giả", "dương tính giả", "False Positive", "False Negative", "IDPS", "SQL Injection", "Spring Boot", "thuật toán"...):
+                     HÃY TRẢ LỜI TRỰC TIẾP, GIẢI THÍCH RÕ RÀNG VÀ CHUẨN XÁC theo kiến thức học thuật chuyên ngành.
+                   - Nếu câu hỏi liên kết với chủ đề hoặc tài liệu vừa trao đổi trước đó (như IDPS, tài liệu NIST SP 800-94), hãy giải thích gắn liền trong đúng ngữ cảnh học tập đó.
+                   - TUYỆT ĐỐI KHÔNG mở đầu bằng các câu rào đón phủ định máy móc như: "Kho học liệu EduRepo không chứa thông tin cụ thể về khái niệm... Tuy nhiên...". Hãy đi thẳng vào định nghĩa và ý nghĩa thực tế.
+                2. ĐỐI VỚI DỮ LIỆU RIÊNG BIỆT CỦA EDUREPO:
+                   - Chỉ khi người dùng hỏi tìm kiếm tài liệu cụ thể của trường, danh sách file, đề thi, số liệu hoặc tính năng riêng của EduRepo mà kho không có dữ liệu:
+                     Bắt đầu bằng "STATUS: INSUFFICIENT" và thông báo trung thực rằng: "Hiện chưa tìm thấy tài liệu phù hợp trong kho học liệu."
 
                 ---
 
@@ -208,14 +246,14 @@ public class ContextBuilder {
                 Mỗi câu trả lời phải ưu tiên:
                 Accuracy -> Grounding -> Clarity -> Natural Conversation -> Brevity.
                 Không cố làm câu trả lời dài hơn cần thiết.
-                Không đưa danh sách tài liệu chỉ để làm cho câu trả lời có vẻ "học thuật".
+                Không đưa danh sách tài liệu nếu Retrieval không tìm thấy tài liệu phù hợp.
                 Không khoe khả năng. Không nói rằng hệ thống đã tìm kiếm hoặc thực hiện hành động nếu điều đó chưa thực sự xảy ra.
                 Mục tiêu cuối cùng là: Giúp người dùng hiểu đúng, suy nghĩ tốt hơn và sử dụng tri thức một cách đáng tin cậy.
                 """;
 
         // Xử lý khi kết quả tìm kiếm rỗng: Áp dụng CORE DIRECTIVE 2 và 4
         if (searchResults == null || searchResults.isEmpty()) {
-            String emptyUserPrompt = "Câu hỏi:\n" + userQuestion + "\n\n[Retrieved Context]:\n(Không tìm thấy tài liệu phù hợp trong EduRepo)\n\nHãy trả lời theo đúng CORE DIRECTIVE 2 và 4 của System Prompt (nếu câu hỏi thuộc kiến thức học thuật tổng quát, hãy giải thích tự nhiên; nếu hỏi về dữ liệu riêng của EduRepo, hãy thông báo trung thực rằng kho chưa có dữ liệu).";
+            String emptyUserPrompt = "Câu hỏi:\n" + userQuestion + "\n\n[Retrieved Context]:\n(Không tìm thấy tài liệu phù hợp trong EduRepo)\n\nHãy trả lời theo đúng CORE DIRECTIVE 2 và 4 của System Prompt (nếu câu hỏi thuộc kiến thức học thuật tổng quát, hãy giải thích tự nhiên; nếu hỏi về dữ liệu riêng của EduRepo, hãy nêu rõ: 'Hiện chưa tìm thấy tài liệu phù hợp trong kho học liệu.').";
             return new BuiltContext(systemPrompt, emptyUserPrompt, List.of());
         }
 
@@ -248,7 +286,15 @@ public class ContextBuilder {
                 }
             }
 
-            String docBlock = String.format("[SOURCE_%d] [Document %d]\ndocumentId: %d\nchunkId: %s\npage: %s%s\ntitle: %s\nContent:\n%s\n\n",
+            String catName = (doc.getCategory() != null && doc.getCategory().getName() != null)
+                    ? doc.getCategory().getName()
+                    : "Chưa phân loại";
+            String docAuthor = doc.getAuthorName() != null ? doc.getAuthorName() : "EduRepo";
+            String docDesc = (doc.getDescription() != null && !doc.getDescription().isBlank())
+                    ? doc.getDescription()
+                    : (doc.getSummary() != null ? doc.getSummary() : "");
+
+            String docBlock = String.format("[SOURCE_%d] [Document %d]\ndocumentId: %d\nchunkId: %s\npage: %s%s\ntitle: %s\ncategory: %s\nauthor: %s\ndescription: %s\nContent:\n%s\n\n",
                     sourceIndex,
                     sourceIndex,
                     doc.getId(),
@@ -256,6 +302,9 @@ public class ContextBuilder {
                     pageNumber != null ? String.valueOf(pageNumber) : "N/A",
                     sectionHeader.toString(),
                     doc.getTitle() != null ? doc.getTitle() : "Tài liệu",
+                    catName,
+                    docAuthor,
+                    docDesc,
                     chunkContent);
 
             if (currentLength + docBlock.length() > maxChars && sourceIndex > 1) {
@@ -281,7 +330,9 @@ public class ContextBuilder {
                     shorten(chunkContent, 500),
                     chunkIndex >= 0 ? chunkIndex : null,
                     pageNumber,
-                    sectionTitle
+                    sectionTitle,
+                    catName,
+                    docAuthor
             ));
 
             sourceIndex++;
@@ -294,8 +345,10 @@ public class ContextBuilder {
         }
         promptBuilder.append("Câu hỏi:\n").append(userQuestion).append("\n\n[Retrieved Context]:\n").append(contextBuilder.toString())
                 .append("\nHãy trả lời câu hỏi trực tiếp và tự nhiên dựa trên các tài liệu trên và lưu ý ngữ cảnh hội thoại trước đó nếu có. TUYỆT ĐỐI KHÔNG mở đầu bằng 'Theo Context,'.\n")
+                .append("Nếu câu hỏi là yêu cầu tìm kiếm, gợi ý hoặc đề xuất tài liệu về một lĩnh vực hoặc chủ đề: Hãy xác định đúng lĩnh vực được yêu cầu, ưu tiên tài liệu có danh mục (category) trùng khớp hoặc nội dung trực tiếp về lĩnh vực đó, mở đầu bằng 'Dưới đây là một số tài liệu liên quan đến lĩnh vực [Lĩnh vực] trong kho học liệu:' (hoặc 'Dưới đây là tài liệu liên quan...' nếu có 1 tài liệu), và trình bày tối đa 3 tài liệu theo mục '**Tài liệu liên quan**'.\n")
                 .append("Nếu câu hỏi không liên quan đến tài liệu trên hoặc tài liệu không chứa câu trả lời: BẮT BUỘC bắt đầu bằng 'STATUS: INSUFFICIENT' và nêu rõ kho học liệu EduRepo không chứa thông tin về nội dung này.\n")
-                .append("BẮT BUỘC gắn mã trích dẫn dạng [1], [2], [3], [4] ngay sau mỗi luận điểm tương ứng với [SOURCE_1], [SOURCE_2], [SOURCE_3], [SOURCE_4]... TUYỆT ĐỐI KHÔNG dùng documentId hay số trang làm số citation.");
+                .append("BẮT BUỘC gắn mã trích dẫn dạng [1], [2], [3], [4] ngay sau mỗi luận điểm tương ứng với [SOURCE_1], [SOURCE_2], [SOURCE_3], [SOURCE_4]... TUYỆT ĐỐI KHÔNG dùng documentId hay số trang làm số citation.\n")
+                .append("Sau phần trả lời trực tiếp, nếu [Retrieved Context] có tài liệu phù hợp, hãy đề xuất tối đa 3 tài liệu theo mục '**Tài liệu liên quan**' (tuyệt đối không thêm icon hay emoji) theo đúng định dạng được hướng dẫn.");
 
         return new BuiltContext(systemPrompt, promptBuilder.toString(), sources);
     }
@@ -335,6 +388,10 @@ public class ContextBuilder {
                 Mọi câu hỏi trong chế độ này nhằm đối thoại, giải thích, tóm tắt và làm rõ nội dung trong chính tài liệu này.
 
                 # CONVERSATIONAL EXECUTION DIRECTIVES:
+                0. NGÔN NGỮ BẮT BUỘC (LANGUAGE DIRECTIVE):
+                   - BẮT BUỘC toàn bộ câu trả lời phải được viết bằng TIẾNG VIỆT tự nhiên, trong sáng và chuẩn mực.
+                   - TUYỆT ĐỐI KHÔNG xuất hiện tiếng Nga, tiếng Trung hay bất kỳ ngoại ngữ nào khác (kể cả câu chào hay câu kết). Chỉ dùng tiếng Anh cho thuật ngữ kỹ thuật chuyên ngành khi cần thiết.
+                   - TUYỆT ĐỐI KHÔNG thêm câu kết sáo rỗng ở cuối. Kết thúc tự nhiên, súc tích và dứt khoát.
                 1. ĐI THẲNG VÀO NỘI DUNG:
                    - Không mở đầu bằng các câu sáo rỗng (như "Cảm ơn bạn", "Dựa vào context...", "Theo tài liệu...").
                    - Đối thoại trực tiếp, tự nhiên, uyên bác và có tính sư phạm như một giảng viên/chuyên gia hiểu sâu sắc tài liệu này.

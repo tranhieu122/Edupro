@@ -50,6 +50,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Sinh ra các chunk không rỗng, không làm đứt gãy từ ngữ, độ dài nằm trong phạm vi cho phép kèm buffer.</li>
          * </ul>
          */
+        // Test Case: UT41
         @Test
         @DisplayName("Phân mảnh văn bản tiếng Việt bảo toàn ranh giới câu và cấu trúc ngữ nghĩa")
         void testChunkVietnameseText() {
@@ -74,6 +75,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Trả về đúng 1 chunk duy nhất với nội dung nguyên vẹn.</li>
          * </ul>
          */
+        // Test Case: UT170
         @Test
         @DisplayName("Văn bản ngắn hơn kích thước cấu hình trả về duy nhất 1 chunk nguyên vẹn")
         void testShortTextSingleChunk() {
@@ -91,6 +93,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Trả về danh sách rỗng an toàn, không ném lỗi.</li>
          * </ul>
          */
+        // Test Case: UT170
         @Test
         @DisplayName("Đầu vào null hoặc khoảng trắng trả về danh sách rỗng an toàn")
         void testNullBlankText() {
@@ -115,6 +118,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Prompt hệ thống và prompt người dùng chứa câu hỏi, nội dung chunk và đối tượng nguồn RagSource có ID tương ứng.</li>
          * </ul>
          */
+        // Test Case: UT42
         @Test
         @DisplayName("Xây dựng ngữ cảnh Prompt hoàn chỉnh kèm thông tin nguồn trích dẫn từ kết quả tìm kiếm")
         void testBuildContextWithResults() {
@@ -153,6 +157,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Prompt chứa thông báo "Không tìm thấy" và danh sách nguồn trích dẫn rỗng.</li>
          * </ul>
          */
+        // Test Case: UT185
         @Test
         @DisplayName("Xây dựng ngữ cảnh thông báo không tìm thấy khi danh sách kết quả tìm kiếm rỗng")
         void testBuildContextEmpty() {
@@ -182,6 +187,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Trả về giá trị 1.0 với sai số delta 0.0001.</li>
          * </ul>
          */
+        // Test Case: UT176
         @Test
         @DisplayName("Hai vector đồng nhất có độ tương đồng Cosine tuyệt đối 1.0")
         void testIdenticalVectors() {
@@ -197,6 +203,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Trả về giá trị 0.0 biểu thị không có sự tương quan ngữ nghĩa.</li>
          * </ul>
          */
+        // Test Case: UT177
         @Test
         @DisplayName("Hai vector trực giao có độ tương đồng Cosine bằng 0.0")
         void testOrthogonalVectors() {
@@ -212,6 +219,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Trả về -1.0.</li>
          * </ul>
          */
+        // Test Case: UT176
         @Test
         @DisplayName("Hai vector ngược hướng tuyệt đối có độ tương đồng Cosine bằng -1.0")
         void testOppositeVectors() {
@@ -227,6 +235,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Trả về 0.0, không xảy ra lỗi NullPointerException hay chia cho 0.</li>
          * </ul>
          */
+        // Test Case: UT177
         @Test
         @DisplayName("Vector null hoặc rỗng được xử lý an toàn trả về 0.0")
         void testNullVectors() {
@@ -242,6 +251,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Kết quả tính toán chuẩn xác tương đương danh sách List&lt;Double&gt;.</li>
          * </ul>
          */
+        // Test Case: UT28
         @Test
         @DisplayName("Hàm nạp chồng hỗ trợ mảng nguyên thủy double[] tính toán chính xác")
         void testDoubleArrayOverload() {
@@ -268,6 +278,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Chỉ trả về 1 kết quả duy nhất của chunk thứ nhất có điểm tương đồng 1.0.</li>
          * </ul>
          */
+        // Test Case: UT75
         @Test
         @DisplayName("Vector Search chỉ trả về các đoạn trích có điểm tương đồng vượt ngưỡng quy định")
         void testVectorSearchFiltering() throws Exception {
@@ -306,6 +317,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Tự động kích hoạt Lexical Matching và tìm thấy tài liệu phù hợp dựa trên nội dung text.</li>
          * </ul>
          */
+        // Test Case: UT179
         @Test
         @DisplayName("Tự động chuyển sang đối sánh từ khóa (Keyword Fallback) khi Embedding API không trả về vector")
         void testKeywordFallback() {
@@ -342,6 +354,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Trả về danh sách rỗng lập tức, tiết kiệm tài nguyên tính toán.</li>
          * </ul>
          */
+        // Test Case: UT94
         @Test
         @DisplayName("Truy vấn rỗng hoặc chứa khoảng trắng trả về danh sách kết quả rỗng an toàn")
         void testBlankQuery() {
@@ -364,6 +377,7 @@ class RagPipelineTest {
          *   <li><b>Then:</b> Hệ thống bỏ qua chunk mồ côi này, không gây ra NullPointerException.</li>
          * </ul>
          */
+        // Test Case: UT190
         @Test
         @DisplayName("Bỏ qua các đoạn chunk mồ côi không gắn với thực thể tài liệu cha")
         void testNullDocumentChunksSkipped() {

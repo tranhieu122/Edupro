@@ -83,6 +83,7 @@ class NotificationIntegrationTest {
      *   <li><b>Then:</b> Tác giả thấy thông báo nhưng người khác thấy danh sách rỗng; thiếu CSRF bị chặn 403; người khác không thể can thiệp; tác giả đánh dấu thành công giúp unread-count giảm từ 1 về 0.</li>
      * </ul>
      */
+    // Test Case: IT55
     @Test
     @DisplayName("Lịch sử thông báo được cô lập riêng tư và thao tác đánh dấu đã đọc yêu cầu CSRF")
     void notificationHistoryIsPrivateAndReadActionsRequireCsrf() throws Exception {

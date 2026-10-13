@@ -46,6 +46,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Trạng thái tài liệu chuyển thành {@code SUBMITTED}, sẵn sàng cho ban thẩm định xét duyệt.</li>
      * </ul>
      */
+    // Test Case: UT13
     @Test
     @DisplayName("Nộp tài liệu: Chuyển trạng thái bản nháp DRAFT thành SUBMITTED để thẩm định")
     void submitMovesDraftToSubmitted() {
@@ -73,6 +74,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Ném ngoại lệ bảo mật {@link AccessDeniedException}.</li>
      * </ul>
      */
+    // Test Case: UT55
     @Test
     @DisplayName("Bảo mật nộp bài: Từ chối người dùng không sở hữu tài liệu nộp duyệt")
     void submitRejectsAUserWhoDoesNotOwnTheDocument() {
@@ -99,6 +101,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Hệ thống ghi đè và ép buộc trạng thái phải là {@code DRAFT}, gán đúng chủ sở hữu {@code owner}.</li>
      * </ul>
      */
+    // Test Case: UT04
     @Test
     @DisplayName("Lưu bản nháp: Ép buộc trạng thái DRAFT, không cho phép lách qua cửa kiểm duyệt")
     void saveDraftCannotBypassReviewWithCallerSuppliedStatus() {
@@ -125,6 +128,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Trạng thái lưu trữ là {@code SUBMITTED} và thuộc về {@code owner}.</li>
      * </ul>
      */
+    // Test Case: UT76
     @Test
     @DisplayName("Tạo mới và nộp bài: Gán đúng tác giả và đặt trạng thái SUBMITTED")
     void submitNewAssignsOwnerAndSubmittedStatus() {
@@ -151,6 +155,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Trạng thái bài viết vẫn là {@code SUBMITTED}, không được tự động xuất bản mà phải qua thẩm định khách quan.</li>
      * </ul>
      */
+    // Test Case: UT13
     @Test
     @DisplayName("Quy trình công bằng: Giảng viên nộp tài liệu vẫn phải qua workflow duyệt (SUBMITTED)")
     void reviewerSubmissionMustStillEnterWorkflow() {
@@ -176,6 +181,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Giữ nguyên trạng thái {@code REVISION_REQUIRED}, cập nhật thông tin và bảo toàn đường dẫn tệp cũ.</li>
      * </ul>
      */
+    // Test Case: ST10
     @Test
     @DisplayName("Cập nhật bản nháp: Bảo toàn trạng thái REVISION_REQUIRED và giữ nguyên file cũ khi không upload thay thế")
     void updateDraftPreservesRevisionStatusAndExistingFileWhenNoReplacementIsProvided() {
@@ -211,6 +217,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link InvalidStatusException} ngăn chặn việc sửa đổi dữ liệu khi đang được chấm.</li>
      * </ul>
      */
+    // Test Case: IT99
     @Test
     @DisplayName("Tính toàn vẹn dữ liệu: Từ chối sửa đổi tài liệu khi đang trong trạng thái SUBMITTED")
     void updateDraftRejectsDocumentAlreadySubmittedForReview() {
@@ -236,6 +243,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Tạo bản ghi {@link DocumentVersion} mới có {@code versionNumber = 2}, lưu mã băm Checksum "abc123" và đánh dấu là phiên bản hiện hành.</li>
      * </ul>
      */
+    // Test Case: IT11
     @Test
     @DisplayName("Quản lý phiên bản: Thay thế file tự động tạo Version kế tiếp và lưu vết Checksum toàn vẹn")
     void replacingFileCreatesNextVersionAndKeepsChecksum() {
@@ -280,6 +288,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Trạng thái tài liệu chuyển thành {@code RESUBMITTED}.</li>
      * </ul>
      */
+    // Test Case: UT14
     @Test
     @DisplayName("Nộp lại tài liệu: Chuyển đổi trạng thái từ REVISION_REQUIRED sang RESUBMITTED")
     void resubmitMovesRevisionRequiredToResubmitted() {
@@ -307,6 +316,7 @@ class DocumentServiceTest {
      *   <li><b>Then:</b> Xóa thực thể trong CSDL và gọi FileStorageService xóa sạch cả 2 tệp tin vật lý trên đĩa.</li>
      * </ul>
      */
+    // Test Case: UT59
     @Test
     @DisplayName("Xóa bản nháp: Tự động dọn dẹp sạch toàn bộ tệp tin vật lý chính và các phiên bản con trên ổ đĩa")
     void deleteDraftDeletesPhysicalFilesOnDisk() {

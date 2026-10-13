@@ -38,6 +38,7 @@ class DocumentAssistantControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK, JSON chứa các trường type="NO_RESULTS", message và mảng documents.</li>
      * </ul>
      */
+    // Test Case: IT41
     @Test
     @DisplayName("Endpoint tìm kiếm trả về cấu trúc JSON chuẩn khi truy vấn tài liệu")
     void exposesJsonSearchEndpoint() throws Exception {
@@ -60,6 +61,7 @@ class DocumentAssistantControllerTest {
      *   <li><b>Then:</b> Trả về thông báo lỗi chung thân thiện cho người dùng, ngăn ngừa rò rỉ thông tin kỹ thuật an ninh mạng.</li>
      * </ul>
      */
+    // Test Case: IT49
     @Test
     @DisplayName("Che giấu chi tiết lỗi kỹ thuật và câu lệnh SQL khi xảy ra ngoại lệ nội bộ")
     void doesNotExposeTechnicalDetailsWhenSearchFails() {
@@ -81,6 +83,7 @@ class DocumentAssistantControllerTest {
      *   <li><b>Then:</b> Controller đóng gói ngữ cảnh thành DTO DocumentAssistantContext và chuyển tiếp chính xác đến dịch vụ.</li>
      * </ul>
      */
+    // Test Case: IT188
     @Test
     @DisplayName("Chuyển tiếp đầy đủ ngữ cảnh hội thoại trước đó trong các truy vấn kế tiếp")
     void forwardsConversationContextWhenProvided() throws Exception {
@@ -109,6 +112,7 @@ class DocumentAssistantControllerTest {
      *   <li><b>Then:</b> Phản hồi mã lỗi HTTP 429, trường type="RATE_LIMITED" và thông báo hướng dẫn chờ 45 giây.</li>
      * </ul>
      */
+    // Test Case: IT200
     @Test
     @DisplayName("Trả về mã lỗi HTTP 429 khi người dùng vượt quá hạn ngạch gọi API")
     void returnsTooManyRequestsWhenRateLimited() throws Exception {
@@ -133,6 +137,7 @@ class DocumentAssistantControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK với type="ANSWER" và nội dung giải đáp chính xác "Nghiệm của phương trình là x = ±2".</li>
      * </ul>
      */
+    // Test Case: ST26
     @Test
     @DisplayName("Xử lý ảnh tải lên qua OCR và giải đáp nội dung bài học thành công")
     void handlesVisionImageWithOcrSuccessfully() throws Exception {
@@ -171,6 +176,7 @@ class DocumentAssistantControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 400 Bad Request với mã lỗi UNSUPPORTED_MEDIA_TYPE.</li>
      * </ul>
      */
+    // Test Case: ST182
     @Test
     @DisplayName("Từ chối tệp tin giả mạo định dạng ảnh thông qua kiểm tra Magic Bytes")
     void rejectsInvalidMagicBytesInVisionEndpoint() throws Exception {
@@ -197,6 +203,7 @@ class DocumentAssistantControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK với type="NO_TEXT_FOUND" và thông báo hướng dẫn người dùng tải lại ảnh rõ nét hơn.</li>
      * </ul>
      */
+    // Test Case: ST131
     @Test
     @DisplayName("Xử lý trường hợp ảnh hợp lệ nhưng không chứa ký tự văn bản nào")
     void returnsNoTextFoundWhenImageHasNoTextAndNoCaption() throws Exception {

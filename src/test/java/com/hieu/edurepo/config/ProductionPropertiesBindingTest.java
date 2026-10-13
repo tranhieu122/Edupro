@@ -32,6 +32,7 @@ class ProductionPropertiesBindingTest {
      *   <li><b>Then:</b> Cookie an toàn (secure, http-only, same-site), timeouts mạng, Hikari pool size, Flyway và Hibernate validate đều đạt chuẩn bảo mật production.</li>
      * </ul>
      */
+    // Test Case: IT73
     @Test
     @DisplayName("Toàn bộ các cấu hình gia cố bảo mật và hồ kết nối trên Production được nạp chính xác")
     void productionHardeningPropertiesAreBound() {
@@ -73,6 +74,7 @@ class ProductionPropertiesBindingTest {
      *   <li><b>Then:</b> Thuộc tính trả về false để hỗ trợ lập trình viên kiểm thử trên localhost/HTTP.</li>
      * </ul>
      */
+    // Test Case: IT73
     @Test
     @DisplayName("Môi trường phát triển cho phép chạy cookie không yêu cầu cờ Secure qua HTTP")
     void developmentDoesNotRequireSecureCookieOverHttp() {

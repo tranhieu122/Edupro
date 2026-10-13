@@ -27,7 +27,7 @@
                         <div><dt>Tệp đính kèm</dt><dd th:text="${document.fileName}">Tệp</dd></div>
                         <div><dt>Loại học liệu</dt><dd th:text="${document.learningResourceType.label}">Loại</dd></div>
                         <div><dt>Trình độ</dt><dd th:text="${document.educationLevel.label}">Trình độ</dd></div>
-                        <div><dt>Ngôn ngữ</dt><dd th:text="${document.languageCode}">vi</dd></div>
+                        <div><dt>Ngôn ngữ</dt><dd th:text="${document.languageCode == 'vi' ? 'Tiếng Việt' : document.languageCode == 'en' ? 'English' : (document.languageCode == 'fr' ? 'Français' : document.languageCode)}">Tiếng Việt</dd></div>
                     </dl>
                     <div class="form-submit-row"><a class="button button-secondary" th:href="@{/reviews/{id}/download(id=${document.id})}">Tải tệp để kiểm tra</a></div>
                 </article>

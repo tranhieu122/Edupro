@@ -37,6 +37,7 @@ class RealtimeServiceTest {
      *   <li><b>Then:</b> Giai đoạn tĩnh chỉ gọi snapshot đúng 1 lần; khi có tín hiệu thay đổi, hệ thống gọi snapshot lần 2 để cập nhật cho người dùng.</li>
      * </ul>
      */
+    // Test Case: UT45
     @Test
     @DisplayName("Kết nối tĩnh không query lặp DB; chỉ kích hoạt làm mới khi có tín hiệu thay đổi sau Commit")
     void unchangedConnectionsDoNotRepeatedlyQueryDatabaseButChangesTriggerRefresh() {
@@ -76,6 +77,7 @@ class RealtimeServiceTest {
      *   <li><b>Then:</b> Gauge ban đầu bằng 1.0, sau khi tắt trở về 0.0 và bộ đếm kết nối đóng ghi nhận lý do SHUTDOWN.</li>
      * </ul>
      */
+    // Test Case: UT56
     @Test
     @DisplayName("Chỉ số đo lường kết nối SSE hoạt động trở về 0 và ghi nhận số lượng đóng khi Shutdown")
     void activeConnectionGaugeReturnsToZeroOnShutdown() {

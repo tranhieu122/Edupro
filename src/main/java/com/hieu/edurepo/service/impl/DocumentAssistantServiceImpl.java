@@ -33,8 +33,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class DocumentAssistantServiceImpl implements DocumentAssistantService {
@@ -81,11 +83,11 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
             "(?:^|\\s)(?:của|cua|tác giả|tac gia|do|người viết|nguoi viet|biên soạn bởi|bien soan boi)\\s+(.+)$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern TOPIC = Pattern.compile(
-            "(?:^|\\s)(?:(?:thuộc|thuoc)\\s+)?(?:môn|mon|danh mục|danh muc|chủ đề|chu de|về|ve|liên quan đến|lien quan den)\\s+(.+)$",
+            "(?:^|\\s)(?:(?:thuộc|thuoc)\\s+)?(?:môn|mon|danh mục|danh muc|chủ đề|chu de|lĩnh vực|linh vuc|ngành|nganh|về|ve|liên quan đến|lien quan den)\\s+(?:lĩnh vực|linh vuc|chủ đề|chu de|danh mục|danh muc|môn|mon)?\\s*(.+)$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern LEADING_REQUEST = Pattern.compile(
-            "^(?:(?:hãy|hay|vui lòng|vui long)\\s+)?(?:tìm(?:\\s+kiếm)?|tim(?:\\s+kiem)?|tra(?:\\s+cứu|\\s+cuu)?|cho\\s+(?:tôi|toi|mình|minh)\\s+xem|xem)"
-                    + "(?:\\s+(?:cho\\s+(?:tôi|toi|mình|minh)))?(?:\\s+(?:các|cac|một|mot|những|nhung))?"
+            "^(?:(?:hãy|hay|vui lòng|vui long)\\s+)?(?:tìm(?:\\s+kiếm)?|tim(?:\\s+kiem)?|tra(?:\\s+cứu|\\s+cuu)?|gợi\\s+ý|goi\\s+y|đề\\s+xuất|de\\s+xuat|giới\\s+thiệu|gioi\\s+thieu|cho\\s+(?:tôi|toi|mình|minh)\\s+(?:xem|tài\\s+liệu|xin)?|xem)"
+                    + "(?:\\s+(?:cho\\s+(?:tôi|toi|mình|minh)))?(?:\\s+(?:các|cac|một\\s+số|mot\\s+so|một|mot|những|nhung))?"
                     + "(?:\\s+(?:tài liệu|tai lieu|học liệu|hoc lieu|giáo trình|giao trinh|bài giảng|bai giang))?\\s*",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern LEADING_HAVE = Pattern.compile(
@@ -319,20 +321,7 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
         // =========================================================================
         if (isContentQuestion(normalized)
                 && ragProperties != null && ragProperties.isEnabled() && retrievalService != null && contextBuilder != null) {
-            List<com.hieu.edurepo.dto.RagSearchResult> ragResults = retrievalService.retrieve(normalized);
-            // =========================================================================
-            // MỞ RỘNG TRUY VẤN NGỮ NGHĨA KHI CÂU HỎI TỰ NHIÊN DÀI:
-            // Nếu truy vấn nguyên văn (normalized) chưa tìm thấy chunks (do câu tự nhiên dài,
-            // hoặc người dùng gõ ngắt quãng như "...bảo vệ phần"), hệ thống sẽ tự động thử tiếp
-            // với topic hoặc keyword cốt lõi đã được trích xuất (ví dụ: "Spring Security").
-            // =========================================================================
-            if ((ragResults == null || ragResults.isEmpty()) && !query.topic().isBlank()) {
-                ragResults = retrievalService.retrieve(query.topic());
-            }
-            if ((ragResults == null || ragResults.isEmpty()) && !query.keyword().isBlank()) {
-                ragResults = retrievalService.retrieve(query.keyword());
-            }
-            if (ragResults == null) ragResults = List.of();
+            List<com.hieu.edurepo.dto.RagSearchResult> ragResults = retrieveDiverseRagResults(normalized, query);
 
             var builtContext = contextBuilder.buildContext(normalized, ragResults);
 
@@ -612,7 +601,15 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
             return true; // Người dùng đang hỏi kiến thức trong tài liệu -> chuyển vào luồng RAG
         }
 
-        // BƯỚC 2: Khi KHÔNG có từ hỏi kiến thức, các câu chứa từ khóa tìm kiếm sẽ được xử lý dạng danh sách (SQL metadata)
+        // BƯỚC 1.5: Người dùng yêu cầu tìm, gợi ý, đề xuất tài liệu theo chủ đề/lĩnh vực
+        boolean hasRecommendationPattern = folded.matches(
+                ".*\\b(goi y|de xuat|cho toi tai lieu|cho minh tai lieu|tim tai lieu ve|tai lieu ve|sach ve|giao trinh ve)\\b.*"
+        );
+        if (hasRecommendationPattern) {
+            return true;
+        }
+
+        // BƯỚC 2: Khi KHÔNG có từ hỏi kiến thức hoặc gợi ý, các câu chứa từ khóa tìm kiếm sẽ được xử lý dạng danh sách (SQL metadata)
         if (folded.matches(".*\\b(tim|tra cuu|cho toi xem|xem|tai lieu nao|tai lieu gi|danh sach)\\b.*")) {
             return false;
         }
@@ -660,9 +657,20 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
                 ## 4. HỖ TRỢ ĐA CÔNG CỤ (MULTI-TOOL)
                 - Nếu câu hỏi kết hợp nhiều ý (ví dụ: vừa hỏi thời tiết vừa hỏi tài liệu học tập hoặc giờ giấc), bạn hãy gọi đồng thời tất cả các tool liên quan trong cùng một lượt để trả lời đầy đủ cho người dùng.
 
-                ## 5. PHONG CÁCH PHẢN HỒI (STYLE)
+                ## 5. ĐỀ XUẤT TÀI LIỆU LIÊN QUAN & PHONG CÁCH PHẢN HỒI (STYLE)
                 - Trả lời rõ ràng, sư phạm, thân thiện bằng tiếng Việt (hoặc theo ngôn ngữ người dùng).
                 - Dùng Markdown (in đậm từ khóa, bullet points) để câu trả lời dễ đọc và mạch lạc.
+                - TUYỆT ĐỐI KHÔNG thêm bất kỳ biểu tượng, icon hoặc emoji nào (như 📚, 📖, 📄, 🔍, 💡,...) vào tiêu đề hoặc nội dung câu trả lời.
+                - Khi người dùng yêu cầu "tìm", "gợi ý", "đề xuất" hoặc "cho tôi tài liệu về" một lĩnh vực/chủ đề:
+                  + Xác định chính xác lĩnh vực/chủ đề được yêu cầu.
+                  + Mở đầu bằng: "Dưới đây là một số tài liệu liên quan đến lĩnh vực [Lĩnh vực] trong kho học liệu:" (hoặc "Dưới đây là tài liệu liên quan..." nếu có 1 tài liệu).
+                  + Trình bày tối đa 3 tài liệu theo cấu trúc thuần chữ:
+                    **Tài liệu liên quan**
+                    **1. [Tên tài liệu]**
+                    - Lĩnh vực: [Lĩnh vực/danh mục]
+                    - Nội dung: [Mô tả ngắn 1-2 câu dựa trên dữ liệu Retrieval]
+                - Sau phần trả lời thông thường, nếu có tài liệu phù hợp từ kết quả tra cứu, hãy đề xuất tối đa 3 tài liệu theo mục '**Tài liệu liên quan**'.
+                - Tuyệt đối không tự bịa đặt tài liệu không có trong kết quả tra cứu.
                 """;
     }
 
@@ -682,9 +690,10 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
         return json;
     }
 
-    private String stripAnswerStatus(String answer) {
+    public String stripAnswerStatus(String answer) {
         if (answer == null || answer.isBlank()) return "";
-        String cleaned = answer.replaceFirst("^(?i)STATUS:\\s*(ANSWERED|INSUFFICIENT)\\s*", "").strip();
+        // 0. Gọt bỏ tiền tố STATUS: (ANSWERED|INSUFFICIENT) cùng mọi dấu câu phân cách đi kèm (. : - , v.v.)
+        String cleaned = answer.replaceFirst("^(?i)STATUS:\\s*(?:ANSWERED|INSUFFICIENT)[.:,\\s-]*", "").strip();
 
         // 1. Chuyển đổi "Theo Context [1]" thành "Theo tài liệu [1]" nếu có trích dẫn nguồn ngay sau
         cleaned = cleaned.replaceFirst("^(?i)(?:\\*\\*)?(?:theo|dựa\\s+(?:trên|vào))\\s+(?:retrieved\\s+)?context\\s*(\\[\\d+\\])", "Theo tài liệu $1");
@@ -692,16 +701,39 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
         // 2. Gọt bỏ triệt để các cụm từ mở đầu máy móc như "Theo Context,", "Theo context:", "**Theo Context:**", "Dựa trên Context được cung cấp,"
         cleaned = cleaned.replaceFirst("^(?i)(?:\\*\\*)?(?:theo|dựa\\s+(?:trên|vào)|căn\\s+cứ\\s+(?:vào)?|trong)\\s+(?:retrieved\\s+)?context(?:\\s+được\\s+cung\\s+cấp)?[,:]?(?:\\*\\*)?[\\s,:—–-]+\\s*", "");
 
-        // 3. Viết hoa lại chữ cái đầu nếu sau khi gọt bỏ bị viết thường
+        // 3. Gọt bỏ bất kỳ dấu câu phân cách nào còn sót lại ở đầu câu (như dấu chấm, dấu hai chấm, gạch ngang)
+        cleaned = cleaned.replaceFirst("^[.:,\\s—–-]+", "").strip();
+
+        // 4. Viết hoa lại chữ cái đầu nếu sau khi gọt bỏ bị viết thường
         if (!cleaned.isEmpty() && Character.isLowerCase(cleaned.charAt(0))) {
             cleaned = Character.toUpperCase(cleaned.charAt(0)) + cleaned.substring(1);
         }
 
-        // 4. Thay thế các từ "context" máy móc còn sót lại trong nội dung thành "tài liệu"
+        // 5. Thay thế các từ "context" máy móc còn sót lại trong nội dung thành "tài liệu"
         cleaned = cleaned.replaceAll("(?i)\\btheo\\s+(?:retrieved\\s+)?context\\b", "theo tài liệu");
         cleaned = cleaned.replaceAll("(?i)\\btrong\\s+(?:retrieved\\s+)?context\\b", "trong tài liệu");
         cleaned = cleaned.replaceAll("(?i)\\btừ\\s+(?:retrieved\\s+)?context\\b", "từ tài liệu");
         cleaned = cleaned.replaceAll("(?i)\\bdựa\\s+trên\\s+(?:retrieved\\s+)?context\\b", "dựa trên tài liệu");
+
+        // 6. Gọt bỏ câu phủ định máy móc mở đầu: "Kho học liệu EduRepo không chứa thông tin cụ thể về... Tuy nhiên,"
+        cleaned = cleaned.replaceFirst("^(?i)Kho\\s+học\\s+liệu\\s+EduRepo\\s+(?:không\\s+chứa|chưa\\s+có)\\s+thông\\s+tin\\s+(?:cụ\\s+thể\\s+)?về(?:\\s+khái\\s+niệm)?[^.]+\\.\\s*(?:Tuy\\s+nhiên,?\\s*)?", "");
+
+        // 7. Viết hoa lại chữ cái đầu nếu sau khi gọt bỏ bị viết thường
+        if (!cleaned.isEmpty() && Character.isLowerCase(cleaned.charAt(0))) {
+            cleaned = Character.toUpperCase(cleaned.charAt(0)) + cleaned.substring(1);
+        }
+
+        // 8. Gọt bỏ câu ngoại ngữ (tiếng Nga / ký tự Cyrillic) bị trôi ngôn ngữ ở cuối câu trả lời
+        cleaned = cleaned.replaceAll("(?m)[\\u0400-\\u04FF].*$", "").strip();
+
+        // 9. Gọt bỏ các câu kết sáo rỗng thường gặp ở cuối phản hồi
+        cleaned = cleaned.replaceFirst("(?i)(?:Nếu\\s+bạn\\s+có\\s+bất\\s+kỳ\\s+câu\\s+hỏi\\s+nào\\s+khác|Nếu\\s+bạn\\s+có\\s+thắc\\s+mắc|Nếu\\s+có\\s+gì\\s+thắc\\s+mắc|Nếu\\s+bạn\\s+cần\\s+thêm\\s+thông\\s+tin)[,.\\s!]*$", "").strip();
+
+        // 10. Gọt bỏ hoàn toàn emoji và biểu tượng icon (📚, 📖, 📄, 🔍, 💡,...) theo quy định giao diện thuần chữ
+        // Xóa luôn 1 khoảng trắng/biến thể FE0F đi kèm emoji để không phải gọt thụt lề toàn bộ
+        // (gọt thụt lề sẽ phá vỡ danh sách Markdown lồng nhau và khối code).
+        cleaned = cleaned.replaceAll("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}]\\x{FE0F}?[ \\t]?", "");
+        cleaned = cleaned.replace("\uFE0F", "");
 
         return cleaned.strip();
     }
@@ -710,11 +742,19 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
      * KIỂM TRA PHẢN HỒI THIẾU DỮ LIỆU TỪ AI (INSUFFICIENT CONTENT DETECTION):
      * Xác định xem câu trả lời của mô hình ngôn ngữ có thừa nhận rằng kho tài liệu EduRepo
      * không chứa thông tin hoặc chưa đủ dữ liệu để giải đáp hay không.
-     * Nếu có, phản hồi sẽ được gán type "RAG_INSUFFICIENT" một cách nhất quán.
+     * Nếu câu trả lời có độ dài và thực sự giải thích nội dung khái niệm, không gắn cờ INSUFFICIENT.
      */
     private boolean isInsufficientContent(String answer) {
         if (answer == null || answer.isBlank()) return true;
-        String lower = answer.toLowerCase(java.util.Locale.ROOT);
+        String trimmed = answer.strip();
+
+        // Nếu câu trả lời có nội dung giải thích khái niệm thực chất (định nghĩa, bối cảnh, ý nghĩa)
+        if (trimmed.length() > 100 && (trimmed.contains("nghĩa là") || trimmed.contains("được hiểu là")
+                || trimmed.contains("trong bối cảnh") || trimmed.contains("là trường hợp") || trimmed.contains("ví dụ"))) {
+            return false;
+        }
+
+        String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
         return lower.contains("chưa có dữ liệu")
                 || lower.contains("chua co du lieu")
                 || lower.contains("chưa tìm thấy")
@@ -962,7 +1002,8 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
     private String cleanupKeyword(String value) {
         String keyword = DOCUMENT_WORDS.matcher(value == null ? "" : value).replaceAll(" ");
         keyword = FILLER_WORDS.matcher(keyword).replaceAll(" ");
-        return normalize(keyword.replace('%', ' ').replace('_', ' ').replace('"', ' '));
+        String normalized = normalize(keyword.replace('%', ' ').replace('_', ' ').replace('"', ' '));
+        return normalized.replaceAll("(?i)^(?:lĩnh\\s+vực|linh\\s+vuc|chủ\\s+đề|chu\\s+de|danh\\s+mục|danh\\s+muc|ngành|nganh|môn(?:\\s+học)?|mon(?:\\s+hoc)?)\\s+", "").strip();
     }
 
     private String canonicalizeAlias(String value) {
@@ -972,6 +1013,7 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
         if (folded.equals("csdl") || folded.equals("database")
                 || folded.equals("db") || folded.equals("sql")) return "cơ sở dữ liệu";
         if (folded.equals("cntt")) return "công nghệ thông tin";
+        if (folded.equals("ai") || folded.equals("tri tue nhan tao") || folded.equals("tri tue nhan tao ai")) return "Trí tuệ nhân tạo";
         return value;
     }
 
@@ -1251,6 +1293,8 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
                                         doneMap.put("messageId", messageId);
                                         if (finalSessionId != null) doneMap.put("sessionId", finalSessionId);
                                         doneMap.put("allResultsUrl", "/view/" + scopedDoc.getId());
+                                        doneMap.put("documents", List.of(toItem(scopedDoc)));
+                                        doneMap.put("suggestions", List.of("Tóm tắt tài liệu này", "Chủ đề chính là gì?"));
                                         emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event().name("done").data(doneMap));
                                         emitter.complete();
                                     } catch (Exception ex) {
@@ -1346,16 +1390,14 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
                 }
 
                 // Global RAG
-                List<com.hieu.edurepo.dto.RagSearchResult> ragResults = (retrievalService != null)
-                        ? retrievalService.retrieve(normalized)
-                        : List.of();
-                if ((ragResults == null || ragResults.isEmpty()) && !query.topic().isBlank()) {
-                    ragResults = retrievalService.retrieve(query.topic());
-                }
-                if ((ragResults == null || ragResults.isEmpty()) && !query.keyword().isBlank()) {
-                    ragResults = retrievalService.retrieve(query.keyword());
-                }
-                if (ragResults == null) ragResults = List.of();
+                List<com.hieu.edurepo.dto.RagSearchResult> ragResults = retrieveDiverseRagResults(normalized, query);
+
+                List<DocumentAssistantItem> documents = ragResults.stream()
+                        .map(com.hieu.edurepo.dto.RagSearchResult::document)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .map(this::toItem)
+                        .toList();
 
                 var builtContext = contextBuilder.buildContext(normalized, ragResults, conversationHistory);
 
@@ -1395,6 +1437,8 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
                                     doneData.put("messageId", messageId);
                                     if (finalSessionId != null) doneData.put("sessionId", finalSessionId);
                                     doneData.put("allResultsUrl", repositoryUrl(query));
+                                    doneData.put("documents", documents);
+                                    doneData.put("suggestions", List.of("Tài liệu mới nhất", "Tìm tài liệu tương tự"));
                                     emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event().name("done").data(doneData));
                                     emitter.complete();
                                 } catch (Exception ex) {
@@ -1572,6 +1616,17 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
             doneMap.put("messageId", messageId);
             if (sessionId != null) doneMap.put("sessionId", sessionId);
             doneMap.put("allResultsUrl", repositoryUrl(query));
+            if (builtContext.sources() != null && !builtContext.sources().isEmpty()) {
+                List<DocumentAssistantItem> fallbackDocs = builtContext.sources().stream()
+                        .filter(s -> s.documentId() != null)
+                        .map(s -> repository.findById(s.documentId()).orElse(null))
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .map(this::toItem)
+                        .toList();
+                doneMap.put("documents", fallbackDocs);
+            }
+            doneMap.put("suggestions", List.of("Tài liệu mới nhất", "Tìm tài liệu tương tự"));
             emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event().name("done").data(doneMap));
             emitter.complete();
         } catch (Exception ex) {
@@ -1619,6 +1674,57 @@ public class DocumentAssistantServiceImpl implements DocumentAssistantService {
         } catch (Exception ex) {
             LOGGER.error("Error in fallbackStreamScopedAnswer: {}", ex.getMessage());
             emitter.completeWithError(ex);
+        }
+    }
+
+    /**
+     * Thu thập danh sách kết quả RAG đa dạng từ RetrievalService và làm giàu từ DB nếu cần,
+     * đảm bảo mô hình AI nhận được đầy đủ 2-3 tài liệu phù hợp từ kho khi người dùng yêu cầu gợi ý/đề xuất.
+     */
+    private List<com.hieu.edurepo.dto.RagSearchResult> retrieveDiverseRagResults(String normalized, DocumentAssistantQuery query) {
+        if (retrievalService == null) return List.of();
+
+        List<com.hieu.edurepo.dto.RagSearchResult> ragResults = new ArrayList<>();
+        if (query != null && !query.topic().isBlank()) {
+            addAllSafe(ragResults, retrievalService.retrieve(query.topic()));
+        }
+        if (ragResults.isEmpty()) {
+            addAllSafe(ragResults, retrievalService.retrieve(normalized));
+        }
+        if (ragResults.isEmpty() && query != null && !query.keyword().isBlank()) {
+            addAllSafe(ragResults, retrievalService.retrieve(query.keyword()));
+        }
+
+        // Bổ sung tài liệu từ CSDL khi hỏi về lĩnh vực/chủ đề mà kết quả retrieval có ít hơn 3 tài liệu
+        if (query != null && !query.topic().isBlank() && repository != null && chunkRepository != null) {
+            Set<Long> existingDocIds = ragResults.stream()
+                    .map(r -> (r.document() != null && r.document().getId() != null) ? r.document().getId() : null)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            if (existingDocIds.size() < 3) {
+                try {
+                    var dbDocs = repository.searchPublished(query.topic(), org.springframework.data.domain.PageRequest.of(0, 5));
+                    for (Document doc : dbDocs) {
+                        if (doc != null && doc.getId() != null && !existingDocIds.contains(doc.getId())) {
+                            var chunks = chunkRepository.findByDocumentIdOrderByChunkIndexAsc(doc.getId());
+                            if (chunks != null && !chunks.isEmpty()) {
+                                ragResults.add(new com.hieu.edurepo.dto.RagSearchResult(doc, chunks.get(0), 0.50));
+                                existingDocIds.add(doc.getId());
+                                if (existingDocIds.size() >= 3) break;
+                            }
+                        }
+                    }
+                } catch (Exception ex) {
+                    LOGGER.debug("Could not augment topic results from DB: {}", ex.getMessage());
+                }
+            }
+        }
+        return ragResults;
+    }
+
+    private static <T> void addAllSafe(List<T> target, List<? extends T> source) {
+        if (source != null && !source.isEmpty()) {
+            target.addAll(source);
         }
     }
 }

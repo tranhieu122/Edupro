@@ -36,6 +36,7 @@ class RetrievalServiceTest {
      *   <li><b>Then:</b> Trả về lần lượt 1.0 (trùng khớp tuyệt đối), 0.0 (không liên quan) và -1.0 (ngược hướng hoàn toàn).</li>
      * </ul>
      */
+    // Test Case: UT177
     @Test
     @DisplayName("Độ tương đồng Cosine: Tính toán chính xác các trường hợp đồng hướng (1.0), trực giao (0.0) và đối hướng (-1.0)")
     void testCosineSimilarityCalculation() {
@@ -58,6 +59,7 @@ class RetrievalServiceTest {
      *   <li><b>Then:</b> Chỉ trả về 1 kết quả duy nhất của chunk1 (vượt ngưỡng 0.5), loại bỏ hoàn toàn chunk2.</li>
      * </ul>
      */
+    // Test Case: UT75
     @Test
     @DisplayName("Truy xuất vector: Lọc và loại bỏ các chunk có điểm tương đồng dưới ngưỡng quy định")
     void testRetrieveWithThreshold() throws Exception {
@@ -94,6 +96,7 @@ class RetrievalServiceTest {
      *   <li><b>Then:</b> Trùng khớp chính xác với tài liệu "Cơ sở dữ liệu quan hệ" dựa trên bộ chuẩn hóa tiếng Việt loại bỏ dấu thanh.</li>
      * </ul>
      */
+    // Test Case: IT80
     @Test
     @DisplayName("Lexical Fallback: Tìm kiếm từ khóa chuẩn hóa tiếng Việt không dấu khớp với nội dung có dấu")
     void lexicalFallbackMatchesVietnameseWithoutDiacritics() {
@@ -127,6 +130,7 @@ class RetrievalServiceTest {
      *   <li><b>Then:</b> Kết quả trả về chính xác giáo trình Spring Boot và tuyệt đối không để sách AI bị nhận diện sai lệch bởi các từ dừng.</li>
      * </ul>
      */
+    // Test Case: IT48
     @Test
     @DisplayName("Anti-Contamination: Loại bỏ từ dừng tiếng Việt thông dụng, không để sách AI nhiễm chéo khi hỏi Spring Boot")
     void testAntiContaminationWhenQueryingSpringBootShouldNotMatchAiBook() {

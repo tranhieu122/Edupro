@@ -73,145 +73,62 @@ class AuthOtpIntegrationTest {
     }
 
     /**
-     * Kiểm thử: Quy trình đăng ký tài khoản bắt buộc xác minh mã OTP chính xác trước khi tạo người dùng trong DB.
+     * Kiểm thử: Quy trình đăng ký tài khoản trực tiếp thành công, tạo người dùng trong DB và chuyển hướng về /login.
      * <ul>
      *   <li><b>Given:</b> Form đăng ký với thông tin người dùng hợp lệ và mật khẩu đạt chuẩn an toàn.</li>
-     *   <li><b>When:</b>
-     *     <ol>
-     *       <li>Gửi POST /register -> chuyển hướng đến trang xác thực /register/verify.</li>
-     *       <li>Kiểm tra DB: mã OTP đã được băm một chiều và tài khoản chưa được tạo.</li>
-     *       <li>Nhập mã OTP sai "000000".</li>
-     *       <li>Nhập đúng mã OTP được trích xuất từ mock EmailService.</li>
-     *     </ol>
-     *   </li>
-     *   <li><b>Then:</b> Mã sai bị từ chối; mã đúng kích hoạt tạo tài khoản thành công và chuyển hướng đến trang đăng nhập.</li>
+     *   <li><b>When:</b> Gửi POST /register.</li>
+     *   <li><b>Then:</b> Tài khoản được tạo ngay trong DB, chuyển hướng /login với flash attribute registered=true.</li>
      * </ul>
      */
+    // Test Case: ST05
     @Test
-    @DisplayName("Quy trình đăng ký chờ mã OTP chính xác mới tạo tài khoản người dùng")
-    void registrationWaitsForCorrectOtpBeforeCreatingAccount() throws Exception {
+    @DisplayName("Quy trình đăng ký trực tiếp tạo tài khoản người dùng ngay lập tức không cần OTP")
+    void registrationDirectlyCreatesAccount() throws Exception {
         String email = email();
-        MvcResult start = mvc.perform(post("/register").with(csrf())
-                        .param("fullName", "OTP Register")
+        mvc.perform(post("/register").with(csrf())
+                        .param("fullName", "Direct Register")
                         .param("email", email)
                         .param("password", "Password123")
                         .param("confirmPassword", "Password123"))
-                .andExpect(redirectedUrl("/register/verify"))
-                .andReturn();
-
-        assertTrue(users.findByEmailIgnoreCase(email).isEmpty());
-        String otp = capturedOtp(email);
-        AuthOtpToken token = otpTokens.findTopByEmailIgnoreCaseAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(
-                email, OtpPurpose.REGISTER).orElseThrow();
-        assertNotEquals(otp, token.getCodeHash());
-
-        MockHttpSession session = sessionFrom(start);
-        mvc.perform(post("/register/verify").session(session).with(csrf()).param("code", "000000"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("auth/verify-register"))
-                .andExpect(model().attributeHasFieldErrors("otpForm", "code"));
-        assertTrue(users.findByEmailIgnoreCase(email).isEmpty());
-
-        mvc.perform(post("/register/verify").session(session).with(csrf()).param("code", otp))
                 .andExpect(redirectedUrl("/login"))
                 .andExpect(flash().attribute("registered", true));
+
         assertTrue(users.findByEmailIgnoreCase(email).isPresent());
     }
 
     /**
-     * Kiểm thử: Mã OTP đăng ký đã hết hạn (expired) không được phép kích hoạt tạo tài khoản.
+     * Kiểm thử: Đăng ký với email đã tồn tại bị từ chối và hiển thị lỗi.
      * <ul>
-     *   <li><b>Given:</b> Mã OTP đăng ký được tạo nhưng thời gian expiresAt bị lùi về quá khứ (đã hết hạn).</li>
-     *   <li><b>When:</b> Người dùng gửi mã này lên endpoint /register/verify.</li>
-     *   <li><b>Then:</b> Hệ thống báo lỗi mã hết hạn, hiển thị lỗi trường "code" và tài khoản không được tạo.</li>
+     *   <li><b>Given:</b> Tài khoản đã tồn tại trong DB.</li>
+     *   <li><b>When:</b> Gửi POST /register với email trùng lặp.</li>
+     *   <li><b>Then:</b> Trả về view auth/register với lỗi trường email.</li>
      * </ul>
      */
+    // Test Case: IT57
     @Test
-    @DisplayName("Mã OTP đăng ký đã hết hạn bị từ chối và không kích hoạt tài khoản")
-    void expiredRegistrationOtpDoesNotCreateAccount() throws Exception {
-        String email = email();
-        MvcResult start = mvc.perform(post("/register").with(csrf())
-                        .param("fullName", "Expired OTP")
-                        .param("email", email)
+    @DisplayName("Đăng ký với email đã tồn tại bị từ chối")
+    void registrationWithExistingEmailIsRejected() throws Exception {
+        User existing = account();
+        mvc.perform(post("/register").with(csrf())
+                        .param("fullName", "Duplicate Email")
+                        .param("email", existing.getEmail())
                         .param("password", "Password123")
                         .param("confirmPassword", "Password123"))
-                .andExpect(redirectedUrl("/register/verify"))
-                .andReturn();
-
-        String otp = capturedOtp(email);
-        AuthOtpToken token = otpTokens.findTopByEmailIgnoreCaseAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(
-                email, OtpPurpose.REGISTER).orElseThrow();
-        token.setExpiresAt(token.getCreatedAt().minusMinutes(1));
-        otpTokens.saveAndFlush(token);
-
-        MockHttpSession session = sessionFrom(start);
-        mvc.perform(post("/register/verify").session(session).with(csrf()).param("code", otp))
                 .andExpect(status().isOk())
-                .andExpect(view().name("auth/verify-register"))
-                .andExpect(model().attributeHasFieldErrors("otpForm", "code"));
-        assertTrue(users.findByEmailIgnoreCase(email).isEmpty());
+                .andExpect(view().name("auth/register"))
+                .andExpect(model().attributeHasFieldErrors("registerForm", "email"));
     }
 
     /**
-     * Kiểm thử: Giới hạn tần suất gửi lại mã OTP (Cooldown Rate Limiting) để chống thư rác.
-     * <ul>
-     *   <li><b>Given:</b> Người dùng vừa gửi yêu cầu đăng ký tài khoản.</li>
-     *   <li><b>When:</b> Ngay lập tức gửi yêu cầu gửi lại OTP qua endpoint /register/verify/resend.</li>
-     *   <li><b>Then:</b> Hệ thống trả về flash attribute "otpCooldownSeconds", EmailService không bị gọi lần 2.</li>
-     * </ul>
+     * Kiểm thử: Các endpoint xác thực OTP đăng ký cũ tự động chuyển hướng về /login.
      */
     @Test
-    @DisplayName("Giới hạn thời gian chờ giữa hai lần gửi lại mã OTP đăng ký")
-    void registrationResendIsRateLimited() throws Exception {
-        String email = email();
-        MvcResult start = mvc.perform(post("/register").with(csrf())
-                        .param("fullName", "Cooldown OTP")
-                        .param("email", email)
-                        .param("password", "Password123")
-                        .param("confirmPassword", "Password123"))
-                .andExpect(redirectedUrl("/register/verify"))
-                .andReturn();
-
-        MockHttpSession session = sessionFrom(start);
-        mvc.perform(post("/register/verify/resend").session(session).with(csrf()))
-                .andExpect(redirectedUrl("/register/verify"))
-                .andExpect(flash().attributeExists("otpCooldownSeconds"));
-        verify(emailService, times(1)).sendOtpStatus(eq(email), anyString(), purpose(OtpPurpose.REGISTER));
-    }
-
-    /**
-     * Kiểm thử: Gửi email thất bại lập tức thu hồi token OTP và không giữ thời gian chờ cooldown.
-     * <ul>
-     *   <li><b>Given:</b> Máy chủ email ném lỗi cấu hình CONFIGURATION_ERROR trong lần gửi đầu tiên.</li>
-     *   <li><b>When:</b> Người dùng thực hiện đăng ký và sau đó bấm gửi lại khi sự cố được khắc phục.</li>
-     *   <li><b>Then:</b> Token lỗi bị xóa dọn dẹp, cho phép gửi lại thành công ngay lập tức ở lần tiếp theo.</li>
-     * </ul>
-     */
-    @Test
-    @DisplayName("Thu hồi token OTP khi gửi email lỗi và cho phép gửi lại ngay không bị cooldown")
-    void failedEmailDeliveryRevokesOtpAndDoesNotKeepCooldown() throws Exception {
-        String email = email();
-        when(emailService.sendOtpStatus(eq(email), anyString(), purpose(OtpPurpose.REGISTER)))
-                .thenReturn(EmailService.OtpDeliveryStatus.CONFIGURATION_ERROR,
-                        EmailService.OtpDeliveryStatus.SUCCESS);
-
-        MvcResult start = mvc.perform(post("/register").with(csrf())
-                        .param("fullName", "Mail Failure")
-                        .param("email", email)
-                        .param("password", "Password123")
-                        .param("confirmPassword", "Password123"))
-                .andExpect(redirectedUrl("/register/verify"))
-                .andExpect(flash().attribute("otpMailSkipped", true))
-                .andReturn();
-
-        assertTrue(otpTokens.findTopByEmailIgnoreCaseAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(
-                email, OtpPurpose.REGISTER).isEmpty());
-
-        MockHttpSession session = sessionFrom(start);
-        mvc.perform(post("/register/verify/resend").session(session).with(csrf()))
-                .andExpect(redirectedUrl("/register/verify"))
-                .andExpect(flash().attribute("otpSent", true));
-        verify(emailService, times(2)).sendOtpStatus(eq(email), anyString(), purpose(OtpPurpose.REGISTER));
+    @DisplayName("Các endpoint OTP đăng ký cũ chuyển hướng về trang đăng nhập")
+    void oldRegisterVerifyEndpointsRedirectToLogin() throws Exception {
+        mvc.perform(post("/register/verify").with(csrf()))
+                .andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/register/verify/resend").with(csrf()))
+                .andExpect(redirectedUrl("/login"));
     }
 
     /**
@@ -222,6 +139,7 @@ class AuthOtpIntegrationTest {
      *   <li><b>Then:</b> Phản hồi hoàn toàn đồng nhất "resetRequested=true" (chống rò rỉ dữ liệu tài khoản); tài khoản đặt lại mật khẩu thành công và đăng nhập được bằng mật khẩu mới.</li>
      * </ul>
      */
+    // Test Case: IT06
     @Test
     @DisplayName("Quên mật khẩu bảo mật chống dò quét tài khoản và cho phép đặt lại mật khẩu qua OTP")
     void forgotPasswordDoesNotRevealAccountExistenceAndCanResetAfterOtp() throws Exception {

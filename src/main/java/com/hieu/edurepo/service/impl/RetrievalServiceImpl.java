@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,9 +62,9 @@ public class RetrievalServiceImpl implements RetrievalService {
     private final ObjectMapper objectMapper;
 
     public RetrievalServiceImpl(DocumentChunkRepository chunkRepository,
-                                EmbeddingService embeddingService,
-                                RagProperties ragProperties,
-                                ObjectMapper objectMapper) {
+            EmbeddingService embeddingService,
+            RagProperties ragProperties,
+            ObjectMapper objectMapper) {
         this.chunkRepository = chunkRepository;
         this.embeddingService = embeddingService;
         this.ragProperties = ragProperties;
@@ -107,11 +108,12 @@ public class RetrievalServiceImpl implements RetrievalService {
 
             if (!vectorResults.isEmpty()) {
                 vectorResults.sort(Comparator.comparingDouble(RagSearchResult::similarity).reversed());
-                return vectorResults.stream().limit(topK).toList();
+                return diversifyResults(vectorResults, topK);
             }
         }
 
-        // 2. Fallback: Lexical Keyword & Semantic Hybrid Match khi chưa có vector embedding
+        // 2. Fallback: Lexical Keyword & Semantic Hybrid Match khi chưa có vector
+        // embedding
         LOGGER.debug("Falling back to text similarity matching for query: {}", query);
         List<RagSearchResult> keywordResults = new ArrayList<>();
         Set<String> queryWords = extractWords(query);
@@ -125,7 +127,46 @@ public class RetrievalServiceImpl implements RetrievalService {
         }
 
         keywordResults.sort(Comparator.comparingDouble(RagSearchResult::similarity).reversed());
-        return keywordResults.stream().limit(topK).toList();
+        return diversifyResults(keywordResults, topK);
+    }
+
+    /**
+     * Đa dạng hóa kết quả tìm kiếm (Document Diversification):
+     * Giới hạn tối đa 2 chunks cho cùng 1 tài liệu trong topK để đảm bảo nhiều tài
+     * liệu
+     * phù hợp khác nhau trong kho có cơ hội xuất hiện trong ngữ cảnh cung cấp cho
+     * mô hình AI
+     * (giúp trợ lý có thể đề xuất 2-3 tài liệu phù hợp thay vì bị độc chiếm bởi 1
+     * tài liệu dài).
+     */
+    private List<RagSearchResult> diversifyResults(List<RagSearchResult> sortedResults, int topK) {
+        if (sortedResults == null || sortedResults.isEmpty()) {
+            return List.of();
+        }
+        List<RagSearchResult> diversified = new ArrayList<>();
+        Map<Long, Integer> docChunkCount = new HashMap<>();
+
+        for (RagSearchResult res : sortedResults) {
+            Long docId = (res.document() != null && res.document().getId() != null) ? res.document().getId() : null;
+            int count = docId != null ? docChunkCount.getOrDefault(docId, 0) : 0;
+            if (count < 2) {
+                diversified.add(res);
+                if (docId != null)
+                    docChunkCount.put(docId, count + 1);
+                if (diversified.size() >= topK)
+                    break;
+            }
+        }
+        if (diversified.size() < topK) {
+            for (RagSearchResult res : sortedResults) {
+                if (!diversified.contains(res)) {
+                    diversified.add(res);
+                    if (diversified.size() >= topK)
+                        break;
+                }
+            }
+        }
+        return diversified;
     }
 
     @Override
@@ -144,7 +185,8 @@ public class RetrievalServiceImpl implements RetrievalService {
         List<IndexedChunk> indexedChunks = getOrBuildChunkIndex();
         // LỌC CỨNG (Hard Filter Scope) ngay tại Retrieval Layer
         List<IndexedChunk> docChunks = indexedChunks.stream()
-                .filter(ic -> ic.chunk != null && ic.chunk.getDocument() != null && documentId.equals(ic.chunk.getDocument().getId()))
+                .filter(ic -> ic.chunk != null && ic.chunk.getDocument() != null
+                        && documentId.equals(ic.chunk.getDocument().getId()))
                 .toList();
 
         if (docChunks.isEmpty()) {
@@ -193,8 +235,10 @@ public class RetrievalServiceImpl implements RetrievalService {
         }
 
         // 3. Fallback cho câu hỏi tổng quan (Overview / Summary Fallback):
-        // Nếu người dùng hỏi câu hỏi tổng quát về tài liệu (ví dụ: "tài liệu như thế nào", "tóm tắt", "giới thiệu", "chủ đề", "nội dung")
-        // ta tự động lấy các chunk mở đầu (chunk 0, 1, 2) của chính tài liệu này để LLM có dữ liệu thực tế tóm tắt.
+        // Nếu người dùng hỏi câu hỏi tổng quát về tài liệu (ví dụ: "tài liệu như thế
+        // nào", "tóm tắt", "giới thiệu", "chủ đề", "nội dung")
+        // ta tự động lấy các chunk mở đầu (chunk 0, 1, 2) của chính tài liệu này để LLM
+        // có dữ liệu thực tế tóm tắt.
         String lowerQuery = query.toLowerCase(Locale.ROOT);
         boolean explicitOverview = lowerQuery.contains("tóm tắt") || lowerQuery.contains("tom tat")
                 || lowerQuery.contains("giới thiệu") || lowerQuery.contains("gioi thieu")
@@ -225,7 +269,6 @@ public class RetrievalServiceImpl implements RetrievalService {
         chunkIndexRef.set(null);
         LOGGER.debug("Chunk index cache invalidated.");
     }
-
 
     // =========================================================================
     // Cache Management
@@ -264,7 +307,8 @@ public class RetrievalServiceImpl implements RetrievalService {
             }
             double[] vector = parseVectorArray(chunk.getEmbeddingJson());
             indexed.add(new IndexedChunk(chunk, vector));
-            if (vector != null && vector.length > 0) vectorCount++;
+            if (vector != null && vector.length > 0)
+                vectorCount++;
         }
 
         CachedChunkIndex newIndex = new CachedChunkIndex(Collections.unmodifiableList(indexed));
@@ -282,7 +326,8 @@ public class RetrievalServiceImpl implements RetrievalService {
             return null;
         }
         try {
-            List<Double> list = objectMapper.readValue(json, new TypeReference<List<Double>>() {});
+            List<Double> list = objectMapper.readValue(json, new TypeReference<List<Double>>() {
+            });
             return toDoubleArray(list);
         } catch (Exception e) {
             return null;
@@ -290,7 +335,8 @@ public class RetrievalServiceImpl implements RetrievalService {
     }
 
     private static double[] toDoubleArray(List<Double> list) {
-        if (list == null) return null;
+        if (list == null)
+            return null;
         double[] arr = new double[list.size()];
         for (int i = 0; i < list.size(); i++) {
             arr[i] = list.get(i);
@@ -299,7 +345,8 @@ public class RetrievalServiceImpl implements RetrievalService {
     }
 
     /**
-     * Cosine similarity sử dụng double[] thay vì List&lt;Double&gt; để tối ưu hiệu suất.
+     * Cosine similarity sử dụng double[] thay vì List&lt;Double&gt; để tối ưu hiệu
+     * suất.
      */
     public static double cosineSimilarity(double[] v1, double[] v2) {
         if (v1 == null || v2 == null || v1.length == 0 || v1.length != v2.length) {
@@ -336,21 +383,27 @@ public class RetrievalServiceImpl implements RetrievalService {
     /**
      * =========================================================================================
      * DANH SÁCH TỪ DỪNG (STOP WORDS) TIẾNG VIỆT VÀ TIẾNG ANH:
-     * Tập hợp các hư từ, từ nối, trợ từ, liên từ và các từ ngữ mang tính chất câu hỏi tự nhiên.
+     * Tập hợp các hư từ, từ nối, trợ từ, liên từ và các từ ngữ mang tính chất câu
+     * hỏi tự nhiên.
      * 
      * TẠI SAO PHẢI CÓ DANH SÁCH NÀY? (GIẢI THÍCH NGUYÊN NHÂN LỖI):
      * Trước đây, khi người dùng gõ:
-     *   "Tìm tài liệu về spring security giúp ích gì trong việc bảo vệ phần" (13 từ)
-     * Hệ thống cũ duyệt từng từ và kiểm tra xem đoạn trích (chunk) có chứa từ đó không:
-     *   fullText.contains(word)
-     * Cuốn giáo trình "Nhập môn trí tuệ nhân tạo" (Doc 1) dài hàng trăm trang nên chứa đầy đủ
-     * 10 từ dừng thông dụng: "tìm", "tài", "liệu", "về", "giúp", "ích", "gì", "trong", "việc", "phần".
+     * "Tìm tài liệu về spring security giúp ích gì trong việc bảo vệ phần" (13 từ)
+     * Hệ thống cũ duyệt từng từ và kiểm tra xem đoạn trích (chunk) có chứa từ đó
+     * không:
+     * fullText.contains(word)
+     * Cuốn giáo trình "Nhập môn trí tuệ nhân tạo" (Doc 1) dài hàng trăm trang nên
+     * chứa đầy đủ
+     * 10 từ dừng thông dụng: "tìm", "tài", "liệu", "về", "giúp", "ích", "gì",
+     * "trong", "việc", "phần".
      * Kết quả là Doc 1 đạt tỷ lệ khớp: 10/13 = 77% (0.77 điểm relevance)!
-     * Mặc dù trong Doc 1 KHÔNG HỀ CÓ một chữ "spring" hay "security" nào, nó vẫn được chấm điểm cao
+     * Mặc dù trong Doc 1 KHÔNG HỀ CÓ một chữ "spring" hay "security" nào, nó vẫn
+     * được chấm điểm cao
      * ngang ngửa tài liệu Spring Security và bị đẩy lên hàng đầu.
      * 
      * GIẢI PHÁP:
-     * Lọc bỏ hoàn toàn các từ dừng này để tách riêng "Từ khóa cốt lõi" (Core Keywords) như:
+     * Lọc bỏ hoàn toàn các từ dừng này để tách riêng "Từ khóa cốt lõi" (Core
+     * Keywords) như:
      * "spring", "security", "boot"...
      * =========================================================================================
      */
@@ -358,16 +411,15 @@ public class RetrievalServiceImpl implements RetrievalService {
             "a", "about", "an", "and", "are", "at", "ban", "be",
             "been", "bi", "biet", "by", "cac", "cach", "can", "che", "cho", "chu",
             "chua", "co", "could", "cua", "cuu", "da", "dang", "day",
-            "de", "did", "do", "doc", "does", "du", "dung", "duoc", "for", "gi",
-            "giai", "giup", "has", "have", "hay", "he", "hieu", "hoac", "hoc", "hoi",
+            "de", "den", "did", "do", "doc", "does", "du", "dung", "duoc", "for", "gi",
+            "giai", "gioi", "giup", "goi", "has", "have", "hay", "he", "hieu", "hoac", "hoc", "hoi",
             "how", "huong", "ich", "in", "is", "it", "khai", "khong", "kia", "kiem",
-            "la", "lam", "lieu", "minh", "mot", "muc", "nao", "nay", "nen",
-            "nhan", "nhieu", "nhu", "nhung", "niem", "not", "of", "on", "or", "phan",
-            "qua", "ra", "rat", "sao", "se", "should", "tai", "te", "the", "theo",
-            "thich", "thong", "thuc", "tim", "to", "toi", "tong", "tra", "trong", "tu",
-            "ung", "va", "vai", "ve", "vi", "viec", "voi", "was", "were", "what",
-            "when", "where", "why", "with", "would", "xin"
-    );
+            "la", "lam", "lien", "lieu", "linh", "minh", "mot", "muc", "nao", "nay", "nen",
+            "nhieu", "nhu", "nhung", "niem", "not", "of", "on", "or", "phan",
+            "qua", "quan", "ra", "rat", "sao", "se", "should", "so", "tai", "te", "the", "theo",
+            "thich", "thieu", "thong", "thuc", "tim", "to", "toi", "tong", "tra", "trong", "tu",
+            "ung", "va", "vai", "ve", "vi", "viec", "voi", "vuc", "was", "were", "what",
+            "when", "where", "why", "with", "would", "xin", "xuat", "y");
 
     /**
      * =========================================================================================
@@ -375,19 +427,25 @@ public class RetrievalServiceImpl implements RetrievalService {
      * 
      * CÁC BƯỚC NÂNG CẤP CHỐNG LỆCH CHỦ ĐỀ (ANTI-CONTAMINATION RETRIEVAL):
      * 1. BÓC TÁCH TỪ KHÓA CỐT LÕI (Core Keywords):
-     *    Loại bỏ các từ dừng (Stop Words). Ví dụ câu hỏi về "spring security...", sau khi lọc
-     *    chỉ còn lại 2 từ cốt lõi là ["spring", "security"].
+     * Loại bỏ các từ dừng (Stop Words). Ví dụ câu hỏi về "spring security...", sau
+     * khi lọc
+     * chỉ còn lại 2 từ cốt lõi là ["spring", "security"].
      * 2. RÀNG BUỘC CỨNG (Hard Core Constraint):
-     *    Nếu câu hỏi có từ khóa cốt lõi, chunk hoặc tài liệu BẮT BUỘC phải chứa từ khóa cốt lõi.
-     *    Khi câu hỏi có từ 3 từ khóa cốt lõi trở lên, bắt buộc phải khớp tối thiểu 2 từ khóa
-     *    để loại trừ trường hợp trùng ngẫu nhiên 1 từ đơn lẻ trong tài liệu khác chủ đề.
-     *    Nếu không đủ số từ khóa tối thiểu, ĐIỂM SẼ BẰNG 0.0 NGAY LẬP TỨC!
+     * Nếu câu hỏi có từ khóa cốt lõi, chunk hoặc tài liệu BẮT BUỘC phải chứa từ
+     * khóa cốt lõi.
+     * Khi câu hỏi có từ 3 từ khóa cốt lõi trở lên, bắt buộc phải khớp tối thiểu 2
+     * từ khóa
+     * để loại trừ trường hợp trùng ngẫu nhiên 1 từ đơn lẻ trong tài liệu khác chủ
+     * đề.
+     * Nếu không đủ số từ khóa tối thiểu, ĐIỂM SẼ BẰNG 0.0 NGAY LẬP TỨC!
      * 3. SO KHỚP CHÍNH XÁC THEO TOKEN (Whole Word Matching):
-     *    Sử dụng Set.contains thay vì String.contains để tránh so khớp nhầm các từ con.
+     * Sử dụng Set.contains thay vì String.contains để tránh so khớp nhầm các từ
+     * con.
      * 4. TÍNH ĐIỂM TRỌNG SỐ ĐA TẦNG:
-     *    - Độ phủ từ khóa cốt lõi (Core Ratio): chiếm 60% tổng điểm.
-     *    - Điểm cộng xuất hiện trong Tiêu đề tài liệu (Title Bonus): tối đa +25%.
-     *    - Điểm cộng xuất hiện trực tiếp trong Đoạn trích (Chunk Bonus): tối đa +15%.
+     * - Độ phủ từ khóa cốt lõi (Core Ratio): chiếm 50% tổng điểm.
+     * - Điểm cộng Lĩnh vực / Danh mục tài liệu (Category Bonus): tối đa +30%.
+     * - Điểm cộng xuất hiện trong Tiêu đề tài liệu (Title Bonus): tối đa +25%.
+     * - Điểm cộng xuất hiện trực tiếp trong Đoạn trích (Chunk Bonus): tối đa +15%.
      * =========================================================================================
      */
     private double computeTextRelevance(Set<String> queryWords, DocumentChunk chunk) {
@@ -400,7 +458,8 @@ public class RetrievalServiceImpl implements RetrievalService {
                 .filter(w -> !COMMON_STOP_WORDS.contains(w))
                 .collect(Collectors.toSet());
 
-        // Nếu tất cả các từ trong câu hỏi đều là từ dừng (ví dụ người dùng chỉ gõ "tài liệu"),
+        // Nếu tất cả các từ trong câu hỏi đều là từ dừng (ví dụ người dùng chỉ gõ "tài
+        // liệu"),
         // fallback sử dụng lại toàn bộ queryWords để không làm rỗng truy vấn.
         if (coreKeywords.isEmpty()) {
             coreKeywords = queryWords;
@@ -409,12 +468,18 @@ public class RetrievalServiceImpl implements RetrievalService {
         Document doc = chunk.getDocument();
         // Tách từ theo token riêng biệt cho từng phần (tránh khớp xâu con sai lệch)
         Set<String> chunkWords = extractWords(chunk.getContent());
-        Set<String> titleWords = doc != null && doc.getTitle() != null ? extractWords(doc.getTitle()) : Collections.emptySet();
-        Set<String> keywordWords = doc != null && doc.getKeywords() != null ? extractWords(doc.getKeywords()) : Collections.emptySet();
+        Set<String> titleWords = doc != null && doc.getTitle() != null ? extractWords(doc.getTitle())
+                : Collections.emptySet();
+        Set<String> keywordWords = doc != null && doc.getKeywords() != null ? extractWords(doc.getKeywords())
+                : Collections.emptySet();
+        Set<String> categoryWords = (doc != null && doc.getCategory() != null && doc.getCategory().getName() != null)
+                ? extractWords(doc.getCategory().getName())
+                : Collections.emptySet();
 
         Set<String> allTokens = new HashSet<>(chunkWords);
         allTokens.addAll(titleWords);
         allTokens.addAll(keywordWords);
+        allTokens.addAll(categoryWords);
 
         // BƯỚC 2 (RÀNG BUỘC CỨNG): Kiểm tra xem có khớp từ khóa cốt lõi nào không
         long matchedCore = coreKeywords.stream().filter(allTokens::contains).count();
@@ -427,16 +492,23 @@ public class RetrievalServiceImpl implements RetrievalService {
         // BƯỚC 3: Tính điểm dựa trên tỷ lệ bao phủ từ khóa cốt lõi
         double coreRatio = (double) matchedCore / coreKeywords.size();
 
-        // Ưu tiên cao: Nếu từ khóa cốt lõi xuất hiện ngay trong Tiêu đề tài liệu (Title Bonus)
+        // Ưu tiên cực cao: Nếu từ khóa trùng với Lĩnh vực / Danh mục của tài liệu
+        // (Category Bonus: +0.30)
+        long categoryMatched = coreKeywords.stream().filter(categoryWords::contains).count();
+        double categoryBonus = categoryMatched > 0 ? 0.30 * ((double) categoryMatched / coreKeywords.size()) : 0.0;
+
+        // Ưu tiên cao: Nếu từ khóa cốt lõi xuất hiện ngay trong Tiêu đề tài liệu (Title
+        // Bonus)
         long titleMatched = coreKeywords.stream().filter(titleWords::contains).count();
         double titleBonus = titleMatched > 0 ? 0.25 * ((double) titleMatched / coreKeywords.size()) : 0.0;
 
-        // Ưu tiên: Nếu từ khóa cốt lõi xuất hiện trực tiếp trong nội dung của đoạn trích (Chunk Bonus)
+        // Ưu tiên: Nếu từ khóa cốt lõi xuất hiện trực tiếp trong nội dung của đoạn
+        // trích (Chunk Bonus)
         long chunkMatched = coreKeywords.stream().filter(chunkWords::contains).count();
         double chunkBonus = chunkMatched > 0 ? 0.15 * ((double) chunkMatched / coreKeywords.size()) : 0.0;
 
         // Tổng hợp điểm số (tối đa là 1.0)
-        return Math.min(1.0, (coreRatio * 0.6) + titleBonus + chunkBonus);
+        return Math.min(1.0, (coreRatio * 0.5) + categoryBonus + titleBonus + chunkBonus);
     }
 
     private Set<String> extractWords(String text) {
@@ -458,7 +530,9 @@ public class RetrievalServiceImpl implements RetrievalService {
         }
     }
 
-    private record IndexedChunk(DocumentChunk chunk, double[] vector) {}
+    private record IndexedChunk(DocumentChunk chunk, double[] vector) {
+    }
 
-    private record CachedChunkIndex(List<IndexedChunk> chunks) {}
+    private record CachedChunkIndex(List<IndexedChunk> chunks) {
+    }
 }

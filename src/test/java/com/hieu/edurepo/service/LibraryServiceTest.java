@@ -49,6 +49,7 @@ class LibraryServiceTest {
      *   <li><b>Then:</b> Trả về {@code true}, khởi tạo bản ghi {@link Bookmark} mới liên kết giữa user và tài liệu rồi lưu vào DB.</li>
      * </ul>
      */
+    // Test Case: UT54
     @Test
     @DisplayName("Thêm tài liệu đã xuất bản vào danh sách yêu thích (Bookmark)")
     void publishedDocumentCanBeBookmarked() {
@@ -74,6 +75,7 @@ class LibraryServiceTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link ResourceNotFoundException} và không bao giờ lưu bản ghi vào BookmarkRepository.</li>
      * </ul>
      */
+    // Test Case: UT54
     @Test
     @DisplayName("Ngăn chặn đánh dấu Bookmark đối với tài liệu chưa xuất bản (DRAFT)")
     void privateDocumentCannotLeakIntoBookmarks() {
@@ -94,6 +96,7 @@ class LibraryServiceTest {
      *   <li><b>Then:</b> Trả về {@code false} và thực thi lệnh xóa bản ghi {@code delete(bookmark)} khỏi cơ sở dữ liệu.</li>
      * </ul>
      */
+    // Test Case: UT54
     @Test
     @DisplayName("Gỡ bỏ đánh dấu yêu thích khi người dùng bấm toggle lại trên tài liệu đã bookmark")
     void togglingExistingBookmarkRemovesIt() {
@@ -116,6 +119,7 @@ class LibraryServiceTest {
      *   <li><b>Then:</b> Hệ thống tìm kiếm theo danh mục [3L] và gửi ID loại trừ là 11L để không bị lặp lại chính tài liệu đang đọc.</li>
      * </ul>
      */
+    // Test Case: UT54
     @Test
     @DisplayName("Thuật toán gợi ý sử dụng danh mục phù hợp và loại trừ tài liệu đang mở")
     void recommendationsUseOnlySelectedCategoriesAndExcludeCurrentDocument() {

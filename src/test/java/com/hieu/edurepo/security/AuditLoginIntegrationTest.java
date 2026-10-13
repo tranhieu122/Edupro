@@ -56,6 +56,7 @@ class AuditLoginIntegrationTest {
      *       chứa email người dùng nhưng tuyệt đối không chứa chuỗi mật khẩu sai 'NeverStoreThisSecret987'.</li>
      * </ul>
      */
+    // Test Case: IT75
     @Test
     @DisplayName("Đăng nhập thất bại được ghi nhật ký kiểm toán (Audit Log) an toàn, không chứa mật khẩu người dùng")
     void failedLoginIsAuditedWithoutPassword() throws Exception {

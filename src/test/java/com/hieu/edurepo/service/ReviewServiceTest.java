@@ -44,6 +44,7 @@ class ReviewServiceTest {
      *   <li><b>Then:</b> Trạng thái tài liệu chuyển thành {@code PUBLISHED}, gán mốc thời gian xuất bản và ghi nhận lịch sử duyệt từ SUBMITTED sang PUBLISHED.</li>
      * </ul>
      */
+    // Test Case: ST89
     @Test
     @DisplayName("Admin xuất bản trực tiếp tài liệu SUBMITTED và lưu vết lịch sử chuyển đổi trạng thái")
     void adminCanPublishSubmittedDocumentDirectlyAndCapturesStatuses() {
@@ -67,6 +68,7 @@ class ReviewServiceTest {
      *   <li><b>Then:</b> Trạng thái tài liệu chuyển sang {@code APPROVED} và bản ghi lịch sử lưu trữ đúng các điểm số Rubric thành phần.</li>
      * </ul>
      */
+    // Test Case: UT48
     @Test
     @DisplayName("Giảng viên phê duyệt tài liệu và lưu điểm Rubric (Nội dung, Sư phạm, Độ tiện dụng)")
     void approveRequiresUnderReviewAndStoresRubric() {
@@ -93,6 +95,7 @@ class ReviewServiceTest {
      *   <li><b>Then:</b> Trạng thái tương ứng chuyển thành {@code REVISION_REQUIRED} hoặc {@code REJECTED} và lưu vào cơ sở dữ liệu.</li>
      * </ul>
      */
+    // Test Case: ST10
     @Test
     @DisplayName("Yêu cầu chỉnh sửa và từ chối tài liệu chuyển đổi đúng trạng thái (REVISION_REQUIRED / REJECTED)")
     void revisionRequestAndRejectionUseExpectedStatuses() {
@@ -108,6 +111,7 @@ class ReviewServiceTest {
      *   <li><b>Then:</b> Trạng thái tài liệu chuyển sang {@code APPROVED} và lịch sử xét duyệt được khởi tạo thành công.</li>
      * </ul>
      */
+    // Test Case: ST10
     @Test
     @DisplayName("Giảng viên thẩm định có thể duyệt trực tiếp tài liệu vừa nộp (SUBMITTED)")
     void reviewerCanApproveSubmittedDocumentDirectly() {
@@ -127,6 +131,7 @@ class ReviewServiceTest {
      *   <li><b>Then:</b> Ném ngoại lệ {@link AccessDeniedException}. Chỉ khi ADMIN thực hiện mới chuyển trạng thái thành công.</li>
      * </ul>
      */
+    // Test Case: UT149
     @Test
     @DisplayName("Chỉ Quản trị viên (ADMIN) mới có đặc quyền Xuất bản (PUBLISH) và Lưu trữ (ARCHIVE)")
     void onlyAdminCanPublishAndArchive() {
@@ -151,6 +156,7 @@ class ReviewServiceTest {
      *   <li><b>Then:</b> Ném ngoại lệ bảo mật {@link AccessDeniedException} từ chối truy cập.</li>
      * </ul>
      */
+    // Test Case: IT224
     @Test
     @DisplayName("Người dùng thông thường (ROLE_USER) bị từ chối quyền tham gia thẩm định tài liệu")
     void ordinaryUserCannotReview() {

@@ -283,13 +283,7 @@
                 </svg>
                 <span>Mở PDF ở tab mới</span>
             </a>
-            <button class="button assistant-scoped-chat-btn assistant-scoped-chat-main" type="button"
-                    th:attr="data-chat-document-id=${document.id},
-                             data-chat-document-title=${document.title},
-                             data-chat-document-category=${document.category != null ? document.category.name : ''},
-                             data-chat-document-keywords=${document.keywords != null ? document.keywords : ''}">
-                <span class="ai-sparkle-inline" aria-hidden="true">✨</span> Hỏi đáp AI với tài liệu này
-            </button>
+
             <div class="download-actions">
                 <button class="button button-secondary share-button" type="button" data-share-link
                         th:attr="data-share-title=${document.title}">

@@ -51,6 +51,7 @@ class MysqlProfileMigrationTest {
      *   <li><b>Then:</b> Cột action được nâng cấp thành kiểu varchar thành công; dữ liệu cũ được giữ nguyên; avatar và hồ sơ được lưu trữ kiên cố; quy trình xóa tài khoản an toàn trên MySQL.</li>
      * </ul>
      */
+    // Test Case: IT02, IT176
     @Test
     @DisplayName("Di chuyển dữ liệu Flyway an toàn không mất mát và duy trì tính toàn vẹn trên MySQL thực tế")
     void migratesV3DataWithoutLossAndPersistsProfileAndDeletionAcrossRestart() throws Exception {

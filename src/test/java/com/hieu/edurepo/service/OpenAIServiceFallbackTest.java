@@ -27,6 +27,7 @@ class OpenAIServiceFallbackTest {
      *   <li><b>Then:</b> Service được tạo thành công, không bị null và sẵn sàng phục vụ các yêu cầu chat/embedding.</li>
      * </ul>
      */
+    // Test Case: UT226
     @Test
     @DisplayName("Khởi tạo OpenAIService thành công với cấu hình danh sách mô hình AI dự phòng")
     void testOpenAIServiceHasModelCandidates() {

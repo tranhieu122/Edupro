@@ -30,6 +30,7 @@ public class FindSnippetPageTest {
      *   <li><b>And Then:</b> Thời gian thực thi lần 2 nhanh hơn đáng kể và trang thực tế khớp 100% với trang đã định vị.</li>
      * </ul>
      */
+    // Test Case: IT166
     @Test
     @DisplayName("Định vị chính xác số trang chứa đoạn trích trong PDF và kiểm tra hiệu năng cache")
     void testHighlightOnRealFile() throws Exception {

@@ -77,6 +77,7 @@ class ChatSessionControllerTest {
      *   <li><b>Then:</b> Trả về mã lỗi HTTP 401 Unauthorized.</li>
      * </ul>
      */
+    // Test Case: IT192
     @Test
     @DisplayName("GET /api/chat-sessions: Trả về 401 Unauthorized khi chưa đăng nhập")
     void getSessionsUnauthorizedWhenNoAuth() throws Exception {
@@ -92,6 +93,7 @@ class ChatSessionControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK kèm mảng JSON chứa thông tin phiên chat.</li>
      * </ul>
      */
+    // Test Case: IT196
     @Test
     @DisplayName("GET /api/chat-sessions: Trả về danh sách phiên chat thành công khi đã xác thực")
     void getSessionsReturnsListWhenAuthenticated() throws Exception {
@@ -115,6 +117,7 @@ class ChatSessionControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 201 Created và thông tin phiên vừa tạo.</li>
      * </ul>
      */
+    // Test Case: IT42
     @Test
     @DisplayName("POST /api/chat-sessions: Tạo mới phiên trò chuyện thành công (201 Created)")
     void createSessionSuccess() throws Exception {
@@ -142,6 +145,7 @@ class ChatSessionControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK kèm danh sách tin nhắn chi tiết.</li>
      * </ul>
      */
+    // Test Case: IT196
     @Test
     @DisplayName("GET /api/chat-sessions/{id}/messages: Trả về lịch sử tin nhắn trong phiên chat")
     void getSessionMessagesSuccess() throws Exception {
@@ -164,6 +168,7 @@ class ChatSessionControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK với tiêu đề mới đã được cập nhật.</li>
      * </ul>
      */
+    // Test Case: UT207
     @Test
     @DisplayName("PATCH /api/chat-sessions/{id}/title: Đổi tên phiên trò chuyện thành công")
     void updateSessionTitleSuccess() throws Exception {
@@ -190,6 +195,7 @@ class ChatSessionControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK và xác nhận phương thức xóa trong service được kích hoạt.</li>
      * </ul>
      */
+    // Test Case: IT42
     @Test
     @DisplayName("DELETE /api/chat-sessions/{id}: Xóa phiên trò chuyện thành công")
     void deleteSessionSuccess() throws Exception {
@@ -207,6 +213,7 @@ class ChatSessionControllerTest {
      *   <li><b>Then:</b> Trả về HTTP 200 OK cùng số lượng phiên đã đồng bộ thành công vào tài khoản chính thức.</li>
      * </ul>
      */
+    // Test Case: IT192
     @Test
     @DisplayName("POST /api/chat-sessions/import-guest: Đồng bộ phiên chat của khách vãng lai vào tài khoản thành công")
     void importGuestSessionsSuccess() throws Exception {
