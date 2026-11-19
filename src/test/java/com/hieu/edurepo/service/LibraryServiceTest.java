@@ -3,7 +3,6 @@ package com.hieu.edurepo.service;
 import com.hieu.edurepo.entity.Bookmark;
 import com.hieu.edurepo.entity.Category;
 import com.hieu.edurepo.entity.Document;
-import com.hieu.edurepo.entity.DocumentCollection;
 import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.exception.ResourceNotFoundException;

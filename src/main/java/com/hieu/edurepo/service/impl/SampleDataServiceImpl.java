@@ -14,18 +14,15 @@ import com.hieu.edurepo.repository.DocumentReviewRepository;
 import com.hieu.edurepo.repository.DocumentViewHistoryRepository;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
-import com.hieu.edurepo.service.DocumentIndexingService;
 import com.hieu.edurepo.service.SampleDataService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -41,7 +38,6 @@ public class SampleDataServiceImpl implements SampleDataService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
-    private final DocumentIndexingService documentIndexingService;
 
     public SampleDataServiceImpl(DocumentRepository documentRepository,
                                   DocumentReviewRepository reviewRepository,
@@ -49,8 +45,7 @@ public class SampleDataServiceImpl implements SampleDataService {
                                   DocumentDownloadHistoryRepository downloadHistoryRepository,
                                   UserRepository userRepository,
                                   RoleRepository roleRepository,
-                                  PasswordEncoder passwordEncoder,
-                                  @Autowired(required = false) DocumentIndexingService documentIndexingService) {
+                                  PasswordEncoder passwordEncoder) {
         this.documentRepository = documentRepository;
         this.reviewRepository = reviewRepository;
         this.viewHistoryRepository = viewHistoryRepository;
@@ -58,7 +53,6 @@ public class SampleDataServiceImpl implements SampleDataService {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
-        this.documentIndexingService = documentIndexingService;
     }
 
     @Override
@@ -123,16 +117,6 @@ public class SampleDataServiceImpl implements SampleDataService {
 
         // 4. Tạo lịch sử xem và tải về gần đây
         seedUserHistories(allDocs, reviewers);
-
-        // 5. Đồng bộ RAG Semantic Search để tìm kiếm chắc chắn thấy
-        if (documentIndexingService != null) {
-            try {
-                LOGGER.info("Lập chỉ mục RAG Semantic Search cho toàn bộ học liệu...");
-                documentIndexingService.reindexAllPublishedDocuments();
-            } catch (Exception e) {
-                LOGGER.warn("Lỗi khi lập chỉ mục RAG: {}", e.getMessage());
-            }
-        }
 
         LOGGER.info("Hoàn tất tạo dữ liệu ảo: Cập nhật {} tài liệu (lượt xem & tải), tạo {} bình luận/đánh giá.",
                 enrichedCount, reviewsCreated);

@@ -26,6 +26,7 @@ import com.hieu.edurepo.enums.AuditAction;
 import com.hieu.edurepo.enums.AuditResult;
 import com.hieu.edurepo.enums.AuditTargetType;
 import com.hieu.edurepo.util.FileValidationUtil;
+import com.hieu.edurepo.util.DocumentMetadataNormalizer;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -493,12 +494,12 @@ public class DocumentController {
     private void applyAcademicMetadata(Document document, DocumentForm form) {
         document.setSummary(form.getSummary());
         document.setKeywords(form.getKeywords());
-        document.setLanguageCode(form.getLanguageCode() == null || form.getLanguageCode().isBlank()
-                ? "vi" : form.getLanguageCode().trim().toLowerCase(java.util.Locale.ROOT));
+        document.setLanguageCode(form.getLanguageCode());
         document.setLearningResourceType(form.getLearningResourceType());
         document.setEducationLevel(form.getEducationLevel());
         // A legacy POST without licenseType must not silently overwrite the license.
         document.setLicenseType(form.getLicenseType());
+        DocumentMetadataNormalizer.normalize(document);
     }
 
     private void applyFileMetadata(Document document, MultipartFile file, String storedName) {

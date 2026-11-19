@@ -22,6 +22,7 @@ import com.hieu.edurepo.service.DocumentService;
 import com.hieu.edurepo.service.FileStorageService;
 import com.hieu.edurepo.service.NotificationService;
 import com.hieu.edurepo.service.RealtimeChangeTracker;
+import com.hieu.edurepo.util.DocumentMetadataNormalizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
@@ -184,6 +185,7 @@ public class DocumentServiceImpl implements DocumentService {
     @Override
     public Document saveDraft(Document document, User owner) {
         // Bản nháp chưa vào kho công khai và chưa vào hàng chờ reviewer.
+        DocumentMetadataNormalizer.normalize(document);
         document.setCreatedBy(owner);
         document.setStatus(DocumentStatus.DRAFT);
         Document saved = documentRepository.save(document);
@@ -194,6 +196,7 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     public Document submitNew(Document document, User owner) {
+        DocumentMetadataNormalizer.normalize(document);
         document.setCreatedBy(owner);
         // Mọi tài liệu đều đi qua workflow; vai trò cao hơn không được bỏ qua bước kiểm duyệt.
         document.setStatus(DocumentStatus.SUBMITTED);
@@ -228,6 +231,7 @@ public class DocumentServiceImpl implements DocumentService {
         document.setSummary(changes.getSummary());
         document.setKeywords(changes.getKeywords());
         document.setLanguageCode(changes.getLanguageCode());
+        DocumentMetadataNormalizer.normalize(document);
         document.setLearningResourceType(changes.getLearningResourceType());
         document.setEducationLevel(changes.getEducationLevel());
         // Form cũ có thể không gửi licenseType; null nghĩa là giữ nguyên giấy phép hiện tại.

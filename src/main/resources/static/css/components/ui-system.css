@@ -47,7 +47,7 @@ h1, h2, h3, h4 {
     min-height: var(--control-height);
 }
 
-main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), select, textarea:not(#document-assistant-input)),
+main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), select, textarea),
 .auth-page :where(input:not([type="checkbox"]):not([type="hidden"]), select, textarea) {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-xs);
@@ -58,7 +58,7 @@ main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):
     transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-main :where(input, select, textarea:not(#document-assistant-input)):focus {
+main :where(input, select, textarea):focus {
     border-color: var(--color-primary);
     box-shadow: var(--focus-ring);
     outline: none;
@@ -127,7 +127,7 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:not(#document-assistant-input):focus-visible,
+textarea:focus-visible,
 summary:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
@@ -469,7 +469,7 @@ summary:focus-visible {
     .confirm-dialog { padding: 10px; }
 }
 @media (prefers-contrast: more) {
-    :where(button, a, input, select, textarea:not(#document-assistant-input), summary):focus-visible { outline-color: var(--color-focus); }
+    :where(button, a, input, select, textarea, summary):focus-visible { outline-color: var(--color-focus); }
     .workspace-content :is(.data-panel, .workspace-panel, .form-card, .review-card, .metric-card, .queue-card) { border-color: var(--color-border-strong); }
 }
 @media (prefers-reduced-motion: reduce) {

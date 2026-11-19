@@ -53,6 +53,7 @@ public class AuthController {
     private final UserService userService;
     private final OtpService otpService;
     private final EmailService emailService;
+    @SuppressWarnings("unused")
     private final PasswordEncoder passwordEncoder;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
     private final OperationalMetrics metrics;

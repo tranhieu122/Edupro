@@ -123,6 +123,21 @@ class ReviewServiceTest {
         verify(fixture.histories).save(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    @DisplayName("Bắt đầu kiểm duyệt chuyển tài liệu SUBMITTED sang UNDER_REVIEW")
+    void startReviewMovesSubmittedDocumentToUnderReview() {
+        Fixture fixture = fixture(DocumentStatus.SUBMITTED);
+
+        fixture.service.review(2L, ReviewAction.START_REVIEW, "Bắt đầu kiểm tra", reviewer());
+
+        assertEquals(DocumentStatus.UNDER_REVIEW, fixture.document.getStatus());
+        ArgumentCaptor<ApprovalHistory> captor = ArgumentCaptor.forClass(ApprovalHistory.class);
+        verify(fixture.histories).save(captor.capture());
+        assertEquals(ReviewAction.START_REVIEW, captor.getValue().getAction());
+        assertEquals(DocumentStatus.SUBMITTED, captor.getValue().getOldStatus());
+        assertEquals(DocumentStatus.UNDER_REVIEW, captor.getValue().getNewStatus());
+    }
+
     /**
      * Kiểm thử phân quyền độc quyền xuất bản và lưu trữ của Quản trị viên:
      * <ul>

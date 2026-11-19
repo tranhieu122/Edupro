@@ -1,115 +1,7 @@
 /*
  * EduRepo Home Refresh CSS.
- * Coursera-Style Homepage Topic Tracks & 4-Card Collections
- * Matches exact Coursera design pattern (Image 1 & Image 2)
+ * Featured document carousel styling
  */
-
-.home-courses-tracks-section {
-    padding: clamp(3rem, 5vw, 4.5rem) 0;
-    background-color: transparent;
-    border-top: none;
-}
-
-.coursera-track-block {
-    margin-bottom: 3.5rem;
-}
-
-.coursera-track-block:last-child {
-    margin-bottom: 0;
-}
-
-.coursera-track-header {
-    margin-bottom: 1.5rem;
-}
-
-.coursera-track-title {
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: #0f172a;
-    letter-spacing: -0.015em;
-    margin: 0;
-}
-
-/* 4-Card Grid Row */
-.coursera-track-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1.5rem;
-    margin-bottom: 1.75rem;
-}
-
-@media (max-width: 1024px) {
-    .coursera-track-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 1.25rem;
-    }
-}
-
-@media (max-width: 640px) {
-    .coursera-track-grid {
-        grid-template-columns: 1fr;
-        gap: 1rem;
-    }
-}
-
-/* Card Container (Exact Match Coursera Image 2) */
-.coursera-course-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    box-sizing: border-box;
-    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-    text-decoration: none;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-}
-
-.coursera-course-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 10px 24px -4px rgba(0, 0, 0, 0.08);
-    border-color: #cbd5e1;
-}
-
-/* Card Thumbnail */
-.coursera-card-thumb-wrap {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    border-radius: 8px;
-    overflow: hidden;
-    background-color: #f1f5f9;
-}
-
-.coursera-card-thumb {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.3s ease;
-}
-
-.coursera-course-card:hover .coursera-card-thumb {
-    transform: scale(1.02);
-}
-
-/* Card Content */
-.coursera-card-content {
-    margin-top: 10px;
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
-}
-
-/* Partner / Institution Row */
-.coursera-card-partner-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    min-height: 22px;
-}
 
 .coursera-partner-logo {
     width: 22px;
@@ -143,7 +35,7 @@
     line-height: 1.2;
 }
 
-/* Course Title (2-line clamp, clean Coursera typography) */
+/* Document title */
 .coursera-card-title {
     font-size: 0.95rem;
     font-weight: 700;
@@ -164,50 +56,6 @@
 
 .coursera-card-title a:hover {
     color: #0056d2 !important;
-}
-
-/* Meta Bottom: Type (Khóa học / Chuyên ngành, exact Coursera gray label) */
-.coursera-card-bottom {
-    margin-top: auto;
-    display: flex;
-    align-items: center;
-    padding-top: 4px;
-}
-
-.coursera-card-type {
-    font-size: 0.775rem;
-    color: #5f6368;
-    font-weight: 400;
-    line-height: 1.2;
-}
-
-.coursera-tag-new {
-    display: none !important;
-}
-
-/* Collection Action Button (Hiển thị thêm / Xem tất cả) */
-.coursera-track-action {
-    display: flex;
-    align-items: center;
-}
-
-.coursera-action-pill-btn {
-    display: inline-block;
-    padding: 0.55rem 1.35rem;
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: #0056d2;
-    background-color: #ffffff;
-    border: 1.5px solid #0056d2;
-    border-radius: 9999px;
-    text-decoration: none;
-    transition: all 0.2s ease;
-}
-
-.coursera-action-pill-btn:hover {
-    background-color: #f0f7ff;
-    color: #00419e;
-    border-color: #00419e;
 }
 
 /* ==========================================================================
@@ -294,40 +142,6 @@
     position: relative;
     overflow: hidden;
     box-sizing: border-box;
-}
-
-/* ==========================================================================
-   THEME DARK: Coursera Black Card (Courses / AI - Exact match screenshot 1)
-   ========================================================================== */
-.featured-slide.theme-dark {
-    background: #000000;
-    background: linear-gradient(135deg, #050811 0%, #000000 65%, #080d1a 100%);
-    color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.featured-slide.theme-dark .featured-slide-title,
-.featured-slide.theme-dark .featured-slide-title a {
-    color: #ffffff;
-}
-
-.featured-slide.theme-dark .featured-slide-desc {
-    color: #cbd5e1;
-}
-
-/* White Pill Button on Dark Card */
-.featured-cta-button.btn-pill-dark {
-    background: #ffffff;
-    color: #0056d2;
-    border: none;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-}
-
-.featured-cta-button.btn-pill-dark:hover {
-    background: #f1f5f9;
-    color: #00419e;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 14px rgba(255, 255, 255, 0.2);
 }
 
 /* ==========================================================================
@@ -453,7 +267,7 @@
 
 /* ==========================================================================
    FEATURED MATERIAL COVER (FULL-BOX ACADEMIC ARTIFACT)
-   Displays actual course/document materials filling 100% of the right box
+   Displays document material filling 100% of the right box
    ========================================================================== */
 .featured-cover-anchor {
     display: flex;
@@ -520,15 +334,6 @@
 }
 
 /* Canvas Themes */
-.material-academic-canvas.canvas-course {
-    background: #091e3a;
-    background-image: 
-        radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.25) 0%, transparent 55%),
-        radial-gradient(circle at 15% 85%, rgba(99, 102, 241, 0.18) 0%, transparent 50%),
-        linear-gradient(135deg, #071930 0%, #0d2c52 50%, #153e70 100%);
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
-}
-
 .material-academic-canvas.canvas-doc {
     background: #0a2540;
     background-image: 
@@ -554,11 +359,6 @@
     padding: 3px 9px;
     border-radius: 4px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-}
-
-.canvas-course .canvas-type-tag {
-    background: #0056d2;
-    color: #ffffff;
 }
 
 .canvas-doc .canvas-type-tag {

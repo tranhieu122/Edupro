@@ -1,0 +1,1011 @@
+/* ==========================================================================
+   EduRepo Assistant Chatbot Widget (Authentic ChatGPT Web Experience)
+   ========================================================================== */
+
+/* Biểu tượng lấp lánh trên Header */
+.coursera-assistant-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    border-radius: 10px !important;
+    background: #f4f4f5 !important;
+    color: #0f172a !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 1px solid #e4e4e7 !important;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    position: relative;
+}
+
+.coursera-assistant-btn:hover,
+.coursera-assistant-btn:focus-visible {
+    background: #e4e4e7 !important;
+    color: #000000 !important;
+    transform: translateY(-1px);
+}
+
+.coursera-assistant-btn[aria-expanded="true"] {
+    background: #0d0d0d !important;
+    color: #ffffff !important;
+    border-color: #0d0d0d !important;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.15) !important;
+}
+
+.coursera-assistant-btn svg {
+    width: 20px !important;
+    height: 20px !important;
+    transition: transform 0.2s ease;
+}
+
+.assistant-private-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.coursera-assistant-btn:hover svg {
+    transform: scale(1.08) rotate(4deg);
+}
+
+/* ==========================================================================
+   Khung Popover Nổi (Floating Popover - ChatGPT Window ở góc dưới bên phải)
+   ========================================================================== */
+.assistant-chat-popover.chatgpt-popover {
+    position: fixed;
+    z-index: 999995;
+    right: 24px;
+    bottom: 90px;
+    display: flex;
+    flex-direction: column;
+    width: 410px;
+    height: 600px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 110px);
+    background: #ffffff;
+    border-radius: 22px;
+    border: 1px solid rgba(0, 0, 0, 0.09);
+    box-shadow: 0 20px 48px -10px rgba(0, 0, 0, 0.16),
+                0 6px 18px -2px rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+    color: #0d0d0d;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                visibility 0.22s;
+}
+
+.assistant-chat-popover[hidden] {
+    display: flex !important;
+    opacity: 0 !important;
+    transform: translateY(18px) scale(0.97) !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+}
+
+/* ==========================================================================
+   Nút Launcher Nổi Ở Góc Phải Dưới Cùng (Floating Capsule Pill - Chuẩn Ảnh 2)
+   ========================================================================== */
+.assistant-floating-launcher,
+.assistant-floating-launcher.chatgpt-floating-pill {
+    position: fixed !important;
+    right: 24px !important;
+    bottom: 24px !important;
+    z-index: 999990 !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    min-width: unset !important;
+    width: auto !important;
+    padding: 0 16px !important;
+    border-radius: 9999px !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    background: #ffffff !important;
+    color: #4b5563 !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    cursor: pointer !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+    user-select: none !important;
+}
+
+.assistant-floating-launcher:hover,
+.assistant-floating-launcher.chatgpt-floating-pill:hover {
+    transform: translateY(-2px) !important;
+    background: #ffffff !important;
+    border-color: rgba(0, 0, 0, 0.14) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14) !important;
+}
+
+.assistant-floating-launcher:active,
+.assistant-floating-launcher.chatgpt-floating-pill:active {
+    transform: scale(0.96) !important;
+}
+
+.assistant-floating-launcher[aria-expanded="true"],
+.assistant-floating-launcher.chatgpt-floating-pill[aria-expanded="true"] {
+    background: #ffffff !important;
+    border-color: rgba(16, 96, 254, 0.3) !important;
+    box-shadow: 0 2px 10px rgba(16, 96, 254, 0.15) !important;
+}
+
+.launcher-sparkle-icon {
+    color: #4b5563 !important;
+    flex-shrink: 0 !important;
+}
+
+.launcher-droplet-icon {
+    color: #1060fe !important;
+    flex-shrink: 0 !important;
+}
+
+.assistant-launcher-avatar {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #2563eb, #4f46e5);
+    box-shadow: 0 6px 14px rgba(37, 99, 235, 0.28);
+    transition: transform 0.2s ease;
+}
+
+.assistant-launcher-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.15;
+    gap: 3px;
+}
+
+.assistant-launcher-copy strong {
+    font-size: 13px;
+    letter-spacing: -0.01em;
+}
+
+.assistant-launcher-copy small {
+    color: #64748b;
+    font-size: 11px;
+}
+
+.assistant-launcher-status {
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 3px #dcfce7;
+}
+
+.assistant-launcher-sparkle,
+.assistant-launcher-droplet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #2563eb;
+}
+
+.assistant-floating-launcher:hover .assistant-launcher-avatar {
+    transform: scale(1.1);
+}
+
+/* Ẩn hoàn toàn khung chatbot nổi và nút launcher trên chính trang /assistant */
+body.assistant-page .assistant-floating-launcher,
+body.assistant-page .assistant-chat-popover {
+    display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .assistant-chat-popover.chatgpt-popover,
+    .coursera-assistant-btn {
+        transition: none !important;
+        transform: none !important;
+    }
+}
+
+/* ==========================================================================
+   Header Chuẩn ChatGPT Web (Minimal White Top Bar)
+   ========================================================================== */
+.chatgpt-popover-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: #ffffff;
+    border-bottom: 1px solid #f1f1f1;
+}
+
+/* Thương hiệu Popover: EDUREPO · GEMINI + Chatbot học liệu */
+.chatgpt-brand-dropdown {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: default;
+    user-select: none;
+}
+
+.chatgpt-brand-texts {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+
+.chatgpt-brand-sub {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #2563eb;
+    text-transform: uppercase;
+}
+
+.chatgpt-brand-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0d0d0d;
+    letter-spacing: -0.01em;
+}
+
+.chatgpt-caret-icon {
+    color: #8e8e8e;
+}
+
+/* Segmented Pill Switcher (Chat | Tài liệu) y hệt 'Chat | Work' */
+.chatgpt-header-pill-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: #f4f4f4;
+    border-radius: 9999px;
+    padding: 3px;
+    gap: 2px;
+}
+
+.chatgpt-pill-tab {
+    border: none;
+    background: transparent;
+    padding: 4px 12px;
+    border-radius: 9999px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #6e6e80;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.chatgpt-pill-tab:hover {
+    color: #0d0d0d;
+}
+
+.chatgpt-pill-tab.active {
+    background: #ffffff;
+    color: #0d0d0d;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Các nút hành động trên Header */
+.chatgpt-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.chatgpt-header-action-btn {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: #6e6e80;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    text-decoration: none;
+}
+
+.chatgpt-header-action-btn:hover {
+    background: #f4f4f4;
+    color: #0d0d0d;
+}
+
+.chatgpt-close-btn:focus-visible {
+    outline: 2px solid #0d0d0d;
+}
+
+/* ==========================================================================
+   Thanh Phạm Vi Tài Liệu (Scope Strip)
+   ========================================================================== */
+.assistant-scope-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 16px;
+    background: #fbfbfb;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 12px;
+}
+
+.assistant-scope-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.assistant-scope-prefix {
+    color: #8e8e8e;
+    font-weight: 500;
+}
+
+.assistant-scope-title {
+    color: #0d0d0d;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.assistant-scope-change-btn {
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.assistant-scope-change-btn:hover {
+    background: #eff6ff;
+}
+
+/* Dải trạng thái */
+.assistant-popover-status {
+    padding: 6px 16px;
+    font-size: 12px;
+    color: #6e6e80;
+    background: #ffffff;
+    border-bottom: 1px solid #f4f4f4;
+    display: none;
+}
+
+.assistant-popover-status[data-show="true"] {
+    display: block;
+}
+
+.assistant-popover-status[data-error="true"] {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fee2e2;
+}
+
+/* ==========================================================================
+   Thân Popover (Body container & Views)
+   ========================================================================== */
+.chatgpt-popover-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #ffffff;
+}
+
+.chatgpt-chat-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 18px 8px;
+}
+
+/* ==========================================================================
+   Hero Welcome View (Y hệt ảnh chụp: 'Ready when you are.')
+   ========================================================================== */
+.chatgpt-hero-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 38px 16px 20px;
+    margin: auto 0;
+}
+
+.chatgpt-hero-title {
+    font-size: 26px;
+    font-weight: 550;
+    color: #0d0d0d;
+    letter-spacing: -0.025em;
+    margin: 0 0 6px;
+    line-height: 1.25;
+}
+
+.chatgpt-hero-sub {
+    font-size: 13.5px;
+    color: #8e8e8e;
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* ==========================================================================
+   Gợi ý câu hỏi (Action suggestions chuẩn ChatGPT)
+   ========================================================================== */
+.chatgpt-action-suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+    padding-bottom: 8px;
+}
+
+.chatgpt-suggestion-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: #ffffff;
+    border: 1px solid #e8e8e8;
+    border-radius: 14px;
+    color: #424242;
+    font-size: 13px;
+    font-weight: 450;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.chatgpt-suggestion-btn:hover {
+    background: #f9f9f9;
+    border-color: #d1d5db;
+    color: #0d0d0d;
+    transform: translateX(2px);
+}
+
+.chatgpt-sugg-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #6e6e80;
+    flex-shrink: 0;
+}
+
+.chatgpt-suggestion-btn:hover .chatgpt-sugg-icon {
+    color: #0d0d0d;
+}
+
+.chatgpt-sugg-text {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ==========================================================================
+   Khu vực tin nhắn Chat (Messages stream)
+   ========================================================================== */
+.assistant-popover-messages {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-bottom: 12px;
+}
+
+/* Bong bóng tin nhắn người dùng (Light mode ChatGPT bubble) */
+.assistant-msg-user {
+    align-self: flex-end;
+    max-width: 82%;
+    background: rgb(233 233 233 / 60%);
+    color: #0d0d0d;
+    padding: 10px 16px;
+    border-radius: 18px;
+    font-size: 14px;
+    line-height: 1.5;
+    word-break: break-word;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+/* Tin nhắn trợ lý (Clean text on canvas, no heavy box border) */
+.assistant-msg-bot {
+    align-self: flex-start;
+    max-width: 96%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    line-height: 1.65;
+    color: #0d0d0d;
+    padding: 4px 0 10px;
+    word-break: break-word;
+}
+
+.assistant-msg-bot-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #6e6e80;
+}
+
+.assistant-msg-bot-avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #0b57d0;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.assistant-msg-bot-content {
+    color: #171717;
+}
+
+.assistant-msg-bot-content p {
+    margin: 0 0 10px;
+}
+
+.assistant-msg-bot-content p:last-child {
+    margin-bottom: 0;
+}
+
+.assistant-msg-bot-content ul,
+.assistant-msg-bot-content ol {
+    margin: 6px 0 10px;
+    padding-left: 20px;
+}
+
+.assistant-msg-bot-content li {
+    margin-bottom: 4px;
+}
+
+.assistant-msg-bot-content code {
+    background: #f4f4f4;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+}
+
+.assistant-msg-bot-content pre {
+    background: #1e1e1e;
+    color: #f8fafc;
+    padding: 12px;
+    border-radius: 10px;
+    overflow-x: auto;
+    margin: 8px 0;
+}
+
+/* Sources accordion */
+.assistant-sources-accordion {
+    margin-top: 8px;
+    border-radius: 10px;
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    padding: 8px 12px;
+    font-size: 12px;
+}
+
+.assistant-sources-accordion summary {
+    font-weight: 600;
+    color: #495057;
+    cursor: pointer;
+}
+
+.assistant-source-item {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed #dee2e6;
+    color: #6c757d;
+}
+
+.assistant-source-quote {
+    font-style: italic;
+    color: #343a40;
+    margin: 4px 0;
+}
+
+/* Nút cuộn xuống tin nhắn mới nhất */
+.assistant-new-msg-pill {
+    position: sticky;
+    bottom: 8px;
+    margin: 0 auto;
+    padding: 6px 14px;
+    background: #0d0d0d;
+    color: #ffffff;
+    border: none;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    z-index: 25;
+}
+
+/* Typing Dots */
+.assistant-typing-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 0;
+}
+
+.assistant-typing-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #8e8e8e;
+    animation: assistantTypingBounce 1.4s infinite ease-in-out both;
+}
+
+.assistant-typing-dot:nth-child(1) { animation-delay: -0.32s; }
+.assistant-typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+@keyframes assistantTypingBounce {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+}
+
+/* ==========================================================================
+   Tab Tài Liệu (Document Picker View)
+   ========================================================================== */
+.chatgpt-docs-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 18px;
+    background: #ffffff;
+}
+
+.chatgpt-docs-header {
+    margin-bottom: 12px;
+}
+
+.chatgpt-docs-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: #0d0d0d;
+    margin: 0 0 4px;
+}
+
+.chatgpt-docs-desc {
+    font-size: 12.5px;
+    color: #6e6e80;
+    margin: 0;
+}
+
+.chatgpt-search-capsule {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #f4f4f4;
+    border: 1px solid #e5e5e5;
+    border-radius: 9999px;
+    padding: 6px 14px;
+    margin-bottom: 12px;
+}
+
+.chatgpt-search-capsule svg {
+    color: #8e8e8e;
+}
+
+.chatgpt-doc-search-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-size: 13.5px;
+    color: #0d0d0d;
+    outline: none;
+}
+
+.chatgpt-document-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 2px;
+}
+
+.assistant-doc-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    background: #ffffff;
+    border: 1px solid #e8e8e8;
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    color: #0d0d0d;
+}
+
+.assistant-doc-card:hover {
+    background: #f9f9f9;
+    border-color: #2563eb;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.assistant-doc-card.selected {
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+
+.assistant-doc-card-title {
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    flex: 1;
+}
+
+.assistant-doc-card-arrow {
+    color: #8e8e8e;
+    font-size: 14px;
+}
+
+.assistant-empty-notice {
+    padding: 24px;
+    text-align: center;
+    color: #8e8e8e;
+    font-size: 13px;
+}
+
+.assistant-auth-card {
+    padding: 24px 16px;
+    text-align: center;
+    background: #fbfbfb;
+    border: 1px dashed #d1d5db;
+    border-radius: 14px;
+    margin: 12px 0;
+}
+
+.assistant-auth-card p {
+    font-size: 13.5px;
+    color: #374151;
+    margin: 0 0 14px;
+}
+
+.assistant-btn-primary {
+    display: inline-block;
+    padding: 8px 18px;
+    background: #0d0d0d;
+    color: #ffffff;
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+
+.assistant-btn-primary:hover {
+    background: #2f2f2f;
+}
+
+/* ==========================================================================
+   Thanh Soạn Thảo Viên Nang (ChatGPT Capsule Composer)
+   ========================================================================== */
+.chatgpt-footer-container {
+    padding: 8px 16px 12px;
+    background: #ffffff;
+    border-top: 1px solid #f4f4f4;
+}
+
+.chatgpt-capsule-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.12) !important;
+    border-radius: 9999px !important;
+    padding: 5px 8px 5px 12px !important;
+    min-height: 48px !important;
+    height: 48px;
+    max-height: 52px;
+    box-sizing: border-box !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05) !important;
+    transition: border-color 0.18s, box-shadow 0.18s, border-radius 0.18s, max-height 0.18s;
+}
+
+.chatgpt-capsule-box:focus-within {
+    border-color: rgba(0, 0, 0, 0.28) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Nút (+) bên trái để chọn tài liệu */
+.chatgpt-capsule-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: #212121;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s;
+}
+
+.chatgpt-capsule-btn:hover {
+    background: #f4f4f4;
+    color: #0d0d0d;
+}
+
+/* Textarea trong viên nang: Nhỏ gọn thanh mảnh (chuẩn ảnh 2), ghi đè triệt để app-shell.css */
+.chatgpt-capsule-box textarea,
+.chatgpt-capsule-box textarea:focus,
+.chatgpt-capsule-box textarea:focus-visible,
+.chatgpt-capsule-box textarea:active,
+#assistant-widget-question,
+#assistant-widget-question:focus,
+#assistant-widget-question:focus-visible,
+#assistant-widget-question:active {
+    flex: 1 !important;
+    width: auto !important;
+    min-height: 24px !important;
+    height: 24px !important;
+    max-height: 120px !important;
+    padding: 0 4px !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    font-size: 15px !important;
+    line-height: 24px !important;
+    color: #0d0d0d !important;
+    resize: none !important;
+    font-family: inherit !important;
+    overflow-y: auto !important;
+}
+
+.chatgpt-capsule-box textarea::placeholder {
+    color: #8e8e8e !important;
+    font-size: 15px !important;
+    line-height: 24px !important;
+}
+
+/* Nhóm nút điều khiển bên phải viên nang */
+.chatgpt-capsule-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+/* Popup chỉ còn ô hỏi và nút gửi; không hiển thị bộ chọn tài liệu/voice. */
+.chatgpt-model-badge,
+.chatgpt-mic-btn {
+    display: none !important;
+}
+
+/* Badge Model / Chọn tài liệu */
+.chatgpt-model-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 9999px;
+    background: transparent;
+    border: none;
+    font-size: 13px;
+    font-weight: 500;
+    color: #424242;
+    cursor: pointer;
+    max-width: 120px;
+    transition: background 0.15s, color 0.15s;
+}
+
+.chatgpt-model-badge:hover {
+    background: #f4f4f4;
+    color: #0d0d0d;
+}
+
+.chatgpt-model-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Nút Tròn Động (Dynamic Circle Button) y hệt ảnh 2 */
+.chatgpt-circle-send-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition: background-color 0.18s ease;
+}
+
+/* Khi rỗng: Vòng tròn màu xanh dương #1060fe với sóng âm thanh trắng chuẩn ảnh 2 */
+.chatgpt-circle-send-btn.mode-voice {
+    background: #1060fe !important;
+    color: #ffffff !important;
+}
+.chatgpt-circle-send-btn.mode-voice .icon-send {
+    display: none !important;
+}
+.chatgpt-circle-send-btn.mode-voice .icon-voice {
+    display: block !important;
+}
+
+/* Khi có chữ: Vòng tròn màu đen #0d0d0d với mũi tên gửi trắng */
+.chatgpt-circle-send-btn.mode-send {
+    background: #0d0d0d !important;
+    color: #ffffff !important;
+}
+.chatgpt-circle-send-btn.mode-send .icon-voice {
+    display: none !important;
+}
+.chatgpt-circle-send-btn.mode-send .icon-send {
+    display: block !important;
+}
+.chatgpt-circle-send-btn.mode-send:disabled {
+    background: #d7d7d7 !important;
+    color: #ffffff !important;
+    cursor: not-allowed;
+}
+
+.chatgpt-circle-send-btn:disabled {
+    background: #e5e5e5;
+    color: #a3a3a3;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Mobile Responsive */
+@media (max-width: 640px) {
+    .assistant-chat-popover.chatgpt-popover {
+        right: 8px !important;
+        bottom: 8px !important;
+        width: calc(100vw - 16px) !important;
+        height: min(600px, calc(100dvh - 16px)) !important;
+        border-radius: 18px !important;
+    }
+    
+    .chatgpt-model-badge {
+        max-width: 80px;
+    }
+}
+.assistant-scope-badge {
+    margin: 0.5rem 0 0;
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 600;
+}

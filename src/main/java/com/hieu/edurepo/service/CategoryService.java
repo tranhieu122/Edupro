@@ -1,7 +1,6 @@
 package com.hieu.edurepo.service;
 
 import com.hieu.edurepo.entity.Category;
-import org.springframework.lang.NonNull;
 
 import java.util.List;
 
@@ -27,18 +26,18 @@ public interface CategoryService {
      * @param id Mã danh mục
      * @return Đối tượng Category tương ứng
      */
-    Category findById(@NonNull Long id);
+    Category findById(Long id);
 
     /**
      * Thêm mới hoặc cập nhật thông tin danh mục học liệu.
      * @param category Thực thể danh mục cần lưu
      * @return Danh mục sau khi lưu vào CSDL
      */
-    Category save(@NonNull Category category);
+    Category save(Category category);
 
     /**
      * Xóa danh mục khỏi hệ thống theo mã ID.
      * @param id Mã danh mục cần xóa
      */
-    void deleteById(@NonNull Long id);
+    void deleteById(Long id);
 }

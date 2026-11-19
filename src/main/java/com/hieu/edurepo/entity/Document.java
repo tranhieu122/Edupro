@@ -50,10 +50,7 @@ public class Document {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    /**
-     * Tóm tắt tự động sinh bởi AI (hoặc do người dùng nhập).
-     * Được sử dụng để hiển thị nhanh và phục vụ pipeline RAG.
-     */
+    /** Tóm tắt tài liệu (hoặc do người dùng nhập). */
     @Column(columnDefinition = "TEXT")
     private String summary;
 

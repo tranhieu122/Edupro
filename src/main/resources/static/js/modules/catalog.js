@@ -4,6 +4,22 @@
  */
 
 import { normalizeText, safeStorage } from "./core.js";
+import { splitDocumentTitle } from "../assistant-markdown.js";
+
+const setupDocumentTitles = () => {
+    document.querySelectorAll('[data-document-title]').forEach(link => {
+        const original = link.textContent;
+        const display = splitDocumentTitle(original);
+        if (!display.subtitle) return;
+        link.textContent = display.title;
+        link.setAttribute('title', original);
+        const subtitle = document.createElement('p');
+        subtitle.className = 'assistant-document-subtitle';
+        subtitle.textContent = display.subtitle;
+        link.closest('h3').after(subtitle);
+        link.removeAttribute('data-document-title');
+    });
+};
 
 const setupCategoryFilters = () => {
     const filters = Array.from(document.querySelectorAll("[data-category-filter]"));
@@ -170,6 +186,7 @@ const setupSearchShortcut = () => {
 };
 
 export const initCatalog = () => {
+    setupDocumentTitles();
     setupCategoryFilters();
     setupDocumentSorting();
     setupViewSwitcher();

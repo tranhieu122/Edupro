@@ -13,7 +13,7 @@ import jakarta.validation.constraints.Size;
  * Thực thể đại diện cho Khoa viện đào tạo trong trường đại học (Academic Faculty / School).
  * <p>
  * Quản lý danh mục các khoa đầu ngành (ví dụ: Khoa Công nghệ thông tin, Khoa Kinh tế, v.v.),
- * là đơn vị cha chứa các {@link Department} (Bộ môn) và liên kết với các tài liệu, khóa học trực thuộc.
+ * là đơn vị cha chứa các {@link Department} (Bộ môn) và liên kết với các tài liệu trực thuộc.
  * </p>
  * <p>Bảng CSDL: {@code faculties}</p>
  */

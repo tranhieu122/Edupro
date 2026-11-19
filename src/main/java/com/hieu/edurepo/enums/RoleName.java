@@ -13,6 +13,6 @@ public enum RoleName {
     /** Tác giả đăng tải: sinh viên/giảng viên được cấp quyền tạo và nộp học liệu */
     SUBMITTER,
 
-    /** Người dùng cơ bản: tìm kiếm, đọc trực tuyến, tải học liệu, hỏi đáp AI Chatbot */
+    /** Người dùng cơ bản: tìm kiếm, đọc trực tuyến và tải học liệu */
     USER
 }

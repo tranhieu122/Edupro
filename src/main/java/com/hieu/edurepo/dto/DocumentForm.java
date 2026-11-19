@@ -5,6 +5,7 @@ import com.hieu.edurepo.enums.LearningResourceType;
 import com.hieu.edurepo.enums.LicenseType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -40,8 +41,9 @@ public class DocumentForm {
     @Size(max = 1000, message = "Từ khóa không được vượt quá 1000 ký tự")
     private String keywords;
 
-    /** Mã ngôn ngữ chuẩn ISO của tài liệu (mặc định: "vi") */
-    @Size(max = 10, message = "Mã ngôn ngữ không hợp lệ")
+    /** Mã ngôn ngữ trên biểu mẫu; "other" biểu thị ngôn ngữ khác. */
+    @NotBlank(message = "Vui lòng chọn ngôn ngữ")
+    @Pattern(regexp = "vi|en|fr|other", message = "Mã ngôn ngữ không hợp lệ")
     private String languageCode = "vi";
 
     /** Loại hình học liệu (SLIDE, EBOOK, EXAM, SYLLABUS,...) */

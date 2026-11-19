@@ -77,6 +77,7 @@ public class GlobalExceptionHandler {
      * @param model Đối tượng dữ liệu view
      * @return Tên view giao diện cảnh báo vượt dung lượng 413
      */
+    @SuppressWarnings("deprecation")
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
     public String uploadTooLarge(Model model) {

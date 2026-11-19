@@ -140,71 +140,56 @@
                         <option value="title-desc">Tên Z–A</option>
                     </select>
                 </label>
-                <div class="view-switcher" role="group" aria-label="Kiểu hiển thị">
-                    <button class="active" type="button" data-view="grid" aria-pressed="true" title="Dạng lưới">
-                        <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg><span class="sr-only">Dạng lưới</span>
-                    </button>
-                    <button type="button" data-view="list" aria-pressed="false" title="Dạng danh sách">
-                        <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5z"/></svg><span class="sr-only">Dạng danh sách</span>
-                    </button>
-                </div>
+
             </div>
         </div>
 
-                <div class="document-grid doc-cards-grid coursera-grid" data-document-grid th:if="${!documents.empty}">
-            <article class="edurepo-doc-card coursera-doc-card repo-coursera-card" th:each="doc, loop : ${documents.content}" data-document-card
-                     th:classappend="${loop.first ? ' product-card-featured' : ''}"
-                     th:attr="data-category=${doc.category != null ? doc.category.name : ''},data-title=${doc.title},data-date=${doc.publishedAt}">
-                
-                <div class="doc-card-cover">
-                    <a th:href="@{/repository/{id}(id=${doc.id})}" class="cover-visual" aria-hidden="true">
-                        <span class="cover-doc-type" th:text="${doc.fileType != null && #strings.contains(doc.fileType.toLowerCase(), 'pdf') ? 'PDF' : 'DOCX'}">PDF</span>
-                        <span class="cover-institution" th:text="${doc.department != null ? doc.department.name : 'EduRepo'}">EduRepo</span>
-                    </a>
-                </div>
-
-                <div class="doc-card-body coursera-card-body">
-                    <!-- Partner / Institution logo row (Coursera format) -->
-                    <div class="coursera-partner-row">
-                        <span class="coursera-partner-logo" th:text="${doc.department != null && !#strings.isEmpty(doc.department.name) ? #strings.substring(doc.department.name, 0, 1).toUpperCase() : (doc.authorName != null && !doc.authorName.isBlank() ? #strings.substring(doc.authorName, 0, 1).toUpperCase() : 'E')}">E</span>
-                        <span class="coursera-partner-name" th:text="${doc.department != null ? doc.department.name : (doc.authorName != null && !doc.authorName.isBlank() ? doc.authorName : 'EduRepo Academy')}">Học viện</span>
+        <div class="assistant-document-results" th:if="${!documents.empty}">
+            <div class="assistant-document-results-list" data-document-grid>
+                <article class="assistant-document-result-card" th:each="doc : ${documents.content}" data-document-card
+                         th:with="rating=${documentRatings[doc.id]}"
+                         th:attr="data-category=${doc.category != null ? doc.category.name : ''},data-title=${doc.title},data-date=${doc.publishedAt}">
+                    <div class="assistant-document-header">
+                        <span class="assistant-document-file-icon" aria-hidden="true">
+                            <svg class="assistant-document-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.75h7.879a1.5 1.5 0 0 1 1.06.44l2.371 2.371a1.5 1.5 0 0 1 .44 1.06V19.5a.75.75 0 0 1-.75.75h-12a.75.75 0 0 1-.75-.75v-15a.75.75 0 0 1 .75-.75Z"/><path d="M9 11.25h6M9 14.25h6"/></svg>
+                        </span>
+                        <div class="assistant-document-identity">
+                            <h3 class="assistant-document-result-title"><a class="assistant-document-title-link" data-document-title
+                                th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu</a></h3>
+                            <p class="assistant-document-author" th:if="${!#strings.isEmpty(doc.authorName)}" th:title="${doc.authorName}">Tác giả: <span th:text="${doc.authorName}">Tác giả</span></p>
+                        </div>
                     </div>
-
-                    <!-- Course Title -->
-                    <h3 class="coursera-card-title">
-                        <a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu</a>
-                    </h3>
-
-                    <!-- Specialization Subtitle -->
-                    <div class="coursera-card-sub" th:text="${doc.learningResourceType != null ? doc.learningResourceType.label : (doc.category != null ? doc.category.name : 'Chuyên ngành')}">Chuyên ngành</div>
-
-                    <!-- Description snippet for search scanning -->
-                    <p class="repo-card-desc" th:text="${#strings.isEmpty(doc.description) ? 'Tài liệu học thuật được kiểm duyệt trên EduRepo.' : doc.description}">Mô tả tài liệu.</p>
-
-                    <!-- Coursera Badges row -->
-                    <div class="coursera-card-badges">
-                        <span class="coursera-badge-purple" th:if="${doc.category != null && #strings.contains(doc.category.name, 'Trí tuệ')}">Chương trình AI hàng đầu</span>
-                        <span class="coursera-badge-purple" th:if="${doc.learningResourceType != null && #strings.contains(doc.learningResourceType.name(), 'TEXTBOOK')}">Chương trình cốt lõi</span>
-                        <span class="coursera-badge-outline" th:if="${doc.publishedAt != null}">Mới</span>
-                        <span class="coursera-badge-blue" th:if="${loop.first}">Nổi bật</span>
+                    <div class="assistant-document-badges" th:if="${doc.category != null or doc.department != null}">
+                        <span class="assistant-document-badge" th:if="${doc.category != null}" th:text="${doc.category.name}">Danh mục</span>
+                        <span class="assistant-document-badge" th:if="${doc.department != null}" th:text="${doc.department.name}">Khoa/bộ môn</span>
                     </div>
-
-                    <!-- Action Bar -->
-                    <div class="repo-card-footer">
-                        <a class="repo-card-open-link" th:href="@{/repository/{id}(id=${doc.id})}">
-                            <span>Mở học liệu</span>
-                            <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true"><path fill-rule="evenodd" d="M1 8a.75.75 0 01.75-.75h11.793l-3.471-3.472a.75.75 0 111.06-1.06l4.75 4.75a.75.75 0 010 1.06l-4.75 4.75a.75.75 0 01-1.06-1.06l3.471-3.472H1.75A.75.75 0 011 8z" clip-rule="evenodd"/></svg>
+                    <div class="assistant-document-metadata">
+                        <div class="assistant-document-stats">
+                            <span class="assistant-document-stat" th:attr="aria-label=${doc.viewCount + ' lượt xem'},title=${doc.viewCount + ' lượt xem'}">
+                                <svg class="assistant-document-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6S2.25 12 2.25 12Z"/><circle cx="12" cy="12" r="3"/></svg><span th:text="${doc.viewCount}">0</span>
+                            </span>
+                            <span class="assistant-document-stat" th:attr="aria-label=${doc.downloadCount + ' lượt tải'},title=${doc.downloadCount + ' lượt tải'}">
+                                <svg class="assistant-document-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 21h14"/></svg><span th:text="${doc.downloadCount}">0</span>
+                            </span>
+                            <span class="assistant-document-stat assistant-document-stat-rating" th:if="${rating != null}"
+                                  th:attr="aria-label=${#numbers.formatDecimal(rating.averageRating,1,1) + ' trên 5, ' + rating.reviewCount + ' đánh giá'},title=${rating.reviewCount + ' đánh giá'}">
+                                <svg class="assistant-document-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.78 5.63 6.22.9-4.5 4.38 1.06 6.19L12 17.77 6.44 20.7 7.5 14.9 3 10.53l6.22-.9L12 3Z"/></svg><span th:text="${#numbers.formatDecimal(rating.averageRating,1,1) + ' (' + rating.reviewCount + ')'}">4,8 (4)</span>
+                            </span>
+                        </div>
+                        <time class="assistant-document-date" th:if="${doc.publishedAt != null}" th:datetime="${doc.publishedAt}"
+                              th:title="${'Ngày đăng ' + #temporals.format(doc.publishedAt, 'dd/MM/yyyy')}" th:text="${#temporals.format(doc.publishedAt, 'dd/MM/yyyy')}">18/09/2026</time>
+                    </div>
+                    <div class="assistant-document-actions">
+                        <a class="assistant-document-action assistant-document-action-secondary" th:href="@{/download/{id}(id=${doc.id})}" th:attr="aria-label=${'Tải xuống ' + doc.title}">
+                            <svg class="assistant-document-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 21h14"/></svg>Tải xuống
                         </a>
-                        <a class="repo-card-download-btn" th:href="@{/download/{id}(id=${doc.id})}"
-                           th:attr="aria-label=${'Tải xuống ' + doc.title}" title="Tải xuống">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14" aria-hidden="true"><path d="M8 2v9m0 0l-3-3m3 3l3-3M2 14h12"/></svg>
-                            <small>Tải về</small>
+                        <a class="assistant-document-action assistant-document-action-primary" th:href="@{/repository/{id}(id=${doc.id})}">Xem tài liệu
+                            <svg class="assistant-document-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M14 7l5 5-5 5"/></svg>
                         </a>
                     </div>
-                </div>
-            </article>
+                </article>
+            </div>
         </div>
-
         <div class="client-empty-state" data-filter-empty hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <h3>Không có tài liệu trong danh mục này</h3>
@@ -246,8 +231,11 @@
         <a class="button button-light" sec:authorize="isAnonymous()" th:href="@{/login}">
             Bắt đầu với EduRepo <span aria-hidden="true">→</span>
         </a>
-        <a class="button button-light" sec:authorize="isAuthenticated()" th:href="@{/dashboard}">
+        <a class="button button-light" sec:authorize="hasAnyRole('SUBMITTER','REVIEWER','ADMIN')" th:href="@{/dashboard}">
             Mở bảng điều khiển <span aria-hidden="true">→</span>
+        </a>
+        <a class="button button-light" sec:authorize="hasRole('USER') and !hasAnyRole('SUBMITTER','REVIEWER','ADMIN')" th:href="@{/library}">
+            Mở thư viện của tôi <span aria-hidden="true">→</span>
         </a>
     </section>
 </main>

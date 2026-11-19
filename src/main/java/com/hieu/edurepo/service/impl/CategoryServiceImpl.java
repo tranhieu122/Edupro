@@ -5,7 +5,6 @@ import com.hieu.edurepo.exception.ResourceNotFoundException;
 import com.hieu.edurepo.repository.CategoryRepository;
 import com.hieu.edurepo.service.CategoryService;
 
-import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,13 +41,13 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public Category findById(@NonNull Long id) {
+    public Category findById(Long id) {
         return categoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục: " + id));
     }
 
     @Override
-    public Category save(@NonNull Category category) {
+    public Category save(Category category) {
         String normalizedName = category.getName() == null ? "" : category.getName().trim();
         category.setName(normalizedName);
 
@@ -62,7 +61,7 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
-    public void deleteById(@NonNull Long id) {
+    public void deleteById(Long id) {
         Category category = findById(id);
         category.setActive(false);
         categoryRepository.save(category);

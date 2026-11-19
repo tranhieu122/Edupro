@@ -119,7 +119,7 @@
 
 input,
 select,
-textarea:not(#document-assistant-input) {
+textarea {
     width: 100%;
     border: 1px solid var(--line-strong);
     border-radius: 11px;
@@ -132,7 +132,7 @@ textarea:not(#document-assistant-input) {
 
 input:focus,
 select:focus,
-textarea:not(#document-assistant-input):focus {
+textarea:focus {
     border-color: var(--primary-400);
     box-shadow: 0 0 0 4px rgba(0, 86, 210, 0.1);
 }

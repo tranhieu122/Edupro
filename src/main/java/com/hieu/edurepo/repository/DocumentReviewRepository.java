@@ -31,4 +31,22 @@ public interface DocumentReviewRepository extends JpaRepository<DocumentReview, 
             + "from DocumentReview r where r.hidden = false and r.document.id in :documentIds "
             + "group by r.document.id")
     List<DocumentRatingSummary> findVisibleRatingSummaries(@Param("documentIds") Collection<Long> documentIds);
+
+    @Query("select r.document from DocumentReview r "
+            + "where r.hidden = false and r.document.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+            + "group by r.document "
+            + "order by avg(r.rating) desc, count(r.id) desc")
+    List<com.hieu.edurepo.entity.Document> findTopRatedDocuments(org.springframework.data.domain.Pageable pageable);
+
+    @Query("select r.document from DocumentReview r "
+            + "where r.hidden = false and r.document.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+            + "group by r.document "
+            + "order by avg(r.rating) asc, count(r.id) desc")
+    List<com.hieu.edurepo.entity.Document> findLowestRatedDocuments(org.springframework.data.domain.Pageable pageable);
+
+    @Query("select r.document from DocumentReview r "
+            + "where r.hidden = false and r.document.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+            + "group by r.document having avg(r.rating) >= :minRating "
+            + "order by avg(r.rating) desc, count(r.id) desc")
+    List<com.hieu.edurepo.entity.Document> findDocumentsByMinRating(@Param("minRating") double minRating, org.springframework.data.domain.Pageable pageable);
 }

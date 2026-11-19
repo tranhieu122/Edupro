@@ -1,0 +1,262 @@
+<!--
+  Workspace hỏi đáp tài liệu EduRepo.
+  Giao diện hiện đại phong cách ChatGPT, tích hợp đầy đủ hệ thống header EduRepo.
+  Thymeleaf dựng khung và CSRF meta; JavaScript tải phiên, message, index status
+  và sources qua API. Nội dung từ Gemini đi qua renderer an toàn, không chèn
+  trực tiếp vào HTML.
+-->
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Chatbot học liệu | EduRepo</title>
+<link rel="icon" th:href="@{/favicon.ico}">
+<link rel="stylesheet" th:href="@{/css/style.css}">
+<link rel="stylesheet" th:href="@{/css/assistant.css}">
+<link rel="stylesheet" th:href="@{/css/components/assistant-results.css}">
+<meta name="csrf-token" th:content="${_csrf.token}">
+<meta name="csrf-header" th:content="${_csrf.headerName}">
+</head>
+<body class="assistant-page edurepo-assistant-page"
+      th:classappend="${restoringSession} ? ' assistant-restoring-session' : ''">
+
+<!-- Header hệ thống EduRepo luôn hiển thị chuẩn mực trên đầu trang -->
+<div th:replace="~{fragments/header :: header}"></div>
+
+<main id="main-content" class="assistant-layout edurepo-assistant-layout" th:attr="data-base=@{/},data-admin=${#authorization.expression('hasRole(''ADMIN'')')}">
+
+<!-- Cột bên trái: Sidebar lịch sử hội thoại thực tế của người dùng -->
+<aside class="assistant-history edurepo-sidebar" id="history-panel" aria-label="Các cuộc trò chuyện">
+    <!-- Nút Cuộc trò chuyện mới (+ New chat) -->
+    <div class="edurepo-new-chat-wrap">
+        <button id="new-session" type="button" class="edurepo-new-chat-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>New chat</span>
+        </button>
+    </div>
+
+    <!-- Ô tìm kiếm lịch sử hội thoại -->
+    <div class="edurepo-history-search-wrap">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-icon" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <label for="history-search" class="sr-only">Tìm hội thoại</label>
+        <input id="history-search" type="search" maxlength="100" placeholder="Tìm hội thoại…">
+    </div>
+
+    <!-- Nhãn Pinned chuẩn phong cách ChatGPT (Ảnh 4) -->
+    <div class="edurepo-sidebar-section-title">Pinned</div>
+
+    <!-- Danh sách các hội thoại thực tế được nạp từ CSDL qua /api/assistant/sessions -->
+    <div id="session-list" class="edurepo-session-list" aria-label="Danh sách hội thoại gần đây"></div>
+    <button id="more-sessions" type="button" class="edurepo-more-btn" hidden>Xem thêm hội thoại</button>
+
+</aside>
+
+<!-- Phần chính: Canvas Chat & Hỏi đáp học liệu -->
+<section class="assistant-chat edurepo-main-canvas" aria-label="Không gian chatbot EduRepo">
+    <!-- Banner trạng thái thông báo khi tài liệu có cảnh báo hoặc lỗi -->
+    <div id="status-banner" class="edurepo-status-alert" hidden>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span id="assistant-status" role="status" aria-live="polite">Sẵn sàng.</span>
+        <button type="button" id="dismiss-status-btn" class="status-alert-dismiss" aria-label="Đóng thông báo">✕</button>
+    </div>
+
+    <!-- Vùng nội dung trung tâm: Welcome & Messages -->
+    <div class="edurepo-canvas-content" id="canvas-content">
+        <div id="chat-workspace" class="edurepo-chat-workspace"
+             th:classappend="${restoringSession} ? '' : ' is-document-picker-visible'">
+            <div class="edurepo-chat-column">
+        
+        <!-- Màn hình Welcome ban đầu chuẩn phong cách ChatGPT (Ảnh 4 & 5 & 6) -->
+        <div id="welcome" class="edurepo-welcome-block" aria-labelledby="welcome-title"
+             th:hidden="${restoringSession}">
+            <div class="edurepo-brand-avatar-hero">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+                    <path d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"/>
+                    <path d="M19 15l1.2 2.8L23 19l-2.8 1.2L19 23l-1.2-2.8L15 19l2.8-1.2L19 15z" opacity="0.85"/>
+                </svg>
+            </div>
+            <h2 id="welcome-title" class="edurepo-hero-title">Bạn muốn học điều gì hôm nay?</h2>
+            <p id="welcome-sub" class="edurepo-hero-sub">Tra cứu học liệu, tóm tắt tài liệu và khám phá kiến thức cùng EduRepo AI.</p>
+
+            <!-- 3 Nút gợi ý nhanh chuẩn Ảnh 5 -->
+            <div class="edurepo-quick-suggestions-row" id="quick-suggestions-box">
+                <button type="button" class="edurepo-sugg-pill-btn" data-action="summarize" title="Tóm tắt nội dung chính hoặc lập dàn ý chi tiết">
+                    <span class="sugg-pill-icon" aria-hidden="true">
+                        <!-- Icon ảnh/gallery chuẩn Ảnh 5 -->
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                    </span>
+                    <span class="sugg-pill-text">Tóm tắt hoặc lập dàn ý</span>
+                </button>
+                <button type="button" class="edurepo-sugg-pill-btn" data-action="quiz" title="Tạo danh sách câu hỏi ôn tập và kiểm tra kiến thức">
+                    <span class="sugg-pill-icon" aria-hidden="true">
+                        <!-- Icon bút viết chuẩn Ảnh 5 -->
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
+                        </svg>
+                    </span>
+                    <span class="sugg-pill-text">Viết câu hỏi ôn tập</span>
+                </button>
+                <button type="button" class="edurepo-sugg-pill-btn" data-action="concept" title="Tra cứu các định nghĩa, thuật ngữ và khái niệm cốt lõi">
+                    <span class="sugg-pill-icon" aria-hidden="true">
+                        <!-- Icon quả địa cầu chuẩn Ảnh 5 -->
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="2" y1="12" x2="22" y2="12"></line>
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                        </svg>
+                    </span>
+                    <span class="sugg-pill-text">Tra cứu định nghĩa & khái niệm</span>
+                </button>
+            </div>
+
+            <!-- Bảng thông tin tài liệu đang chọn (Khi đã mở tài liệu) -->
+            <div id="selected-doc-panel" class="edurepo-selected-doc-panel" hidden>
+                <div class="selected-doc-card-info">
+                    <div class="selected-doc-meta-left">
+                        <span class="selected-doc-badge">Đang mở</span>
+                        <strong id="selected-doc-title" class="selected-doc-title" title="">Tên tài liệu</strong>
+                    </div>
+                    <div class="selected-doc-meta-right">
+                        <span id="selected-doc-type" class="selected-doc-type">PDF</span>
+                        <span id="selected-doc-status" class="selected-doc-status">Sẵn sàng</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Tin nhắn trong hội thoại -->
+        <button id="older-messages" type="button" class="edurepo-older-btn" hidden>Xem tin nhắn trước</button>
+        <div id="messages" class="assistant-messages edurepo-messages-container" aria-label="Nội dung hội thoại">
+            <div class="assistant-session-loading" th:if="${restoringSession}" role="status" aria-live="polite">
+                <span class="assistant-session-loading-line"></span>
+                <span class="assistant-session-loading-line assistant-session-loading-line-short"></span>
+                <span class="sr-only">Đang tải lại cuộc hội thoại…</span>
+            </div>
+        </div>
+
+        <!-- Thanh nhập câu hỏi dạng Capsule cố định ở đáy -->
+        <div class="edurepo-composer-wrapper">
+            <!-- File chip hiển thị tài liệu đã chọn từ máy tính (Requirement 1) -->
+            <div id="selected-file-chip" class="edurepo-selected-file-chip" hidden>
+                <span class="file-chip-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+                        <polyline points="13 2 13 9 20 9"></polyline>
+                    </svg>
+                </span>
+                <span id="selected-file-name" class="file-chip-name" title="">Tên tài liệu</span>
+                <span id="selected-file-status" class="file-chip-status">Đang tải lên…</span>
+                <button type="button" id="remove-selected-file-btn" class="file-chip-remove" title="Xóa tài liệu này" aria-label="Xóa tài liệu">✕</button>
+            </div>
+
+            <!-- Input file ẩn cho nút + (Requirement 1) -->
+            <input type="file" id="local-file-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt" style="display:none" aria-hidden="true">
+
+            <form id="question-form" class="assistant-composer edurepo-capsule-composer">
+                <div class="edurepo-capsule-input-box">
+                    <!-- Nút thêm tài liệu từ máy tính (+) (Requirement 1) -->
+                    <button type="button" class="edurepo-capsule-btn edurepo-plus-btn" id="upload-file-btn" title="Thêm tài liệu từ máy tính (+)" aria-label="Thêm tài liệu từ máy tính">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+
+                    <label for="question" class="sr-only">Câu hỏi của bạn</label>
+                    <textarea id="question" rows="1" maxlength="2000" placeholder="Hỏi EduRepo AI hoặc tài liệu..." required aria-describedby="question-hint"></textarea>
+
+                    <div class="edurepo-capsule-controls">
+                        <!-- Model selector badge chuẩn ChatGPT (Ảnh 3 & Ảnh 6) -->
+                        <div class="edurepo-model-badge" title="Trợ lý Gemini cho học liệu EduRepo">
+                            <span>Gemini · EduRepo</span>
+                        </div>
+
+                        <!-- Nút tròn động: Xanh âm thanh khi rỗng (y hệt ChatGPT Ảnh 3), Đen mũi tên khi có chữ -->
+                        <button id="send-question" class="edurepo-dynamic-circle-btn mode-voice" type="submit" title="Gửi câu hỏi (Enter)">
+                            <!-- Sóng âm thanh 4 cột chuẩn ảnh 3 -->
+                            <svg class="icon-voice" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                <rect x="3.5" y="8" width="2.2" height="8" rx="1.1"></rect>
+                                <rect x="8.5" y="5" width="2.2" height="14" rx="1.1"></rect>
+                                <rect x="13.5" y="3" width="2.2" height="18" rx="1.1"></rect>
+                                <rect x="18.5" y="7" width="2.2" height="10" rx="1.1"></rect>
+                            </svg>
+                            <!-- Mũi tên gửi -->
+                            <svg class="icon-send" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="12" y1="19" x2="12" y2="5"></line>
+                                <polyline points="5 12 12 5 19 12"></polyline>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <small id="question-hint" class="edurepo-sub-notice">EduRepo AI có thể mắc lỗi. Hãy kiểm tra các thông tin quan trọng.</small>
+            </form>
+        </div>
+            </div>
+
+            <aside id="document-panel" class="edurepo-document-panel" aria-labelledby="document-panel-title"
+                   th:hidden="${restoringSession}">
+                <div class="edurepo-document-panel-header">
+                    <div>
+                        <p class="edurepo-document-panel-eyebrow">Kho học liệu</p>
+                        <h2 id="document-panel-title">Chọn tài liệu</h2>
+                        <p class="edurepo-document-panel-description">Chọn tài liệu để EduRepo AI tập trung trả lời.</p>
+                    </div>
+                    <span class="edurepo-document-panel-mark" aria-hidden="true">PDF</span>
+                </div>
+
+                <!-- Hộp chọn tài liệu tinh gọn trong kho (Requirement 2) -->
+                <div class="edurepo-doc-selector-box" id="doc-selector-box">
+                    <div class="edurepo-doc-search-wrap">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <label for="document-search" class="sr-only">Tìm tài liệu</label>
+                        <input id="document-search" type="search" maxlength="100" placeholder="Tìm tài liệu trong kho...">
+                    </div>
+                    <div id="document-list" class="edurepo-doc-list" aria-label="Tài liệu có thể chọn"></div>
+                    <button type="button" id="doc-load-more-btn" class="edurepo-doc-more-btn" hidden>Xem thêm tài liệu ↓</button>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+</section>
+
+<!-- Dialog xem chi tiết trích dẫn nguồn -->
+<dialog id="source-dialog" aria-labelledby="source-title" class="edurepo-dialog">
+    <div class="assistant-row">
+        <h2 id="source-title">Nguồn tài liệu</h2>
+        <button id="close-source" type="button" class="edurepo-dialog-close">✕</button>
+    </div>
+    <p id="source-location" class="edurepo-source-meta"></p>
+    <blockquote id="source-quote" class="edurepo-source-quote"></blockquote>
+      <p id="source-translation" class="edurepo-source-quote" style="white-space: pre-wrap" aria-live="polite" hidden></p>
+      <a id="source-link" class="edurepo-btn-link" target="_blank" rel="noopener">Xem trong tài liệu ↗</a>
+</dialog>
+<dialog id="history-dialog" aria-label="Lịch sử hội thoại" class="edurepo-dialog"></dialog>
+
+</main>
+
+<noscript>Trang chatbot cần JavaScript để gửi câu hỏi. Bạn vẫn có thể đọc và tải tài liệu trong kho học liệu.</noscript>
+<script th:src="@{/js/app.js}" defer></script>
+<script type="module" th:src="@{/js/assistant.js}"></script>
+</body>
+</html>

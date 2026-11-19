@@ -1,0 +1,98 @@
+<mxfile host="Electron" agent="EduRepo-Diagrammer">
+  <diagram id="page_entities" name="Sơ đồ thực thể dữ liệu (Data Entities - Rút gọn)">
+    <mxGraphModel dx="1475" dy="939" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1550" pageHeight="880" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title_2" parent="1" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;" value="&lt;div align=&quot;center&quot;&gt;&lt;b style=&quot;font-size: 18px; color: rgb(30, 58, 138);&quot;&gt;SƠ ĐỒ LỚP THỰC THỂ DỮ LIỆU&amp;nbsp;&lt;/b&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="40" width="310" x="615" y="21" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_3" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=6;strokeWidth=1.5;shadow=0;" value="&lt;div align=&quot;center&quot; style=&quot;padding:5px 0 3px 0;&quot;&gt;&lt;font color=&quot;#0369a1&quot;&gt;&lt;span style=&quot;font-size: 13px;&quot;&gt;&lt;b&gt;NgườiDùng&lt;/b&gt;&lt;/span&gt;&lt;/font&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(2, 132, 199) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: Long&lt;br&gt;- tenDangNhap: String&lt;br&gt;- email: String&lt;br&gt;- matKhau: String&lt;br&gt;- trangThai: boolean&lt;br&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(2, 132, 199) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(15, 23, 42); padding: 0px 4px;&quot;&gt;+ kiemTraQuyen(): boolean&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="150" width="240" x="280" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_6" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=6;strokeWidth=1.5;shadow=0;" value="&lt;div align=&quot;center&quot; style=&quot;padding:5px 0 3px 0;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(180, 83, 9);&quot;&gt;KhoaBộMôn&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(217, 119, 6) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: Long&lt;br&gt;- maKhoa: String&lt;br&gt;- tenKhoa: String&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="110" width="240" x="535" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_7" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=6;strokeWidth=1.5;shadow=0;" value="&lt;div align=&quot;center&quot; style=&quot;padding:5px 0 3px 0;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(180, 83, 9);&quot;&gt;DanhMuc&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(217, 119, 6) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: Long&lt;br&gt;- tenDanhMuc: String&lt;br&gt;- moTa: String&lt;br&gt;- thuocKhoa: Department&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="120" width="240" x="535" y="485" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_9" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=6;strokeWidth=1.5;shadow=0;" value="&lt;div align=&quot;center&quot; style=&quot;padding:5px 0 3px 0;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(21, 128, 61);&quot;&gt;PhienBanTaiLieu&amp;nbsp;&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(22, 163, 74) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: Long&lt;br&gt;- soPhienBan: int&lt;br&gt;- tenTepGoc: String&lt;br&gt;- duongDanLuuTru: String&lt;br&gt;- kichThuocByte: Long&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="135" width="250" x="830" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_10" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=6;strokeWidth=1.5;shadow=0;" value="&lt;div align=&quot;center&quot; style=&quot;padding:5px 0 3px 0;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(21, 128, 61);&quot;&gt;DoanTrichHocLieu&amp;nbsp;&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(22, 163, 74) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: String&lt;br&gt;- soThuTuDoan: int&lt;br&gt;- soTrang: int&lt;br&gt;- noiDungVanBan: String&lt;br&gt;- vectorDacTrung: List&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="135" width="250" x="830" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_11" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=6;strokeWidth=1.5;shadow=0;" value="&lt;div align=&quot;center&quot; style=&quot;padding:5px 0 3px 0;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(190, 18, 60);&quot;&gt;LichSuDuyet&amp;nbsp;&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(225, 29, 72) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: Long&lt;br&gt;- hanhDong: HanhDongDuyet&lt;br&gt;- ghiChuPhanBien: String&lt;br&gt;- nguoiDuyet: User&lt;br&gt;- thoiGianDuyet: LocalDateTime&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="140" width="240" x="1150" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_12" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=6;strokeWidth=1.5;shadow=0;" value="&lt;div align=&quot;center&quot; style=&quot;padding:5px 0 3px 0;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(190, 18, 60);&quot;&gt;ThuVienCaNhan&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(225, 29, 72) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: Long&lt;br&gt;- nguoiDung: User&lt;br&gt;- taiLieu: Document&lt;br&gt;- thoiGianLuu: LocalDateTime&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="120" width="240" x="10" y="305" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_13" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=6;strokeWidth=1.5;shadow=0;" value="&lt;div align=&quot;center&quot; style=&quot;padding:5px 0 3px 0;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(126, 34, 206);&quot;&gt;PhienHoiThoai&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(147, 51, 234) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: String&lt;br&gt;- taiLieuId: Long&lt;br&gt;- nguoiDungId: Long&lt;br&gt;- thoiGianTao: LocalDateTime&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="130" width="240" x="1160" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_14" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;spacingBottom=6;strokeWidth=1.5;shadow=0;" value="&lt;div align=&quot;center&quot; style=&quot;padding:5px 0 3px 0;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(126, 34, 206);&quot;&gt;TinNhanHoiDap&amp;nbsp;&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(147, 51, 234) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: Long&lt;br&gt;- vaiTroGui: VaiTroNguoiGui&lt;br&gt;- noiDungCauHoi: String&lt;br&gt;- noiDungTraLoi: String&lt;br&gt;- nguonTrichDan: String&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="145" width="240" x="1210" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_16" edge="1" parent="1" source="PnmD2aM1rodJgX0Sh1Da-11" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="PnmD2aM1rodJgX0Sh1Da-18" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;gửi yêu cầu&lt;/font&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="400" y="382.0000000000001" as="sourcePoint" />
+            <mxPoint x="380" y="540" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_17" edge="1" parent="1" source="cls_6" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="cls_7" value="trực thuộc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_18" edge="1" parent="1" source="cls_3" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.004;entryY=0.411;entryDx=0;entryDy=0;entryPerimeter=0;" target="PnmD2aM1rodJgX0Sh1Da-12" value="&lt;font style=&quot;font-size: 15px;&quot;&gt;đăng tải&lt;/font&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="710" y="245" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_19" edge="1" parent="1" source="cls_7" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.25;entryY=1;entryDx=0;entryDy=0;" target="PnmD2aM1rodJgX0Sh1Da-12" value="phân loại">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="772.5" y="325" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_20" edge="1" parent="1" source="PnmD2aM1rodJgX0Sh1Da-12" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cls_9" value="&lt;font style=&quot;font-size: 15px;&quot;&gt;chứa phiên bản&lt;/font&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="835" y="325" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_21" edge="1" parent="1" source="cls_9" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cls_10" value="chia đoạn RAG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_22" edge="1" parent="1" source="PnmD2aM1rodJgX0Sh1Da-12" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cls_11" value="&lt;font style=&quot;font-size: 16px;&quot;&gt;xét duyệt&lt;/font&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="960" y="245" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_23" edge="1" parent="1" source="cls_3" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0;exitY=0.5;exitDx=0;exitDy=0;edgeStyle=orthogonalEdgeStyle;" target="cls_12" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;lưu trữ&lt;/font&gt;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_24" edge="1" parent="1" source="PnmD2aM1rodJgX0Sh1Da-12" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cls_13" value="&lt;font style=&quot;font-size: 16px;&quot;&gt;ngữ cảnh&lt;/font&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="960" y="285" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_25" edge="1" parent="1" source="cls_13" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cls_14" value="chứa tin nhắn">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="PnmD2aM1rodJgX0Sh1Da-3" edge="1" parent="1" source="cls_3" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;fontSize=11;fontColor=#1e293b;fontStyle=1;startArrow=none;endArrow=open;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="PnmD2aM1rodJgX0Sh1Da-11" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="180" y="240" as="sourcePoint" />
+            <mxPoint x="400" y="330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="PnmD2aM1rodJgX0Sh1Da-11" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;fontColor=light-dark(#000000, #59b1e1);" value="&lt;div align=&quot;center&quot; style=&quot;padding: 5px 0px 3px;&quot;&gt;&lt;b style=&quot;font-size: 13px;&quot;&gt;VaiTrò (Role)&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(2, 132, 199) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; padding: 0px 4px;&quot;&gt;- id: Integer&lt;br&gt;- tenVaiTro: String&lt;br&gt;- moTa: String&lt;br&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(2, 132, 199) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 10.5px; line-height: 1.35; font-style: italic; padding: 0px 4px;&quot;&gt;ADMIN, REVIEWER, SUBMITTER, USER&lt;/div&gt;" vertex="1">
+          <mxGeometry height="130" width="160" x="300" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="PnmD2aM1rodJgX0Sh1Da-12" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;div align=&quot;center&quot; style=&quot;padding: 5px 0px 3px;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(21, 128, 61);&quot;&gt;TaiLieu&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: Long&lt;br&gt;- tieuDe: String&lt;br&gt;- moTa: String&lt;br&gt;- trangThai: TrangThaiTaiLieu&lt;br&gt;- chuSoHuu: User&lt;br&gt;- danhMuc: Category&lt;br&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(22, 163, 74) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(15, 23, 42); padding: 0px 4px;&quot;&gt;+ xuatBan(): void&lt;br&gt;+ nopKiemDuyet(): void&lt;/div&gt;" vertex="1">
+          <mxGeometry height="175" width="160" x="740" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="PnmD2aM1rodJgX0Sh1Da-18" parent="1" style="verticalAlign=top;align=left;overflow=fill;html=1;whiteSpace=wrap;" value="&lt;div align=&quot;center&quot; style=&quot;padding: 5px 0px 3px;&quot;&gt;&lt;b style=&quot;font-size: 13px; color: rgb(3, 105, 161);&quot;&gt;YêuCầuĐăngTải&amp;nbsp;&lt;/b&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(2, 132, 199) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(30, 41, 59); padding: 0px 4px;&quot;&gt;- id: Long&lt;br&gt;- lyDoXinQuyen: String&lt;br&gt;- trangThai: TrangThaiYeuCau&lt;br&gt;- ngayTao: LocalDateTime&lt;br&gt;&lt;/div&gt;&lt;hr style=&quot;margin: 4px 0px 5px; border-width: 1.2px 0px 0px; border-style: solid none none; border-color: rgb(2, 132, 199) currentcolor currentcolor; border-image: none;&quot;&gt;&lt;div style=&quot;font-size: 11px; line-height: 1.45; color: rgb(15, 23, 42); padding: 0px 4px;&quot;&gt;+ pheDuyet(nguoiDuyet): void&lt;/div&gt;" vertex="1">
+          <mxGeometry height="140" width="190" x="280" y="540" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

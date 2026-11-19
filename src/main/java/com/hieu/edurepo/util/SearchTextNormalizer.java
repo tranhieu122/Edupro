@@ -3,7 +3,7 @@ package com.hieu.edurepo.util;
 import java.text.Normalizer;
 import java.util.Locale;
 
-/** Chuẩn hóa text dùng chung cho tìm kiếm metadata và lexical RAG fallback. */
+/** Chuẩn hóa text dùng chung cho tìm kiếm metadata. */
 public final class SearchTextNormalizer {
 
     private SearchTextNormalizer() {

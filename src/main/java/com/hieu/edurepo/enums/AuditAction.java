@@ -52,14 +52,7 @@ public enum AuditAction {
     DEPARTMENT_UPDATED("Sửa bộ môn"),
     DEPARTMENT_STATUS_CHANGED("Đổi trạng thái bộ môn"),
     SYSTEM_NOTIFICATION_SENT("Gửi thông báo hệ thống"),
-    DOCUMENT_REPORTED("Báo cáo tài liệu"),
-    COURSE_CREATED("Tạo khóa học"),
-    COURSE_UPDATED("Cập nhật khóa học"),
-    COURSE_DELETED("Xóa khóa học"),
-    COURSE_STATUS_CHANGED("Đổi trạng thái khóa học"),
-    COURSE_ENROLLED("Đăng ký khóa học"),
-    LESSON_COMPLETED("Hoàn thành bài học"),
-    COURSE_REVIEWED("Đánh giá khóa học");
+    DOCUMENT_REPORTED("Báo cáo tài liệu");
 
     private final String label;
 

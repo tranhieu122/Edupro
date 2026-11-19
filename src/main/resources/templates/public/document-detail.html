@@ -38,6 +38,7 @@
                         <span class="verified-label"><i aria-hidden="true">✓</i> Đã kiểm duyệt</span>
                     </div>
                     <h1 th:text="${document.title}">Tên tài liệu</h1>
+                    <a class="btn btn-primary" th:href="@{/assistant(documentId=${document.id})}">Hỏi về tài liệu này</a>
                     <p class="detail-author">
                         Biên soạn bởi
                         <strong th:text="${#strings.isEmpty(document.authorName) ? 'Tác giả EduRepo' : document.authorName}">Tác giả EduRepo</strong>
@@ -64,56 +65,6 @@
                         th:title="${'Trình xem PDF: ' + document.title}" scrolling="yes" tabindex="0">
                     Trình duyệt của bạn không hỗ trợ xem PDF trực tiếp.
                 </iframe>
-                <script>
-                    (function() {
-                        try {
-                            var p = new URLSearchParams(window.location.search);
-                            var pg = p.get('page');
-                            var chunkId = p.get('chunkId');
-                            var hl = p.get('highlight') || p.get('search');
-                            var ifr = document.querySelector('.document-reader-frame');
-                            if (ifr && (hl || pg || chunkId)) {
-                                var base = (ifr.getAttribute('src') || ifr.src).split('?')[0].split('#')[0];
-                                var cleanHl = hl ? hl.replace(/["']/g, '').trim() : '';
-
-                                function setIframe(realPage) {
-                                    var q = [];
-                                    if (cleanHl) q.push('highlight=' + encodeURIComponent(cleanHl));
-                                    if (realPage) q.push('page=' + encodeURIComponent(realPage));
-                                    var h = realPage ? ('#page=' + encodeURIComponent(realPage)) : '';
-                                    ifr.src = base + (q.length > 0 ? ('?' + q.join('&')) : '') + h;
-                                }
-
-                                // 1. Nếu đã có số trang chính xác từ citation/metadata (pg), nhảy ngay tới trang đó
-                                if (pg && Number(pg) > 0) {
-                                    setIframe(Number(pg));
-                                } else if (chunkId) {
-                                    // 2. Nếu có chunkId, truy vấn API chunk để lấy số trang chính xác của đoạn trích dẫn
-                                    fetch('/api/document-assistant/chunks/' + chunkId)
-                                        .then(function(r) { return r.ok ? r.json() : null; })
-                                        .then(function(d) {
-                                            setIframe(d && d.pageNumber ? d.pageNumber : 1);
-                                        })
-                                        .catch(function() { setIframe(1); });
-                                } else if (cleanHl) {
-                                    // 3. Fallback: Chỉ tìm vị trí trang nếu chưa có page hoặc chunkId
-                                    var docIdMatch = base.match(/\/view\/(\d+)/);
-                                    var docId = docIdMatch ? docIdMatch[1] : null;
-                                    if (docId) {
-                                        fetch('/view/' + docId + '/locate?phrase=' + encodeURIComponent(cleanHl))
-                                            .then(function(r) { return r.ok ? r.json() : null; })
-                                            .then(function(d) {
-                                                setIframe((d && d.page) ? d.page : 1);
-                                            })
-                                            .catch(function() { setIframe(1); });
-                                        return;
-                                    }
-                                    setIframe(1);
-                                }
-                            }
-                        } catch(e) {}
-                    })();
-                </script>
             </section>
 
             <section class="detail-section" aria-labelledby="abstract-title">
@@ -329,7 +280,7 @@
     </div>
 
     <section class="recommendation-section" th:if="${!#lists.isEmpty(recommendations)}" aria-labelledby="recommendation-title">
-        <div class="section-intro"><div><p class="eyebrow">Gợi ý không dùng AI</p><h2 id="recommendation-title">Tài liệu liên quan</h2></div><p>Dựa trên danh mục bạn đang xem và những tài liệu đã lưu.</p></div>
+        <div class="section-intro"><div><p class="eyebrow">Gợi ý theo danh mục</p><h2 id="recommendation-title">Tài liệu liên quan</h2></div><p>Dựa trên danh mục bạn đang xem và những tài liệu đã lưu.</p></div>
         <div class="recommendation-grid"><article class="recommendation-card" th:each="item : ${recommendations}"><span th:text="${item.category != null ? item.category.name : 'Học liệu'}">Danh mục</span><h3><a th:href="@{/repository/{id}(id=${item.id})}" th:text="${item.title}">Tài liệu</a></h3><small th:text="|${item.viewCount} lượt xem · ${item.downloadCount} lượt tải|">Thống kê</small></article></div>
     </section>
 

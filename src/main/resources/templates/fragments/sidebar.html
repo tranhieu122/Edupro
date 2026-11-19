@@ -65,10 +65,6 @@
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v18h17M8 17v-5m5 5V7m5 10V4"/></svg></span>
         <span>Thống kê</span>
     </a>
-    <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/courses}" data-sidebar-link aria-label="Quản lý khóa học">
-        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg></span>
-        <span>Quản lý khóa học</span>
-    </a>
     <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/users}" data-sidebar-link aria-label="Quản lý người dùng">
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5"/></svg></span>
         <span>Người dùng</span>

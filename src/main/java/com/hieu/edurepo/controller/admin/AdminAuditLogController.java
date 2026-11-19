@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * Bộ điều hướng quản trị Nhật ký kiểm toán an ninh hệ thống (Admin Audit Log Controller).
  * <p>
  * Cung cấp giao diện tra cứu và giám sát toàn bộ hoạt động trong hệ thống EduRepo, bao gồm:
- * đăng nhập, tải tài liệu, tạo/sửa/xóa khóa học, thay đổi quyền người dùng, cảnh báo vi phạm.
+ * đăng nhập, tải tài liệu, thay đổi quyền người dùng, cảnh báo vi phạm.
  * Giúp đội ngũ quản trị viên rà soát các hành vi bất thường và phục vụ thanh tra an toàn thông tin.
  * </p>
  */

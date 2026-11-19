@@ -51,10 +51,10 @@ public class HomeController {
     private final DocumentRepository documentRepository;
     private final LibraryService libraryService;
     private final DocumentReviewService documentReviewService;
+    private final com.hieu.edurepo.repository.DocumentReviewRepository documentReviewRepository;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
     private final com.hieu.edurepo.service.UserActivityService userActivityService;
     private final com.hieu.edurepo.repository.UserRepository userRepository;
-    private final com.hieu.edurepo.repository.CourseRepository courseRepository;
     private final com.hieu.edurepo.service.FeaturedContentService featuredContentService;
 
     /**
@@ -68,7 +68,6 @@ public class HomeController {
      * @param auditLogs Dịch vụ ghi nhận lịch sử kiểm toán
      * @param userActivityService Dịch vụ ghi nhận lịch sử xem và tương tác của người dùng
      * @param userRepository Repository người dùng
-     * @param courseRepository Repository khóa học
      * @param featuredContentService Dịch vụ nội dung trình chiếu nổi bật
      */
     public HomeController(DocumentService documentService, CategoryService categoryService,
@@ -77,17 +76,17 @@ public class HomeController {
                           com.hieu.edurepo.service.AuditLogService auditLogs,
                           com.hieu.edurepo.service.UserActivityService userActivityService,
                           com.hieu.edurepo.repository.UserRepository userRepository,
-                          com.hieu.edurepo.repository.CourseRepository courseRepository,
-                          com.hieu.edurepo.service.FeaturedContentService featuredContentService) {
+                          com.hieu.edurepo.service.FeaturedContentService featuredContentService,
+                          com.hieu.edurepo.repository.DocumentReviewRepository documentReviewRepository) {
         this.documentService = documentService;
         this.categoryService = categoryService;
         this.documentRepository = documentRepository;
         this.libraryService = libraryService;
         this.documentReviewService = documentReviewService;
+        this.documentReviewRepository = documentReviewRepository;
         this.auditLogs = auditLogs;
         this.userActivityService = userActivityService;
         this.userRepository = userRepository;
-        this.courseRepository = courseRepository;
         this.featuredContentService = featuredContentService;
     }
 
@@ -113,7 +112,7 @@ public class HomeController {
                 PageRequest.of(0, 8, Sort.by(Sort.Direction.DESC, "publishedAt"))).getContent();
 
         // 2. Học liệu nổi bật / Xem nhiều & tải nhiều (Most popular)
-        List<Document> popularDocuments = documentRepository.findTop8ByStatusOrderByDownloadCountDescViewCountDescPublishedAtDesc(DocumentStatus.PUBLISHED);
+        List<Document> popularDocuments = documentRepository.findTop8ByStatusOrderByViewCountDescDownloadCountDescPublishedAtDesc(DocumentStatus.PUBLISHED);
         if (popularDocuments.isEmpty()) {
             popularDocuments = newestDocuments;
         }
@@ -163,37 +162,8 @@ public class HomeController {
         long totalDownloads = documentRepository.sumDownloadCount();
         long publishedCount = documentRepository.countByStatus(DocumentStatus.PUBLISHED);
 
-        // Khóa học Coursera-Style:
-        // Track 1: Chuyên đề Lập trình / Kỹ sư phần mềm Java (Tối đa 4 khóa)
-        List<com.hieu.edurepo.entity.Course> javaCourses = courseRepository.findTopPublishedByKeyword("Java", PageRequest.of(0, 4));
-        if (javaCourses.isEmpty()) {
-            javaCourses = courseRepository.findTopPublished(PageRequest.of(0, 4));
-        }
-
-        // Track 2: Khóa học trực tuyến nổi bật dành cho bạn (Tối đa 4 khóa)
-        List<com.hieu.edurepo.entity.Course> allPublished = courseRepository.findTopPublished(PageRequest.of(0, 8));
-        List<com.hieu.edurepo.entity.Course> recommendedCourses = new java.util.ArrayList<>();
-        for (com.hieu.edurepo.entity.Course c : allPublished) {
-            boolean alreadyInJava = false;
-            for (com.hieu.edurepo.entity.Course jc : javaCourses) {
-                if (jc.getId().equals(c.getId())) {
-                    alreadyInJava = true;
-                    break;
-                }
-            }
-            if (!alreadyInJava) {
-                recommendedCourses.add(c);
-            }
-            if (recommendedCourses.size() == 4) break;
-        }
-        if (recommendedCourses.isEmpty()) {
-            recommendedCourses = allPublished.stream().limit(4).toList();
-        }
-
         List<com.hieu.edurepo.dto.FeaturedSlideDto> featuredSlides = featuredContentService.getFeaturedSlides();
         model.addAttribute("featuredSlides", featuredSlides);
-        model.addAttribute("javaCourses", javaCourses);
-        model.addAttribute("recommendedCourses", recommendedCourses);
         model.addAttribute("featuredDocuments", newestDocuments.stream().limit(3).toList());
         model.addAttribute("newestDocuments", newestDocuments);
         model.addAttribute("popularDocuments", popularDocuments.stream().limit(6).toList());
@@ -264,7 +234,7 @@ public class HomeController {
      *   <li>ADMIN → {@code /admin/dashboard}</li>
      *   <li>REVIEWER → {@code /reviews/pending}</li>
      *   <li>SUBMITTER → {@code /documents}</li>
-     *   <li>Còn lại → trang chủ {@code /}</li>
+     *   <li>Còn lại → thư viện cá nhân {@code /library}</li>
      * </ul>
      *
      * @param authentication Thông tin xác thực của người dùng hiện tại.
@@ -275,7 +245,7 @@ public class HomeController {
         if (hasRole(authentication, "ROLE_ADMIN")) return "redirect:/admin/dashboard";
         if (hasRole(authentication, "ROLE_REVIEWER")) return "redirect:/reviews/pending";
         if (hasRole(authentication, "ROLE_SUBMITTER")) return "redirect:/documents";
-        return "redirect:/";
+        return "redirect:/library";
     }
 
     /**
@@ -303,6 +273,13 @@ public class HomeController {
                 educationLevel, null, languageCode,
                 PageRequest.of(safePage, 12, Sort.by(Sort.Direction.DESC, "publishedAt")));
         model.addAttribute("documents", documents);
+        Map<Long, com.hieu.edurepo.dto.DocumentRatingSummary> ratings = new LinkedHashMap<>();
+        if (!documents.isEmpty()) {
+            documentReviewRepository.findVisibleRatingSummaries(
+                    documents.getContent().stream().map(Document::getId).toList())
+                    .forEach(rating -> ratings.put(rating.documentId(), rating));
+        }
+        model.addAttribute("documentRatings", ratings);
         model.addAttribute("categories", categoryService.findActive());
         model.addAttribute("keyword", keyword);
         model.addAttribute("selectedCategoryId", categoryId);

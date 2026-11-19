@@ -136,7 +136,7 @@ public class ReviewController {
                          BindingResult bindingResult,
                          @AuthenticationPrincipal CustomUserPrincipal principal,
                          Model model, RedirectAttributes redirectAttributes) {
-        Document document = findReviewableDocument(id);
+        findReviewableDocument(id);
         if (bindingResult.hasErrors()) {
             populateReviewModel(id, 0, 0, model);
             return "reviews/detail";

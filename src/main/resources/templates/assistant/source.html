@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${source.documentTitle}">Nguồn trích dẫn</title>
+    <link rel="stylesheet" th:href="@{/css/assistant-source.css}">
+</head>
+<body th:classappend="${pdf} ? 'is-pdf-viewer' : 'is-text-viewer'">
+<header class="pdf-topbar">
+    <div class="pdf-topbar-left">
+        <span class="pdf-badge" th:text="${pdf ? 'PDF' : 'DOC'}">PDF</span>
+        <h1 class="pdf-title" th:text="${source.documentTitle}" th:title="${source.documentTitle}">Tên tài liệu</h1>
+    </div>
+    <div class="pdf-topbar-right">
+        <p class="pdf-meta">
+            <span>Phiên bản <span th:text="${source.version}">1</span></span>
+            <span class="pdf-meta-sep" aria-hidden="true">·</span>
+            <span class="pdf-meta-page" th:text="${source.section}">Trang 1</span>
+        </p>
+        <a class="pdf-open-raw" th:href="@{${source.url}}">Mở file gốc ↗</a>
+    </div>
+</header>
+<main class="pdf-stage">
+    <iframe th:if="${pdf}" th:src="@{${source.url}}" title="Tài liệu PDF tại trang trích dẫn"></iframe>
+    <div class="text-document-canvas" th:unless="${pdf}">
+        <div class="text-document-sheet">
+            <div class="text-document-notice">
+                <span>Văn bản trích xuất từ tài liệu; bố cục có thể khác file gốc.</span>
+                <span th:if="${partial}"> · Chỉ hiển thị phần nội dung đã được lập chỉ mục.</span>
+            </div>
+            <section th:each="chunk : ${chunks}" th:id="${'chunk-' + chunk.id}"
+                     th:classappend="${chunk.id == source.chunkId} ? 'cited' : ''">
+                <h2 th:text="${chunk.section}"></h2>
+                <p class="quote" th:text="${chunk.content}"></p>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

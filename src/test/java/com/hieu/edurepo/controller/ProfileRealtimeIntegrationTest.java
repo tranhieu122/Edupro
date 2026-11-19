@@ -1,7 +1,7 @@
 package com.hieu.edurepo.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.hieu.edurepo.entity.*;
 import com.hieu.edurepo.enums.*;
 import com.hieu.edurepo.repository.*;
@@ -9,7 +9,7 @@ import com.hieu.edurepo.service.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.mock.web.MockHttpSession;
@@ -333,26 +333,26 @@ class ProfileRealtimeIntegrationTest {
         try (var first = new Browser(owner); var second = new Browser(other); var review = new Browser(reviewer);
              var ownerStream = first.stream(); var otherStream = second.stream(); var reviewStream = review.stream()) {
             JsonNode initial = ownerStream.snapshot(), otherInitial = otherStream.snapshot(), queue = reviewStream.snapshot();
-            assertEquals(owner.getEmail(), initial.at("/profile/email").asText());
+            assertEquals(owner.getEmail(), initial.at("/profile/email").asString());
             assertFalse(initial.toString().contains(other.getEmail())); assertFalse(initial.toString().contains(otherDoc.getTitle()));
             assertFalse(otherInitial.toString().contains(ownDoc.getTitle())); assertTrue(otherInitial.get("reviewQueue").isEmpty());
             assertTrue(queue.get("reviewQueue").toString().contains(ownDoc.getTitle()));
             assertFalse(queue.toString().contains(otherDoc.getTitle())); assertFalse(queue.toString().contains(owner.getEmail()));
             assertEquals(302, first.post("/profile", Map.of("fullName", "Updated over HTTP", "userId", other.getId().toString())).statusCode());
-            assertEquals("Updated over HTTP", ownerStream.snapshot().at("/profile/fullName").asText());
+            assertEquals("Updated over HTTP", ownerStream.snapshot().at("/profile/fullName").asString());
             assertNull(otherStream.events.poll(400, TimeUnit.MILLISECONDS));
             assertEquals(302, review.post("/reviews/" + ownDoc.getId(), Map.of("action", "APPROVED", "comment", "Good test material", "contentQualityScore", "4", "teachingEffectivenessScore", "4", "easeOfUseScore", "4")).statusCode());
-            assertEquals("APPROVED", ownerStream.snapshot().at("/documents/0/status").asText());
+            assertEquals("APPROVED", ownerStream.snapshot().at("/documents/0/status").asString());
             assertTrue(reviewStream.snapshot().get("reviewQueue").toString().contains("APPROVED"));
             ownerStream.close();
             assertEquals(302, first.post("/profile", Map.of("fullName", "Changed while disconnected")).statusCode());
             try (var reconnected = first.stream()) {
-                assertEquals("Changed while disconnected", reconnected.snapshot().at("/profile/fullName").asText());
+                assertEquals("Changed while disconnected", reconnected.snapshot().at("/profile/fullName").asString());
                 assertEquals(302, first.post("/profile/password", Map.of("currentPassword", "Password123", "newPassword", "NewPassword123", "confirmPassword", "NewPassword123")).statusCode());
                 assertEquals("session-expired", reconnected.next().name());
                 assertEquals(401, first.get("/events/snapshot").statusCode());
             }
-            assertEquals(other.getEmail(), mapper.readTree(second.get("/events/snapshot?userId=" + owner.getId()).body()).at("/profile/email").asText());
+            assertEquals(other.getEmail(), mapper.readTree(second.get("/events/snapshot?userId=" + owner.getId()).body()).at("/profile/email").asString());
             assertEquals(302, second.post("/logout", Map.of()).statusCode());
             assertEquals("session-expired", otherStream.next().name());
             assertEquals(401, second.get("/events/stream").statusCode());

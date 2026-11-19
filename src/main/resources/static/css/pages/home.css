@@ -768,6 +768,120 @@
     color: var(--ink-400, #94a3b8);
 }
 
+/* PDF identity: red is reserved for the file type and its interaction states. */
+.pdf-document-card {
+    --pdf-red: #d32f2f;
+    --pdf-dark: #c62828;
+    --pdf-hover: #b71c1c;
+    --pdf-soft: #ffebee;
+}
+
+.compact-doc-card.pdf-document-card {
+    border-color: #eceff1;
+}
+
+.compact-doc-card.pdf-document-card:hover,
+.compact-doc-card.pdf-document-card:focus-within {
+    border-color: var(--pdf-red);
+    box-shadow: 0 6px 14px rgba(211, 47, 47, 0.14);
+}
+
+.pdf-card-thumb {
+    background: var(--pdf-soft);
+}
+
+.pdf-file-icon {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 54px;
+    margin: 0.15rem;
+    border-radius: 4px;
+    background: var(--pdf-red, #d32f2f);
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    box-shadow: 0 4px 8px rgba(183, 28, 28, 0.2);
+}
+
+.pdf-file-icon::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 14px;
+    height: 14px;
+    background: #ffb3b3;
+    clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+.pdf-card-thumb .card-thumb-pattern {
+    opacity: 0.12;
+    background-image: radial-gradient(#b71c1c 1px, transparent 1px);
+}
+
+.pdf-document-card .compact-card-cat {
+    color: #c62828;
+}
+
+.pdf-label {
+    align-self: flex-start;
+    margin-top: 0.45rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 7px;
+    background: #ffebee;
+    color: #c62828;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+}
+
+.card-pdf-label {
+    align-self: flex-start;
+    margin: -0.35rem 0 0.75rem;
+}
+
+.edurepo-doc-card.pdf-document-card {
+    border-color: #eceff1;
+}
+
+.edurepo-doc-card.pdf-document-card:hover,
+.edurepo-doc-card.pdf-document-card:focus-within {
+    border-color: #d32f2f;
+    box-shadow: 0 10px 24px rgba(211, 47, 47, 0.14);
+}
+
+.edurepo-doc-card.pdf-document-card.selected {
+    border-color: #d32f2f;
+    background: #fffafa;
+    box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.16), 0 10px 24px rgba(211, 47, 47, 0.12);
+}
+
+.pdf-doc-cover {
+    background: linear-gradient(135deg, #fff5f5 0%, #ffebee 100%) !important;
+}
+
+.pdf-doc-cover .cover-institution {
+    color: #7f1d1d;
+}
+
+.pdf-doc-cover .pdf-file-icon {
+    width: 52px;
+    height: 64px;
+    margin: 0;
+    font-size: 0.78rem;
+}
+
+.pdf-document-card .coursera-card-title a:hover,
+.pdf-document-card .compact-card-title a:hover {
+    color: #b71c1c;
+}
+
 /* ================================================================
    3. CATEGORY SHOWCASE SECTION ("Khám phá theo lĩnh vực")
    ================================================================ */
@@ -1349,258 +1463,6 @@
 }
 
 /* ================================================================
-   5. AI ASSISTANT SPOTLIGHT (Linear / Perplexity Style)
-   ================================================================ */
-.ai-assistant-spotlight {
-    background: transparent !important;
-    border: none;
-    position: relative;
-    padding: clamp(3rem, 5vw, 4.5rem) 0;
-}
-
-.ai-spotlight-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
-    align-items: center;
-    gap: clamp(2rem, 4vw, 3.5rem);
-    padding: clamp(2.5rem, 5vw, 3.75rem);
-    background: linear-gradient(135deg, #0b1329 0%, #111d38 55%, #0f172a 100%);
-    border-radius: 28px;
-    box-shadow: 0 24px 50px -12px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
-    color: #f8fafc;
-    position: relative;
-    overflow: hidden;
-}
-
-.ai-sparkle-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.35rem 0.85rem;
-    border-radius: var(--radius-pill, 9999px);
-    background: rgba(0, 86, 210, 0.2);
-    border: 1px solid rgba(129, 140, 248, 0.4);
-    color: #a5b4fc;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    margin-bottom: 1.25rem;
-}
-
-.ai-sparkle-svg {
-    width: 16px;
-    height: 16px;
-    color: #818cf8;
-}
-
-.ai-spotlight-heading {
-    margin: 0;
-    font-size: clamp(2rem, 3.2vw, 2.75rem);
-    font-weight: 800;
-    line-height: 1.2;
-    letter-spacing: -0.03em;
-    color: #ffffff;
-}
-
-.ai-spotlight-description {
-    margin: 1.15rem 0 0;
-    font-size: clamp(0.95rem, 1.2vw, 1.1rem);
-    line-height: 1.65;
-    color: #94a3b8;
-    max-width: 600px;
-}
-
-.ai-prompt-suggestions {
-    margin-top: 1.75rem;
-}
-
-.prompt-hint-label {
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    display: block;
-    margin-bottom: 0.65rem;
-}
-
-.prompt-chips-wrap {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-}
-
-.ai-prompt-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.9rem;
-    border-radius: var(--radius-pill, 9999px);
-    background: rgba(30, 41, 59, 0.9);
-    border: 1px solid rgba(51, 65, 85, 0.9);
-    color: #cbd5e1;
-    font-size: 0.8125rem;
-    font-weight: 550;
-    cursor: pointer;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
-}
-
-.ai-prompt-pill:hover {
-    background: rgba(0, 86, 210, 0.25);
-    border-color: #5b9dfc;
-    color: #ffffff;
-    transform: translateY(-1px);
-}
-
-.pill-arrow {
-    color: #38bdf8;
-    font-size: 0.85rem;
-}
-
-.ai-spotlight-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.85rem;
-    margin-top: 2.25rem;
-}
-
-.btn-start-ai {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.65rem;
-    height: 48px;
-    padding: 0 1.6rem;
-    border-radius: 12px;
-    background: var(--primary-600, #0056d2);
-    color: #ffffff;
-    font-size: 0.95rem;
-    font-weight: 700;
-    border: none;
-    cursor: pointer;
-    box-shadow: 0 4px 16px rgba(0, 86, 210, 0.4);
-    transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
-}
-
-.btn-start-ai:hover {
-    background: var(--primary-500, #0056d2);
-    box-shadow: 0 6px 20px rgba(0, 86, 210, 0.5);
-    transform: translateY(-1px);
-}
-
-.btn-ai-icon {
-    width: 18px;
-    height: 18px;
-}
-
-.btn-arrow {
-    font-size: 1.1rem;
-}
-
-.ai-privacy-note {
-    font-size: 0.78rem;
-    color: #64748b;
-}
-
-/* AI Mockup Window */
-.mockup-window {
-    background: #1e293b;
-    border: 1px solid #334155;
-    border-radius: var(--radius-lg, 16px);
-    overflow: hidden;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
-}
-
-.mockup-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0.75rem 1rem;
-    background: #182234;
-    border-bottom: 1px solid #334155;
-}
-
-.mockup-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-}
-
-.mockup-dot.red { background: #ef4444; }
-.mockup-dot.yellow { background: #f59e0b; }
-.mockup-dot.green { background: #10b981; }
-
-.mockup-title {
-    margin-left: 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #94a3b8;
-}
-
-.mockup-body {
-    padding: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-}
-
-.mockup-bubble {
-    border-radius: 12px;
-    padding: 0.85rem 1rem;
-    font-size: 0.84rem;
-    line-height: 1.5;
-}
-
-.mockup-bubble.user {
-    align-self: flex-end;
-    background: #334155;
-    color: #ffffff;
-    max-width: 85%;
-}
-
-.mockup-bubble.user p {
-    margin: 0;
-}
-
-.mockup-bubble.ai {
-    align-self: flex-start;
-    background: #111827;
-    border: 1px solid #334155;
-    color: #cbd5e1;
-    width: 100%;
-}
-
-.ai-bubble-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.5rem;
-    font-size: 0.72rem;
-    color: #64748b;
-}
-
-.ai-mini-badge {
-    color: #818cf8;
-    font-weight: 700;
-}
-
-.mockup-bubble.ai p {
-    margin: 0 0 0.5rem;
-}
-
-.mockup-references {
-    list-style: none;
-    margin: 0;
-    padding: 0.5rem 0 0;
-    border-top: 1px dashed #334155;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    font-size: 0.78rem;
-    color: #94a3b8;
-}
-
-/* ================================================================
    6. POPULAR SUBJECTS / SKILLS BAR
    ================================================================ */
 .popular-subjects-section {
@@ -1864,11 +1726,6 @@
 
     .doc-cards-grid {
         grid-template-columns: repeat(2, 1fr);
-    }
-
-    .ai-spotlight-card {
-        grid-template-columns: 1fr;
-        gap: 2rem;
     }
 
     .stats-counter-grid {

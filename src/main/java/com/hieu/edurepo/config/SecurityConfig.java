@@ -73,7 +73,7 @@ public class SecurityConfig {
          * <p>
          * Thiết lập các chính sách bảo mật bao gồm:
          * <ul>
-         * <li>CSRF: Bỏ qua CSRF cho các REST API chat assistant, khóa học và đánh giá;
+         * <li>CSRF: Bảo vệ các yêu cầu thay đổi dữ liệu;
          * bổ sung filter khởi tạo trước token.</li>
          * <li>Session validation: Kiểm tra trạng thái tài khoản theo thời gian thực qua
          * {@link com.hieu.edurepo.security.AccountSessionFilter}.</li>
@@ -107,9 +107,6 @@ public class SecurityConfig {
                         com.hieu.edurepo.security.LoginAuthenticationFailureHandler failureHandler,
                         com.hieu.edurepo.security.AuditLogoutSuccessHandler logoutSuccessHandler) throws Exception {
                 http
-                                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/document-assistant/**",
-                                                "/api/chat-sessions/**",
-                                                "/api/courses/**", "/api/lessons/**", "/api/reviews/**"))
                                 // Khởi tạo trước CSRF token trước khi ghi response để tránh commit response
                                 // trước session
                                 .addFilterAfter(new org.springframework.web.filter.OncePerRequestFilter() {
@@ -137,27 +134,9 @@ public class SecurityConfig {
                                                 // logout.
                                                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC)
                                                 .permitAll()
-                                                // Các route học tập & cá nhân của khóa học yêu cầu đăng nhập trước
-                                                .requestMatchers("/courses/*/learn/**", "/courses/*/enroll",
-                                                                "/courses/*/reviews/**", "/my-courses")
-                                                .authenticated()
-                                                // Các API thao tác dữ liệu bài học, review, enrollment bắt buộc phải
-                                                // xác thực
-                                                .requestMatchers(org.springframework.http.HttpMethod.POST,
-                                                                "/api/courses/*/enroll", "/api/lessons/*/complete",
-                                                                "/api/courses/*/reviews", "/api/courses/*/activity")
-                                                .authenticated()
-                                                .requestMatchers(org.springframework.http.HttpMethod.DELETE,
-                                                                "/api/reviews/*")
-                                                .authenticated()
-                                                .requestMatchers("/api/courses/*/progress").authenticated()
-                                                // Các trang công khai: xem kho, khóa học công khai, tải/xem tài liệu đã
+                                                // Các trang công khai: xem kho, tải/xem tài liệu đã
                                                 // publish, đăng nhập/đăng ký/OTP.
                                                 .requestMatchers("/", "/repository/**", "/download/**", "/view/**",
-                                                                "/courses", "/courses/*",
-                                                                "/api/courses", "/api/courses/*",
-                                                                "/api/courses/*/reviews",
-                                                                "/api/document-assistant/**", "/api/chat-sessions/**",
                                                                 "/api/search/**",
                                                                 "/login", "/register", "/register/verify",
                                                                 "/register/verify/resend",
@@ -172,7 +151,7 @@ public class SecurityConfig {
                                                 .requestMatchers("/actuator/**").hasRole("ADMIN")
                                                 // Phân quyền theo vai trò nghiệp vụ của hệ thống EduRepo.
                                                 .requestMatchers("/moderation/**").hasAnyRole("REVIEWER", "ADMIN")
-                                                .requestMatchers("/admin/**").hasRole("ADMIN")
+                                                .requestMatchers("/admin/**", "/api/admin/assistant/**").hasRole("ADMIN")
                                                 .requestMatchers(org.springframework.http.HttpMethod.POST,
                                                                 "/submitter-request")
                                                 .hasRole("USER")
@@ -193,6 +172,10 @@ public class SecurityConfig {
                                                 .permitAll())
                                 .exceptionHandling(exception -> exception
                                                 .authenticationEntryPoint((request, response, error) -> {
+                                                        if (com.hieu.edurepo.assistant.AssistantSecurity.isApi(request)) {
+                                                                com.hieu.edurepo.assistant.AssistantSecurity.reject(response, 401);
+                                                                return;
+                                                        }
                                                         // API realtime/SSE cần mã 401 để client tự xử lý hết phiên,
                                                         // còn request HTML thông thường chuyển về trang login.
                                                         if (request.getRequestURI()
@@ -204,7 +187,15 @@ public class SecurityConfig {
                                                                                 "/login")
                                                                                 .commence(request, response, error);
                                                 })
-                                                .accessDeniedPage("/access-denied"))
+                                                .accessDeniedHandler((request, response, error) -> {
+                                                        if (com.hieu.edurepo.assistant.AssistantSecurity.isApi(request)) {
+                                                                com.hieu.edurepo.assistant.AssistantSecurity.reject(response, 403);
+                                                                return;
+                                                        }
+                                                        var handler = new org.springframework.security.web.access.AccessDeniedHandlerImpl();
+                                                        handler.setErrorPage("/access-denied");
+                                                        handler.handle(request, response, error);
+                                                }))
                                 // PDF is embedded only by the EduRepo detail page on the same origin.
                                 // External websites remain unable to frame the application.
                                 .headers(headers -> headers

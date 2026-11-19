@@ -6,15 +6,13 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 /**
  * Điểm khởi động chính của ứng dụng EduRepo.
  *
- * <p>EduRepo là hệ thống quản lý kho học liệu nội sinh tích hợp AI Chatbot
- * và pipeline RAG (Retrieval-Augmented Generation). Hệ thống cho phép:</p>
+ * <p>EduRepo là hệ thống quản lý kho học liệu nội sinh. Hệ thống cho phép:</p>
  * <ul>
  *   <li>Người dùng upload, quản lý và tìm kiếm tài liệu học thuật.</li>
  *   <li>Kiểm duyệt viên duyệt/từ chối tài liệu qua workflow có kiểm soát.</li>
- *   <li>AI Chatbot hỗ trợ tra cứu và trả lời câu hỏi dựa trên nội dung tài liệu.</li>
  * </ul>
  *
- * <p>Công nghệ: Spring Boot, Spring Security, Spring Data JPA, Thymeleaf, OpenAI API.</p>
+ * <p>Công nghệ: Spring Boot, Spring Security, Spring Data JPA và Thymeleaf.</p>
  */
 @SpringBootApplication
 public class EduRepoApplication {

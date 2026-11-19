@@ -14,9 +14,7 @@ public enum AuditTargetType {
     DEPARTMENT("Bộ môn"),
     NOTIFICATION("Thông báo"),
     LOGIN("Đăng nhập"),
-    SYSTEM("Hệ thống"),
-    COURSE("Khóa học"),
-    COURSE_LESSON("Bài học");
+    SYSTEM("Hệ thống");
 
     private final String label;
 

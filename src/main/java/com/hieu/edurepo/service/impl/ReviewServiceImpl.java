@@ -38,12 +38,15 @@ public class ReviewServiceImpl implements ReviewService {
     private final NotificationService notificationService;
     private final AuditLogService auditLogs;
     private final RealtimeChangeTracker realtimeChanges;
-    private final com.hieu.edurepo.service.DocumentIndexingService documentIndexingService;
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.AssistantIndexService assistantIndexes;
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.AssistantProperties assistantProperties;
 
     public ReviewServiceImpl(DocumentService documentService,
                              DocumentRepository documentRepository,
                              ApprovalHistoryRepository historyRepository) {
-        this(documentService, documentRepository, historyRepository, null, null, null, null);
+        this(documentService, documentRepository, historyRepository, null, null, null);
     }
 
     @Autowired
@@ -52,15 +55,13 @@ public class ReviewServiceImpl implements ReviewService {
                              ApprovalHistoryRepository historyRepository,
                              NotificationService notificationService,
                              AuditLogService auditLogs,
-                             RealtimeChangeTracker realtimeChanges,
-                             @Autowired(required = false) com.hieu.edurepo.service.DocumentIndexingService documentIndexingService) {
+                             RealtimeChangeTracker realtimeChanges) {
         this.documentService = documentService;
         this.documentRepository = documentRepository;
         this.historyRepository = historyRepository;
         this.notificationService = notificationService;
         this.auditLogs = auditLogs;
         this.realtimeChanges = realtimeChanges;
-        this.documentIndexingService = documentIndexingService;
     }
 
     @Override
@@ -83,20 +84,10 @@ public class ReviewServiceImpl implements ReviewService {
             document.setPublishedAt(LocalDateTime.now());
         }
         documentRepository.save(document);
-
-        if (documentIndexingService != null) {
-            if (nextStatus == DocumentStatus.PUBLISHED) {
-                try {
-                    documentIndexingService.indexDocument(document);
-                } catch (Exception e) {
-                    // Tránh lỗi indexing làm gián đoạn transaction phê duyệt của reviewer
-                }
-            } else {
-                try {
-                    documentIndexingService.removeIndex(document.getId());
-                } catch (Exception e) {
-                }
-            }
+        if (nextStatus == DocumentStatus.PUBLISHED && assistantIndexes != null
+                && assistantProperties != null && assistantProperties.isEnabled()) {
+            documentRepository.flush();
+            assistantIndexes.enqueue(document.getId(), false);
         }
 
         // Lịch sử duyệt được ghi tách riêng để sau này xem lại ai duyệt, duyệt lúc nào và nhận xét gì.
@@ -146,6 +137,7 @@ public class ReviewServiceImpl implements ReviewService {
         }
         if (current == DocumentStatus.SUBMITTED || current == DocumentStatus.RESUBMITTED) {
             return switch (action) {
+                case START_REVIEW -> DocumentStatus.UNDER_REVIEW;
                 case APPROVED -> DocumentStatus.APPROVED;
                 case REJECTED -> DocumentStatus.REJECTED;
                 case REVISION_REQUESTED -> DocumentStatus.REVISION_REQUIRED;

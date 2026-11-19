@@ -425,31 +425,6 @@
 .site-header .header-login * {
     color: #ffffff !important;
 }
-.site-header .header-ai-btn {
-    min-height: 38px;
-    padding: 7px 14px;
-    border: 1px solid #bfdbfe;
-    border-radius: 8px;
-    background: #eff6ff;
-    color: #1d4ed8 !important;
-    font-size: 0.84rem;
-    font-weight: 650;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(37, 99, 235, 0.08);
-    transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--press-transition);
-}
-.site-header .header-ai-btn:hover {
-    background: #dbeafe;
-    border-color: #93c5fd;
-    transform: translateY(-1px);
-}
-.site-header .header-ai-btn .ai-sparkle-dot {
-    color: #2563eb;
-    font-size: 0.95rem;
-}
 .site-header .header-search-trigger {
     display: inline-flex;
     align-items: center;
@@ -994,7 +969,7 @@
    COURSERA-STYLE HEADER ARCHITECTURE
    Exact EdTech layout: edurepo bold blue, Khám phá ⌵,
    Pill search "Bạn muốn học gì?" with blue circular button,
-   ✦ AI sparkle, 🌐 globe, 🔔 bell, (T) avatar
+   🌐 globe, 🔔 bell, (T) avatar
    ================================================================ */
 .site-header.coursera-header {
     background: #ffffff;
@@ -1246,22 +1221,30 @@
     height: 20px !important;
 }
 
-.coursera-ai-sparkle-btn {
-    color: #0056d2 !important;
-}
-
-.coursera-ai-sparkle-btn svg {
-    fill: #0056d2 !important;
-    color: #0056d2 !important;
-}
-
-.coursera-ai-sparkle-btn:hover {
-    color: #00419e !important;
-    background-color: #eff6ff !important;
-}
-
 .coursera-globe-btn {
     color: #334155 !important;
+}
+
+/* Chatbot: biểu tượng lấp lánh nằm trong ô xanh nhạt ở góc phải. */
+.coursera-assistant-btn {
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    min-height: 42px !important;
+    border-radius: 12px !important;
+    background: #edf4ff !important;
+    color: #4f46e5 !important;
+}
+
+.coursera-assistant-btn:hover,
+.coursera-assistant-btn:focus-visible {
+    background: #dbeafe !important;
+    color: #3730a3 !important;
+}
+
+.coursera-assistant-btn svg {
+    width: 22px !important;
+    height: 22px !important;
 }
 
 .coursera-globe-btn svg {
@@ -1396,6 +1379,64 @@
     border-radius: 3px;
     letter-spacing: 0.04em;
     line-height: 10px;
+    white-space: nowrap;
+}
+
+/* Tài khoản vẫn mở được menu khi avatar chữ cái đã được ẩn. */
+.coursera-user-badge-btn {
+    min-width: 42px;
+    min-height: 28px;
+}
+
+.coursera-user-badge-btn .coursera-plus-pill {
+    position: static;
+    transform: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.account-menu-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 2px 6px 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+}
+
+.account-menu-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #ffffff;
+    background: #5656d9;
+    font-size: .95rem;
+    font-weight: 700;
+}
+
+.account-menu-identity-text {
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+}
+
+.account-menu-identity-text strong {
+    overflow: hidden;
+    color: #0f172a;
+    font-size: .84rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account-menu-identity-text span {
+    overflow: hidden;
+    color: #64748b;
+    font-size: .72rem;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 

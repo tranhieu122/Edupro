@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
-import org.springframework.lang.NonNull;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -54,9 +53,9 @@ public class AccountSessionFilter extends OncePerRequestFilter {
      * @throws IOException      Nếu lỗi I/O.
      */
     @Override
-    protected void doFilterInternal(@NonNull HttpServletRequest request,
-                                    @NonNull HttpServletResponse response,
-                                    @NonNull FilterChain chain) throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain chain) throws ServletException, IOException {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof CustomUserPrincipal principal) {
             var account = users.findById(principal.getId()).orElse(null);
@@ -72,6 +71,10 @@ public class AccountSessionFilter extends OncePerRequestFilter {
             if (!valid) {
                 // Session không còn hợp lệ → đăng xuất cưỡng bức để quyền mới có hiệu lực ngay.
                 new SecurityContextLogoutHandler().logout(request, response, authentication);
+                if (com.hieu.edurepo.assistant.AssistantSecurity.isApi(request)) {
+                    com.hieu.edurepo.assistant.AssistantSecurity.reject(response, 401);
+                    return;
+                }
                 if (request.getRequestURI().substring(request.getContextPath().length()).startsWith("/events/")) response.setStatus(401);
                 else response.sendRedirect(request.getContextPath() + "/login?expired");
                 return;

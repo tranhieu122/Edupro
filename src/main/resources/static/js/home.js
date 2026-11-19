@@ -4,7 +4,6 @@
  * - Real-time Autocomplete with debounce & keyboard navigation (Arrow Up/Down, Enter, Esc)
  * - LocalStorage Recent Searches management
  * - Global '/' shortcut to focus search bar
- * - Interactive AI Assistant prompt pills & trigger integration
  */
 
 (function () {
@@ -16,7 +15,6 @@
     document.addEventListener("DOMContentLoaded", () => {
         initFeaturedCarousel();
         initHeroSearch();
-        initAiAssistantBridge();
         initGlobalShortcuts();
     });
 
@@ -234,57 +232,6 @@
                     sectionCats.hidden = true;
                 });
         }
-    }
-
-    /**
-     * Tích hợp các Prompt gợi ý của AI Assistant trên trang chủ với EduBot Widget.
-     */
-    function initAiAssistantBridge() {
-        // Nút mở AI trên Homepage
-        const homeAiTriggers = document.querySelectorAll("[data-home-ai-open]");
-        homeAiTriggers.forEach(btn => {
-            btn.addEventListener("click", () => {
-                openEduBot();
-            });
-        });
-
-        // Các prompt pill bấm là hỏi
-        const promptPills = document.querySelectorAll("[data-ask-prompt]");
-        promptPills.forEach(pill => {
-            pill.addEventListener("click", () => {
-                const prompt = pill.dataset.askPrompt;
-                if (!prompt) return;
-                openEduBotWithPrompt(prompt);
-            });
-        });
-    }
-
-    function openEduBot() {
-        const fab = document.querySelector("[data-assistant-open]");
-        if (fab) {
-            fab.click();
-        }
-    }
-
-    function openEduBotWithPrompt(promptText) {
-        const fab = document.querySelector("[data-assistant-open]");
-        if (fab) {
-            fab.click();
-        }
-
-        setTimeout(() => {
-            const input = document.querySelector("[data-assistant-input]");
-            const submitBtn = document.querySelector("[data-assistant-submit]");
-            if (input) {
-                input.value = promptText;
-                input.dispatchEvent(new Event("input", { bubbles: true }));
-                input.focus();
-                // Tự động kích hoạt nút gửi sau khi điền
-                if (submitBtn) {
-                    submitBtn.disabled = false;
-                }
-            }
-        }, 150);
     }
 
     /**

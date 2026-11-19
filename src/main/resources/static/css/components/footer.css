@@ -155,32 +155,6 @@
     color: var(--ink-500, #64748b);
 }
 
-.footer-ai-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.4rem 0.8rem;
-    border-radius: 8px;
-    background: var(--primary-50, #eef2ff);
-    border: 1px solid var(--primary-200, #c7d2fe);
-    color: var(--primary-700, #00419e);
-    font-size: 0.84rem;
-    font-weight: 650;
-    cursor: pointer;
-    transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
-}
-
-.footer-ai-link:hover {
-    background: var(--primary-100, #eff6ff);
-    border-color: var(--primary-300, #a5b4fc);
-    transform: translateY(-1px);
-}
-
-.footer-ai-link .ai-sparkle {
-    color: var(--primary-600, #0056d2);
-    font-size: 0.9rem;
-}
-
 .footer-contact-item {
     margin-top: 0.5rem;
     display: flex;
