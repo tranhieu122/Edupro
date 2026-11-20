@@ -7,7 +7,7 @@
     display: grid;
     place-items: center;
     overflow-x: hidden;
-    padding: clamp(1.25rem, 3vw, 2.5rem);
+    padding: clamp(0.75rem, 2vw, 1.5rem);
     background:
         radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0, 86, 210, 0.2), transparent 70%),
         #0b0f19;
@@ -16,13 +16,13 @@
 }
 
 .auth-shell {
-    width: min(1120px, 100%);
-    min-height: min(720px, calc(100vh - 3rem));
+    width: min(980px, 100%);
+    min-height: min(650px, calc(100vh - 2rem));
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(430px, 1fr);
+    grid-template-columns: minmax(0, 1.08fr) minmax(390px, 0.92fr);
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 24px;
+    border-radius: 18px;
     background: #ffffff;
     box-shadow: 0 30px 70px -15px rgba(0, 5, 20, 0.5);
 }
@@ -41,7 +41,7 @@
     flex-direction: column;
     justify-content: space-between;
     overflow: hidden;
-    padding: clamp(2.5rem, 4.5vw, 4rem);
+    padding: clamp(1.75rem, 3.5vw, 3rem);
     color: #ffffff;
     background: linear-gradient(145deg, #0f172a 0%, #0a192f 60%, #1e293b 100%);
 }
@@ -87,17 +87,17 @@
 }
 
 .auth-message {
-    margin: clamp(2rem, 5vh, 4rem) 0 2rem;
+    margin: clamp(1.25rem, 3vh, 2.5rem) 0 1.5rem;
 }
 
 .auth-badge {
     display: inline-flex;
     align-items: center;
-    padding: 0.35rem 0.85rem;
-    margin-bottom: 1.25rem;
+    padding: 0.3rem 0.7rem;
+    margin-bottom: 1rem;
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 999px;
-    font-size: 0.8rem;
+    font-size: 0.74rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     color: #c7d2fe;
@@ -105,9 +105,9 @@
 }
 
 .auth-message h2 {
-    margin-bottom: 1.2rem;
+    margin-bottom: 0.9rem;
     color: #ffffff;
-    font-size: clamp(2.2rem, 3.8vw, 3.4rem);
+    font-size: clamp(2rem, 3.2vw, 3rem);
     font-weight: 800;
     line-height: 1.15;
     letter-spacing: -0.03em;
@@ -124,15 +124,15 @@
     max-width: 500px;
     margin-bottom: 0;
     color: #94a3b8;
-    font-size: 1rem;
-    line-height: 1.65;
+    font-size: 0.92rem;
+    line-height: 1.55;
 }
 
 /* Workflow steps card */
 .workflow-card {
-    padding: 1.25rem 1.4rem;
+    padding: 1rem 1.1rem;
     border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 18px;
+    border-radius: 15px;
     background: rgba(15, 23, 42, 0.6);
     backdrop-filter: blur(16px);
 }
@@ -142,8 +142,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    margin-bottom: 1rem;
-    padding-bottom: 0.85rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.7rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
@@ -185,7 +185,7 @@
 
 .workflow-steps {
     display: grid;
-    gap: 0.65rem;
+    gap: 0.45rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -195,8 +195,8 @@
     display: grid;
     grid-template-columns: 32px 1fr auto;
     align-items: center;
-    gap: 0.85rem;
-    padding: 0.7rem 0.85rem;
+    gap: 0.65rem;
+    padding: 0.55rem 0.65rem;
     border: 1px solid transparent;
     border-radius: 12px;
     color: #94a3b8;
@@ -213,8 +213,8 @@
 }
 
 .workflow-steps li > span {
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     display: grid;
     place-items: center;
     border: 1px solid rgba(255, 255, 255, 0.14);
@@ -243,23 +243,23 @@
 
 .workflow-steps strong {
     color: #f8fafc;
-    font-size: 0.86rem;
+    font-size: 0.8rem;
     font-weight: 650;
 }
 
 .workflow-steps small {
     margin-top: 0.15rem;
     color: #94a3b8;
-    font-size: 0.76rem;
+    font-size: 0.7rem;
 }
 
 .auth-trust-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 1.5rem;
-    margin-top: 1.5rem;
+    gap: 1rem;
+    margin-top: 1rem;
     color: #94a3b8;
-    font-size: 0.84rem;
+    font-size: 0.76rem;
     font-weight: 600;
 }
 
@@ -281,9 +281,9 @@
 }
 
 .auth-card-content {
-    width: min(100% - 4rem, 420px);
+    width: min(100% - 3.5rem, 380px);
     margin: auto;
-    padding-block: 2.5rem;
+    padding-block: 2rem;
 }
 
 .auth-shell-compact .auth-card-content {
@@ -291,7 +291,7 @@
 }
 
 .auth-card-heading {
-    margin-bottom: 1.75rem;
+    margin-bottom: 1.35rem;
 }
 
 .auth-card-heading .eyebrow {
@@ -305,7 +305,7 @@
 
 .auth-card-heading h1 {
     margin-bottom: 0.5rem;
-    font-size: clamp(1.75rem, 3vw, 2.2rem);
+    font-size: clamp(1.55rem, 2.6vw, 2rem);
     font-weight: 800;
     letter-spacing: -0.03em;
     color: #0f172a;
@@ -315,8 +315,8 @@
 .auth-card-heading > p:last-child {
     margin: 0;
     color: #64748b;
-    font-size: 0.95rem;
-    line-height: 1.55;
+    font-size: 0.88rem;
+    line-height: 1.45;
 }
 
 /* Alerts */
@@ -387,7 +387,7 @@
    -------------------------------------------------------------------------- */
 .login-form {
     display: grid;
-    gap: 1.15rem;
+    gap: 0.95rem;
 }
 
 .form-field {
@@ -418,14 +418,14 @@
 /* Clean, standard, spacious input field */
 .input-shell input {
     width: 100%;
-    height: 50px;
-    padding: 13px 16px;
+    height: 46px;
+    padding: 11px 14px;
     border: 1px solid #cbd5e1;
-    border-radius: 12px;
+    border-radius: 10px;
     outline: none;
     color: #0f172a;
     background: #ffffff;
-    font-size: 0.98rem;
+    font-size: 0.92rem;
     font-family: inherit;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -575,15 +575,15 @@
 .login-submit {
     position: relative;
     width: 100%;
-    min-height: 50px;
+    min-height: 46px;
     margin-top: 0.5rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.85rem 1.5rem;
+    padding: 0.7rem 1.25rem;
     border: none;
     border-radius: 12px;
-    font-size: 1rem;
+    font-size: 0.92rem;
     font-weight: 700;
     color: #ffffff;
     background: #0056d2;
@@ -638,7 +638,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
-    margin-top: 1.25rem;
+    margin-top: 1rem;
 }
 
 .auth-links a,
@@ -659,8 +659,8 @@
 }
 
 .login-security-note {
-    margin-top: 1.5rem;
-    padding: 0.85rem 1rem;
+    margin-top: 1.15rem;
+    padding: 0.7rem 0.85rem;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
     background: #f8fafc;
@@ -685,7 +685,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    margin-top: 1.25rem;
+    margin-top: 1rem;
     color: #64748b;
     font-size: 0.88rem;
     font-weight: 650;
@@ -701,16 +701,16 @@
 }
 
 .auth-card-footer {
-    min-height: 52px;
+    min-height: 46px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0 2rem;
+    padding: 0 1.5rem;
     border-top: 1px solid #f1f5f9;
     color: #94a3b8;
     background: #f8fafc;
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     font-weight: 650;
 }
 

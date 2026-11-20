@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Cấu hình giới hạn và provider của chatbot.
+ * Cấu hình giới hạn và OpenAI provider của chatbot.
  * API key chỉ đọc từ biến môi trường hoặc .env, không ghi trong mã nguồn.
  * Các giới hạn bảo vệ bộ nhớ, thời gian, chi phí và lượng dữ liệu gửi ra ngoài.
  */
@@ -12,18 +12,32 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "app.assistant")
 public class AssistantProperties {
     private boolean enabled = true;
-    private String provider = "openai";
-    private String apiKey = "";
-    private String model = "gemini-3.8-flash";
-    private String baseUrl = "https://generativelanguage.googleapis.com";
     private String openAiApiKey = "";
     private String openAiModel = "gpt-5-nano";
     private String openAiBaseUrl = "https://api.openai.com/v1";
     private int timeoutSeconds = 45;
     private int maxConcurrent = 5;
     private int requestsPerMinute = 30;
-    private int maxContextChars = 16000;
+    private int reviewerRequestsPerMinute = 30;
+    private int adminRequestsPerMinute = 30;
+    private int maxOpenAiCallsPerWorkflow = 4;
+    private int maxToolRounds = 2;
+    private int maxWorkflowInputTokens = 24000;
+    private int maxQuestionChars = 2000;
+    private int maxHistoryChars = 4000;
+    private int maxHistoryTurns = 3;
+    private int maxContextChars = 12000;
+    private int maxContextTokensBudget = 3200;
+    private int maxChunksPerAnswer = 5;
+    private int maxChunkCharsSent = 1400;
+    private int maxAdditionalSearchResults = 4;
+    private int maxToolCallsPerTurn = 2;
+    private int maxToolOutputChars = 2400;
+    private int retrievalTimeoutMillis = 5000;
+    private int toolTimeoutSeconds = 5;
     private int maxOutputTokens = 2048;
+    private int maxProviderAttempts = 2;
+    private int retryBackoffMillis = 400;
     private int chunkChars = 1800;
     private int overlapChars = 180;
     private long maxFileBytes = 20 * 1024 * 1024;
@@ -39,33 +53,37 @@ public class AssistantProperties {
     private double minSimilarityScore = 0.35;
     private int maxRetrievalDocuments = 3;
     private boolean embeddingEnabled = true;
-    private String embeddingModel = "gemini-embedding-001";
+    private String embeddingModel = "text-embedding-3-small";
     private int embeddingDimensions = 768;
     private int embeddingBatchSize = 16;
+    private int embeddingTimeoutSeconds = 10;
+    private int embeddingMaxConcurrent = 2;
+    private int embeddingMaxInputChars = 8000;
     private boolean routerEnabled = true;
     private int fallbackAttempts = 1;
     private boolean translateEnabled = true;
-    private String translateProjectId = "";
-    private String translateLocation = "global";
-    private String translateCredentialsPath = "";
-    private String translateAccessToken = "";
-    private String translateApiKey = "";
-    private String translateBaseUrl = "https://translation.googleapis.com";
-    private String translateTokenUrl = "https://oauth2.googleapis.com/token";
-    private int translateTimeoutSeconds = 15;
-    private int translateMaxConcurrent = 5;
+    private String translateBaseUrl = "http://localhost:5000";
+    private int translateTimeoutSeconds = 30;
+    private int translateMaxConcurrent = 2;
     private int translateMaxChars = 5000;
     private int translateCacheTtlMinutes = 30;
     private int translateCacheMaxEntries = 500;
+    private int rubricMaxChunks = 7;
+    private int rubricMaxCharsPerChunk = 1000;
+    private int rubricMaxTotalContextChars = 8400;
+    private int rubricMinChunkChars = 80;
+    private Double rubricInputPricePerMillionUsd = null;
+    private Double rubricOutputPricePerMillionUsd = null;
+    private String rubricPricingVersion = "";
+    private String rubricPricingModel = "";
+    private int reviewComparisonMaxChars = 2400;
+    private int reviewComparisonMaxChunks = 3;
+    private int reviewComparisonMaxCharsPerChunk = 600;
+    private int reviewReanalyzeMaxPerWindow = 3;
+    private int reviewReanalyzeWindowMinutes = 60;
     public boolean ready() {
-        if (!enabled) return false;
-        if ("openai".equalsIgnoreCase(provider)) {
-            return !openAiApiKey.isBlank() && !openAiModel.isBlank();
-        }
-        return !apiKey.isBlank() && !model.isBlank();
+        return enabled && !openAiApiKey.isBlank() && !openAiModel.isBlank();
     }
-    public String getProvider() { return provider; }
-    public void setProvider(String provider) { this.provider = provider; }
     public String getOpenAiApiKey() { return openAiApiKey; }
     public void setOpenAiApiKey(String openAiApiKey) { this.openAiApiKey = openAiApiKey; }
     public String getOpenAiModel() { return openAiModel; }
@@ -74,22 +92,62 @@ public class AssistantProperties {
     public void setOpenAiBaseUrl(String openAiBaseUrl) { this.openAiBaseUrl = openAiBaseUrl; }
     public boolean isEnabled() {return enabled;}
     public void setEnabled(boolean value) {this.enabled=value;}
-    public String getApiKey() {return apiKey;}
-    public void setApiKey(String value) {this.apiKey=value;}
-    public String getModel() {return model;}
-    public void setModel(String value) {this.model=value;}
-    public String getBaseUrl() {return baseUrl;}
-    public void setBaseUrl(String value) {this.baseUrl=value;}
     public int getTimeoutSeconds() {return timeoutSeconds;}
-    public void setTimeoutSeconds(int value) {this.timeoutSeconds=value;}
+    public void setTimeoutSeconds(int value) {this.timeoutSeconds=Math.max(1, Math.min(120, value));}
     public int getMaxConcurrent() {return maxConcurrent;}
     public void setMaxConcurrent(int value) {this.maxConcurrent=value;}
     public int getRequestsPerMinute() {return requestsPerMinute;}
     public void setRequestsPerMinute(int value) {this.requestsPerMinute=value;}
+    public int getReviewerRequestsPerMinute() { return reviewerRequestsPerMinute; }
+    public void setReviewerRequestsPerMinute(int value) { reviewerRequestsPerMinute = Math.max(1, value); }
+    public int getAdminRequestsPerMinute() { return adminRequestsPerMinute; }
+    public void setAdminRequestsPerMinute(int value) { adminRequestsPerMinute = Math.max(1, value); }
+    public int getMaxOpenAiCallsPerWorkflow() { return maxOpenAiCallsPerWorkflow; }
+    public void setMaxOpenAiCallsPerWorkflow(int value) { maxOpenAiCallsPerWorkflow = Math.clamp(value, 1, 12); }
+    public int getMaxToolRounds() { return maxToolRounds; }
+    public void setMaxToolRounds(int value) { maxToolRounds = Math.clamp(value, 0, 8); }
+    public int getMaxWorkflowInputTokens() { return maxWorkflowInputTokens; }
+    public void setMaxWorkflowInputTokens(int value) { maxWorkflowInputTokens = Math.clamp(value, 1000, 100000); }
+    public int getMaxQuestionChars() {return maxQuestionChars;}
+    public void setMaxQuestionChars(int value) {this.maxQuestionChars=Math.max(100, Math.min(2000, value));}
+    public int getMaxHistoryChars() {return maxHistoryChars;}
+    public void setMaxHistoryChars(int value) {this.maxHistoryChars=Math.max(0, Math.min(16000, value));}
+    public int getMaxHistoryTurns() {return maxHistoryTurns;}
+    public void setMaxHistoryTurns(int value) {this.maxHistoryTurns=Math.max(0, Math.min(10, value));}
     public int getMaxContextChars() {return maxContextChars;}
-    public void setMaxContextChars(int value) {this.maxContextChars=value;}
+    public void setMaxContextChars(int value) {this.maxContextChars=Math.max(100, Math.min(32000, value));}
+    public int getMaxContextTokensBudget() {return maxContextTokensBudget;}
+    public void setMaxContextTokensBudget(int value) {this.maxContextTokensBudget=Math.max(50, Math.min(12000, value));}
+    public int getMaxChunksPerAnswer() {return maxChunksPerAnswer;}
+    public void setMaxChunksPerAnswer(int value) {this.maxChunksPerAnswer=Math.max(1, Math.min(10, value));}
+    public int getMaxChunkCharsSent() {return maxChunkCharsSent;}
+    public void setMaxChunkCharsSent(int value) {this.maxChunkCharsSent=Math.max(120, Math.min(4000, value));}
+    public int getMaxAdditionalSearchResults() {return maxAdditionalSearchResults;}
+    public void setMaxAdditionalSearchResults(int value) {this.maxAdditionalSearchResults=Math.max(1, Math.min(8, value));}
+    public int getMaxToolCallsPerTurn() {return maxToolCallsPerTurn;}
+    public void setMaxToolCallsPerTurn(int value) {this.maxToolCallsPerTurn=Math.max(0, Math.min(4, value));}
+    public int getMaxToolOutputChars() {return maxToolOutputChars;}
+    public void setMaxToolOutputChars(int value) {this.maxToolOutputChars=Math.max(200, Math.min(8000, value));}
+    public int getRetrievalTimeoutMillis() {return retrievalTimeoutMillis;}
+    public void setRetrievalTimeoutMillis(int value) {this.retrievalTimeoutMillis=Math.max(200, Math.min(30000, value));}
+    public int getToolTimeoutSeconds() {return toolTimeoutSeconds;}
+    public void setToolTimeoutSeconds(int value) {this.toolTimeoutSeconds=Math.max(1, Math.min(20, value));}
     public int getMaxOutputTokens() {return maxOutputTokens;}
-    public void setMaxOutputTokens(int value) {this.maxOutputTokens=value;}
+    public void setMaxOutputTokens(int value) {this.maxOutputTokens=Math.max(128, Math.min(16384, value));}
+
+    /**
+     * Ước lượng thận trọng số token từ độ dài chuỗi (không phải bộ đếm tokenizer chính xác).
+     * Với tiếng Việt có dấu + thuật ngữ kỹ thuật trên chuẩn tokenizer OpenAI (o200k_base),
+     * tỷ lệ ~3.2 ký tự/token giúp kiểm soát ngân sách ngữ cảnh an toàn mà không cần thêm thư viện nặng.
+     */
+    public static int estimateTokens(String text) {
+        if (text == null || text.isEmpty()) return 0;
+        return (int) Math.ceil(text.length() / 3.2);
+    }
+    public int getMaxProviderAttempts() {return maxProviderAttempts;}
+    public void setMaxProviderAttempts(int value) {this.maxProviderAttempts=Math.max(1, Math.min(2, value));}
+    public int getRetryBackoffMillis() {return retryBackoffMillis;}
+    public void setRetryBackoffMillis(int value) {this.retryBackoffMillis=Math.max(0, Math.min(2000, value));}
     public int getChunkChars() {return chunkChars;}
     public void setChunkChars(int value) {this.chunkChars=value;}
     public int getOverlapChars() {return overlapChars;}
@@ -126,26 +184,20 @@ public class AssistantProperties {
     public void setEmbeddingDimensions(int value) {this.embeddingDimensions=value;}
     public int getEmbeddingBatchSize() {return embeddingBatchSize;}
     public void setEmbeddingBatchSize(int value) {this.embeddingBatchSize=value;}
+    public int getEmbeddingTimeoutSeconds() {return embeddingTimeoutSeconds;}
+    public void setEmbeddingTimeoutSeconds(int value) {this.embeddingTimeoutSeconds=Math.max(1, Math.min(60, value));}
+    public int getEmbeddingMaxConcurrent() {return embeddingMaxConcurrent;}
+    public void setEmbeddingMaxConcurrent(int value) {this.embeddingMaxConcurrent=Math.max(1, Math.min(20, value));}
+    public int getEmbeddingMaxInputChars() {return embeddingMaxInputChars;}
+    public void setEmbeddingMaxInputChars(int value) {this.embeddingMaxInputChars=Math.max(500, Math.min(32000, value));}
     public boolean isRouterEnabled() { return routerEnabled; }
     public void setRouterEnabled(boolean value) { this.routerEnabled = value; }
     public int getFallbackAttempts() { return fallbackAttempts; }
     public void setFallbackAttempts(int value) { this.fallbackAttempts = Math.max(0, Math.min(1, value)); }
     public boolean isTranslateEnabled() { return translateEnabled; }
     public void setTranslateEnabled(boolean translateEnabled) { this.translateEnabled = translateEnabled; }
-    public String getTranslateProjectId() { return translateProjectId; }
-    public void setTranslateProjectId(String translateProjectId) { this.translateProjectId = translateProjectId != null ? translateProjectId : ""; }
-    public String getTranslateLocation() { return translateLocation; }
-    public void setTranslateLocation(String translateLocation) { this.translateLocation = translateLocation != null ? translateLocation : "global"; }
-    public String getTranslateCredentialsPath() { return translateCredentialsPath; }
-    public void setTranslateCredentialsPath(String translateCredentialsPath) { this.translateCredentialsPath = translateCredentialsPath != null ? translateCredentialsPath : ""; }
-    public String getTranslateAccessToken() { return translateAccessToken; }
-    public void setTranslateAccessToken(String translateAccessToken) { this.translateAccessToken = translateAccessToken != null ? translateAccessToken : ""; }
-    public String getTranslateApiKey() { return translateApiKey; }
-    public void setTranslateApiKey(String translateApiKey) { this.translateApiKey = translateApiKey != null ? translateApiKey : ""; }
     public String getTranslateBaseUrl() { return translateBaseUrl; }
     public void setTranslateBaseUrl(String translateBaseUrl) { this.translateBaseUrl = translateBaseUrl != null ? translateBaseUrl : ""; }
-    public String getTranslateTokenUrl() { return translateTokenUrl; }
-    public void setTranslateTokenUrl(String translateTokenUrl) { this.translateTokenUrl = translateTokenUrl != null ? translateTokenUrl : ""; }
     public int getTranslateTimeoutSeconds() { return translateTimeoutSeconds; }
     public void setTranslateTimeoutSeconds(int translateTimeoutSeconds) { this.translateTimeoutSeconds = translateTimeoutSeconds; }
     public int getTranslateMaxConcurrent() { return translateMaxConcurrent; }
@@ -156,4 +208,35 @@ public class AssistantProperties {
     public void setTranslateCacheTtlMinutes(int translateCacheTtlMinutes) { this.translateCacheTtlMinutes = translateCacheTtlMinutes; }
     public int getTranslateCacheMaxEntries() { return translateCacheMaxEntries; }
     public void setTranslateCacheMaxEntries(int translateCacheMaxEntries) { this.translateCacheMaxEntries = translateCacheMaxEntries; }
+    public int getRubricMaxChunks() { return rubricMaxChunks; }
+    public void setRubricMaxChunks(int value) { this.rubricMaxChunks = Math.max(1, Math.min(10, value)); }
+    public int getRubricMaxCharsPerChunk() { return rubricMaxCharsPerChunk; }
+    public void setRubricMaxCharsPerChunk(int value) { this.rubricMaxCharsPerChunk = Math.max(200, Math.min(2000, value)); }
+    public int getRubricMaxTotalContextChars() { return rubricMaxTotalContextChars; }
+    public void setRubricMaxTotalContextChars(int value) { this.rubricMaxTotalContextChars = Math.max(1000, Math.min(12000, value)); }
+    public int getRubricMinChunkChars() { return rubricMinChunkChars; }
+    public void setRubricMinChunkChars(int value) { this.rubricMinChunkChars = Math.max(20, Math.min(400, value)); }
+    public Double getRubricInputPricePerMillionUsd() { return rubricInputPricePerMillionUsd; }
+    public void setRubricInputPricePerMillionUsd(Double value) { this.rubricInputPricePerMillionUsd = (value != null && value >= 0) ? value : null; }
+    public Double getRubricOutputPricePerMillionUsd() { return rubricOutputPricePerMillionUsd; }
+    public void setRubricOutputPricePerMillionUsd(Double value) { this.rubricOutputPricePerMillionUsd = (value != null && value >= 0) ? value : null; }
+    public String getRubricPricingVersion() { return rubricPricingVersion; }
+    public void setRubricPricingVersion(String value) { rubricPricingVersion = value.strip(); }
+    public String getRubricPricingModel() { return rubricPricingModel; }
+    public void setRubricPricingModel(String value) { rubricPricingModel = value.strip(); }
+    boolean hasRubricPricing(String model) {
+        return !rubricPricingVersion.isBlank() && rubricPricingModel.equals(model)
+                && rubricInputPricePerMillionUsd != null && Double.isFinite(rubricInputPricePerMillionUsd)
+                && rubricOutputPricePerMillionUsd != null && Double.isFinite(rubricOutputPricePerMillionUsd);
+    }
+    public int getReviewComparisonMaxChars() { return reviewComparisonMaxChars; }
+    public void setReviewComparisonMaxChars(int value) { this.reviewComparisonMaxChars = Math.max(400, Math.min(6000, value)); }
+    public int getReviewComparisonMaxChunks() { return reviewComparisonMaxChunks; }
+    public void setReviewComparisonMaxChunks(int value) { this.reviewComparisonMaxChunks = Math.max(1, Math.min(6, value)); }
+    public int getReviewComparisonMaxCharsPerChunk() { return reviewComparisonMaxCharsPerChunk; }
+    public void setReviewComparisonMaxCharsPerChunk(int value) { this.reviewComparisonMaxCharsPerChunk = Math.max(200, Math.min(1200, value)); }
+    public int getReviewReanalyzeMaxPerWindow() { return reviewReanalyzeMaxPerWindow; }
+    public void setReviewReanalyzeMaxPerWindow(int value) { this.reviewReanalyzeMaxPerWindow = Math.max(1, Math.min(20, value)); }
+    public int getReviewReanalyzeWindowMinutes() { return reviewReanalyzeWindowMinutes; }
+    public void setReviewReanalyzeWindowMinutes(int value) { this.reviewReanalyzeWindowMinutes = Math.max(1, Math.min(1440, value)); }
 }

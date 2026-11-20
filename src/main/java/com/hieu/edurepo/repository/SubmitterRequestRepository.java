@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Kho lưu trữ yêu cầu đăng ký nâng quyền Người đăng tải học liệu (Submitter).
@@ -20,8 +21,10 @@ public interface SubmitterRequestRepository extends JpaRepository<SubmitterReque
     long countByStatus(SubmitterRequestStatus status);
     @EntityGraph(attributePaths = {"requester", "reviewedBy"})
     List<SubmitterRequest> findByRequesterIdOrderByCreatedAtDesc(Long requesterId);
+    List<SubmitterRequest> findByRequesterIdOrderByCreatedAtDesc(Long requesterId, Pageable pageable);
     @EntityGraph(attributePaths = {"requester", "reviewedBy"})
     List<SubmitterRequest> findAllByOrderByCreatedAtDesc();
+    List<SubmitterRequest> findByStatusOrderByCreatedAtAsc(SubmitterRequestStatus status, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from SubmitterRequest r where r.id = :id")

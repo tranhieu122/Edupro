@@ -1,7 +1,7 @@
 # SƠ ĐỒ KIẾN TRÚC TỔNG THỂ HỆ THỐNG EDUREPO
 ## (EduRepo System Architecture – N-Tier & AI RAG Integration)
 
-Tài liệu đặc tả kiến trúc tổng thể của Hệ thống Quản lý và Khai thác Kho Học liệu Số **EduRepo**, kết hợp công nghệ **Spring Boot 3, Thymeleaf, MySQL** và phân hệ **Trợ lý AI RAG (Retrieval-Augmented Generation)** tích hợp **OpenAI / Google Gemini**.
+Tài liệu đặc tả kiến trúc tổng thể của Hệ thống Quản lý và Khai thác Kho Học liệu Số **EduRepo**, kết hợp công nghệ **Spring Boot, Thymeleaf, MySQL** và phân hệ **Trợ lý AI RAG (Retrieval-Augmented Generation)** tích hợp **OpenAI**.
 
 > 💡 **File thiết kế Draw.io:** Đã được tạo tại file độc lập riêng biệt:  
 > 👉 **[SO_DO_KIEN_TRUC_ARCHITECTURE.drawio](file:///c:/Users/thesh/Downloads/BLTcongngheJAVA/EduRepo/docs/SO_DO_KIEN_TRUC_ARCHITECTURE.drawio)**  
@@ -52,8 +52,7 @@ flowchart TD
 
     %% TẦNG 5: EXTERNAL AI SERVICES
     subgraph TANG_5["TẦNG 5: DỊCH VỤ NGOÀI (EXTERNAL AI CLOUD)"]
-        OPENAI["OpenAI API (GPT-4o / GPT-4o-mini)<br/>• Sinh câu trả lời theo ngữ cảnh RAG"]
-        GEMINI["Google Gemini API & Embedding Models<br/>• Vector nhúng ngữ nghĩa & Dự phòng"]
+        OPENAI["OpenAI API<br/>• Sinh câu trả lời theo ngữ cảnh RAG"]
     end
 
     %% LUỒNG TƯƠNG TÁC
@@ -69,7 +68,7 @@ flowchart TD
     ROUTER -->|Yêu cầu ngữ cảnh| RETRIEVE
     EXTRACT -->|Lưu phân đoạn| RETRIEVE
     ROUTER -->|Gọi prompt LLM| OPENAI
-    EXTRACT -.->|Tạo Vector| GEMINI
+    EXTRACT -.->|OpenAI embedding + keyword index| DB
     ROUTER -->|Đối chiếu câu trả lời| VALIDATE
 
     DOC_SVC --> JPA
@@ -107,4 +106,4 @@ flowchart TD
 - **Lưu trữ Tệp cục bộ (Local Storage):** Thư mục vật lý `uploads/documents/` lưu trữ an toàn các tệp gốc PDF, Word, PowerPoint.
 
 ### 🔹 Tầng 5: Dịch vụ Ngoài & Đám mây AI (External AI Cloud Services)
-- **OpenAI API & Google Gemini API:** Cung cấp mô hình ngôn ngữ lớn (GPT-4o, Gemini Flash) và mô hình Text Embedding phục vụ chuyển đổi văn bản thành vector đặc trưng.
+- **OpenAI API:** Sinh câu trả lời có ràng buộc bởi context RAG và tạo embedding ngữ nghĩa. Runtime không fallback sang nhà cung cấp AI khác; tài liệu cũ được chuyển dần bằng reindex có kiểm soát.

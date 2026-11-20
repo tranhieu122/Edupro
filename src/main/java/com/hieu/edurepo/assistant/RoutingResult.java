@@ -55,6 +55,11 @@ public record RoutingResult(
         SYSTEM_OVERVIEW
     }
 
+    public enum WorkflowTopic {
+        MY_DOCUMENT_REVIEWS,
+        MY_SUBMITTER_REQUEST
+    }
+
     public record QueryParameters(
             Long documentId,
             String keyword,
@@ -66,8 +71,17 @@ public record RoutingResult(
             EducationLevel educationLevel,
             Double minRating,
             MetadataField metadataField,
-            FaqTopic faqTopic
+            FaqTopic faqTopic,
+            WorkflowTopic workflowTopic
     ) {
+        public QueryParameters(Long documentId, String keyword, String category, String department,
+                               CatalogSortType sortType, Integer limit, String language,
+                               EducationLevel educationLevel, Double minRating,
+                               MetadataField metadataField, FaqTopic faqTopic) {
+            this(documentId, keyword, category, department, sortType, limit, language,
+                    educationLevel, minRating, metadataField, faqTopic, null);
+        }
+
         public static Builder builder() {
             return new Builder();
         }
@@ -84,6 +98,7 @@ public record RoutingResult(
             private Double minRating;
             private MetadataField metadataField;
             private FaqTopic faqTopic;
+            private WorkflowTopic workflowTopic;
 
             public Builder documentId(Long documentId) { this.documentId = documentId; return this; }
             public Builder keyword(String keyword) { this.keyword = keyword; return this; }
@@ -96,10 +111,11 @@ public record RoutingResult(
             public Builder minRating(Double minRating) { this.minRating = minRating; return this; }
             public Builder metadataField(MetadataField metadataField) { this.metadataField = metadataField; return this; }
             public Builder faqTopic(FaqTopic faqTopic) { this.faqTopic = faqTopic; return this; }
+            public Builder workflowTopic(WorkflowTopic workflowTopic) { this.workflowTopic = workflowTopic; return this; }
 
             public QueryParameters build() {
                 return new QueryParameters(documentId, keyword, category, department, sortType, limit,
-                        language, educationLevel, minRating, metadataField, faqTopic);
+                        language, educationLevel, minRating, metadataField, faqTopic, workflowTopic);
             }
         }
     }

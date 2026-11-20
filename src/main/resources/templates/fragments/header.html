@@ -254,6 +254,22 @@
                                 </span>
                                 <span class="chatgpt-sugg-text">Tìm kiếm & đối chiếu nguồn</span>
                             </button>
+                            <button type="button" class="chatgpt-suggestion-btn" sec:authorize="hasRole('ADMIN')"
+                                data-suggestion="Thống kê tài liệu theo trạng thái">
+                                <span class="chatgpt-sugg-text">Thống kê tài liệu theo trạng thái</span>
+                            </button>
+                            <button type="button" class="chatgpt-suggestion-btn" sec:authorize="hasRole('ADMIN')"
+                                data-suggestion="Tôi đã đăng tải những tài liệu nào?">
+                                <span class="chatgpt-sugg-text">Tài liệu tôi đã đăng</span>
+                            </button>
+                            <button type="button" class="chatgpt-suggestion-btn" sec:authorize="hasRole('ADMIN')"
+                                data-suggestion="Liệt kê tài liệu đang chờ duyệt">
+                                <span class="chatgpt-sugg-text">Tài liệu đang chờ duyệt</span>
+                            </button>
+                            <button type="button" class="chatgpt-suggestion-btn" sec:authorize="hasRole('ADMIN')"
+                                data-suggestion="Liệt kê tài liệu bị từ chối trong 30 ngày qua">
+                                <span class="chatgpt-sugg-text">Tài liệu bị từ chối gần đây</span>
+                            </button>
                         </div>
 
                         <!-- Nút cuộn xuống tin nhắn mới nhất -->

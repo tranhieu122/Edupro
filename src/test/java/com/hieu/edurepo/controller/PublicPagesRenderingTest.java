@@ -274,7 +274,9 @@ class PublicPagesRenderingTest {
         }
 
         mockMvc.perform(get("/css/style.css"))
-                .andExpect(content().string(containsString("@import url(\"./foundation.css\")")));
+                .andExpect(content().string(containsString("/* ./foundation.css */")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("@import url(\"./foundation.css\")"))));
 
         mockMvc.perform(get("/js/main.js"))
                 .andExpect(content().string(containsString("./modules/core.js")));

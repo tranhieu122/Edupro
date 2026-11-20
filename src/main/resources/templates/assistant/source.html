@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${source.documentTitle}">Nguồn trích dẫn</title>
+    <link rel="stylesheet" th:if="${pdf}" th:href="@{/webjars/pdfjs-dist/{v}/web/pdf_viewer.css(v=${pdfjsVersion})}">
     <link rel="stylesheet" th:href="@{/css/assistant-source.css}">
 </head>
 <body th:classappend="${pdf} ? 'is-pdf-viewer' : 'is-text-viewer'">
@@ -13,29 +14,59 @@
         <h1 class="pdf-title" th:text="${source.documentTitle}" th:title="${source.documentTitle}">Tên tài liệu</h1>
     </div>
     <div class="pdf-topbar-right">
+        <div th:if="${pdf}" class="pdf-toolbar-controls" role="toolbar" aria-label="Điều khiển PDF">
+            <button id="pdf-prev-page" type="button" class="pdf-tool-btn" aria-label="Trang trước">‹</button>
+            <span id="pdf-page-indicator" class="pdf-meta-page" th:text="${location}">Trang 1</span>
+            <button id="pdf-next-page" type="button" class="pdf-tool-btn" aria-label="Trang sau">›</button>
+            <button id="pdf-zoom-out" type="button" class="pdf-tool-btn" aria-label="Thu nhỏ">−</button>
+            <span id="pdf-zoom-indicator" class="pdf-zoom-label">125%</span>
+            <button id="pdf-zoom-in" type="button" class="pdf-tool-btn" aria-label="Phóng to">+</button>
+            <button id="pdf-jump-highlight" type="button" class="pdf-tool-btn pdf-jump-btn">Tới trích dẫn</button>
+        </div>
         <p class="pdf-meta">
             <span>Phiên bản <span th:text="${source.version}">1</span></span>
             <span class="pdf-meta-sep" aria-hidden="true">·</span>
-            <span class="pdf-meta-page" th:text="${source.section}">Trang 1</span>
+            <span class="pdf-meta-page" th:text="${location}">Trang 1</span>
         </p>
         <a class="pdf-open-raw" th:href="@{${source.url}}">Mở file gốc ↗</a>
     </div>
 </header>
 <main class="pdf-stage">
-    <iframe th:if="${pdf}" th:src="@{${source.url}}" title="Tài liệu PDF tại trang trích dẫn"></iframe>
+    <div th:if="${pdf}" id="pdf-viewer-root" class="pdf-viewer-layout"
+         th:attr="data-pdfjs-base=@{/webjars/pdfjs-dist/{v}/build(v=${pdfjsVersion})}">
+        <div class="pdf-canvas-column">
+            <div id="pdf-viewer-status" class="pdf-status-bar" role="status" aria-live="polite">Đang chuẩn bị trình đọc PDF…</div>
+            <div id="pdf-canvas-stage" class="pdf-canvas-stage" aria-label="Nội dung trang PDF có highlight"></div>
+        </div>
+        <aside class="pdf-citation-anchor" th:classappend="${source.highlightStatus == 'AVAILABLE'} ? 'is-available' : 'is-unavailable'">
+            <div class="pdf-citation-head">
+                <strong th:text="${location}">Trang 1</strong>
+                <span class="pdf-highlight-badge" th:text="${source.highlightStatus == 'AVAILABLE'} ? 'Highlight đã xác thực' : 'HIGHLIGHT_UNAVAILABLE'"></span>
+            </div>
+            <mark th:text="${source.quote}">Đoạn trích</mark>
+            <small id="pdf-highlight-notice" th:hidden="${source.highlightStatus == 'AVAILABLE'}">
+                Không thể xác nhận vị trí tô sáng trên PDF (HIGHLIGHT_UNAVAILABLE); đoạn trích gốc đã lưu được hiển thị tại đây để đối chiếu.
+            </small>
+        </aside>
+        <script id="pdf-source-payload" type="application/json" th:utext="${pdfViewerPayloadJson}"></script>
+    </div>
     <div class="text-document-canvas" th:unless="${pdf}">
         <div class="text-document-sheet">
             <div class="text-document-notice">
                 <span>Văn bản trích xuất từ tài liệu; bố cục có thể khác file gốc.</span>
                 <span th:if="${partial}"> · Chỉ hiển thị phần nội dung đã được lập chỉ mục.</span>
             </div>
+            <div class="text-document-notice" th:if="${source.highlightStatus == 'HIGHLIGHT_UNAVAILABLE'}">
+                Không thể xác nhận vị trí tô sáng. Đoạn trích vẫn được hiển thị nhưng không đánh dấu vào nội dung khác.
+            </div>
             <section th:each="chunk : ${chunks}" th:id="${'chunk-' + chunk.id}"
-                     th:classappend="${chunk.id == source.chunkId} ? 'cited' : ''">
+                     th:classappend="${chunk.id == source.chunkId and source.highlightStatus == 'AVAILABLE'} ? 'cited' : ''">
                 <h2 th:text="${chunk.section}"></h2>
                 <p class="quote" th:text="${chunk.content}"></p>
             </section>
         </div>
     </div>
 </main>
+<script th:if="${pdf}" type="module" th:src="@{/js/assistant-pdf-viewer.js}"></script>
 </body>
 </html>

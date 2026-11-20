@@ -13,10 +13,21 @@ public class DocumentRetrievalService {
     private final AssistantAccessPolicy access;
     private final AssistantProperties properties;
     private final EmbeddingService embeddings;
+    private final AssistantMonitoringService monitoring;
+
     public DocumentRetrievalService(AssistantStore store,AssistantAccessPolicy access,AssistantProperties properties,EmbeddingService embeddings){
+        this(store,access,properties,embeddings,AssistantMonitoringService.noop());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public DocumentRetrievalService(AssistantStore store,AssistantAccessPolicy access,AssistantProperties properties,
+                                    EmbeddingService embeddings,
+                                    @org.springframework.beans.factory.annotation.Autowired(required = false) AssistantMonitoringService monitoring){
         this.store=store;this.access=access;this.properties=properties;this.embeddings=embeddings;
+        this.monitoring=monitoring!=null?monitoring:AssistantMonitoringService.noop();
     }
     public record Context(List<Chunk> chunks,String text,boolean partial) {}
+    private record CandidateIndexes(List<Index> current,int staleRejected) {}
     private record Ranked(Chunk chunk,double lexical,double semantic,double score,
                           double titleKeyword,double contentKeyword,double metadataScore) {}
     private record DocumentMeta(String title,String description,String summary,String keywords,String category,String department,String language) {}
@@ -62,38 +73,119 @@ public class DocumentRetrievalService {
     }
 
     public Context retrieve(Index index,String question,String recentQuestion) {
-        access.requireCurrent(index);
-        if(isSummary(question)) return context(store.query("select * from assistant_chunks where index_id=? order by ordinal limit ?",
-            AssistantStore.CHUNK,index.id(),topK()),index.partialContent() || index.chunkCount()>topK());
-        var queryVector="READY".equals(index.embeddingStatus())?semanticQuery(question+(isFollowUp(question)?" "+recentQuestion:"")):Optional.<float[]>empty();
-        var ranked=rank(index,question,recentQuestion,queryVector);
-        return context(ranked.stream().map(Ranked::chunk).toList(),index.partialContent() || ranked.size()<index.chunkCount());
+        long startedNanos = System.nanoTime();
+        long deadlineNanos = startedNanos + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(properties.getRetrievalTimeoutMillis());
+        try {
+            access.requireCurrent(index);
+        } catch(AssistantFailure e) {
+            long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+            monitoring.recordRetrieval("DOCUMENT",runtimeMode(),0,0,0,1,true,durationMs);
+            throw e;
+        }
+        try {
+            requireEligible(index);
+        } catch(AssistantFailure e) {
+            long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+            monitoring.recordRetrieval("DOCUMENT",runtimeMode(),0,0,0,1,true,durationMs);
+            throw e;
+        }
+        if(isSummary(question)) {
+            var summaryChunks=store.query("select * from assistant_chunks where index_id=? order by ordinal limit ?",
+                AssistantStore.CHUNK,index.id(),topK());
+            Context ctx=context(summaryChunks,index.partialContent() || index.chunkCount()>topK());
+            long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+            monitoring.recordRetrieval("DOCUMENT",AssistantIndexService.retrievalMode(index),summaryChunks.size(),
+                ctx.chunks().size(),0,0,ctx.chunks().isEmpty(),durationMs);
+            return ctx;
+        }
+        boolean compatible=hasCompatibleEmbedding(index);
+        var queryVector=compatible?semanticQuery(question+(isFollowUp(question)?" "+recentQuestion:"")):Optional.<float[]>empty();
+        String effectiveMode=compatible && queryVector.isPresent() ? "HYBRID" : "KEYWORD_FALLBACK";
+        var ranked=rank(index,question,recentQuestion,queryVector,false);
+        boolean fallbackUsed = false;
+        if(ranked.isEmpty() && System.nanoTime() < deadlineNanos && properties.getFallbackAttempts() > 0) {
+            ranked = rank(index,question,recentQuestion,queryVector,true);
+            fallbackUsed = !ranked.isEmpty();
+        }
+        Context ctx = context(ranked.stream().map(Ranked::chunk).toList(),index.partialContent() || ranked.size()<index.chunkCount());
+        long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+        monitoring.recordRetrieval("DOCUMENT",effectiveMode,ranked.size(),ctx.chunks().size(),0,0,ctx.chunks().isEmpty(),durationMs);
+        log.info("Assistant retrieval metrics: scope=DOCUMENT indexRef={} documentId={} mode={} candidatesFound={} chunksSelected={} contextChars={} estimatedTokens={} fallbackUsed={} durationMs={}",
+                AssistantMonitoringService.safeId(index.id()), index.documentId(), effectiveMode, ranked.size(),
+                ctx.chunks().size(), ctx.text().length(), AssistantProperties.estimateTokens(ctx.text()), fallbackUsed, durationMs);
+        return ctx;
     }
 
     /** Tìm trên các generation READY hiện hành; dùng cho widget không có ô chọn tài liệu. */
     public Context retrieveAny(String question,String recentQuestion) {
-        var current=candidateIndexes(question);
-        if(current.isEmpty()) return new Context(List.of(),"",false);
+        long startedNanos = System.nanoTime();
+        long deadlineNanos = startedNanos + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(properties.getRetrievalTimeoutMillis());
+        var candidateResult=candidateIndexesWithStats(question);
+        var current=candidateResult.current();
+        int staleRejected=candidateResult.staleRejected();
+        if(current.isEmpty()) {
+            long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+            monitoring.recordRetrieval("GLOBAL",runtimeMode(),0,0,0,staleRejected,true,durationMs);
+            return new Context(List.of(),"",false);
+        }
         if(isSummary(question)) {
             var chunks=new ArrayList<Chunk>();
             for(Index index:current) {
                 chunks.addAll(store.query("select * from assistant_chunks where index_id=? order by ordinal limit 2",AssistantStore.CHUNK,index.id()));
                 if(chunks.size()>=topK()) break;
             }
-            return context(chunks.stream().limit(topK()).toList(),true);
+            Context ctx=context(chunks.stream().limit(topK()).toList(),true);
+            long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+            monitoring.recordRetrieval("GLOBAL",runtimeMode(),chunks.size(),ctx.chunks().size(),0,staleRejected,ctx.chunks().isEmpty(),durationMs);
+            return ctx;
         }
-        var queryVector=current.stream().anyMatch(i->"READY".equals(i.embeddingStatus()))
+        boolean anyCompatible=current.stream().anyMatch(this::hasCompatibleEmbedding);
+        var queryVector=anyCompatible
             ?semanticQuery(question+(isFollowUp(question)?" "+recentQuestion:"")):Optional.<float[]>empty();
+        String effectiveMode=anyCompatible && queryVector.isPresent() ? "HYBRID" : "KEYWORD_FALLBACK";
         var all=new ArrayList<Ranked>();
-        for(Index index:current) all.addAll(rank(index,question,recentQuestion,queryVector));
+        for(Index index:current) {
+            if(System.nanoTime() > deadlineNanos && !all.isEmpty()) {
+                log.warn("Assistant global retrieval reached timeout budget ({} ms), returning partial candidates", properties.getRetrievalTimeoutMillis());
+                break;
+            }
+            all.addAll(rank(index,question,recentQuestion,queryVector,false));
+        }
+        boolean fallbackUsed = false;
+        if(all.isEmpty() && System.nanoTime() < deadlineNanos && properties.getFallbackAttempts() > 0) {
+            for(Index index:current) {
+                if(System.nanoTime() > deadlineNanos) break;
+                all.addAll(rank(index,question,recentQuestion,queryVector,true));
+            }
+            fallbackUsed = !all.isEmpty();
+        }
+        int limit = fallbackUsed ? Math.min(topK(), properties.getMaxAdditionalSearchResults()) : topK();
         var selected=all.stream().collect(java.util.stream.Collectors.toMap(r->r.chunk().id(),r->r,(a,b)->a.score()>=b.score()?a:b))
             .values().stream().sorted(Comparator.comparingDouble(Ranked::score).reversed()
-                .thenComparing(r->r.chunk().id())).limit(topK()).map(Ranked::chunk).toList();
-        return context(selected,true);
+                .thenComparing(r->r.chunk().id())).limit(limit).map(Ranked::chunk).toList();
+        Context ctx = context(selected,true);
+        long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+        monitoring.recordRetrieval("GLOBAL",effectiveMode,all.size(),ctx.chunks().size(),0,staleRejected,ctx.chunks().isEmpty(),durationMs);
+        log.info("Assistant retrieval metrics: scope=GLOBAL mode={} candidateIndexes={} staleRejected={} candidatesFound={} chunksSelected={} contextChars={} estimatedTokens={} fallbackUsed={} durationMs={}",
+                effectiveMode, current.size(), staleRejected, all.size(), ctx.chunks().size(), ctx.text().length(),
+                AssistantProperties.estimateTokens(ctx.text()), fallbackUsed, durationMs);
+        return ctx;
+    }
+
+    private boolean hasCompatibleEmbedding(Index index) {
+        return "READY".equals(index.embeddingStatus())
+            && Objects.equals(index.embeddingModel(), properties.getEmbeddingModel())
+            && store.count("select count(*) from assistant_chunk_embeddings where index_id=? and model=? and dimensions=?",
+                index.id(),properties.getEmbeddingModel(),properties.getEmbeddingDimensions())==index.chunkCount();
     }
 
     List<Index> candidateIndexes(String question) {
+        return candidateIndexesWithStats(question).current();
+    }
+
+    private CandidateIndexes candidateIndexesWithStats(String question) {
         var found=new LinkedHashMap<String,Index>();
+        var byDocument=new LinkedHashMap<Long,Index>();
 
         // Start with indexes that contain the actual query terms. The old implementation
         // only inspected the 40 most recently finished indexes, so an older, correctly
@@ -105,39 +197,53 @@ public class DocumentRetrievalService {
                 select distinct i.* from assistant_terms t
                 join assistant_indexes i on i.id=t.index_id
                 join documents d on d.id=i.document_id
-                where i.algorithm=:algorithm and i.status='READY' and d.status='PUBLISHED'
-                  and t.term in (:terms)
+                where i.algorithm=:algorithm and i.scope_type='PUBLIC' and i.status='READY' and d.status='PUBLISHED'
+                  and i.partial_content=false and t.term in (:terms)
+                  and not exists (select 1 from assistant_indexes p where p.document_id=i.document_id and p.scope_type='PUBLIC' and p.status='PROCESSING')
                 order by i.finished_at desc limit 100
-                """,Map.of("algorithm",AssistantIndexService.ALGORITHM,"terms",candidateTerms),AssistantStore.INDEX)
-                .forEach(index->found.putIfAbsent(index.id(),index));
+                """,Map.of("algorithm",AssistantIndexService.algorithm(properties),"terms",candidateTerms),AssistantStore.INDEX)
+                .forEach(index->{
+                    if(byDocument.putIfAbsent(index.documentId(),index)==null) found.putIfAbsent(index.id(),index);
+                });
         }
 
         // Keep a bounded recent set for semantic-only matches and summary questions.
         store.query("""
             select i.* from assistant_indexes i join documents d on d.id=i.document_id
-            where i.algorithm=? and i.status='READY' and d.status='PUBLISHED'
+            where i.algorithm=? and i.scope_type='PUBLIC' and i.status='READY' and i.partial_content=false and d.status='PUBLISHED'
+              and not exists (select 1 from assistant_indexes p where p.document_id=i.document_id and p.scope_type='PUBLIC' and p.status='PROCESSING')
             order by i.finished_at desc limit 40
-            """,AssistantStore.INDEX,AssistantIndexService.ALGORITHM)
-            .forEach(index->found.putIfAbsent(index.id(),index));
+            """,AssistantStore.INDEX,AssistantIndexService.algorithm(properties))
+            .forEach(index->{
+                if(byDocument.putIfAbsent(index.documentId(),index)==null) found.putIfAbsent(index.id(),index);
+            });
         var current=new ArrayList<Index>();
-        for(Index index:found.values()) if(access.current(index)) current.add(index);
-        return List.copyOf(current);
+        int staleRejected=0;
+        for(Index index:found.values()) {
+            if(access.current(index)) current.add(index);
+            else staleRejected++;
+        }
+        return new CandidateIndexes(List.copyOf(current),staleRejected);
     }
 
     public String runtimeMode(){return embeddings.mode();}
 
-    private List<Ranked> rank(Index index,String question,String recentQuestion,Optional<float[]> queryVector) {
+    private List<Ranked> rank(Index index,String question,String recentQuestion,Optional<float[]> queryVector,boolean relaxedFallback) {
         Set<String> queryWords=DocumentChunker.topicTerms(question);
         var words=new LinkedHashSet<>(DocumentChunker.queryTerms(String.join(" ",queryWords)));
         if (isFollowUp(question)) words.addAll(DocumentChunker.queryTerms(String.join(" ",DocumentChunker.topicTerms(recentQuestion))));
         var bounded=words.stream().limit(64).toList();
-        log.info("Assistant retrieval queryTerms={} lexicalTerms={} index={}",queryWords,bounded,index.id());
-        log.info("Assistant retrieval questionLanguage={} embeddingModel={} documentId={}",
+        if (relaxedFallback && queryWords.size() < 2) {
+            return List.of();
+        }
+        log.debug("Assistant retrieval terms: queryTermCount={} lexicalTermCount={} indexRef={} relaxedFallback={}",
+                queryWords.size(), bounded.size(), AssistantMonitoringService.safeId(index.id()), relaxedFallback);
+        log.debug("Assistant retrieval language: questionLanguage={} embeddingModel={} documentId={}",
             TextLanguage.detect(question), index.embeddingModel(), index.documentId());
         DocumentMeta metadata = store.query("select d.title,d.description,d.summary,d.keywords,coalesce(c.name,''),coalesce(dp.name,''),d.language_code from documents d left join categories c on c.id=d.category_id left join departments dp on dp.id=d.department_id where d.id=?",
             (r,n)->new DocumentMeta(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getString(6),r.getString(7)), index.documentId())
             .stream().findFirst().orElse(new DocumentMeta("","","","","","","und"));
-        log.info("Assistant documentId={} documentLanguage={}",index.documentId(),metadata.language());
+        log.debug("Assistant documentId={} documentLanguage={}",index.documentId(),metadata.language());
         String normalizedQuestion = String.join(" ",queryWords);
         boolean phraseQuery = queryWords.size() >= 2;
         var lexical=new LinkedHashMap<String,Ranked>();
@@ -158,22 +264,24 @@ public class DocumentRetrievalService {
                 normalizeLexical(row.lexical(),queryWords.size()),0,0,0,0,0));
         }
         var semantic=new LinkedHashMap<String,Ranked>();
-        boolean compatible="READY".equals(index.embeddingStatus()) && Objects.equals(index.embeddingModel(),properties.getEmbeddingModel());
+        boolean compatible=hasCompatibleEmbedding(index);
         if(compatible && queryVector.isPresent()) {
             var vectors=store.query("""
                 select c.*,e.vector_data from assistant_chunk_embeddings e join assistant_chunks c on c.id=e.chunk_id
-                where e.index_id=? and c.index_id=?
-                """,(r,n)->new VectorChunk(AssistantStore.CHUNK.mapRow(r,n),EmbeddingService.decode(r.getBytes("vector_data"))),index.id(),index.id());
+                where e.index_id=? and c.index_id=? and e.model=? and e.dimensions=?
+                """,(r,n)->new VectorChunk(AssistantStore.CHUNK.mapRow(r,n),EmbeddingService.decode(r.getBytes("vector_data"))),
+                index.id(),index.id(),properties.getEmbeddingModel(),properties.getEmbeddingDimensions());
             vectors.stream().map(v->new Ranked(v.chunk(),0,Math.max(0,EmbeddingService.cosine(queryVector.get(),v.vector())),0,0,0,0))
                 .sorted(Comparator.comparingDouble(Ranked::semantic).reversed()).limit(24)
                 .forEach(row->semantic.put(row.chunk().id(),row));
         }
-        log.info("Assistant retrieval candidates index={} lexical={} semantic={}",index.id(),lexical.size(),semantic.size());
-        if(!lexical.isEmpty() || !semantic.isEmpty()) log.info("Assistant candidates index={} lexicalScores={} semanticScores={}",index.id(),
-            lexical.values().stream().map(r->r.chunk().id()+":"+r.lexical()).toList(),
-            semantic.values().stream().map(r->r.chunk().id()+":"+r.semantic()).toList());
+        log.debug("Assistant retrieval candidates indexRef={} lexical={} semantic={}",
+                AssistantMonitoringService.safeId(index.id()), lexical.size(), semantic.size());
         var ids=new LinkedHashSet<String>();ids.addAll(lexical.keySet());ids.addAll(semantic.keySet());
         var result=new ArrayList<Ranked>();
+        double effectiveThreshold = relaxedFallback
+                ? Math.max(0.22, properties.getMinSimilarityScore() * 0.70)
+                : properties.getMinSimilarityScore();
         for(String id:ids) {
             Ranked l=lexical.get(id),s=semantic.get(id);Chunk chunk=l!=null?l.chunk():s.chunk();
             if(navigationChunk(chunk.content())) continue;
@@ -190,30 +298,45 @@ public class DocumentRetrievalService {
                 + explanationBonus(question,normalizedQuestion,content);
             boolean explicitEvidence = contentScore > 0;
             boolean strongTitleMatch = titleScore >= 0.80;
-            // minSimilarityScore is a cosine threshold, not a threshold for the
-            // weighted final score. Applying the 0.40 ranking weight here required
-            // cosine >= .875 at the default .35 threshold and discarded valid matches.
-            boolean semanticEvidence = semanticScore >= properties.getMinSimilarityScore();
-            if ((phraseQuery && !semanticEvidence && (!explicitEvidence || !hasEnoughContentEvidence(queryWords.size(), contentScore)))
-                || (finalScore < properties.getMinSimilarityScore() && !strongTitleMatch)) continue;
+            boolean semanticEvidence = semanticScore >= effectiveThreshold;
+            if (relaxedFallback) {
+                // Controlled 2nd-pass fallback: requires at least 50% topic term overlap in content + lexical match,
+                // never matches unrelated questions where contentScore is 0.
+                if (contentScore < 0.50 || lexicalScore < 0.30 || finalScore < effectiveThreshold) continue;
+            } else {
+                if ((phraseQuery && !semanticEvidence && (!explicitEvidence || !hasEnoughContentEvidence(queryWords.size(), contentScore)))
+                    || (finalScore < properties.getMinSimilarityScore() && !strongTitleMatch)) continue;
+            }
             result.add(new Ranked(chunk,lexicalScore,semanticScore,finalScore,titleScore,contentScore,metadataScore));
         }
         result.sort(Comparator.comparingDouble(Ranked::score).reversed().thenComparing(r->r.chunk().ordinal()));
-        var limited=result.stream().limit(topK()).toList();
-        if(!limited.isEmpty()) log.info("Assistant selected scores index={} chunks={}",index.id(),limited.stream()
-            .map(r->Map.of("id",r.chunk().id(),"semantic",r.semantic(),"keyword",r.lexical(),
-                "title",r.titleKeyword(),"content",r.contentKeyword(),"metadata",r.metadataScore(),"final",r.score())).toList());
-        if(log.isDebugEnabled()) log.debug("Assistant retrieval index={} mode={} lexicalCandidates={} semanticCandidates={} selected={}",
-            index.id(),compatible&&queryVector.isPresent()?"HYBRID":"KEYWORD_FALLBACK",lexical.size(),semantic.size(),limited.size());
-        for (Ranked row : limited) {
-            log.debug("Assistant rerank documentId={} chunkId={} vectorScore={} keywordScore={} titleKeywordScore={} contentKeywordScore={} metadataScore={} finalScore={}",
-                index.documentId(), row.chunk().id(), row.semantic(), row.lexical(), row.titleKeyword(), row.contentKeyword(), row.metadataScore(), row.score());
+        int maxResults = relaxedFallback ? Math.min(topK(), properties.getMaxAdditionalSearchResults()) : topK();
+        var limited=result.stream().limit(maxResults).toList();
+        if(log.isDebugEnabled()) {
+            log.debug("Assistant retrieval indexRef={} mode={} lexicalCandidates={} semanticCandidates={} selected={}",
+                AssistantMonitoringService.safeId(index.id()),compatible&&queryVector.isPresent()?"HYBRID":"KEYWORD_FALLBACK",
+                lexical.size(),semantic.size(),limited.size());
+            for (Ranked row : limited) {
+                log.debug("Assistant rerank documentId={} chunkRef={} vectorScore={} keywordScore={} titleKeywordScore={} contentKeywordScore={} metadataScore={} finalScore={}",
+                    index.documentId(), AssistantMonitoringService.safeId(row.chunk().id()), row.semantic(), row.lexical(),
+                    row.titleKeyword(), row.contentKeyword(), row.metadataScore(), row.score());
+            }
         }
         return limited;
     }
     private Optional<float[]> semanticQuery(String query) {
         if(!"HYBRID".equalsIgnoreCase(properties.getRetrievalMode())) return Optional.empty();
         return embeddings.query(query.strip());
+    }
+    private void requireEligible(Index index) {
+        long eligible=store.count("""
+            select count(*) from assistant_indexes i
+            where i.id=? and i.scope_type='PUBLIC' and i.status='READY' and i.partial_content=false and i.algorithm=?
+              and not exists (select 1 from assistant_indexes p where p.document_id=i.document_id and p.scope_type='PUBLIC' and p.status='PROCESSING')
+              and not exists (select 1 from assistant_indexes newer where newer.document_id=i.document_id and newer.status='READY' and newer.algorithm=i.algorithm and newer.created_at>i.created_at)
+            """, index.id(), AssistantIndexService.algorithm(properties));
+        if(eligible!=1) throw new AssistantFailure(409,"INDEX_REINDEX_REQUIRED",
+            "Chỉ mục không còn phù hợp hoặc đang được cập nhật. Hãy lập lại chỉ mục tài liệu.");
     }
     private static String nullToEmpty(String value) { return value == null ? "" : value; }
     private static String fold(String value) {
@@ -232,16 +355,40 @@ public class DocumentRetrievalService {
     private Context context(List<Chunk> candidates,boolean partial) {
         var selected=new ArrayList<Chunk>();var text=new StringBuilder();
         var documents=new LinkedHashSet<String>();
+        var seenChunkIds=new HashSet<String>();
+        var seenContentHashes=new HashSet<String>();
+        int maxChunks = Math.min(topK(), Math.max(1, properties.getMaxChunksPerAnswer()));
+        int maxChunkChars = Math.max(120, properties.getMaxChunkCharsSent());
+        int maxContextChars = Math.max(100, properties.getMaxContextChars());
+        int maxTokenBudget = Math.max(50, properties.getMaxContextTokensBudget());
+
         for(Chunk chunk:candidates) {
+            if(chunk == null || chunk.id() == null || chunk.content() == null || chunk.content().isBlank()) continue;
+            if(selected.size() >= maxChunks) break;
+            if(!seenChunkIds.add(chunk.id())) continue;
+            String contentHash = chunk.textHash() != null && !chunk.textHash().isBlank()
+                    ? chunk.textHash() : DocumentChunker.hash(chunk.content().strip());
+            if(!seenContentHashes.add(contentHash)) continue;
             if(!documents.contains(chunk.indexId()) && documents.size()>=Math.max(1,properties.getMaxRetrievalDocuments())) continue;
-            String addition="\n[S"+(selected.size()+1)+"] "+chunk.section()+"\n"+chunk.content()+"\n";
-            if(text.length()+addition.length()>properties.getMaxContextChars()) break;
+
+            String snippet = truncateChunkContent(chunk.content(), maxChunkChars);
+            String sectionHeader = chunk.section() != null ? chunk.section() : "";
+            String addition="\n[S"+(selected.size()+1)+"] "+sectionHeader+"\n"+snippet+"\n";
+            if(text.length()+addition.length()>maxContextChars) break;
+            if(AssistantProperties.estimateTokens(text.toString() + addition) > maxTokenBudget && !selected.isEmpty()) break;
+
             selected.add(chunk);documents.add(chunk.indexId());text.append(addition);
         }
-        log.info("Assistant final context chunks={}", selected.stream().map(c -> Map.of(
-            "chunkId", c.id(), "indexId", c.indexId(), "language", TextLanguage.detect(c.content()),
-            "page", c.pageNumber() == null ? "none" : c.pageNumber())).toList());
+        log.debug("Assistant final context chunks={} totalChars={} estimatedTokens={}", selected.size(),
+            text.length(), AssistantProperties.estimateTokens(text.toString()));
         return new Context(List.copyOf(selected),text.toString(),partial || selected.size()<candidates.size());
+    }
+    static String truncateChunkContent(String content, int maxChars) {
+        if (content == null) return "";
+        if (content.length() <= maxChars) return content;
+        int cut = content.lastIndexOf(' ', maxChars);
+        if (cut < maxChars * 2 / 3) cut = maxChars;
+        return content.substring(0, cut).stripTrailing() + " ...";
     }
     private int topK(){return Math.max(1,Math.min(20,properties.getTopK()));}
     private static boolean isSummary(String question){return question.toLowerCase(Locale.ROOT).matches("(?s).*(tóm tắt|tổng quan|ôn tập).*");}

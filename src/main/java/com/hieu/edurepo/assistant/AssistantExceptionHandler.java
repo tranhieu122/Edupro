@@ -17,7 +17,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
  * Chuyển đổi mọi ngoại lệ thành ProblemDetail JSON thống nhất.
  * Tuyệt đối không trả về stack trace cho client, ghi log rõ ràng ở phía server.
  */
-@RestControllerAdvice(assignableTypes = AssistantApiController.class)
+@RestControllerAdvice(assignableTypes = {AssistantApiController.class, AssistantReindexConfirmationController.class, AdminRubricReviewController.class, ReviewAssistController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AssistantExceptionHandler {
 
@@ -25,10 +25,17 @@ public class AssistantExceptionHandler {
 
     @ExceptionHandler(AssistantFailure.class)
     public ResponseEntity<ProblemDetail> failure(AssistantFailure failure) {
-        log.warn("Assistant business failure: status={}, code={}, message={}",
-                failure.status, failure.code, failure.getMessage());
+        if (failure.status >= 500 && "INTERNAL_ERROR".equals(failure.code))
+            log.error("Assistant internal error requestId={} causeType={}", requestId(),
+                    failure.getCause() == null ? "unknown" : failure.getCause().getClass().getSimpleName());
         boolean retryable = failure.status == 503 || failure.status == 504 || failure.status == 429;
         return problem(failure.status, failure.code, failure.getMessage(), retryable);
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> accessDenied(org.springframework.security.access.AccessDeniedException ex) {
+        log.warn("Assistant access denied: type={}", ex.getClass().getSimpleName());
+        return problem(403, "FORBIDDEN", "Không có quyền hoặc phiên bảo mật đã hết hạn. Hãy tải lại trang.", false);
     }
 
     @ExceptionHandler({
@@ -39,20 +46,20 @@ public class AssistantExceptionHandler {
             org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class
     })
     public ResponseEntity<ProblemDetail> invalid(Exception ex) {
-        log.warn("Assistant invalid request: {}", ex.getMessage());
+        log.warn("Assistant invalid request: type={}", ex.getClass().getSimpleName());
         return problem(400, "INVALID_REQUEST", "Thông tin gửi lên không hợp lệ.", false);
     }
 
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)
     public ResponseEntity<ProblemDetail> databaseError(org.springframework.dao.DataAccessException ex) {
-        String reqId = UUID.randomUUID().toString();
+        String reqId = requestId();
         log.error("Database error during assistant operation [requestId={}]: ", reqId, ex);
         return problem(503, "DATABASE_ERROR", "Hệ thống cơ sở dữ liệu đang bận. Vui lòng thử lại sau.", true);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> unexpected(Exception ex) {
-        String reqId = UUID.randomUUID().toString();
+        String reqId = requestId();
         log.error("Unexpected assistant exception [requestId={}]: ", reqId, ex);
         var body = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Chatbot tạm thời chưa thể phản hồi. Vui lòng thử lại sau.");
         body.setProperty("success", false);
@@ -66,8 +73,13 @@ public class AssistantExceptionHandler {
         var body = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(status), message);
         body.setProperty("success", false);
         body.setProperty("code", code);
-        body.setProperty("requestId", UUID.randomUUID().toString());
+        body.setProperty("requestId", requestId());
         body.setProperty("retryable", retryable);
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(body);
+    }
+
+    private static String requestId() {
+        String current = org.slf4j.MDC.get("requestId");
+        return current == null ? UUID.randomUUID().toString() : current;
     }
 }

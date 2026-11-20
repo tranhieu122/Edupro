@@ -194,7 +194,7 @@ class CatalogSearchFlowTest {
         assertTrue(route.intent().isCatalog());
 
         // 2. RAG query timeout: exception handler trả ProblemDetail thân thiện
-        AssistantFailure timeoutFailure = new AssistantFailure(504, "PROVIDER_TIMEOUT", "Gemini phản hồi quá lâu. Vui lòng thử lại.");
+        AssistantFailure timeoutFailure = new AssistantFailure(504, "PROVIDER_TIMEOUT", "OpenAI phản hồi quá lâu. Vui lòng thử lại.");
         ResponseEntity<?> resp = exceptionHandler.failure(timeoutFailure);
         assertEquals(504, resp.getStatusCode().value());
         org.springframework.http.ProblemDetail pd = (org.springframework.http.ProblemDetail) resp.getBody();
@@ -284,7 +284,7 @@ class CatalogSearchFlowTest {
     }
 
     @Test
-    @DisplayName("GlobalChatService: catalog query trả database ngay và không chạm RAG/Gemini")
+    @DisplayName("GlobalChatService: catalog query trả database ngay và không chạm RAG/OpenAI")
     void globalCatalogQueryBypassesRagAndLlm() {
         Document doc = createSampleDoc(1L, "Giáo trình Trí tuệ nhân tạo", 200, 80);
         when(documentRepository.searchPublishedByPattern(anyString(), any(Pageable.class)))
@@ -321,7 +321,7 @@ class CatalogSearchFlowTest {
     }
 
     @Test
-    @DisplayName("Exact recommendation question bypasses RAG, Gemini and embedding")
+    @DisplayName("Exact recommendation question bypasses RAG, OpenAI and embedding")
     void exactRecommendationQuestionBypassesRagAndLlm() {
         Document doc = createSampleDoc(77L, "Tài liệu nổi bật EduRepo", 0, 0);
         when(documentRepository.findByStatusOrderByViewCountDesc(eq(DocumentStatus.PUBLISHED), any(Pageable.class)))

@@ -1,6 +1,9 @@
 package com.hieu.edurepo.assistant;
 
 import java.text.Normalizer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.*;
 import org.springframework.stereotype.Component;
 import static com.hieu.edurepo.assistant.AssistantData.*;
@@ -12,14 +15,18 @@ import static com.hieu.edurepo.assistant.AssistantData.*;
  */
 @Component
 public class DocumentChunker {
+    static final Set<String> VALID_LOCATION_TYPES = Set.of("PAGE", "PARAGRAPH", "LINE", "SECTION", "UNKNOWN");
     private final AssistantProperties properties;
     public DocumentChunker(AssistantProperties properties) {this.properties=properties;}
     public List<Chunk> chunks(String indexId,DocumentTextExtractor.Extracted extracted) {
         int limit=Math.max(200,properties.getChunkChars());
         int overlap=Math.max(0,Math.min(properties.getOverlapChars(),limit/3));
         var result=new ArrayList<Chunk>();
+        long fallbackBlockOffset=0;
         for(var block:extracted.blocks()) {
             String text=block.text();
+            String locationType=VALID_LOCATION_TYPES.contains(block.locationType())?block.locationType():"UNKNOWN";
+            long blockOffset=block.startOffset()>=0?block.startOffset():fallbackBlockOffset;
             for(int start=0;start<text.length();) {
                 int end=Math.min(text.length(),start+limit);
                 if(end<text.length()) {
@@ -28,12 +35,26 @@ public class DocumentChunker {
                     if(boundary>start+limit/2) end=boundary;
                     if(end>start && Character.isHighSurrogate(text.charAt(end-1))) end--;
                 }
-                String part=text.substring(start,end).strip();
-                if(!part.isEmpty()) result.add(new Chunk(UUID.randomUUID().toString(),indexId,result.size(),block.page(),block.section(),part));
+                String raw=text.substring(start,end);
+                int leading=0,trailing=raw.length();
+                while(leading<trailing && Character.isWhitespace(raw.charAt(leading))) leading++;
+                while(trailing>leading && Character.isWhitespace(raw.charAt(trailing-1))) trailing--;
+                String part=raw.substring(leading,trailing);
+                if(!part.isEmpty()) {
+                    int localStart=start+leading,localEnd=start+trailing;
+                    Integer startLine=block.startLine()==null?null:block.startLine()+lineBreaks(text,0,localStart);
+                    Integer endLine=startLine==null?null:startLine+lineBreaks(text,localStart,localEnd);
+                    List<HighlightBox> boxes=extractHighlightBoxes(block,localStart,localEnd);
+                    String boxesJson=boxes.isEmpty()?null:serializeBoxes(boxes);
+                    result.add(new Chunk(UUID.randomUUID().toString(),indexId,result.size(),block.page(),block.section(),part,
+                        blockOffset+localStart,blockOffset+localEnd,block.paragraphNumber(),block.tableIndex(),
+                        startLine,endLine,locationType,hash(part),block.pageWidth(),block.pageHeight(),boxesJson));
+                }
                 if(end==text.length()) break;
                 start=Math.max(start+1,end-overlap);
                 if(Character.isLowSurrogate(text.charAt(start))) start++;
             }
+            fallbackBlockOffset=blockOffset+text.length()+2;
         }
         return result;
     }
@@ -78,5 +99,128 @@ public class DocumentChunker {
     }
     private static String fold(String value) {
         return Normalizer.normalize(value.replace('đ','d'),Normalizer.Form.NFD).replaceAll("\\p{M}+","");
+    }
+    private static int lineBreaks(String value,int start,int end) {
+        int count=0;for(int i=start;i<end;i++) if(value.charAt(i)=='\n') count++;return count;
+    }
+    static List<HighlightBox> extractHighlightBoxes(DocumentTextExtractor.Block block, int localStart, int localEnd) {
+        if (block == null || block.page() == null || block.pageWidth() == null || block.pageHeight() == null
+                || block.pageWidth() <= 0 || block.pageHeight() <= 0
+                || block.spans() == null || block.spans().isEmpty()) {
+            return List.of();
+        }
+        int page = block.page();
+        double pageW = block.pageWidth();
+        double pageH = block.pageHeight();
+        int blockIdx = block.blockIndex() != null ? block.blockIndex() : 0;
+
+        var clipped = new ArrayList<HighlightBox>();
+        for (DocumentTextExtractor.TextSpan span : block.spans()) {
+            if (span.end() <= localStart || span.start() >= localEnd) continue;
+            int spanLen = Math.max(1, span.end() - span.start());
+            int overlapStart = Math.max(localStart, span.start());
+            int overlapEnd = Math.min(localEnd, span.end());
+            if (overlapEnd <= overlapStart) continue;
+
+            double x = span.x();
+            double w = span.width();
+            if (overlapStart > span.start() || overlapEnd < span.end()) {
+                double leftRatio = (double) (overlapStart - span.start()) / spanLen;
+                double widthRatio = (double) (overlapEnd - overlapStart) / spanLen;
+                x = span.x() + span.width() * leftRatio;
+                w = Math.max(0.5, span.width() * widthRatio);
+            }
+            double y = Math.max(0.0, Math.min(pageH - 1.0, span.y()));
+            double h = Math.max(1.0, Math.min(pageH - y, span.height()));
+            double clampedX = Math.max(0.0, Math.min(pageW - 0.5, x));
+            double clampedW = Math.max(0.5, Math.min(pageW - clampedX, w));
+            clipped.add(new HighlightBox(page, round2(clampedX), round2(y), round2(clampedW), round2(h),
+                    round2(pageW), round2(pageH), blockIdx, span.lineIndex()));
+        }
+        if (clipped.isEmpty()) return List.of();
+
+        clipped.sort(Comparator.comparingInt(HighlightBox::lineIndex).thenComparingDouble(HighlightBox::x));
+        var merged = new ArrayList<HighlightBox>();
+        HighlightBox cur = clipped.getFirst();
+        for (int i = 1; i < clipped.size(); i++) {
+            HighlightBox next = clipped.get(i);
+            double curRight = cur.x() + cur.width();
+            double maxGap = Math.max(24.0, cur.height() * 2.5);
+            boolean sameLine = next.lineIndex() == cur.lineIndex();
+            boolean verticallyAligned = Math.abs(next.y() - cur.y()) <= Math.max(4.0, cur.height() * 0.6);
+            if (sameLine && verticallyAligned && next.x() - curRight <= maxGap) {
+                double minX = Math.min(cur.x(), next.x());
+                double minY = Math.min(cur.y(), next.y());
+                double maxX = Math.max(curRight, next.x() + next.width());
+                double maxY = Math.max(cur.y() + cur.height(), next.y() + next.height());
+                cur = new HighlightBox(page, round2(minX), round2(minY),
+                        round2(Math.max(0.5, maxX - minX)), round2(Math.max(1.0, maxY - minY)),
+                        round2(pageW), round2(pageH), blockIdx, cur.lineIndex());
+            } else {
+                merged.add(cur);
+                cur = next;
+            }
+        }
+        merged.add(cur);
+        return List.copyOf(merged);
+    }
+
+    static String serializeBoxes(List<HighlightBox> boxes) {
+        if (boxes == null || boxes.isEmpty()) return null;
+        var sb = new StringBuilder(boxes.size() * 96);
+        sb.append('[');
+        for (int i = 0; i < boxes.size(); i++) {
+            if (i > 0) sb.append(',');
+            HighlightBox b = boxes.get(i);
+            sb.append(String.format(Locale.ROOT,
+                    "{\"page\":%d,\"x\":%.2f,\"y\":%.2f,\"width\":%.2f,\"height\":%.2f,\"pageWidth\":%.2f,\"pageHeight\":%.2f,\"blockIndex\":%d,\"lineIndex\":%d}",
+                    b.page(), b.x(), b.y(), b.width(), b.height(), b.pageWidth(), b.pageHeight(), b.blockIndex(), b.lineIndex()));
+        }
+        sb.append(']');
+        return sb.toString();
+    }
+
+    static List<HighlightBox> parseBoxes(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
+            var root = mapper.readTree(json);
+            if (!root.isArray() || root.isEmpty()) return List.of();
+            var result = new ArrayList<HighlightBox>(root.size());
+            for (var node : root) {
+                if (!node.isObject()) return List.of();
+                int page = node.path("page").asInt(-1);
+                double x = node.path("x").asDouble(Double.NaN);
+                double y = node.path("y").asDouble(Double.NaN);
+                double width = node.path("width").asDouble(Double.NaN);
+                double height = node.path("height").asDouble(Double.NaN);
+                double pageWidth = node.path("pageWidth").asDouble(Double.NaN);
+                double pageHeight = node.path("pageHeight").asDouble(Double.NaN);
+                int blockIndex = node.path("blockIndex").asInt(-1);
+                int lineIndex = node.path("lineIndex").asInt(-1);
+                if (page < 1 || blockIndex < 0 || lineIndex < 0
+                        || !Double.isFinite(x) || !Double.isFinite(y)
+                        || !Double.isFinite(width) || !Double.isFinite(height)
+                        || !Double.isFinite(pageWidth) || !Double.isFinite(pageHeight)
+                        || pageWidth <= 0 || pageHeight <= 0
+                        || x < 0 || y < 0 || width <= 0 || height <= 0
+                        || x + width > pageWidth + 1.5 || y + height > pageHeight + 1.5) {
+                    return List.of();
+                }
+                result.add(new HighlightBox(page, x, y, width, height, pageWidth, pageHeight, blockIndex, lineIndex));
+            }
+            return List.copyOf(result);
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    private static double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    static String hash(String value) {
+        try {return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}
+        catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
     }
 }

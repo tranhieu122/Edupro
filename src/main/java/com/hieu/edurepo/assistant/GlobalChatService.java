@@ -32,6 +32,10 @@ public class GlobalChatService {
     private final CatalogQueryService catalogQueryService;
     private final CatalogSearchService catalogSearchService;
     private final SystemFaqService faqService;
+    private final AssistantToolRegistry toolRegistry;
+    private final AssistantIndexService indexes;
+    private final AssistantMonitoringService monitoring;
+    private final AdminAssistantQueryService adminInventoryService;
 
     public GlobalChatService(DocumentRetrievalService retrieval, ChatGenerationProvider provider,
                             CitationValidationService citations, AssistantStore store,
@@ -39,6 +43,32 @@ public class GlobalChatService {
                             AssistantQueryRouter router, CatalogQueryService catalogQueryService,
                             CatalogSearchService catalogSearchService,
                             SystemFaqService faqService) {
+        this(retrieval, provider, citations, store, access, conversations, router,
+                catalogQueryService, catalogSearchService, faqService, null, null, AssistantMonitoringService.noop(), null);
+    }
+
+    public GlobalChatService(DocumentRetrievalService retrieval, ChatGenerationProvider provider,
+                            CitationValidationService citations, AssistantStore store,
+                            AssistantAccessPolicy access, ConversationService conversations,
+                            AssistantQueryRouter router, CatalogQueryService catalogQueryService,
+                            CatalogSearchService catalogSearchService,
+                            SystemFaqService faqService,
+                            AssistantToolRegistry toolRegistry) {
+        this(retrieval, provider, citations, store, access, conversations, router,
+                catalogQueryService, catalogSearchService, faqService, toolRegistry, null, AssistantMonitoringService.noop(), null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GlobalChatService(DocumentRetrievalService retrieval, ChatGenerationProvider provider,
+                            CitationValidationService citations, AssistantStore store,
+                            AssistantAccessPolicy access, ConversationService conversations,
+                            AssistantQueryRouter router, CatalogQueryService catalogQueryService,
+                            CatalogSearchService catalogSearchService,
+                            SystemFaqService faqService,
+                            @org.springframework.beans.factory.annotation.Autowired(required = false) AssistantToolRegistry toolRegistry,
+                            @org.springframework.beans.factory.annotation.Autowired(required = false) AssistantIndexService indexes,
+                            @org.springframework.beans.factory.annotation.Autowired(required = false) AssistantMonitoringService monitoring,
+                            @org.springframework.beans.factory.annotation.Autowired(required = false) AdminAssistantQueryService adminInventoryService) {
         this.retrieval = retrieval;
         this.provider = provider;
         this.citations = citations;
@@ -49,16 +79,46 @@ public class GlobalChatService {
         this.catalogQueryService = catalogQueryService;
         this.catalogSearchService = catalogSearchService;
         this.faqService = faqService;
+        this.toolRegistry = toolRegistry;
+        this.indexes = indexes;
+        this.monitoring = monitoring != null ? monitoring : AssistantMonitoringService.noop();
+        this.adminInventoryService = adminInventoryService;
     }
 
     public GlobalAnswer ask(long owner, Ask request) {
         String question = request.question().strip();
-        String correlationId = Optional.ofNullable(MDC.get("requestId")).orElse("unavailable");
+        String correlationId = AssistantMonitoringService.safeId(MDC.get("requestId"));
 
         // 1. Phân loại ý định câu hỏi bằng Intent Router
         RoutingResult routing = router.route(question, ChatScope.GLOBAL, null);
-        log.info("Assistant routing: requestId={} clientMessageId={} scope={} intent={} rule={}",
-                correlationId, request.clientMessageId(), ChatScope.GLOBAL, routing.intent(), routing.matchedRule());
+        log.info("Assistant routing: requestId={} clientRef={} scope={} intent={} rule={}",
+                correlationId, AssistantMonitoringService.safeId(request.clientMessageId()), ChatScope.GLOBAL, routing.intent(), routing.matchedRule());
+
+        // Operational questions need database access even when public RAG has no matching chunks.
+        if (toolRegistry != null) {
+            String operational = toolRegistry.formatDirectOperationalAnswer(owner, question);
+            if (operational != null) return new GlobalAnswer(operational, "ANSWER", List.of(), "OPERATIONAL_STATUS",
+                    true, routing.intent().name(), "DATABASE", operational, List.of(), 0);
+        }
+
+        // 1.2. Tra cứu & thống kê kho tài liệu bằng hội thoại (100% MySQL, không gọi OpenAI/embedding/RAG, không tiêu hao hạn mức AI)
+        if (adminInventoryService != null && owner > 0) {
+            var inventoryOpt = adminInventoryService.tryHandleChat(owner, question);
+            if (inventoryOpt.isPresent()) {
+                var inventory = inventoryOpt.get();
+                String persistedSessionId = persistGlobalExchange(
+                        owner, request, inventory.answer(),
+                        "ACCESS_DENIED".equals(inventory.intent()) ? "ACCESS_DENIED" : "ADMIN_INVENTORY_RESULT");
+                return GlobalAnswer.fromInventory(inventory, persistedSessionId);
+            }
+        }
+
+        // 1.5. Nếu là câu hỏi trạng thái nghiệp vụ cá nhân (trạng thái duyệt tài liệu, đơn xin quyền đăng bài)
+        if (routing.intent().isUserWorkflowStatus() && toolRegistry != null) {
+            String answer = toolRegistry.formatDirectWorkflowAnswer(owner, routing.params());
+            return new GlobalAnswer(answer, "ANSWER", List.of(), "USER_WORKFLOW_STATUS",
+                    true, routing.intent().name(), "DATABASE", answer, List.of(), 0);
+        }
 
         // 2. Nếu là FAQ hệ thống -> trả lời tức thì bằng database / static
         if (routing.intent().isGeneralSystem()) {
@@ -97,18 +157,21 @@ public class GlobalChatService {
             return persistCatalog(owner, request, GlobalAnswer.fromCatalog(markdown, routing.intent().name(), res.message(), res.documents()));
         }
 
-        // 4. Nếu là câu hỏi RAG trên toàn bộ kho (Chỉ câu hỏi cần AI mới kiểm tra hạn mức & gọi Gemini)
+        // 4. Nếu là câu hỏi RAG trên toàn bộ kho (chỉ câu hỏi cần OpenAI mới tiêu thụ hạn mức)
         String stage = "internal_limit";
+        long ragStartedNanos = System.nanoTime();
+        long stageStartedNanos = ragStartedNanos;
         try {
             conversations.consumeStandalone(owner);
             stage = "retrieval";
+            stageStartedNanos = System.nanoTime();
             var context = retrieval.retrieveAny(question, "");
+            long retrievalMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - stageStartedNanos);
             var retrievedDocumentIds = context.chunks().stream()
                     .map(chunk -> store.index(chunk.indexId()).documentId()).distinct().toList();
-            log.info("Assistant retrieval: requestId={} clientMessageId={} chunks={} chunkIds={} documentIds={} mode={}",
-                    correlationId, request.clientMessageId(), context.chunks().size(),
-                    context.chunks().stream().map(Chunk::id).toList(), retrievedDocumentIds,
-                    retrieval.runtimeMode());
+            log.info("Assistant retrieval: requestId={} clientRef={} chunks={} documentIds={} mode={} durationMs={}",
+                    correlationId, AssistantMonitoringService.safeId(request.clientMessageId()), context.chunks().size(),
+                    retrievedDocumentIds, retrieval.runtimeMode(), retrievalMs);
             if (context.chunks().isEmpty()) {
                 return new GlobalAnswer(
                         "Tôi chưa tìm thấy đủ thông tin về " + question + " trong các tài liệu hiện có.",
@@ -117,8 +180,12 @@ public class GlobalChatService {
             }
 
             stage = "provider";
-            var generated = provider.generate(question, "", context.text());
-            log.info("Assistant result status={} questionLanguage={} provider={}", generated.status(), TextLanguage.detect(question), generated.provider());
+            stageStartedNanos = System.nanoTime();
+            var generated = AssistantToolRegistry.withOwner(owner,
+                    () -> provider.generate(question, "", context.text()));
+            long providerMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - stageStartedNanos);
+            log.info("Assistant result status={} questionLanguage={} provider={} durationMs={}",
+                    generated.status(), TextLanguage.detect(question), generated.provider(), providerMs);
             if (!"ANSWER".equals(generated.status())) {
                 String answer = "CLARIFY".equals(generated.status())
                         ? "Bạn hãy nêu rõ khái niệm hoặc chủ đề muốn tìm trong kho tài liệu."
@@ -140,21 +207,46 @@ public class GlobalChatService {
             }
 
             stage = "citation_validation";
+            stageStartedNanos = System.nanoTime();
+            boolean usedTool = generated.routeReason() != null && generated.routeReason().contains("tool_calls=");
+            if (usedTool && !generated.answer().contains("[S")) {
+                String answer = citations.validateToolOnlyAnswer(generated.answer());
+                return new GlobalAnswer(answer, "ANSWER", List.of(), "TOOL_RESULT",
+                        true, routing.intent().name(), generated.provider(), answer, List.of(), 0,
+                        generated.provider(), generated.difficulty(), generated.routeReason(), true, generated.confidence(),
+                        ChatScope.GLOBAL.name());
+            }
             var validated = citations.validate(generated.answer(), context.chunks());
             var sources = new ArrayList<Source>();
             for (int number : validated.sourceNumbers()) {
                 Chunk chunk = context.chunks().get(number - 1);
                 Index index = store.index(chunk.indexId());
+                if (indexes != null && !indexes.isCurrentActive(index)) {
+                    monitoring.recordCitation("STALE_SOURCE_REJECTED", request.clientMessageId(), number, chunk.locationType());
+                    throw new AssistantFailure(409, "STALE_SOURCE", "Nguồn trích dẫn thuộc chỉ mục cũ và không còn khả dụng.");
+                }
                 access.requireCurrent(index);
                 var document = access.document(index.documentId());
-                sources.add(new Source(number, document.title(), index.versionNumber(), chunk.pageNumber(), chunk.section(), chunk.content(),
-                        "/view/" + index.documentId() + (chunk.pageNumber() == null ? "" : "#page=" + chunk.pageNumber())));
+                String filename = index.fileName().toLowerCase(Locale.ROOT);
+                Integer page = filename.endsWith(".txt") || filename.endsWith(".docx") ? null : chunk.pageNumber();
+                boolean checksumOk = access.fileChecksumMatches(index.documentId());
+                String highlight = CitationValidationService.resolveHighlightStatus(index, chunk, checksumOk);
+                List<HighlightBox> highlightBoxes = CitationValidationService.resolvePdfHighlightBoxes(index, chunk, checksumOk);
+                monitoring.recordCitation("AVAILABLE".equals(highlight) ? "HIGHLIGHT_AVAILABLE" : "HIGHLIGHT_UNAVAILABLE",
+                        request.clientMessageId(), number, chunk.locationType());
+                sources.add(new Source(number, document.title(), index.versionNumber(), page, chunk.section(), chunk.content(),
+                        "/view/" + index.documentId() + (page == null ? "" : "#page=" + page),
+                        index.documentId(),chunk.id(),index.id(),TextLanguage.detect(chunk.content()),"und",
+                        chunk.startOffset(),chunk.endOffset(),chunk.paragraphNumber(),chunk.tableIndex(),chunk.startLine(),
+                        chunk.endLine(),chunk.locationType(),chunk.textHash(),highlight,document.versionId(),
+                        chunk.pageWidth(),chunk.pageHeight(),highlightBoxes));
             }
 
             String answer = validated.answer();
-            log.info("Assistant generation: requestId={} clientMessageId={} scope={} retrieval={} provider={} sourceDocumentIds={} grounded={} confidence={}",
-                    correlationId, request.clientMessageId(), ChatScope.GLOBAL, retrieval.runtimeMode(),
-                    generated.provider(), retrievedDocumentIds, generated.grounded(), generated.confidence());
+            long totalMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - ragStartedNanos);
+            log.info("Assistant generation: requestId={} clientRef={} scope={} retrieval={} provider={} sourceDocumentIds={} grounded={} confidence={} totalDurationMs={}",
+                    correlationId, AssistantMonitoringService.safeId(request.clientMessageId()), ChatScope.GLOBAL, retrieval.runtimeMode(),
+                    generated.provider(), retrievedDocumentIds, generated.grounded(), generated.confidence(), totalMs);
             if (owner > 0 && !context.chunks().isEmpty()) {
                 try {
                     long historyDocumentId = store.index(context.chunks().getFirst().indexId()).documentId();
@@ -170,13 +262,17 @@ public class GlobalChatService {
                     log.debug("Global assistant history persistence failure", historyError);
                 }
             }
-            return new GlobalAnswer(answer, "ANSWER", List.copyOf(sources), context.partial() ? "PARTIAL_CONTEXT" : null,
+            String retrievalCode="KEYWORD_FALLBACK".equals(retrieval.runtimeMode())
+                ?"KEYWORD_FALLBACK":(context.partial()?"PARTIAL_CONTEXT":null);
+            return new GlobalAnswer(answer, "ANSWER", List.copyOf(sources), retrievalCode,
                     true, routing.intent().name(), generated.provider(), answer, List.of(), 0,
                     generated.provider(), generated.difficulty(), generated.routeReason(), true, generated.confidence(),
                     ChatScope.GLOBAL.name());
         } catch (AssistantFailure e) {
-            log.warn("Assistant failure: requestId={} clientMessageId={} stage={} code={} status={} causeType={} message={} fallback=none",
-                    correlationId, request.clientMessageId(), stage, e.code, e.status,
+            long stageDurationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - stageStartedNanos);
+            long totalDurationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - ragStartedNanos);
+            log.warn("Assistant failure: requestId={} clientMessageId={} stage={} code={} status={} stageDurationMs={} totalDurationMs={} causeType={} message={} fallback=none",
+                    correlationId, request.clientMessageId(), stage, e.code, e.status, stageDurationMs, totalDurationMs,
                     e.getCause() == null ? e.getClass().getSimpleName() : e.getCause().getClass().getSimpleName(),
                     e.getMessage());
             log.debug("Assistant failure diagnostic", e);
@@ -192,15 +288,32 @@ public class GlobalChatService {
         if ("retrieval".equals(stage)) return "Không thể truy xuất nội dung tài liệu để trả lời.";
         if ("citation_validation".equals(stage)) return "Câu trả lời AI chưa vượt qua kiểm tra trích dẫn.";
         return switch (e.code) {
-            case "PROVIDER_NOT_CONFIGURED" -> "AI chưa được cấu hình để trả lời.";
-            case "PROVIDER_AUTH" -> "AI từ chối xác thực hoặc quyền truy cập.";
-            case "PROVIDER_NOT_FOUND" -> "Model hoặc endpoint AI không khả dụng.";
-            case "PROVIDER_QUOTA" -> "AI đã đạt giới hạn tốc độ hoặc quota.";
+            case "PROVIDER_NOT_CONFIGURED" -> "OpenAI chưa được cấu hình. Vui lòng liên hệ quản trị viên.";
+            case "PROVIDER_AUTH" -> "Khóa OpenAI không hợp lệ hoặc không có quyền dùng model.";
+            case "PROVIDER_NOT_FOUND" -> "Model hoặc endpoint OpenAI không khả dụng.";
+            case "PROVIDER_QUOTA" -> "Tài khoản OpenAI đã hết quota.";
+            case "PROVIDER_RATE_LIMIT", "PROVIDER_BUSY" -> "OpenAI đang giới hạn tốc độ. Vui lòng thử lại sau.";
+            case "QUESTION_TOO_LONG" -> "Câu hỏi quá dài. Vui lòng rút gọn trước khi gửi.";
+            case "HISTORY_TOO_LONG", "CONTEXT_TOO_LONG" -> "Dữ liệu gửi tới OpenAI vượt giới hạn an toàn.";
+            case "PROVIDER_CONNECT_TIMEOUT" -> "Không thể thiết lập kết nối đến dịch vụ AI đúng hạn.";
             case "PROVIDER_TIMEOUT" -> "Kết nối AI đã quá thời gian chờ.";
+            case "PROVIDER_NETWORK_ERROR" -> "Lỗi kết nối mạng đến dịch vụ AI. Vui lòng thử lại sau.";
             case "PROVIDER_SERVER_ERROR", "PROVIDER_UNAVAILABLE" -> "Nhà cung cấp AI đang tạm thời không khả dụng. Vui lòng thử lại sau.";
             case "PROVIDER_EMPTY", "PROVIDER_INVALID_RESPONSE", "PROVIDER_INCOMPLETE" -> "AI trả về nội dung chưa hợp lệ.";
             default -> "AI hiện chưa thể trả lời câu hỏi.";
         };
+    }
+
+    private String persistGlobalExchange(long owner, Ask request, String answer, String code) {
+        if (owner <= 0) return request.sessionId();
+        try {
+            return conversations.saveStandaloneGlobal(owner, request.sessionId(), request.clientMessageId(),
+                    request.question(), answer, code);
+        } catch (RuntimeException e) {
+            log.warn("Unable to persist global assistant exchange: {}", e.getMessage());
+            log.debug("Global assistant exchange persistence failure", e);
+            return request.sessionId();
+        }
     }
 
     private GlobalAnswer persistCatalog(long owner, Ask request, GlobalAnswer answer) {

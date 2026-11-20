@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" th:content="${#strings.isEmpty(document.description) ? 'Chi tiết tài liệu trên EduRepo' : document.description}">
     <title th:text="${document.title + ' | EduRepo'}">Chi tiết tài liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
 </head>
 <body class="document-detail-page">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -38,7 +38,11 @@
                         <span class="verified-label"><i aria-hidden="true">✓</i> Đã kiểm duyệt</span>
                     </div>
                     <h1 th:text="${document.title}">Tên tài liệu</h1>
-                    <a class="btn btn-primary" th:href="@{/assistant(documentId=${document.id})}">Hỏi về tài liệu này</a>
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                        <a class="btn btn-primary" th:href="@{/assistant(documentId=${document.id})}">Hỏi về tài liệu này</a>
+                        <a sec:authorize="hasRole('ADMIN')" class="button button-secondary"
+                           th:href="@{/assistant(documentId=${document.id},rubricDocumentId=${document.id})}">AI nhận xét sơ bộ</a>
+                    </div>
                     <p class="detail-author">
                         Biên soạn bởi
                         <strong th:text="${#strings.isEmpty(document.authorName) ? 'Tác giả EduRepo' : document.authorName}">Tác giả EduRepo</strong>

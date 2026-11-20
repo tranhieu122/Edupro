@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Duyệt tài liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <meta name="csrf-token" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="csrf-header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -13,7 +15,11 @@
     <main id="main-content" class="content workspace-content">
         <header class="workspace-heading">
             <div><span class="workspace-kicker">Phiên kiểm duyệt</span><h1 th:text="${document.title}">Tên tài liệu</h1><p class="subtitle">Đọc hồ sơ, kiểm tra tệp và ghi lại quyết định có giải thích.</p></div>
-            <div class="workspace-actions"><a class="button button-secondary" th:href="@{/reviews/pending}">← Hàng chờ</a></div>
+            <div class="workspace-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a th:if="${document.status.name() == 'SUBMITTED' or document.status.name() == 'RESUBMITTED' or document.status.name() == 'UNDER_REVIEW'}"
+                   href="#review-ai-assist-panel" class="button button-secondary" id="review-ai-jump-btn">AI hỗ trợ kiểm duyệt</a>
+                <a class="button button-secondary" th:href="@{/reviews/pending}">← Hàng chờ</a>
+            </div>
         </header>
         <div class="review-layout">
             <div>
@@ -31,6 +37,37 @@
                     </dl>
                     <div class="form-submit-row"><a class="button button-secondary" th:href="@{/reviews/{id}/download(id=${document.id})}">Tải tệp để kiểm tra</a></div>
                 </article>
+
+                <article id="review-ai-assist-panel"
+                         class="review-card review-card-spaced review-ai-panel"
+                         th:if="${document.status.name() == 'SUBMITTED' or document.status.name() == 'RESUBMITTED' or document.status.name() == 'UNDER_REVIEW'}"
+                         th:attr="data-review-ai-doc-id=${document.id},data-base=@{/}"
+                         aria-labelledby="review-ai-panel-title">
+                    <div class="panel-heading review-ai-heading">
+                        <div>
+                            <span class="review-ai-draft-badge">Nhận xét sơ bộ</span>
+                            <h2 id="review-ai-panel-title">Trợ lý AI hỗ trợ kiểm duyệt</h2>
+                            <p>Tóm tắt nội dung, nhận xét sơ bộ theo 3 tiêu chí rubric và trích dẫn bằng chứng từ chỉ mục kiểm duyệt riêng (REVIEW_PRIVATE).</p>
+                        </div>
+                        <button type="button" id="review-ai-load-preflight-btn" class="button button-secondary">
+                            AI hỗ trợ kiểm duyệt
+                        </button>
+                    </div>
+
+                    <div id="review-ai-progress" class="review-ai-progress" hidden aria-live="polite">
+                        <span class="review-ai-step" data-step="preflight">1. Kiểm tra chỉ mục &amp; chunk</span>
+                        <span aria-hidden="true">→</span>
+                        <span class="review-ai-step" data-step="analyze">2. AI phân tích</span>
+                        <span aria-hidden="true">→</span>
+                        <span class="review-ai-step" data-step="done">3. Kiểm định bằng chứng</span>
+                    </div>
+
+                    <div id="review-ai-preflight" class="review-ai-preflight" hidden></div>
+                    <div id="review-ai-error" class="review-ai-error" hidden role="alert"></div>
+                    <div id="review-ai-report" class="review-ai-report" hidden></div>
+                    <div id="review-ai-history" class="review-ai-history" hidden></div>
+                </article>
+
                 <article class="review-card review-card-spaced">
                     <div class="panel-heading"><div><h2>Lịch sử xét duyệt</h2><p>Trạng thái, người thực hiện và phản hồi của từng bước.</p></div></div>
                     <ol class="review-history review-timeline" th:if="${!#lists.isEmpty(history)}" aria-label="Các sự kiện xét duyệt, mới nhất trước">
@@ -66,9 +103,10 @@
                     <nav class="pagination" th:if="${versionPage.totalPages > 1}" aria-label="Phân trang phiên bản"><a th:if="${versionPage.hasPrevious()}" th:href="@{/reviews/{id}(id=${document.id},historyPage=${historyPage.number},versionPage=${versionPage.number - 1})}">← Trước</a><span th:text="|Trang ${versionPage.number + 1}/${versionPage.totalPages}|">Trang</span><a th:if="${versionPage.hasNext()}" th:href="@{/reviews/{id}(id=${document.id},historyPage=${historyPage.number},versionPage=${versionPage.number + 1})}">Sau →</a></nav>
                 </article>
             </div>
-            <aside class="review-card review-decision-panel" aria-labelledby="review-decision-title">
+            <aside id="review-decision-panel" class="review-card review-decision-panel" aria-labelledby="review-decision-title">
                 <div class="form-section-heading"><h2 id="review-decision-title">Ghi nhận quyết định</h2><p>Phản hồi cụ thể giúp tác giả cải thiện tài liệu.</p></div>
-                <form th:if="${document.status.name() == 'SUBMITTED' or document.status.name() == 'RESUBMITTED' or document.status.name() == 'UNDER_REVIEW'}"
+                <form id="review-decision-form"
+                      th:if="${document.status.name() == 'SUBMITTED' or document.status.name() == 'RESUBMITTED' or document.status.name() == 'UNDER_REVIEW'}"
                       th:action="@{/reviews/{id}(id=${document.id})}" th:object="${reviewForm}" method="post" class="form-grid">
                     <label>
                         <span class="field-label">Chọn quyết định</span>
@@ -81,9 +119,29 @@
                         </select>
                         <small class="field-error" th:errors="*{action}"></small>
                     </label>
+                    <fieldset class="review-rubric-fieldset">
+                        <legend class="field-label">Điểm Rubric chính thức (tùy chọn, thang 1–5 do người duyệt tự chấm)</legend>
+                        <div class="review-rubric-inputs">
+                            <label>
+                                <span>Chất lượng nội dung</span>
+                                <input type="number" min="1" max="5" step="1" th:field="*{contentQualityScore}" placeholder="1–5">
+                                <small class="field-error" th:errors="*{contentQualityScore}"></small>
+                            </label>
+                            <label>
+                                <span>Hiệu quả giảng dạy</span>
+                                <input type="number" min="1" max="5" step="1" th:field="*{teachingEffectivenessScore}" placeholder="1–5">
+                                <small class="field-error" th:errors="*{teachingEffectivenessScore}"></small>
+                            </label>
+                            <label>
+                                <span>Mức độ dễ sử dụng</span>
+                                <input type="number" min="1" max="5" step="1" th:field="*{easeOfUseScore}" placeholder="1–5">
+                                <small class="field-error" th:errors="*{easeOfUseScore}"></small>
+                            </label>
+                        </div>
+                    </fieldset>
                     <label>
                         <span class="field-label">Góp ý cho tác giả</span>
-                        <textarea th:field="*{comment}" rows="7" placeholder="Có thể nhập nhận xét hoặc để trống khi công khai"></textarea>
+                        <textarea id="review-comment-input" th:field="*{comment}" rows="7" placeholder="Có thể nhập nhận xét hoặc để trống khi công khai"></textarea>
                         <small class="field-error" th:errors="*{comment}"></small>
                     </label>
                     <button type="submit" data-review-submit data-confirm-label="Lưu quyết định"
@@ -102,5 +160,6 @@
     </main>
 </div>
 <div th:replace="~{fragments/footer :: footer}"></div>
+<script type="module" th:src="@{/js/review-ai-assist.js(v='1.0')}"></script>
 </body>
 </html>

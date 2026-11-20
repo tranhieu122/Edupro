@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Bộ bắt và xử lý ngoại lệ tập trung toàn cục (Global Exception Handler) cho toàn bộ ứng dụng EduRepo.
@@ -93,8 +94,11 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public String unexpected(Exception exception, Model model) {
+    public String unexpected(Exception exception, Model model, HttpServletResponse response) {
         LOGGER.error("Unexpected request processing error", exception);
+        // The assistant page buffers HTML while rendering. Drop partial markup before
+        // Thymeleaf writes the error view; other responses are reset only if still open.
+        if (!response.isCommitted()) response.resetBuffer();
         model.addAttribute("message", "Đã xảy ra lỗi. Vui lòng thử lại.");
         return "error/500";
     }

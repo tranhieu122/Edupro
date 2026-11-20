@@ -3,6 +3,7 @@ package com.hieu.edurepo.exception;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ui.ConcurrentModel;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -48,5 +49,16 @@ class GlobalExceptionHandlerTest {
         assertEquals("Tệp tải lên vượt quá dung lượng tối đa 200 MB",
                 uploadModel.getAttribute("message"),
                 "Model phải chứa thông báo giới hạn 200MB rõ ràng");
+    }
+
+    @Test
+    void unexpectedErrorClearsPartialHtmlBeforeErrorView() throws Exception {
+        var response = new MockHttpServletResponse();
+        response.getWriter().write("<main>partial");
+        var model = new ConcurrentModel();
+
+        assertEquals("error/500", handler.unexpected(new IllegalStateException("render failed"), model, response));
+        assertEquals("", response.getContentAsString());
+        assertEquals("Đã xảy ra lỗi. Vui lòng thử lại.", model.getAttribute("message"));
     }
 }

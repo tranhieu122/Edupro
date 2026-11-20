@@ -190,6 +190,9 @@
 }
 
 .status-pill.is-active,
+.status-pill.status-success,
+.status-pill.status-published,
+.status-pill.status-approved,
 .status-published,
 .status-approved {
     border-color: #a7f3d0;
@@ -197,19 +200,42 @@
     background: #ecfdf5;
 }
 
-.status-pill:not(.is-active):not(.status-published):not(.status-approved):not(.status-submitted):not(.status-revision_required):not(.status-rejected) {
+.status-pill:not(.is-active):not(.status-success):not(.status-failure):not(.status-published):not(.status-approved):not(.status-submitted):not(.status-resubmitted):not(.status-under_review):not(.status-revision_required):not(.status-rejected) {
     border-color: #e2e8f0;
     color: #64748b;
     background: #f1f5f9;
 }
 
+.status-pill.status-submitted,
 .status-submitted {
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+    background: #eff6ff;
+}
+
+.status-pill.status-resubmitted,
+.status-resubmitted {
+    border-color: #c7d2fe;
+    color: #3730a3;
+    background: #eef2ff;
+}
+
+.status-pill.status-under_review,
+.status-under_review {
+    border-color: #fed7aa;
+    color: #9a3412;
+    background: #fff7ed;
+}
+
+.status-pill.status-revision_required,
+.status-revision_required {
     border-color: #fde68a;
     color: #92400e;
     background: #fffbeb;
 }
 
-.status-revision_required,
+.status-pill.status-failure,
+.status-pill.status-rejected,
 .status-rejected {
     border-color: #fecaca;
     color: #991b1b;

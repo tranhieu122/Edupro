@@ -1,5 +1,9 @@
 package com.hieu.edurepo.repository;
 
+import com.hieu.edurepo.dto.AdminAttentionDocumentRow;
+import com.hieu.edurepo.dto.AdminPendingDocumentRow;
+import com.hieu.edurepo.dto.AdminRecentDocumentRow;
+import com.hieu.edurepo.dto.AdminTopDownloadedDocumentRow;
 import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.dto.NamedCount;
 import com.hieu.edurepo.enums.DocumentStatus;
@@ -36,6 +40,9 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
         java.util.Optional<Document> findByIdForUpdate(@Param("id") Long id);
 
         List<Document> findByCreatedByIdOrderByCreatedAtDesc(Long userId);
+        List<Document> findByCreatedByIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
+        List<Document> findByCreatedByIdAndTitleContainingIgnoreCaseOrderByCreatedAtDesc(
+                        Long userId, String title, Pageable pageable);
 
         boolean existsByCreatedById(Long userId);
 
@@ -70,6 +77,37 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
 
         List<Document> findTop8ByOrderByCreatedAtDesc();
 
+        @Query("select new com.hieu.edurepo.dto.AdminRecentDocumentRow("
+                        + "d.id, d.title, u.fullName, u.email, c.name, d.status, d.updatedAt) "
+                        + "from Document d left join d.createdBy u left join d.category c "
+                        + "order by d.createdAt desc, d.id desc")
+        List<AdminRecentDocumentRow> findDashboardRecentDocuments(Pageable pageable);
+
+        @Query("select new com.hieu.edurepo.dto.AdminPendingDocumentRow("
+                        + "d.id, d.title, u.fullName, u.email, c.name, d.status, d.submittedAt, d.createdAt) "
+                        + "from Document d left join d.createdBy u left join d.category c "
+                        + "where d.status in :statuses "
+                        + "order by d.submittedAt asc, d.id asc")
+        List<AdminPendingDocumentRow> findDashboardPendingDocuments(
+                        @Param("statuses") List<DocumentStatus> statuses,
+                        Pageable pageable);
+
+        @Query("select new com.hieu.edurepo.dto.AdminTopDownloadedDocumentRow("
+                        + "d.id, d.title, c.name, d.viewCount, d.downloadCount, d.publishedAt) "
+                        + "from Document d left join d.category c "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "order by d.downloadCount desc, d.viewCount desc, d.publishedAt desc, d.id desc")
+        List<AdminTopDownloadedDocumentRow> findDashboardTopDownloadedDocuments(Pageable pageable);
+
+        @Query("select new com.hieu.edurepo.dto.AdminAttentionDocumentRow("
+                        + "d.id, d.title, u.fullName, u.email, d.status, d.updatedAt) "
+                        + "from Document d left join d.createdBy u "
+                        + "where d.status in :statuses "
+                        + "order by d.updatedAt desc, d.id desc")
+        List<AdminAttentionDocumentRow> findDashboardAttentionDocuments(
+                        @Param("statuses") List<DocumentStatus> statuses,
+                        Pageable pageable);
+
         long countByDepartmentId(Long departmentId);
 
         long countByDepartmentFacultyId(Long facultyId);
@@ -87,6 +125,7 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
                         + "from Document d left join d.department dep left join dep.faculty f group by f.name order by count(d) desc")
         List<NamedCount> countByFaculty();
 
+        @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         @Query("select d from Document d left join d.category c left join d.department dep left join dep.faculty f where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
                         + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%')) "
                         + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
@@ -108,6 +147,21 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
                         @Param("licenseType") LicenseType licenseType,
                         @Param("languageCode") String languageCode,
                         Pageable pageable);
+
+        @Query("select new com.hieu.edurepo.dto.DocumentSuggestion(d.id, d.title, c.name, d.authorName, d.fileType) "
+                        + "from Document d left join d.category c left join d.department dep left join dep.faculty f "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (lower(d.title) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.summary, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.keywords, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(c.name, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(dep.name, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(f.name, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "order by d.viewCount desc")
+        List<com.hieu.edurepo.dto.DocumentSuggestion> findPublishedSuggestions(
+                        @Param("keyword") String keyword, Pageable pageable);
 
         @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         @Query("select distinct d from Document d left join d.category c left join d.department dep left join dep.faculty f "
@@ -135,6 +189,7 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
                         @Param("categoryId") Long categoryId,
                         Pageable pageable);
 
+        @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         @Query("select distinct d from Document d where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
                         + "and d.category.id in :categoryIds and (:excludeId is null or d.id <> :excludeId) "
                         + "order by (d.viewCount + d.downloadCount * 2) desc, d.publishedAt desc")
@@ -144,6 +199,7 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
 
         List<Document> findTop8ByStatusOrderByDownloadCountDescViewCountDescPublishedAtDesc(DocumentStatus status);
 
+        @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         List<Document> findTop8ByStatusOrderByViewCountDescDownloadCountDescPublishedAtDesc(DocumentStatus status);
 
         @EntityGraph(attributePaths = { "category", "department", "createdBy" })

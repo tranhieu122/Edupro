@@ -143,7 +143,7 @@ public class SecurityConfig {
                                                                 "/forgot-password", "/forgot-password/verify",
                                                                 "/forgot-password/verify/resend",
                                                                 "/reset-password", "/access-denied", "/error/**",
-                                                                "/css/**", "/js/**", "/images/**")
+                                                                "/css/**", "/js/**", "/images/**", "/webjars/**")
                                                 .permitAll()
                                                 .requestMatchers("/actuator/health", "/actuator/health/liveness",
                                                                 "/actuator/health/readiness")
@@ -155,7 +155,7 @@ public class SecurityConfig {
                                                 .requestMatchers(org.springframework.http.HttpMethod.POST,
                                                                 "/submitter-request")
                                                 .hasRole("USER")
-                                                .requestMatchers("/reviews/**").hasAnyRole("REVIEWER", "ADMIN")
+                                                .requestMatchers("/reviews/**", "/api/reviews/ai/**").hasAnyRole("REVIEWER", "ADMIN")
                                                 .requestMatchers("/documents/**").hasAnyRole("SUBMITTER", "ADMIN")
                                                 .anyRequest().authenticated())
                                 .formLogin(form -> form

@@ -1,5 +1,6 @@
 package com.hieu.edurepo.service;
 
+import com.hieu.edurepo.dto.AdminRecentAuditRow;
 import com.hieu.edurepo.dto.AuditLogFilter;
 import com.hieu.edurepo.entity.AuditLog;
 import com.hieu.edurepo.entity.User;
@@ -9,6 +10,8 @@ import com.hieu.edurepo.enums.AuditTargetType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
+
+import java.util.List;
 
 /**
  * Service interface ghi và truy vấn nhật ký kiểm toán (audit log).
@@ -126,4 +129,12 @@ public interface AuditLogService {
      * @return Đối tượng {@link AuditLog}.
      */
     AuditLog findById(Long id);
+
+    /**
+     * Lấy danh sách audit log gần đây cho Admin Dashboard với giới hạn số lượng và đã che thông tin nhạy cảm.
+     *
+     * @param limit Số bản ghi tối đa (1..10).
+     * @return Danh sách bản ghi rút gọn sắp xếp mới nhất lên đầu.
+     */
+    List<AdminRecentAuditRow> findRecentForDashboard(int limit);
 }

@@ -17,16 +17,16 @@ import org.springframework.test.context.jdbc.Sql;
 import static org.junit.jupiter.api.Assertions.*;
 import static com.hieu.edurepo.assistant.AssistantData.*;
 
-/** Opt-in only: sends a synthetic, non-user document through the real Gemini API. */
+/** Opt-in only: sends a synthetic, non-user document through the real OpenAI API. */
 @EnabledIfEnvironmentVariable(named="ASSISTANT_LIVE_TEST",matches="true")
 @SpringBootTest(properties={
     "spring.datasource.url=jdbc:h2:mem:assistant-live;MODE=MySQL;DB_CLOSE_DELAY=-1",
     "spring.config.import=optional:file:.env[.properties]",
     "app.assistant.enabled=true","app.assistant.worker-enabled=false",
-    "app.assistant.api-key=${GEMINI_API_KEY:}","app.assistant.model=${GEMINI_MODEL:gemini-3.8-flash}",
+    "app.assistant.openai-api-key=${OPENAI_API_KEY:}","app.assistant.openai-model=${OPENAI_MODEL:gpt-5-nano}",
     "app.upload.dir=target/assistant-live-uploads"})
-@Sql(scripts={"/db/migration/V25__document_assistant.sql","/db/migration/V26__assistant_hybrid_retrieval.sql","/db/migration/V27__assistant_chunk_language.sql"},executionPhase=Sql.ExecutionPhase.BEFORE_TEST_CLASS)
-class GeminiLiveAcceptanceTest {
+@Sql(scripts={"/db/migration/V25__document_assistant.sql","/db/migration/V26__assistant_hybrid_retrieval.sql","/db/migration/V27__assistant_chunk_language.sql","/db/migration/V28__assistant_term_lookup.sql","/db/migration/V29__assistant_source_locations_and_private_files.sql","/db/migration/V30__assistant_pdf_highlight_boxes.sql","/db/migration/V32__assistant_nullable_session_document.sql","/db/migration/V34__assistant_review_private_scope.sql"},executionPhase=Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+class OpenAiLiveAcceptanceTest {
     @Autowired AssistantProperties properties;
     @Autowired FileStorageService storage;
     @Autowired UserRepository users;
@@ -39,8 +39,8 @@ class GeminiLiveAcceptanceTest {
     @Autowired EmbeddingService embeddingService;
     @Autowired ConversationService conversations;
 
-    @Test void realGeminiAnswersFromExtractedPdfAndSupportsFollowup() throws Exception {
-        assertTrue(properties.ready(),"Set GEMINI_API_KEY before enabling ASSISTANT_LIVE_TEST");
+    @Test void realOpenAiAnswersFromExtractedPdfAndSupportsFollowup() throws Exception {
+        assertTrue(properties.ready(),"Set OPENAI_API_KEY before enabling ASSISTANT_LIVE_TEST");
         byte[] bytes;
         try(var pdf=new PDDocument();var output=new ByteArrayOutputStream()) {
             var page=new PDPage();pdf.addPage(page);

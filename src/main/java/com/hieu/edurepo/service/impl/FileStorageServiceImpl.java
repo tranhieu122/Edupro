@@ -22,20 +22,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class FileStorageServiceImpl implements FileStorageService {
     private static final Logger LOGGER = LoggerFactory.getLogger(FileStorageServiceImpl.class);
+    private record CachedChecksum(long size, long lastModifiedMillis, String sha256) {}
 
     private final Path uploadRoot;
     private final long maxFileSize;
     private final FileThreatScanner threatScanner;
     private final OperationalMetrics metrics;
+    private final ConcurrentHashMap<Path, CachedChecksum> checksumCache = new ConcurrentHashMap<>();
 
     public FileStorageServiceImpl(String uploadDir) {
         this(uploadDir, 200L * 1024 * 1024, (file, originalName) -> true,
@@ -158,7 +162,7 @@ public class FileStorageServiceImpl implements FileStorageService {
         String message = exception.getMessage() == null ? "" : exception.getMessage();
         if (message.contains("để trống")) return OperationalMetrics.UploadFailureReason.EMPTY;
         if (message.contains("dung lượng")) return OperationalMetrics.UploadFailureReason.TOO_LARGE;
-        if (message.contains("PDF, DOC hoặc DOCX")) return OperationalMetrics.UploadFailureReason.UNSUPPORTED_EXTENSION;
+        if (message.contains("Chỉ chấp nhận tệp")) return OperationalMetrics.UploadFailureReason.UNSUPPORTED_EXTENSION;
         if (message.contains("Loại nội dung")) return OperationalMetrics.UploadFailureReason.MIME_MISMATCH;
         if (message.contains("Nội dung tệp")) return OperationalMetrics.UploadFailureReason.INVALID_SIGNATURE;
         if (message.contains("Tên tệp") || message.contains("Đường dẫn")) {
@@ -223,15 +227,26 @@ public class FileStorageServiceImpl implements FileStorageService {
     @Override
     public String checksum(String storedFileName) {
         Path file = safeResolve(storedFileName);
-        try (var input = Files.newInputStream(file)) {
-            // SHA-256 dùng để nhận diện chính xác nội dung từng phiên bản file, kể cả khi tên file giống nhau.
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = input.read(buffer)) >= 0) {
-                if (read > 0) digest.update(buffer, 0, read);
+        try {
+            BasicFileAttributes attrs = Files.readAttributes(file, BasicFileAttributes.class);
+            long size = attrs.size();
+            long lastModifiedMillis = attrs.lastModifiedTime().toMillis();
+            CachedChecksum cached = checksumCache.get(file);
+            if (cached != null && cached.size() == size && cached.lastModifiedMillis() == lastModifiedMillis) {
+                return cached.sha256();
             }
-            return HexFormat.of().formatHex(digest.digest());
+            try (var input = Files.newInputStream(file)) {
+                // SHA-256 dùng để nhận diện chính xác nội dung từng phiên bản file, kể cả khi tên file giống nhau.
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = input.read(buffer)) >= 0) {
+                    if (read > 0) digest.update(buffer, 0, read);
+                }
+                String sha256 = HexFormat.of().formatHex(digest.digest());
+                checksumCache.put(file, new CachedChecksum(size, lastModifiedMillis, sha256));
+                return sha256;
+            }
         } catch (IOException | NoSuchAlgorithmException exception) {
             throw new FileStorageException("Không thể tính mã kiểm tra của tệp", exception);
         }
@@ -240,7 +255,9 @@ public class FileStorageServiceImpl implements FileStorageService {
     @Override
     public void delete(String storedFileName) {
         try {
-            Files.deleteIfExists(safeResolve(storedFileName));
+            Path resolved = safeResolve(storedFileName);
+            checksumCache.remove(resolved);
+            Files.deleteIfExists(resolved);
         } catch (IOException exception) {
             throw new FileStorageException("Không thể xóa tệp", exception);
         }

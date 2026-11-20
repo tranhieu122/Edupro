@@ -12,7 +12,13 @@
 
 .dashboard-v2 {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
+    min-width: 0;
+}
+
+.dashboard-v2 > * {
+    min-width: 0;
 }
 
 /* --------------------------------------------------------------------------
@@ -250,6 +256,7 @@
    Panels & Section Headers
    -------------------------------------------------------------------------- */
 .dashboard-v2-panel {
+    min-width: 0;
     border: 1px solid #e2e8f0;
     border-radius: 20px;
     background: #ffffff;
@@ -638,6 +645,7 @@
    -------------------------------------------------------------------------- */
 .dashboard-activity-table {
     width: 100%;
+    min-width: 640px;
     border-collapse: collapse;
 }
 
@@ -650,6 +658,7 @@
     letter-spacing: 0.06em;
     text-align: left;
     text-transform: uppercase;
+    white-space: nowrap;
 }
 
 .dashboard-activity-table td {
@@ -675,11 +684,96 @@
     text-decoration: underline;
 }
 
+.dashboard-activity-table td a.table-action {
+    color: #0056d2;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.dashboard-activity-table td a.table-action:hover {
+    color: #002b66;
+    text-decoration: none;
+}
+
+.dashboard-doc-title {
+    display: inline-block;
+    color: #0f172a;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-nowrap {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-rank-col {
+    width: 86px;
+    white-space: nowrap;
+}
+
+.dashboard-metric-col {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-activity-table th.dashboard-metric-col {
+    text-align: right;
+}
+
+.dashboard-action-col {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.dashboard-activity-table th.dashboard-action-col {
+    text-align: right;
+}
+
+.dashboard-rank-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    padding: 0.22rem 0.55rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-rank-badge.is-top {
+    background: #eff6ff;
+    color: #0056d2;
+}
+
+.dashboard-cell-stack {
+    display: grid;
+    gap: 0.15rem;
+}
+
+.dashboard-cell-stack small {
+    color: #64748b;
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-activity-table .empty-cell {
+    padding: 2rem 1rem;
+    color: #64748b;
+    text-align: center;
+    font-size: 0.9rem;
+}
+
 .dashboard-heading-link {
     color: #0056d2;
     font-size: 0.84rem;
     font-weight: 750;
     text-decoration: none;
+    white-space: nowrap;
 }
 
 .dashboard-heading-link:hover {
@@ -719,6 +813,22 @@
 
     .dashboard-quality-row {
         grid-template-columns: 1fr;
+    }
+
+    .dashboard-v2-panel {
+        padding: 1.15rem;
+    }
+
+    .dashboard-panel-heading {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 0.65rem;
+    }
+
+    .dashboard-activity-table th,
+    .dashboard-activity-table td {
+        padding: 0.75rem 0.75rem;
+        font-size: 0.84rem;
     }
 }
 

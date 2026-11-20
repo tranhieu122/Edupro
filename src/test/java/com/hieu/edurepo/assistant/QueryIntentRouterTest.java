@@ -252,11 +252,9 @@ class QueryIntentRouterTest {
     }
 
     @Test
-    @DisplayName("6. OpenAI và Gemini không dùng nhầm API key")
-    void providerReadinessKeepsApiKeysSeparated() {
+    @DisplayName("6. Readiness chỉ chấp nhận OpenAI API key")
+    void providerReadinessRequiresOpenAi() {
         AssistantProperties properties = new AssistantProperties();
-        properties.setProvider("openai");
-        properties.setApiKey("gemini-only");
         properties.setOpenAiApiKey("");
         assertFalse(properties.ready());
 

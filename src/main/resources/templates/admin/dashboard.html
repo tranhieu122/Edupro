@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Trung tâm điều hành hệ thống học liệu số EduRepo.">
     <title>Bảng điều khiển quản trị | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
 </head>
 <body class="admin-dashboard-page">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -116,36 +116,94 @@
             </article>
         </section>
 
-        <!-- Popular Documents Table -->
-        <section class="dashboard-v2-panel dashboard-activity" aria-labelledby="popular-title">
+        <!-- Pending Review Documents Table -->
+        <section class="dashboard-v2-panel dashboard-activity" aria-labelledby="pending-review-title" data-dashboard-table="pending-review">
             <header class="dashboard-panel-heading">
                 <div>
-                    <span class="dashboard-section-label">Mức độ tương tác</span>
-                    <h2 id="popular-title">Tài liệu nổi bật nhất</h2>
+                    <span class="dashboard-section-label">Hàng chờ ưu tiên</span>
+                    <h2 id="pending-review-title">Tài liệu đang chờ duyệt</h2>
                 </div>
-                <a class="dashboard-heading-link" th:href="@{/repository}">Khám phá tất cả →</a>
+                <a class="dashboard-heading-link" th:href="@{/reviews/pending}">Mở hàng chờ đầy đủ →</a>
             </header>
-            <div class="table-scroll">
+            <div class="table-scroll" tabindex="0">
                 <table class="dashboard-activity-table">
                     <thead>
                     <tr>
                         <th>Tên tài liệu</th>
+                        <th>Người nộp</th>
                         <th>Danh mục</th>
-                        <th>Lượt xem</th>
-                        <th>Lượt tải</th>
+                        <th>Trạng thái</th>
+                        <th>Thời gian gửi</th>
+                        <th class="dashboard-action-col">Thao tác</th>
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="doc : ${popularDocuments}">
+                    <tr th:each="doc : ${pendingReviewDocuments}">
+                        <td>
+                            <strong class="dashboard-doc-title" th:text="${doc.title}">Tài liệu</strong>
+                        </td>
+                        <td th:text="${doc.displaySubmitter()}">Người nộp</td>
+                        <td th:text="${doc.displayCategory()}">Danh mục</td>
+                        <td>
+                            <span class="status-pill"
+                                  th:classappend="|status-${#strings.toLowerCase(doc.status.name())}|"
+                                  th:text="${doc.status.label}">Đã gửi duyệt</span>
+                        </td>
+                        <td class="dashboard-nowrap">
+                            <time th:text="${doc.displaySubmittedAt() != null ? #temporals.format(doc.displaySubmittedAt(), 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                        </td>
+                        <td class="dashboard-action-col">
+                            <a class="table-action" th:href="@{/reviews/{id}(id=${doc.id})}">Xem</a>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(pendingReviewDocuments)}">
+                        <td colspan="6" class="empty-cell">Chưa có tài liệu nào đang chờ duyệt.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Top Downloaded Published Documents Table -->
+        <section class="dashboard-v2-panel dashboard-activity" aria-labelledby="top-downloaded-title" data-dashboard-table="top-downloaded">
+            <header class="dashboard-panel-heading">
+                <div>
+                    <span class="dashboard-section-label">Mức độ tương tác</span>
+                    <h2 id="top-downloaded-title">Tài liệu có lượt tải cao nhất</h2>
+                </div>
+                <a class="dashboard-heading-link" th:href="@{/repository}">Khám phá tất cả →</a>
+            </header>
+            <div class="table-scroll" tabindex="0">
+                <table class="dashboard-activity-table">
+                    <thead>
+                    <tr>
+                        <th class="dashboard-rank-col">Xếp hạng</th>
+                        <th>Tên tài liệu</th>
+                        <th>Danh mục</th>
+                        <th class="dashboard-metric-col">Lượt xem</th>
+                        <th class="dashboard-metric-col">Lượt tải</th>
+                        <th>Ngày công bố</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="doc, loop : ${topDownloadedDocuments}">
+                        <td class="dashboard-rank-col">
+                            <span class="dashboard-rank-badge"
+                                  th:classappend="${loop.count <= 3 ? ' is-top' : ''}"
+                                  th:text="|#${loop.count}|">#1</span>
+                        </td>
                         <td>
                             <a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tài liệu</a>
                         </td>
-                        <td th:text="${doc.category != null ? doc.category.name : 'Chưa phân loại'}">Danh mục</td>
-                        <td><strong th:text="${doc.viewCount}">0</strong></td>
-                        <td><strong th:text="${doc.downloadCount}">0</strong></td>
+                        <td th:text="${doc.displayCategory()}">Danh mục</td>
+                        <td class="dashboard-metric-col"><strong th:text="${doc.viewCount}">0</strong></td>
+                        <td class="dashboard-metric-col"><strong th:text="${doc.downloadCount}">0</strong></td>
+                        <td class="dashboard-nowrap">
+                            <time th:text="${doc.publishedAt != null ? #temporals.format(doc.publishedAt, 'dd/MM/yyyy') : '—'}">—</time>
+                        </td>
                     </tr>
-                    <tr th:if="${#lists.isEmpty(popularDocuments)}">
-                        <td colspan="4" class="empty-cell">Chưa có dữ liệu tương tác.</td>
+                    <tr th:if="${#lists.isEmpty(topDownloadedDocuments)}">
+                        <td colspan="6" class="empty-cell">Chưa có tài liệu công bố nào có dữ liệu lượt tải.</td>
                     </tr>
                     </tbody>
                 </table>
@@ -224,6 +282,54 @@
                 </div>
                 <a class="button" th:href="@{/reviews/pending}">Mở hàng chờ kiểm duyệt →</a>
             </aside>
+        </section>
+
+        <!-- Revision Required or Rejected Documents Table -->
+        <section class="dashboard-v2-panel dashboard-activity" aria-labelledby="attention-documents-title" data-dashboard-table="attention-documents">
+            <header class="dashboard-panel-heading">
+                <div>
+                    <span class="dashboard-section-label">Theo dõi chất lượng</span>
+                    <h2 id="attention-documents-title">Tài liệu cần chỉnh sửa hoặc bị từ chối</h2>
+                </div>
+                <a class="dashboard-heading-link" th:href="@{/reviews/pending}">Kiểm tra hàng chờ →</a>
+            </header>
+            <div class="table-scroll" tabindex="0">
+                <table class="dashboard-activity-table">
+                    <thead>
+                    <tr>
+                        <th>Tên tài liệu</th>
+                        <th>Người nộp</th>
+                        <th>Trạng thái</th>
+                        <th>Lần cập nhật gần nhất</th>
+                        <th>Người xử lý</th>
+                        <th class="dashboard-action-col">Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="doc : ${attentionDocuments}">
+                        <td>
+                            <strong class="dashboard-doc-title" th:text="${doc.title}">Tài liệu</strong>
+                        </td>
+                        <td th:text="${doc.displaySubmitter()}">Người nộp</td>
+                        <td>
+                            <span class="status-pill"
+                                  th:classappend="|status-${#strings.toLowerCase(doc.status.name())}|"
+                                  th:text="${doc.status.label}">Cần chỉnh sửa</span>
+                        </td>
+                        <td class="dashboard-nowrap">
+                            <time th:text="${doc.updatedAt != null ? #temporals.format(doc.updatedAt, 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                        </td>
+                        <td th:text="${doc.displayHandler()}">Chưa ghi nhận</td>
+                        <td class="dashboard-action-col">
+                            <a class="table-action" th:href="@{/documents/{id}(id=${doc.id})}">Xem chi tiết</a>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(attentionDocuments)}">
+                        <td colspan="6" class="empty-cell">Không có tài liệu nào đang cần chỉnh sửa hoặc bị từ chối.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
 
         <!-- Analysis Charts & Quick Tools -->
@@ -328,6 +434,58 @@
             </aside>
         </section>
 
+        <!-- Recent Admin Audit Activity Table -->
+        <section class="dashboard-v2-panel dashboard-activity" aria-labelledby="recent-audit-title" data-dashboard-table="recent-audit">
+            <header class="dashboard-panel-heading">
+                <div>
+                    <span class="dashboard-section-label">Giám sát hệ thống</span>
+                    <h2 id="recent-audit-title">Hoạt động quản trị gần đây</h2>
+                </div>
+                <a class="dashboard-heading-link" th:href="@{/admin/audit-logs}">Xem toàn bộ nhật ký →</a>
+            </header>
+            <div class="table-scroll" tabindex="0">
+                <table class="dashboard-activity-table">
+                    <thead>
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Người thực hiện</th>
+                        <th>Hành động</th>
+                        <th>Đối tượng</th>
+                        <th>Kết quả</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="log : ${recentAuditLogs}">
+                        <td class="dashboard-nowrap">
+                            <time th:text="${log.occurredAt != null ? #temporals.format(log.occurredAt, 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                        </td>
+                        <td>
+                            <div class="dashboard-cell-stack">
+                                <strong th:text="${log.displayActor()}">Quản trị viên</strong>
+                                <small th:if="${!#strings.isEmpty(log.actorRoles)}" th:text="${log.actorRoles}">ADMIN</small>
+                            </div>
+                        </td>
+                        <td th:text="${log.action != null ? log.action.label : '—'}">Hành động</td>
+                        <td>
+                            <div class="dashboard-cell-stack">
+                                <span th:text="${log.displayTargetLabel()}">Tài liệu</span>
+                                <small th:if="${!#strings.isEmpty(log.displayTargetDetail())}" th:text="${log.displayTargetDetail()}">Chi tiết</small>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="status-pill"
+                                  th:classappend="${log.result != null and log.result.name() == 'SUCCESS' ? 'status-success' : 'status-failure'}"
+                                  th:text="${log.result != null ? log.result.label : '—'}">Thành công</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(recentAuditLogs)}">
+                        <td colspan="5" class="empty-cell">Chưa có hoạt động quản trị nào được ghi nhận.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
         <!-- Recent Documents Feed -->
         <section class="dashboard-v2-panel dashboard-activity" aria-labelledby="activity-title">
             <header class="dashboard-panel-heading">
@@ -337,7 +495,7 @@
                 </div>
                 <a class="dashboard-heading-link" th:href="@{/reviews/pending}">Xem hàng chờ duyệt →</a>
             </header>
-            <div class="table-scroll">
+            <div class="table-scroll" tabindex="0">
                 <table class="dashboard-activity-table">
                     <thead>
                     <tr>
@@ -353,12 +511,12 @@
                         <td>
                             <strong th:text="${doc.title}">Tài liệu</strong>
                         </td>
-                        <td th:text="${doc.createdBy != null ? doc.createdBy.fullName : 'Chưa xác định'}">Người nộp</td>
-                        <td th:text="${doc.category != null ? doc.category.name : 'Chưa phân loại'}">Danh mục</td>
+                        <td th:text="${doc.displaySubmitter()}">Người nộp</td>
+                        <td th:text="${doc.displayCategory()}">Danh mục</td>
                         <td>
-                            <span class="status-pill" th:classappend="| status-${#strings.toLowerCase(doc.status.name())}|" th:text="${doc.status}">DRAFT</span>
+                            <span class="status-pill" th:classappend="|status-${#strings.toLowerCase(doc.status.name())}|" th:text="${doc.status.label}">Bản nháp</span>
                         </td>
-                        <td>
+                        <td class="dashboard-nowrap">
                             <time th:text="${doc.updatedAt != null ? #temporals.format(doc.updatedAt, 'dd/MM/yyyy HH:mm') : '—'}">—</time>
                         </td>
                     </tr>

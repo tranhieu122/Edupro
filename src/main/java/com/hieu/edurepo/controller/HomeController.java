@@ -151,10 +151,12 @@ public class HomeController {
         allDocs.addAll(newestDocuments);
         allDocs.addAll(techDocuments);
         allDocs.addAll(recommendedDocuments);
-        for (Document d : allDocs) {
-            try {
-                ratingSummaries.put(d.getId(), documentReviewService.summary(d.getId()));
-            } catch (Exception ignored) {}
+        if (!allDocs.isEmpty()) {
+            documentReviewRepository.findVisibleRatingSummaries(
+                    allDocs.stream().map(Document::getId).toList())
+                    .forEach(rating -> ratingSummaries.put(rating.documentId(),
+                            new com.hieu.edurepo.dto.DocumentReviewSummary(
+                                    rating.averageRating(), rating.reviewCount())));
         }
 
         long totalUsers = userRepository.count();
@@ -200,14 +202,13 @@ public class HomeController {
         String cleanKeyword = keyword.trim().toLowerCase();
 
         // 1. Tìm tài liệu đã công bố khớp từ khóa
-        var docsPage = documentService.searchPublished(cleanKeyword, PageRequest.of(0, 4, Sort.by(Sort.Direction.DESC, "viewCount")));
-        var docList = docsPage.getContent().stream().map(d -> {
+        var docList = documentRepository.findPublishedSuggestions(cleanKeyword, PageRequest.of(0, 4)).stream().map(d -> {
             java.util.Map<String, Object> m = new java.util.HashMap<>();
-            m.put("id", d.getId());
-            m.put("title", d.getTitle());
-            m.put("category", d.getCategory() != null ? d.getCategory().getName() : "Học liệu");
-            m.put("author", d.getAuthorName() != null ? d.getAuthorName() : "");
-            m.put("fileType", d.getFileType() != null && d.getFileType().toLowerCase().contains("pdf") ? "PDF" : "DOC");
+            m.put("id", d.id());
+            m.put("title", d.title());
+            m.put("category", d.categoryName() != null ? d.categoryName() : "Học liệu");
+            m.put("author", d.authorName() != null ? d.authorName() : "");
+            m.put("fileType", d.fileType() != null && d.fileType().toLowerCase().contains("pdf") ? "PDF" : "DOC");
             return m;
         }).toList();
         result.put("documents", docList);

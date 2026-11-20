@@ -14,9 +14,13 @@ public final class AssistantData {
     public record Rename(@NotBlank @Size(max=160) String title) {}
     public record Ask(@NotBlank @Size(max=2000) String question,
                       @NotBlank @Pattern(regexp="[A-Za-z0-9_-]{8,64}") String clientMessageId,
-                      Long documentId) {
+                      Long documentId,
+                      @Size(max=36) String sessionId) {
         public Ask(String question, String clientMessageId) {
-            this(question, clientMessageId, null);
+            this(question, clientMessageId, null, null);
+        }
+        public Ask(String question, String clientMessageId, Long documentId) {
+            this(question, clientMessageId, documentId, null);
         }
     }
     public record Feedback(@Pattern(regexp="HELPFUL|UNHELPFUL") @NotNull String rating) {}
@@ -35,22 +39,89 @@ public final class AssistantData {
                         String filePath, String fileName, int versionNumber, String status,
                         int attempts, String claimToken, String errorCode, int chunkCount,
                         boolean partialContent, String embeddingStatus, String embeddingModel,
-                        String embeddingErrorCode) {}
+                        String embeddingErrorCode, String algorithm, String scopeType) {
+        public Index(String id, long documentId, Long versionId, String fingerprint,
+                     String filePath, String fileName, int versionNumber, String status,
+                     int attempts, String claimToken, String errorCode, int chunkCount,
+                     boolean partialContent, String embeddingStatus, String embeddingModel,
+                     String embeddingErrorCode, String algorithm) {
+            this(id, documentId, versionId, fingerprint, filePath, fileName, versionNumber, status,
+                    attempts, claimToken, errorCode, chunkCount, partialContent, embeddingStatus,
+                    embeddingModel, embeddingErrorCode, algorithm, "PUBLIC");
+        }
+        public Index(String id, long documentId, Long versionId, String fingerprint,
+                     String filePath, String fileName, int versionNumber, String status,
+                     int attempts, String claimToken, String errorCode, int chunkCount,
+                     boolean partialContent, String embeddingStatus, String embeddingModel,
+                     String embeddingErrorCode) {
+            this(id, documentId, versionId, fingerprint, filePath, fileName, versionNumber, status,
+                    attempts, claimToken, errorCode, chunkCount, partialContent, embeddingStatus,
+                    embeddingModel, embeddingErrorCode, "", "PUBLIC");
+        }
+    }
+    public record HighlightBox(int page, double x, double y, double width, double height,
+                               double pageWidth, double pageHeight, int blockIndex, int lineIndex) {}
     public record Chunk(String id, String indexId, int ordinal, Integer pageNumber,
-                        String section, String content) {}
+                        String section, String content, Long startOffset, Long endOffset,
+                        Integer paragraphNumber, Integer tableIndex, Integer startLine, Integer endLine,
+                        String locationType, String textHash,
+                        Double pageWidth, Double pageHeight, String highlightBoxesJson) {
+        public Chunk(String id, String indexId, int ordinal, Integer pageNumber,
+                     String section, String content, Long startOffset, Long endOffset,
+                     Integer paragraphNumber, Integer tableIndex, Integer startLine, Integer endLine,
+                     String locationType, String textHash) {
+            this(id, indexId, ordinal, pageNumber, section, content, startOffset, endOffset,
+                    paragraphNumber, tableIndex, startLine, endLine, locationType, textHash, null, null, null);
+        }
+        public Chunk(String id,String indexId,int ordinal,Integer pageNumber,String section,String content) {
+            this(id,indexId,ordinal,pageNumber,section,content,null,null,null,null,null,null,"UNKNOWN",null,null,null,null);
+        }
+    }
     public record Source(int number, String documentTitle, int version, Integer page,
                          String section, String quote, String url, Long documentId, String chunkId,
-                         String indexId, String language, String documentLanguage) {
+                         String indexId, String language, String documentLanguage,
+                         Long startOffset, Long endOffset, Integer paragraphNumber, Integer tableIndex,
+                         Integer startLine, Integer endLine, String locationType, String textHash,
+                         String highlightStatus, Long versionId, Double pageWidth, Double pageHeight,
+                         List<HighlightBox> highlightBoxes) {
+        public Source(int number, String documentTitle, int version, Integer page,
+                      String section, String quote, String url, Long documentId, String chunkId,
+                      String indexId, String language, String documentLanguage,
+                      Long startOffset, Long endOffset, Integer paragraphNumber, Integer tableIndex,
+                      Integer startLine, Integer endLine, String locationType, String textHash,
+                      String highlightStatus) {
+            this(number, documentTitle, version, page, section, quote, url, documentId, chunkId, indexId,
+                    language, documentLanguage, startOffset, endOffset, paragraphNumber, tableIndex,
+                    startLine, endLine, locationType, textHash, highlightStatus, null, null, null, List.of());
+        }
+        public Source(int number,String documentTitle,int version,Integer page,String section,String quote,String url,
+                      Long documentId,String chunkId,String indexId,String language,String documentLanguage) {
+            this(number,documentTitle,version,page,section,quote,url,documentId,chunkId,indexId,language,documentLanguage,
+                null,null,null,null,null,null,page==null?"UNKNOWN":"PAGE",null,"HIGHLIGHT_UNAVAILABLE",null,null,null,List.of());
+        }
         public Source(int number, String documentTitle, int version, Integer page,
                       String section, String quote, String url) {
-            this(number, documentTitle, version, page, section, quote, url, null, null, null, "und", "und");
+            this(number, documentTitle, version, page, section, quote, url, null, null, null, "und", "und",
+                null,null,null,null,null,null,"UNKNOWN",null,"HIGHLIGHT_UNAVAILABLE",null,null,null,List.of());
         }
     }
     public record Message(String id, String sessionId, String clientMessageId, String role,
-                          long sequenceNumber, String status, String content, String indexId, String code) {}
+                          long sequenceNumber, String status, String content, String indexId, String code,
+                          String feedback) {
+        public Message(String id, String sessionId, String clientMessageId, String role,
+                       long sequenceNumber, String status, String content, String indexId, String code) {
+            this(id, sessionId, clientMessageId, role, sequenceNumber, status, content, indexId, code, null);
+        }
+    }
     public record MessageView(String id, String clientMessageId, String role, long sequenceNumber,
                               String status, String content, String code, List<Source> sources,
-                              String scope) {}
+                              String scope, String feedback) {
+        public MessageView(String id, String clientMessageId, String role, long sequenceNumber,
+                           String status, String content, String code, List<Source> sources,
+                           String scope) {
+            this(id, clientMessageId, role, sequenceNumber, status, content, code, sources, scope, null);
+        }
+    }
     public record Answer(String sessionId, String messageId, String status, String answer,
                          List<Source> sources, String code, String requestId, String scope) {
         public Answer(String sessionId, String messageId, String status, String answer,
@@ -60,6 +131,11 @@ public final class AssistantData {
     }
     public record IndexStatus(String status, String code, int chunks, boolean partialContent,
                               String retrieval) {}
+    public record ReindexBatchResult(String mode, int totalPublished, int enqueued, int alreadyActive,
+                                     int skipped, String algorithm, List<Long> queuedDocumentIds) {}
+    public record IndexCorpusSummary(String status, String algorithm, long publishedDocuments,
+                                     long ready, long processing, long queued, long failed,
+                                     long staleOrUnindexed, long hybridReady, long keywordFallback) {}
     public record Page<T>(List<T> items, int page, boolean hasNext) {}
     public record ProviderAnswer(String answer, String status, String provider,
                                  String difficulty, String routeReason,
@@ -88,25 +164,62 @@ public final class AssistantData {
             String routeReason,
             boolean grounded,
             double confidence,
-            String scope
+            String scope,
+            String sessionId,
+            com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryQueryResponse inventory
     ) {
         public GlobalAnswer(String answer, String status, List<Source> sources, String code) {
             this(answer, status, sources, code, true, "RAG_CONTENT_QUESTION", "RAG", answer, List.of(), 0,
-                    "unknown", "UNKNOWN", "legacy route", false, 0.0, ChatScope.GLOBAL.name());
+                    "unknown", "UNKNOWN", "legacy route", false, 0.0, ChatScope.GLOBAL.name(), null, null);
         }
 
         public GlobalAnswer(String answer, String status, List<Source> sources, String code,
                             boolean success, String intent, String source, String message,
                             List<com.hieu.edurepo.assistant.dto.DocumentCardDto> documents, int total) {
             this(answer, status, sources, code, success, intent, source, message, documents, total,
-                    "unknown", "UNKNOWN", "legacy route", false, 0.0, ChatScope.GLOBAL.name());
+                    "unknown", "UNKNOWN", "legacy route", false, 0.0, ChatScope.GLOBAL.name(), null, null);
+        }
+
+        public GlobalAnswer(String answer, String status, List<Source> sources, String code,
+                            boolean success, String intent, String source, String message,
+                            List<com.hieu.edurepo.assistant.dto.DocumentCardDto> documents, int total,
+                            String provider, String difficulty, String routeReason,
+                            boolean grounded, double confidence, String scope) {
+            this(answer, status, sources, code, success, intent, source, message, documents, total,
+                    provider, difficulty, routeReason, grounded, confidence, scope, null, null);
         }
 
         public static GlobalAnswer fromCatalog(String markdown, String intent, String message, List<com.hieu.edurepo.assistant.dto.DocumentCardDto> docs) {
             List<com.hieu.edurepo.assistant.dto.DocumentCardDto> list = docs != null ? docs : List.of();
             return new GlobalAnswer(markdown, "ANSWER", List.of(), "CATALOG_RESULT", true, intent, "DATABASE", message, list, list.size(),
-                    "database", "SIMPLE", "catalog query", true, 1.0, ChatScope.GLOBAL.name());
+                    "database", "SIMPLE", "catalog query", true, 1.0, ChatScope.GLOBAL.name(), null, null);
+        }
+
+        public static GlobalAnswer fromInventory(com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryQueryResponse inv, String sessionId) {
+            var enriched = sessionId != null ? inv.withSessionId(sessionId) : inv;
+            boolean allowed = !"ACCESS_DENIED".equals(inv.intent());
+            return new GlobalAnswer(
+                    inv.answer(),
+                    "ANSWER",
+                    List.of(),
+                    allowed ? "ADMIN_INVENTORY_RESULT" : "ACCESS_DENIED",
+                    allowed,
+                    inv.intent(),
+                    "DATABASE",
+                    inv.answer(),
+                    List.of(),
+                    (int) Math.min(Integer.MAX_VALUE, inv.total()),
+                    "database",
+                    "SIMPLE",
+                    "admin inventory query",
+                    true,
+                    1.0,
+                    ChatScope.GLOBAL.name(),
+                    sessionId,
+                    enriched
+            );
         }
     }
-    public record PrivateFileView(String token, String fileName, int blocks, boolean partial) {}
+    public record PrivateFileView(String token, String fileName, int blocks, boolean partial,
+                                  LocalDateTime expiresAt) {}
 }

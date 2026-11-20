@@ -1,0 +1,2 @@
+ALTER TABLE assistant_indexes
+ ADD COLUMN scope_type VARCHAR(24) NOT NULL DEFAULT 'PUBLIC';

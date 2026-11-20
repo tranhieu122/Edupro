@@ -139,7 +139,7 @@ public class DocumentMetadataService {
     }
 
     private String explainIndexStatus(Long documentId, String title) {
-        var rows = assistantStore.query("select status, error_code, chunk_count, partial_content from assistant_indexes where document_id=? order by created_at desc limit 1",
+        var rows = assistantStore.query("select status, error_code, chunk_count, partial_content from assistant_indexes where document_id=? and scope_type='PUBLIC' order by created_at desc limit 1",
                 (r, n) -> new IndexStatusRow(r.getString("status"), r.getString("error_code"), r.getInt("chunk_count"), r.getBoolean("partial_content")),
                 documentId);
 
@@ -155,8 +155,9 @@ public class DocumentMetadataService {
             case "QUEUED":
                 return "Tài liệu **\"" + title + "\"** đang trong quá trình trích xuất và lập chỉ mục nội dung. Quá trình này thường mất từ 10-30 giây tùy theo kích thước tệp.";
             case "FAILED":
+            case "INDEX_FAILED":
                 String reason = row.errorCode() != null ? row.errorCode() : "Lỗi đọc tệp tin";
-                return "Tài liệu **\"" + title + "\"** chưa thể lập chỉ mục (Trạng thái: FAILED, Mã lỗi: " + reason + "). Nguyên nhân có thể do tệp tin PDF quét ảnh (không có văn bản số), file bị đặt mật khẩu bảo vệ hoặc định dạng không hỗ trợ. Bạn vẫn có thể tra cứu thông tin metadata của tài liệu hoặc tải tệp về để xem.";
+                return "Tài liệu **\"" + title + "\"** chưa thể lập chỉ mục (Trạng thái: " + row.status() + ", Mã lỗi: " + reason + "). Nguyên nhân có thể do tệp tin PDF quét ảnh (không có văn bản số), file bị đặt mật khẩu bảo vệ hoặc định dạng không hỗ trợ. Bạn vẫn có thể tra cứu thông tin metadata của tài liệu hoặc tải tệp về để xem.";
             default:
                 return "Trạng thái chỉ mục hiện tại của tài liệu: " + row.status();
         }

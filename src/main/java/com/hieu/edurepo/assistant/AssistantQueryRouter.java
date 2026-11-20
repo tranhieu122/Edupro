@@ -53,7 +53,25 @@ public class AssistantQueryRouter {
         boolean hasExplicitScopedKeyword = containsScopedKeyword(norm);
 
         // =========================================================================
-        // 1. FAQ HỆ THỐNG (GENERAL_SYSTEM_QUERY / GENERAL_SYSTEM_QUESTION)
+        // 1. TRẠNG THÁI NGHIỆP VỤ CÁ NHÂN (USER_WORKFLOW_STATUS_QUERY)
+        // Kiểm tra trước FAQ để phân biệt "làm sao đăng ký submitter" (FAQ) với
+        // "đơn đăng ký submitter của tôi được duyệt chưa" hoặc "tài liệu của tôi duyệt chưa"
+        // =========================================================================
+        if (matchesMySubmitterStatus(norm)) {
+            return new RoutingResult(QueryIntent.USER_WORKFLOW_STATUS_QUERY,
+                    QueryParameters.builder().documentId(scopedDocumentId)
+                            .workflowTopic(RoutingResult.WorkflowTopic.MY_SUBMITTER_REQUEST).build(),
+                    "WORKFLOW_MY_SUBMITTER_STATUS");
+        }
+        if (matchesMyDocumentReviewStatus(norm)) {
+            return new RoutingResult(QueryIntent.USER_WORKFLOW_STATUS_QUERY,
+                    QueryParameters.builder().documentId(scopedDocumentId)
+                            .workflowTopic(RoutingResult.WorkflowTopic.MY_DOCUMENT_REVIEWS).build(),
+                    "WORKFLOW_MY_DOCUMENT_REVIEWS");
+        }
+
+        // =========================================================================
+        // 2. FAQ HỆ THỐNG (GENERAL_SYSTEM_QUERY / GENERAL_SYSTEM_QUESTION)
         // =========================================================================
         if (matchesFaqUpload(norm)) {
             return new RoutingResult(QueryIntent.GENERAL_SYSTEM_QUERY,
@@ -485,6 +503,27 @@ public class AssistantQueryRouter {
         return norm.contains("tai lieu nay") || norm.contains("tai lieu dang mo") || norm.contains("tai lieu tren")
                 || norm.contains("cuon nay") || norm.contains("file nay") || norm.contains("bai nay")
                 || norm.contains("trong tai lieu nay");
+    }
+
+    private static boolean matchesMySubmitterStatus(String norm) {
+        boolean mentionsPersonal = norm.contains("cua toi") || norm.contains("cua minh") || norm.contains("toi gui") || norm.contains("toi da gui");
+        boolean mentionsSubmitter = norm.contains("submitter") || norm.contains("quyen dang") || norm.contains("quyen nop")
+                || norm.contains("nguoi dang") || norm.contains("don dang ky");
+        boolean mentionsStatus = norm.contains("trang thai") || norm.contains("duoc duyet chua") || norm.contains("da duyet chua")
+                || norm.contains("ket qua") || norm.contains("tinh trang");
+        return (mentionsPersonal && mentionsSubmitter) || (mentionsSubmitter && mentionsStatus && !norm.contains("lam sao") && !norm.contains("lam the nao") && !norm.contains("cach "));
+    }
+
+    private static boolean matchesMyDocumentReviewStatus(String norm) {
+        boolean mentionsMyDoc = norm.contains("tai lieu cua toi") || norm.contains("bai nop cua toi")
+                || norm.contains("tai lieu toi dang") || norm.contains("tai lieu toi nop")
+                || norm.contains("tai lieu cua minh") || norm.contains("bai cua toi");
+        boolean mentionsApproval = norm.contains("trang thai duyet") || norm.contains("tinh trang duyet")
+                || norm.contains("trang thai kiem duyet") || norm.contains("duoc duyet chua")
+                || norm.contains("da duyet chua") || norm.contains("phe duyet chua")
+                || norm.contains("ket qua duyet") || norm.contains("lich su duyet");
+        return (mentionsMyDoc && (mentionsApproval || norm.contains("trang thai") || norm.contains("duyet")))
+                || (mentionsApproval && (norm.contains("cua toi") || norm.contains("cua minh") || norm.contains("tai lieu nay")));
     }
 
     private static boolean matchesFaqUpload(String norm) {

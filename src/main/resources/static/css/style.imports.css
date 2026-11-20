@@ -1,0 +1,34 @@
+@charset "UTF-8";
+@import url("https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Inter:wght@400;500;600;700&display=swap");
+
+/*
+ * EduRepo stylesheet entry point.
+ * Keep imports in this order because later modules refine shared components.
+ */
+@import url("./foundation.css");
+@import url("./app-shell.css");
+@import url("./components/header.css");
+@import url("./components/assistant-widget.css");
+@import url("./components/assistant-results.css");
+@import url("./components/footer.css");
+@import url("./components/feedback.css");
+@import url("./pages/repository.css");
+@import url("./pages/document-detail.css");
+@import url("./pages/document-upload.css");
+@import url("./pages/admin-dashboard.css");
+@import url("./pages/home.css");
+@import url("./pages/login.css");
+@import url("./workspace.css");
+@import url("./pages/admin-workspace.css");
+@import url("./pages/review-queue.css");
+@import url("./pages/error-pages.css");
+@import url("./pages/library.css");
+@import url("./pages/profile.css");
+@import url("./pages/notifications.css");
+@import url("./responsive.css");
+@import url("./pages/repository-intro.css");
+@import url("./components/ui-system.css");
+@import url("./pages/home-refresh.css");
+@import url("./pages/document-feedback.css");
+@import url("./pages/audit-logs.css");
+@import url("./components/performance.css");

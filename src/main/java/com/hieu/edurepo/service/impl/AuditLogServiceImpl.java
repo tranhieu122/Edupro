@@ -1,5 +1,6 @@
 package com.hieu.edurepo.service.impl;
 
+import com.hieu.edurepo.dto.AdminRecentAuditRow;
 import com.hieu.edurepo.dto.AuditLogFilter;
 import com.hieu.edurepo.entity.AuditLog;
 import com.hieu.edurepo.entity.User;
@@ -15,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +30,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -36,7 +39,25 @@ import java.util.stream.Collectors;
 public class AuditLogServiceImpl implements AuditLogService {
     private static final Logger LOGGER = LoggerFactory.getLogger(AuditLogServiceImpl.class);
     private static final Pattern SENSITIVE_VALUE = Pattern.compile(
-            "(?i)(password|passwd|pwd|mật\\s*khẩu)\\s*[:=]\\s*[^,;\\s]+"
+            "(?i)(password|passwd|pwd|mật\\s*khẩu|passphrase|secret|client_secret|access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|apikey|token|jwt|otp|session[_-]?id|jsessionid|csrf)\\s*[:=]\\s*[^,;\\s]+"
+    );
+    private static final Pattern QUERY_SENSITIVE_PARAM = Pattern.compile(
+            "(?i)([?&](?:password|passwd|pwd|secret|token|access_token|refresh_token|api_key|apikey|key|otp|jwt)=)[^&\\s]+"
+    );
+    private static final Pattern BEARER_TOKEN = Pattern.compile(
+            "(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]{6,}"
+    );
+    private static final Pattern JWT_TOKEN = Pattern.compile(
+            "\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b"
+    );
+    private static final Pattern API_KEY_TOKEN = Pattern.compile(
+            "\\bsk-[A-Za-z0-9_-]{12,}\\b"
+    );
+    private static final Pattern INTERNAL_PATH = Pattern.compile(
+            "(?i)(?:\\b[A-Z]:\\\\[^\\s\"'<>|]+|\\\\\\\\[^\\s\"'<>|]+|file:///[^\\s\"'<>|]+|(?:\\.\\.[/\\\\])+[^\\s\"'<>|]*|(?<![A-Za-z0-9])/(?:var|etc|home|usr|opt|tmp|root|srv|mnt|app|uploads|Users|Windows|Program\\s+Files)(?:/[^\\s\"'<>|]*)?|\\b(?:uploads|backups|target)[/\\\\][^\\s\"'<>|]+|(?:^|[\\s/\\\\])(?:\\.env|application-(?:prod|dev|local)\\.properties)\\b)"
+    );
+    private static final Pattern PRIVATE_CONTENT = Pattern.compile(
+            "(?i)(?:nội\\s*dung\\s*riêng\\s*tư|tin\\s*nhắn\\s*riêng|private\\s*(?:note|content|message|key|file)|confidential\\s*[:=]\\s*[^,;\\s]+)"
     );
 
     private final AuditLogRepository repository;
@@ -164,6 +185,64 @@ public class AuditLogServiceImpl implements AuditLogService {
         return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản ghi nhật kí"));
     }
 
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public List<AdminRecentAuditRow> findRecentForDashboard(int limit) {
+        int safeLimit = Math.min(Math.max(limit, 1), 10);
+        return repository.findRecentDashboardLogs(PageRequest.of(0, safeLimit)).stream()
+                .map(this::sanitizeDashboardRow)
+                .toList();
+    }
+
+    private AdminRecentAuditRow sanitizeDashboardRow(AdminRecentAuditRow row) {
+        String safeActorName = sanitizeOptionalDisplayText(row.actorName(), 120);
+        String safeActorIdentifier = sanitizeOptionalDisplayText(row.actorIdentifier(), 120);
+        String safeTargetName = sanitizeDashboardTargetName(row.action(), row.targetType(), row.targetName());
+        return new AdminRecentAuditRow(
+                row.id(),
+                row.occurredAt(),
+                safeActorName,
+                safeActorIdentifier,
+                row.actorRoles(),
+                row.action(),
+                row.targetType(),
+                row.targetId(),
+                safeTargetName,
+                row.result()
+        );
+    }
+
+    private String sanitizeDashboardTargetName(AuditAction action, AuditTargetType targetType, String targetName) {
+        if (targetType == AuditTargetType.ASSISTANT_MESSAGE) {
+            return null;
+        }
+        if (action == AuditAction.PASSWORD_RESET || action == AuditAction.LOGIN_FAILURE) {
+            return null;
+        }
+        return sanitizeOptionalDisplayText(targetName, 160);
+    }
+
+    private String sanitizeOptionalDisplayText(String value, int maxLength) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String cleaned = redactSensitiveText(value.trim());
+        cleaned = normalize(cleaned.replaceAll("[\\r\\n\\t]+", " "), maxLength);
+        return cleaned;
+    }
+
+    private String redactSensitiveText(String value) {
+        String text = SENSITIVE_VALUE.matcher(value).replaceAll("$1=[ĐÃ ẨN]");
+        text = QUERY_SENSITIVE_PARAM.matcher(text).replaceAll("$1[ĐÃ ẨN]");
+        text = BEARER_TOKEN.matcher(text).replaceAll("Bearer [ĐÃ ẨN]");
+        text = JWT_TOKEN.matcher(text).replaceAll("[ĐÃ ẨN TOKEN]");
+        text = API_KEY_TOKEN.matcher(text).replaceAll("[ĐÃ ẨN TOKEN]");
+        text = INTERNAL_PATH.matcher(text).replaceAll("[ĐÃ ẨN ĐƯỜNG DẪN]");
+        text = PRIVATE_CONTENT.matcher(text).replaceAll("[ĐÃ ẨN NỘI DUNG RIÊNG TƯ]");
+        return text;
+    }
+
     private AuditLog baseLog(AuditAction action, AuditTargetType targetType, Long targetId, String targetName,
                              String description, AuditResult result) {
         AuditLog log = new AuditLog();
@@ -173,6 +252,7 @@ public class AuditLogServiceImpl implements AuditLogService {
         log.setTargetName(normalize(targetName, 255));
         log.setDescription(sanitize(description));
         log.setResult(result == null ? AuditResult.SUCCESS : result);
+        if (action == AuditAction.AGENT_OPERATION) return log;
         try {
             HttpServletRequest request = requestProvider.getIfAvailable();
             if (request != null) {
@@ -196,8 +276,10 @@ public class AuditLogServiceImpl implements AuditLogService {
     private void applyActor(AuditLog log, User actor) {
         if (actor == null) return;
         log.setActorId(actor.getId());
-        log.setActorName(normalize(actor.getFullName(), 255));
-        log.setActorIdentifier(normalize(actor.getEmail(), 255));
+        if (log.getAction() != AuditAction.AGENT_OPERATION) {
+            log.setActorName(normalize(actor.getFullName(), 255));
+            log.setActorIdentifier(normalize(actor.getEmail(), 255));
+        }
         if (actor.getRoles() != null) {
             log.setActorRoles(actor.getRoles().stream().map(role -> role.getName().name())
                     .sorted().collect(Collectors.joining(", ")));
@@ -206,7 +288,7 @@ public class AuditLogServiceImpl implements AuditLogService {
 
     private String sanitize(String value) {
         String text = value == null || value.isBlank() ? "Không có mô tả" : value.trim();
-        text = SENSITIVE_VALUE.matcher(text).replaceAll("$1=[ĐÃ ẨN]");
+        text = redactSensitiveText(text);
         return normalize(text.replaceAll("[\\r\\n\\t]+", " "), 1000);
     }
 

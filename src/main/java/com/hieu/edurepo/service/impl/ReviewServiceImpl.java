@@ -87,6 +87,7 @@ public class ReviewServiceImpl implements ReviewService {
         if (nextStatus == DocumentStatus.PUBLISHED && assistantIndexes != null
                 && assistantProperties != null && assistantProperties.isEnabled()) {
             documentRepository.flush();
+            assistantIndexes.invalidateReview(document.getId());
             assistantIndexes.enqueue(document.getId(), false);
         }
 

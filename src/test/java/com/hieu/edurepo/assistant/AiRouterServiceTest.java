@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class AiRouterServiceTest {
     private final AiRouterService router = new AiRouterService(new QuestionClassificationService());
 
-    @Test void simpleQuestionsPreferGemini() {
+    @Test void simpleQuestionsUseOpenAi() {
         var result = router.decide("Spring Boot là gì?", "[S1] Spring Boot là framework Java");
-        assertEquals("gemini", result.provider());
+        assertEquals("openai", result.provider());
         assertEquals(QuestionDifficulty.SIMPLE, result.difficulty());
     }
 

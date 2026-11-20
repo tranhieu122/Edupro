@@ -18,14 +18,23 @@
 
     <properties>
         <java.version>25</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <commons-lang3.version>3.18.0</commons-lang3.version>
         <log4j2.version>2.25.5</log4j2.version>
+        <pdfjs-dist.version>4.10.38</pdfjs-dist.version>
         <start-class>com.hieu.edurepo.EduRepoApplication</start-class>
         <maven.compiler.fork>true</maven.compiler.fork>
     </properties>
 
     <dependencies>
-        <!-- Document extraction for the new assistant; no external tools are exposed to Gemini. -->
+        <!-- Offline same-origin PDF.js bundle for direct PDF citation highlight viewer. -->
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>pdfjs-dist</artifactId>
+            <version>${pdfjs-dist.version}</version>
+        </dependency>
+        <!-- Document extraction for the assistant; no external tools are exposed to OpenAI. -->
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
@@ -171,6 +180,7 @@
                     <!-- Windows/JDK 25 can keep dependency JARs locked when javac
                          runs in-process; forking releases them deterministically. -->
                     <fork>${maven.compiler.fork}</fork>
+                    <encoding>UTF-8</encoding>
                 </configuration>
             </plugin>
             <plugin>
@@ -189,6 +199,15 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-XX:+EnableDynamicAgentLoading -Dfile.encoding=UTF-8</argLine>
+                    <forkCount>1</forkCount>
+                    <reuseForks>true</reuseForks>
+                    <trimStackTrace>false</trimStackTrace>
+                    <systemPropertyVariables>
+                        <file.encoding>UTF-8</file.encoding>
+                    </systemPropertyVariables>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
@@ -200,4 +219,87 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>unit-tests</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/*IntegrationTest.java</exclude>
+                                <exclude>**/*AcceptanceTest.java</exclude>
+                                <exclude>**/MysqlProfileMigrationTest.java</exclude>
+                                <exclude>**/EduRepoApplicationTests.java</exclude>
+                                <exclude>**/CatalogSearchFlowTest.java</exclude>
+                                <exclude>**/BackendRegressionTest.java</exclude>
+                                <exclude>**/DocumentSessionPersistenceTest.java</exclude>
+                                <exclude>**/NotificationSessionPersistenceTest.java</exclude>
+                                <exclude>**/PublicPagesRenderingTest.java</exclude>
+                                <exclude>**/UserModuleAuthorizationTest.java</exclude>
+                                <exclude>**/OtpConcurrencySecurityTest.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>integration-tests</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/*IntegrationTest.java</include>
+                                <include>**/EduRepoApplicationTests.java</include>
+                                <include>**/CatalogSearchFlowTest.java</include>
+                                <include>**/BackendRegressionTest.java</include>
+                            </includes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>production-validation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/AssistantProduction*Test.java</include>
+                                <include>**/Production*Test.java</include>
+                                <include>**/ActuatorSecurityIntegrationTest.java</include>
+                                <include>**/OtpProductionConfigurationTest.java</include>
+                            </includes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>live-openai</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/OpenAiLiveAcceptanceTest.java</include>
+                            </includes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

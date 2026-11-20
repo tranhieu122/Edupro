@@ -31,6 +31,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     let lastClientMsgId = '';
     let messageCount = 0;
     let retryCount = 0;
+    let restoredWidgetSession = false;
 
     // ----------------------------------------------------------------------
     // 3. CSRF & API Helpers
@@ -132,9 +133,36 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     // ----------------------------------------------------------------------
     // 5. Open & Close Popover
     // ----------------------------------------------------------------------
+    async function restoreWidgetSessionIfNeeded() {
+        if (restoredWidgetSession || messageCount > 0) return;
+        restoredWidgetSession = true;
+        const storedSessionId = sessionStorage.getItem('edurepo_widget_session_id');
+        if (!storedSessionId) return;
+        try {
+            const page = await api(`/api/assistant/sessions/${encodeURIComponent(storedSessionId)}/messages`, 'GET', null, 15000);
+            const messages = Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : []);
+            if (messages.length === 0) return;
+            if (heroView) heroView.hidden = true;
+            if (suggestionsContainer) suggestionsContainer.hidden = true;
+            for (const msg of messages) {
+                if (msg.role === 'USER') {
+                    appendUserMessage(msg.content || '');
+                } else {
+                    appendAssistantMessage(msg.content || '', msg.sources || []);
+                }
+                messageCount++;
+            }
+        } catch (error) {
+            if (error?.status === 404 || error?.status === 403) {
+                sessionStorage.removeItem('edurepo_widget_session_id');
+            }
+        }
+    }
+
     function openWidget() {
         panel.hidden = false;
         triggerBtn.setAttribute('aria-expanded', 'true');
+        restoreWidgetSessionIfNeeded();
 
         requestAnimationFrame(() => {
             if (questionTextarea) {
@@ -274,14 +302,19 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
         smartScrollToBottom();
 
         try {
-            const payload = { question, clientMessageId: lastClientMsgId };
+            const storedSessionId = sessionStorage.getItem('edurepo_widget_session_id') || null;
+            const payload = { question, clientMessageId: lastClientMsgId, sessionId: storedSessionId };
             const answerData = await api('/api/assistant/chat', 'POST', payload, 50000);
 
             typingEl.remove();
 
+            if (answerData && answerData.sessionId) {
+                sessionStorage.setItem('edurepo_widget_session_id', answerData.sessionId);
+            }
+
             if (answerData && answerData.answer) {
                 appendAssistantMessage(answerData.answer, answerData.sources || [], answerData.documents || [],
-                    answerData.message || '', answerData.scope || 'GLOBAL');
+                    answerData.message || '', answerData.scope || 'GLOBAL', answerData.inventory || null);
                 messageCount++;
                 retryCount = 0;
             } else {
@@ -326,7 +359,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
         smartScrollToBottom();
     }
 
-    function appendAssistantMessage(markdownText, sources = [], documents = [], resultMessage = '', scope = 'GLOBAL') {
+    function appendAssistantMessage(markdownText, sources = [], documents = [], resultMessage = '', scope = 'GLOBAL', inventory = null) {
         const msgWrapper = document.createElement('div');
         msgWrapper.className = 'assistant-msg-bot';
 
@@ -378,6 +411,10 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
             if (/^\s*Phạm vi\s*:/i.test(p.textContent)) p.remove();
         });
 
+        if (inventory && inventory.hasNext && inventory.nextPageQuery) {
+            appendWidgetInventoryLoadMore(msgWrapper, content, inventory);
+        }
+
         if (scope === 'DOCUMENT' || scope === 'PRIVATE_FILE') {
             const scopeBadge = document.createElement('p');
             scopeBadge.className = 'assistant-scope-badge';
@@ -393,6 +430,66 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
 
         messagesContainer.append(msgWrapper);
         smartScrollToBottom();
+    }
+
+    function appendWidgetInventoryLoadMore(msgWrapper, contentEl, inventory) {
+        msgWrapper.querySelector('.assistant-inventory-pagination')?.remove();
+        if (!inventory || !inventory.hasNext || !inventory.nextPageQuery) return;
+        const bar = document.createElement('div');
+        bar.className = 'assistant-inventory-pagination';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'assistant-inventory-more-btn';
+        btn.textContent = 'Xem thêm';
+        btn.addEventListener('click', async () => {
+            if (btn.disabled) return;
+            btn.disabled = true;
+            btn.textContent = 'Đang tải...';
+            try {
+                const nextQuery = inventory.nextPageQuery;
+                const endpoint = nextQuery.scope === 'MY_DOCUMENTS'
+                    ? '/api/assistant/inventory/my-documents'
+                    : '/api/admin/assistant/inventory/query';
+                const payload = {
+                    intent: nextQuery.intent,
+                    scope: nextQuery.scope,
+                    statuses: nextQuery.statuses,
+                    pendingQueueGroup: nextQuery.pendingQueueGroup,
+                    uploaderQuery: nextQuery.uploaderQuery,
+                    facultyQuery: nextQuery.facultyQuery,
+                    departmentQuery: nextQuery.departmentQuery,
+                    categoryQuery: nextQuery.categoryQuery,
+                    documentId: nextQuery.documentId,
+                    fromDate: nextQuery.fromDate,
+                    toDate: nextQuery.toDate,
+                    lastDays: nextQuery.lastDays,
+                    dateField: nextQuery.dateField,
+                    keyword: nextQuery.keyword,
+                    page: nextQuery.nextPage,
+                    size: nextQuery.size,
+                    sessionId: sessionStorage.getItem('edurepo_widget_session_id') || null
+                };
+                const nextData = await api(endpoint, 'POST', payload, 30000);
+                if (nextData && nextData.answer) {
+                    const nextBlock = document.createElement('div');
+                    nextBlock.className = 'assistant-inventory-page-block';
+                    renderMarkdown(document, nextBlock, nextData.answer, new Set());
+                    contentEl.append(nextBlock);
+                }
+                if (nextData && nextData.hasNext && nextData.nextPageQuery) {
+                    appendWidgetInventoryLoadMore(msgWrapper, contentEl, nextData);
+                } else {
+                    bar.remove();
+                }
+                smartScrollToBottom();
+            } catch (error) {
+                btn.disabled = false;
+                btn.textContent = 'Thử tải thêm lại';
+                setStatus(error.message || 'Không thể tải thêm kết quả.', 'error');
+            }
+        });
+        bar.append(btn);
+        msgWrapper.append(bar);
     }
 
     function renderSourcesAccordion(sources) {

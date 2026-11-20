@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="${collection.name + ' | EduRepo'}">Bộ sưu tập | EduRepo</title><link rel="stylesheet" th:href="@{/css/style.css}"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="${collection.name + ' | EduRepo'}">Bộ sưu tập | EduRepo</title><link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}"></head>
 <body><div th:replace="~{fragments/header :: header}"></div><div class="page-shell"><div th:replace="~{fragments/sidebar :: sidebar}"></div><main id="main-content" class="content workspace-content library-page">
     <header class="workspace-heading"><div><span class="workspace-kicker">Bộ sưu tập cá nhân</span><h1 th:text="${collection.name}">Tên bộ sưu tập</h1><p class="subtitle" th:text="${collection.description ?: 'Bộ sưu tập học liệu của bạn.'}">Mô tả</p></div><div class="workspace-actions"><a class="button button-secondary" th:href="@{/library}">← Thư viện</a><form th:action="@{/library/collections/{id}/delete(id=${collection.id})}" method="post"><button class="button button-danger" type="submit" data-confirm-message="Xóa bộ sưu tập này? Tài liệu gốc vẫn được giữ nguyên.">Xóa bộ sưu tập</button></form></div></header>
     <div th:replace="~{fragments/ui :: flashMessages}"></div>

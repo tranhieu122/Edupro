@@ -2,7 +2,7 @@ package com.hieu.edurepo.assistant;
 
 /**
  * Abstraction cho nhà cung cấp dịch đoạn trích nguồn tài liệu.
- * Tách biệt hoàn toàn khỏi ChatGenerationProvider (Gemini/OpenAI) của chatbot RAG.
+ * Tách biệt hoàn toàn khỏi OpenAI ChatGenerationProvider của chatbot RAG.
  */
 public interface TranslationProvider {
 

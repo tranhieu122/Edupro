@@ -12,7 +12,7 @@ import java.util.Set;
  *
  * <p>Thực hiện 3 lớp kiểm tra theo chiều sâu (defense-in-depth):</p>
  * <ol>
- *   <li><strong>Extension</strong>: Chỉ chấp nhận {@code pdf}, {@code doc}, {@code docx}.</li>
+ *   <li><strong>Extension</strong>: Chỉ chấp nhận {@code pdf}, {@code doc}, {@code docx}, {@code txt}.</li>
  *   <li><strong>Content-Type</strong>: So sánh MIME type từ browser với extension (tránh giả mạo).</li>
  *   <li><strong>Magic bytes</strong>: Đọc signature byte đầu file để xác nhận định dạng thực tế.</li>
  * </ol>
@@ -28,7 +28,7 @@ import java.util.Set;
 public final class FileValidationUtil {
 
     /** Tập hợp phần mở rộng file được phép tải lên. */
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "doc", "docx");
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "doc", "docx", "txt");
 
     /** Kích thước file tối đa mặc định: 200 MB. */
     private static final long DEFAULT_MAX_FILE_SIZE = 200L * 1024 * 1024;
@@ -42,7 +42,8 @@ public final class FileValidationUtil {
             "pdf", Set.of("application/pdf", "application/octet-stream"),
             "doc", Set.of("application/msword", "application/octet-stream"),
             "docx", Set.of("application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    "application/zip", "application/octet-stream"));
+                    "application/zip", "application/octet-stream"),
+            "txt", Set.of("text/plain", "application/octet-stream"));
 
     /** Private constructor: lớp utility không được khởi tạo. */
     private FileValidationUtil() {
@@ -81,7 +82,7 @@ public final class FileValidationUtil {
         String extension = originalName.substring(originalName.lastIndexOf('.') + 1)
                 .toLowerCase(Locale.ROOT);
         if (!ALLOWED_EXTENSIONS.contains(extension)) {
-            throw new FileStorageException("Chỉ chấp nhận tệp PDF, DOC hoặc DOCX");
+            throw new FileStorageException("Chỉ chấp nhận tệp PDF, DOC, DOCX hoặc TXT");
         }
         // Kiểm tra MIME type khai báo có khớp với extension không
         validateDeclaredContentType(file, extension);
@@ -130,12 +131,25 @@ public final class FileValidationUtil {
                 case "doc" -> java.util.Arrays.equals(header,
                         new byte[]{(byte)0xd0, (byte)0xcf, 0x11, (byte)0xe0, (byte)0xa1, (byte)0xb1, 0x1a, (byte)0xe1});
                 case "docx" -> isWordArchive(input);
+                case "txt" -> isPlainText(input);
                 default -> false;
             };
-            if (!valid) throw new FileStorageException("Nội dung tệp không khớp định dạng PDF, DOC hoặc DOCX đã chọn");
+            if (!valid) throw new FileStorageException("Nội dung tệp không khớp định dạng PDF, DOC, DOCX hoặc TXT đã chọn");
         } catch (java.io.IOException exception) {
             throw new FileStorageException("Không thể kiểm tra nội dung tệp", exception);
         }
+    }
+
+    private static boolean isPlainText(java.io.InputStream input) throws java.io.IOException {
+        byte[] sample=input.readNBytes(8192);
+        for(byte value:sample) if(value==0) return sample.length>=2 &&
+            ((sample[0]==(byte)0xff&&sample[1]==(byte)0xfe)||(sample[0]==(byte)0xfe&&sample[1]==(byte)0xff));
+        try {
+            java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(sample));
+            return true;
+        } catch(java.nio.charset.CharacterCodingException e) {return false;}
     }
 
     /**

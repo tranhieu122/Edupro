@@ -30,6 +30,19 @@ public class AssistantAccessPolicy {
         var d=documents.findById(id).orElseThrow(AssistantFailure::missing);
         if(d.getStatus()!=DocumentStatus.PUBLISHED || d.getFilePath()==null || d.getFileName()==null)
             throw AssistantFailure.missing();
+        return info(d);
+    }
+    @Transactional(readOnly=true)
+    public DocumentInfo reviewDocument(long id) {
+        var d=documents.findById(id).orElseThrow(AssistantFailure::missing);
+        if(!java.util.Set.of(DocumentStatus.SUBMITTED,DocumentStatus.RESUBMITTED,DocumentStatus.UNDER_REVIEW)
+                .contains(d.getStatus()) || d.getFilePath()==null || d.getFileName()==null)
+            throw AssistantFailure.missing();
+        if(versions.findByDocumentIdAndCurrentVersionTrue(id).isEmpty()) throw AssistantFailure.missing();
+        return info(d);
+    }
+    private DocumentInfo info(com.hieu.edurepo.entity.Document d) {
+        long id=d.getId();
         var v=versions.findByDocumentIdAndCurrentVersionTrue(id).orElse(null);
         if(v!=null && !Objects.equals(v.getFilePath(),d.getFilePath())) throw AssistantFailure.missing();
         String checksum=v==null?null:v.getChecksum();
@@ -38,8 +51,36 @@ public class AssistantAccessPolicy {
             d.getTitle(),d.getFilePath(),d.getFileName(),hash(d.getFilePath()+":"+checksum+":"+(v==null?"legacy":v.getId())));
     }
     public boolean current(Index index) {
-        try { return document(index.documentId()).fingerprint().equals(index.fingerprint()); }
+        try {
+            var doc = "REVIEW_PRIVATE".equals(index.scopeType())
+                    ? reviewDocument(index.documentId()) : document(index.documentId());
+            return doc.fingerprint().equals(index.fingerprint())
+                    && Objects.equals(doc.versionId(), index.versionId());
+        }
         catch(RuntimeException e) { return false; }
+    }
+    @Transactional(readOnly=true)
+    public boolean fileChecksumMatches(long documentId) {
+        return fileChecksumMatches(documentId, false);
+    }
+    @Transactional(readOnly=true)
+    public boolean reviewFileChecksumMatches(long documentId) {
+        return fileChecksumMatches(documentId, true);
+    }
+    private boolean fileChecksumMatches(long documentId, boolean review) {
+        try {
+            var d = documents.findById(documentId).orElse(null);
+            if (d == null || d.getFilePath() == null || (review
+                    ? !java.util.Set.of(DocumentStatus.SUBMITTED,DocumentStatus.RESUBMITTED,DocumentStatus.UNDER_REVIEW).contains(d.getStatus())
+                    : d.getStatus() != DocumentStatus.PUBLISHED)) return false;
+            var v = versions.findByDocumentIdAndCurrentVersionTrue(documentId).orElse(null);
+            if (v == null || v.getChecksum() == null || v.getChecksum().isBlank()) return !review;
+            String actual = files.checksum(d.getFilePath());
+            if (actual == null || actual.isBlank()) return !review;
+            return Objects.equals(v.getChecksum(), actual);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
     public void requireCurrent(Index index) { if(!current(index)) throw AssistantFailure.missing(); }
     static String hash(String value) {

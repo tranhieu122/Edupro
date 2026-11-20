@@ -34,7 +34,7 @@ class ScopedRetrievalServiceTest {
 
     @BeforeEach
     void setUp() {
-        scopedRetrievalService = new ScopedRetrievalService(documentRepository, store, access, retrieval);
+        scopedRetrievalService = new ScopedRetrievalService(documentRepository, store, access, retrieval, new AssistantProperties());
     }
 
     @Test
@@ -78,7 +78,7 @@ class ScopedRetrievalServiceTest {
                 "idx-1", 10L, 1L, "fp", "/path/doc.pdf", "doc.pdf",
                 1, "PROCESSING", 0, null, null, 0, false, null, null, null
         );
-        when(store.query(anyString(), eq(AssistantStore.INDEX), eq(10L))).thenReturn(List.of(index));
+        when(store.query(anyString(), eq(AssistantStore.INDEX), eq(10L), anyString())).thenReturn(List.of(index));
 
         ScopedRetrievalService.ScopedRetrievalResult result =
                 scopedRetrievalService.retrieveForDocument(10L, "Câu hỏi", "");
@@ -101,7 +101,7 @@ class ScopedRetrievalServiceTest {
                 "idx-1", 10L, 1L, "fp", "/path/doc.pdf", "doc.pdf",
                 1, "FAILED", 1, null, "EXTRACTION_FAILED", 0, false, null, null, null
         );
-        when(store.query(anyString(), eq(AssistantStore.INDEX), eq(10L))).thenReturn(List.of(index));
+        when(store.query(anyString(), eq(AssistantStore.INDEX), eq(10L), anyString())).thenReturn(List.of(index));
 
         ScopedRetrievalService.ScopedRetrievalResult result =
                 scopedRetrievalService.retrieveForDocument(10L, "Câu hỏi", "");
@@ -126,7 +126,7 @@ class ScopedRetrievalServiceTest {
         );
         AssistantData.Chunk foreign = new AssistantData.Chunk(
                 "chunk-foreign", "idx-foreign", 0, 1, "Trang 1", "Nội dung tài liệu khác");
-        when(store.query(anyString(), eq(AssistantStore.INDEX), eq(10L))).thenReturn(List.of(index));
+        when(store.query(anyString(), eq(AssistantStore.INDEX), eq(10L), anyString())).thenReturn(List.of(index));
         when(access.current(index)).thenReturn(true);
         when(retrieval.retrieve(index, "Câu hỏi", ""))
                 .thenReturn(new DocumentRetrievalService.Context(List.of(foreign), "[S1] nội dung", false));

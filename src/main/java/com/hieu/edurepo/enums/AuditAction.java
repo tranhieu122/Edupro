@@ -52,7 +52,12 @@ public enum AuditAction {
     DEPARTMENT_UPDATED("Sửa bộ môn"),
     DEPARTMENT_STATUS_CHANGED("Đổi trạng thái bộ môn"),
     SYSTEM_NOTIFICATION_SENT("Gửi thông báo hệ thống"),
-    DOCUMENT_REPORTED("Báo cáo tài liệu");
+    DOCUMENT_REPORTED("Báo cáo tài liệu"),
+    ASSISTANT_FEEDBACK_SUBMITTED("Đánh giá câu trả lời chatbot"),
+    ASSISTANT_REINDEX_REQUESTED("Yêu cầu lập lại chỉ mục từ chatbot"),
+    AGENT_OPERATION("Thao tác qua trợ lý AI"),
+    REVIEW_AI_DRAFT_GENERATED("AI tạo phiếu hỗ trợ kiểm duyệt"),
+    REVIEW_AI_DRAFT_VIEWED("Mở phiếu hỗ trợ kiểm duyệt AI");
 
     private final String label;
 

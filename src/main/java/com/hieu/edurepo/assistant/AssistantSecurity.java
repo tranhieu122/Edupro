@@ -9,7 +9,8 @@ public final class AssistantSecurity {
     private AssistantSecurity() {}
     public static boolean isApi(HttpServletRequest request){
         String path=request.getRequestURI().substring(request.getContextPath().length());
-        return path.startsWith("/api/assistant/") || path.startsWith("/api/admin/assistant/");
+        return path.startsWith("/api/assistant/") || path.startsWith("/api/admin/assistant/")
+                || path.startsWith("/api/reviews/ai/");
     }
     public static void reject(HttpServletResponse response,int status) throws IOException {
         response.setStatus(status);response.setContentType("application/problem+json");response.setCharacterEncoding("UTF-8");

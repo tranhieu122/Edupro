@@ -49,6 +49,10 @@ public class DocumentServiceImpl implements DocumentService {
     private final ApprovalHistoryRepository historyRepository;
     private final AuditLogService auditLogs;
     private final RealtimeChangeTracker realtimeChanges;
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.AssistantIndexService assistantIndexes;
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.AssistantProperties assistantProperties;
 
     public DocumentServiceImpl(DocumentRepository documentRepository) {
         this(documentRepository, null, null, null, null, null, null);
@@ -205,6 +209,7 @@ public class DocumentServiceImpl implements DocumentService {
         recordVersion(saved, owner, "Phiên bản ban đầu");
         recordTransition(saved, owner, ReviewAction.SUBMITTED, DocumentStatus.DRAFT,
                 DocumentStatus.SUBMITTED, "Gửi tài liệu để kiểm duyệt");
+        enqueueReviewIndex(saved);
         auditWorkflow(owner, AuditAction.DOCUMENT_SUBMITTED, saved, "Gửi tài liệu để duyệt");
         if (notificationService != null) notificationService.submitted(saved);
         realtimeChanged(owner.getId());
@@ -248,6 +253,7 @@ public class DocumentServiceImpl implements DocumentService {
         Document saved = documentRepository.save(document);
         if (changes.getFilePath() != null) {
             recordVersion(saved, owner, normalizeNote(changeNote, "Thay tệp sau khi chỉnh sửa"));
+            if (assistantIndexes != null) assistantIndexes.invalidateReview(saved.getId());
         }
         realtimeChanged(owner.getId());
         return saved;
@@ -271,6 +277,7 @@ public class DocumentServiceImpl implements DocumentService {
                 resubmission ? "Gửi lại tài liệu sau chỉnh sửa" : "Gửi tài liệu để kiểm duyệt");
         auditWorkflow(owner, resubmission ? AuditAction.DOCUMENT_RESUBMITTED : AuditAction.DOCUMENT_SUBMITTED,
                 saved, resubmission ? "Gửi lại tài liệu sau chỉnh sửa" : "Gửi tài liệu để duyệt");
+        enqueueReviewIndex(saved);
         if (notificationService != null) notificationService.submitted(saved);
         realtimeChanged(owner.getId());
         return saved;
@@ -363,6 +370,14 @@ public class DocumentServiceImpl implements DocumentService {
                     "Tạo phiên bản v" + savedVersion.getVersionNumber() + ": " + document.getTitle(),
                     AuditResult.SUCCESS);
         }
+    }
+
+    private void enqueueReviewIndex(Document document) {
+        if (assistantIndexes == null || assistantProperties == null || !assistantProperties.isEnabled()
+                || versionRepository == null || document.getFilePath() == null) return;
+        documentRepository.flush();
+        versionRepository.flush();
+        assistantIndexes.enqueueReview(document.getId());
     }
 
     private void recordTransition(Document document, User actor, ReviewAction action,

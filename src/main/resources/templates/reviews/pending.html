@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hàng chờ kiểm duyệt | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
 </head>
 <body class="review-queue-page">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -127,6 +127,11 @@
                     <div class="queue-card-actions">
                         <a class="queue-download" th:href="@{/reviews/{id}/download(id=${doc.id})}"
                            title="Tải bản gốc"><span aria-hidden="true">↓</span><span>Tải tệp</span></a>
+                        <a class="queue-ai-assist-btn"
+                           th:if="${doc.status.name() == 'SUBMITTED' or doc.status.name() == 'RESUBMITTED' or doc.status.name() == 'UNDER_REVIEW'}"
+                           th:href="@{/reviews/{id}(id=${doc.id},openAiAssist=1)} + '#review-ai-assist-panel'">
+                            AI hỗ trợ kiểm duyệt
+                        </a>
                         <a class="button queue-review-button" th:href="@{/reviews/{id}(id=${doc.id})}">
                             Mở hồ sơ <span aria-hidden="true">→</span>
                         </a>

@@ -107,20 +107,178 @@ body.is-pdf-viewer {
     background: #2563eb;
 }
 
-/* Vùng hiển thị PDF full màn hình không viền thừa */
+.pdf-toolbar-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #2f3338;
+}
+
+.pdf-tool-btn {
+    border: 1px solid #475569;
+    border-radius: 4px;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    cursor: pointer;
+}
+
+.pdf-tool-btn:hover:not(:disabled) {
+    background: #334155;
+}
+
+.pdf-tool-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.pdf-jump-btn {
+    background: #d97706;
+    border-color: #f59e0b;
+}
+
+.pdf-jump-btn:hover:not(:disabled) {
+    background: #b45309;
+}
+
+.pdf-zoom-label {
+    font-size: 11.5px;
+    color: #cbd5e1;
+    min-width: 38px;
+    text-align: center;
+}
+
+/* Vùng hiển thị PDF.js full màn hình kèm highlight trực tiếp */
 .pdf-stage {
+    position: relative;
     flex: 1;
     min-height: 0;
     width: 100%;
+    display: flex;
+    flex-direction: column;
 }
 
-.pdf-stage iframe {
-    display: block;
-    width: 100%;
+.pdf-viewer-layout {
+    display: flex;
+    flex: 1;
+    min-height: 0;
     height: calc(100dvh - 42px);
-    border: 0;
+}
+
+.pdf-canvas-column {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.pdf-status-bar {
+    padding: 6px 14px;
+    background: #2b2f34;
+    border-bottom: 1px solid #1f2226;
+    color: #e2e8f0;
+    font-size: 12px;
+}
+
+.pdf-canvas-stage {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
     background: #525659;
 }
+
+.pdf-page-frame {
+    position: relative;
+    background: #ffffff;
+    box-shadow: 0 10px 32px rgb(0 0 0 / 40%);
+    flex-shrink: 0;
+}
+
+.pdf-page-canvas {
+    display: block;
+}
+
+.pdf-highlight-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.pdf-highlight-box {
+    position: absolute;
+    background: rgb(250 204 21 / 38%);
+    border: 1.5px solid rgb(217 119 6 / 85%);
+    border-radius: 2px;
+    box-shadow: 0 0 0 2px rgb(254 240 138 / 35%);
+    pointer-events: auto;
+}
+
+.pdf-highlight-box:focus {
+    outline: 2px solid #b45309;
+    outline-offset: 1px;
+}
+
+.pdf-text-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    opacity: 0.25;
+}
+
+.pdf-citation-anchor {
+    width: 360px;
+    max-width: 40vw;
+    overflow: auto;
+    padding: 16px;
+    border-left: 1px solid #141517;
+    background: #f8fafc;
+    color: #0f172a;
+    flex-shrink: 0;
+}
+
+.pdf-citation-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.pdf-highlight-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.pdf-citation-anchor.is-available .pdf-highlight-badge {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.pdf-citation-anchor mark {
+    display: block;
+    margin: 8px 0;
+    padding: 10px;
+    border-radius: 6px;
+    border-left: 3px solid #f59e0b;
+    background: #fef3c7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.pdf-citation-anchor small { color: #92400e; display: block; line-height: 1.5; }
 
 /* Chế độ xem tài liệu văn bản (DOCX / TXT) mô phỏng trang giấy A4 */
 .text-document-canvas {

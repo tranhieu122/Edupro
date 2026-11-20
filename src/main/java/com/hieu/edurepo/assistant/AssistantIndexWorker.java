@@ -1,5 +1,6 @@
 package com.hieu.edurepo.assistant;
 
+import java.time.Instant;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -9,7 +10,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Worker định kỳ đọc file, chia chunk, tạo inverted index và embedding.
- * Lỗi embedding chỉ hạ cấp generation sang keyword, không làm thất bại việc đọc tài liệu.
+ * Chỉ chuyển generation sang READY khi toàn bộ chunk và embedding hợp lệ.
  */
 @Component
 @EnableScheduling
@@ -28,17 +29,29 @@ public class AssistantIndexWorker {
     public void runOnce() {
         var job=indexes.claim();
         if(job==null) return;
+        Instant startedAt=Instant.now();
+        int extractedChunks=0;
         try {
             access.requireCurrent(job);
+            if ("REVIEW_PRIVATE".equals(job.scopeType())
+                    && !access.reviewFileChecksumMatches(job.documentId()))
+                throw new AssistantFailure(409,"CHECKSUM_MISMATCH","Tệp tài liệu đã thay đổi.");
             var extracted=extractor.extract(job);
             var chunks=chunker.chunks(job.id(),extracted);
-            indexes.complete(job,chunks,extracted.partial(),embeddings.documents(chunks));
+            extractedChunks=chunks.size();
+            if(chunks.isEmpty()) {
+                indexes.fail(job,"NO_CHUNKS",startedAt,0,0);
+                return;
+            }
+            indexes.complete(job,chunks,extracted.partial(),
+                    "REVIEW_PRIVATE".equals(job.scopeType())
+                            ? EmbeddingService.Outcome.fallback("REVIEW_PRIVATE_NO_EMBEDDING")
+                            : embeddings.documents(chunks),startedAt);
         } catch(Exception e) {
             String code=e instanceof AssistantFailure f?f.code:"EXTRACTION_FAILED";
-            indexes.fail(job,code);
-            log.warn("Assistant index {} failed with safe code {} ({})", job.id(), code,
-                    e.getClass().getSimpleName());
-            log.debug("Assistant index failure details", e);
+            indexes.fail(job,code,startedAt,0,extractedChunks);
+            log.warn("Assistant index ref={} failed with safe code={} causeType={}",
+                    AssistantMonitoringService.safeId(job.id()), code, e.getClass().getSimpleName());
         }
     }
 }

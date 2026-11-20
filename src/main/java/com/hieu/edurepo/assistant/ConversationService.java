@@ -12,7 +12,7 @@ import static com.hieu.edurepo.assistant.AssistantData.*;
 
 /**
  * Điều phối luồng hỏi đáp: owner, idempotency, rate limit, intent routing,
- * ưu tiên database MySQL trực tiếp, retrieval nội bộ và gọi Gemini khi cần thiết.
+ * ưu tiên database MySQL trực tiếp, retrieval nội bộ và gọi OpenAI khi cần thiết.
  * Transaction không được giữ trong thời gian gọi provider.
  */
 @Service
@@ -35,6 +35,8 @@ public class ConversationService {
     private final SystemFaqService faqService;
     private final ScopedRetrievalService scopedRetrieval;
     private final SourceTranslationService sourceTranslation;
+    private final AssistantToolRegistry toolRegistry;
+    private final AssistantMonitoringService monitoring;
 
     public ConversationService(AssistantStore store, AssistantAccessPolicy access, AssistantIndexService indexes,
                                ChatGenerationProvider provider,
@@ -43,7 +45,24 @@ public class ConversationService {
                                AssistantQueryRouter router, CatalogQueryService catalogQueryService,
                                DocumentMetadataService metadataService, SystemFaqService faqService,
                                ScopedRetrievalService scopedRetrieval,
-                               SourceTranslationService sourceTranslation) {
+                               SourceTranslationService sourceTranslation,
+                               AssistantToolRegistry toolRegistry) {
+        this(store, access, indexes, provider, citations, properties, users, manager, router,
+                catalogQueryService, metadataService, faqService, scopedRetrieval, sourceTranslation,
+                toolRegistry, AssistantMonitoringService.noop());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ConversationService(AssistantStore store, AssistantAccessPolicy access, AssistantIndexService indexes,
+                               ChatGenerationProvider provider,
+                               CitationValidationService citations, AssistantProperties properties,
+                               UserRepository users, PlatformTransactionManager manager,
+                               AssistantQueryRouter router, CatalogQueryService catalogQueryService,
+                               DocumentMetadataService metadataService, SystemFaqService faqService,
+                               ScopedRetrievalService scopedRetrieval,
+                               SourceTranslationService sourceTranslation,
+                               @org.springframework.beans.factory.annotation.Autowired(required = false) AssistantToolRegistry toolRegistry,
+                               @org.springframework.beans.factory.annotation.Autowired(required = false) AssistantMonitoringService monitoring) {
         this.store = store;
         this.access = access;
         this.indexes = indexes;
@@ -58,6 +77,8 @@ public class ConversationService {
         this.faqService = faqService;
         this.scopedRetrieval = scopedRetrieval;
         this.sourceTranslation = sourceTranslation;
+        this.toolRegistry = toolRegistry;
+        this.monitoring = monitoring != null ? monitoring : AssistantMonitoringService.noop();
     }
 
     private void enabled() {
@@ -138,11 +159,20 @@ public class ConversationService {
                 AssistantStore.MESSAGE, id, page * 20);
         var visible = new ArrayList<MessageView>();
         for (var m : rows.stream().limit(20).toList()) {
-            boolean accessible = m.indexId() == null || access.current(store.index(m.indexId()));
+            boolean accessible = m.indexId() == null || indexes.isCurrentActive(store.index(m.indexId()));
+            List<Source> msgSources = List.of();
+            if (accessible && "ASSISTANT".equals(m.role())) {
+                try {
+                    msgSources = sources(m);
+                } catch (AssistantFailure staleOrDenied) {
+                    accessible = false;
+                }
+            }
             visible.add(new MessageView(m.id(), m.clientMessageId(), m.role(), m.sequenceNumber(), m.status(),
                     accessible ? m.content() : "Nội dung thuộc phiên bản cũ, không còn khả dụng.",
                     accessible ? m.code() : "SOURCE_UNAVAILABLE",
-                    accessible && "ASSISTANT".equals(m.role()) ? sources(m) : List.of(), scope));
+                    msgSources, scope,
+                    accessible ? m.feedback() : null));
         }
         Collections.reverse(visible);
         return new Page<>(visible, page, rows.size() > 20);
@@ -207,6 +237,73 @@ public class ConversationService {
         });
     }
 
+    /**
+     * Lưu hoặc nối tiếp lượt hỏi đáp tra cứu/thống kê kho (GLOBAL_CORPUS, không cần document_id)
+     * để giữ nguyên phiên chat và nội dung khi người dùng F5.
+     */
+    public String saveStandaloneGlobal(long owner, String existingSessionId, String clientMessageId,
+                                       String question, String answer, String code) {
+        if (owner <= 0) return existingSessionId;
+        activeUser(owner);
+        String safeClientId = (clientMessageId == null || clientMessageId.isBlank())
+                ? UUID.randomUUID().toString() : clientMessageId;
+        String safeQuestion = question == null || question.isBlank() ? "Tra cứu kho tài liệu" : question.strip();
+        String safeAnswer = answer == null ? "" : answer;
+        String safeCode = code == null || code.isBlank() ? "ADMIN_INVENTORY_RESULT" : code;
+        return tx.execute(status -> {
+            LocalDateTime now = LocalDateTime.now();
+            if (existingSessionId != null && !existingSessionId.isBlank()) {
+                var existing = store.query(
+                        "select * from assistant_sessions where id=? and owner_id=? and scope_type='GLOBAL_CORPUS' for update",
+                        AssistantStore.SESSION, existingSessionId, owner);
+                if (!existing.isEmpty()) {
+                    Session s = existing.getFirst();
+                    long seq = s.nextSequence() <= 0 ? 1 : s.nextSequence();
+                    store.update("insert into assistant_messages(id,session_id,client_message_id,role,sequence_number,status,content,index_id,created_at,code) values (?,?,?,?,?,?,?,?,?,?)",
+                            UUID.randomUUID().toString(), s.id(), safeClientId, "USER", seq, "COMPLETED", safeQuestion, null, now, "DIRECT");
+                    store.update("insert into assistant_messages(id,session_id,client_message_id,role,sequence_number,status,content,index_id,created_at,code) values (?,?,?,?,?,?,?,?,?,?)",
+                            UUID.randomUUID().toString(), s.id(), UUID.randomUUID().toString(), "ASSISTANT", seq + 1, "COMPLETED", safeAnswer, null, now, safeCode);
+                    store.update("update assistant_sessions set next_sequence=?,updated_at=? where id=?",
+                            seq + 2, now, s.id());
+                    return s.id();
+                }
+            }
+            String sessionId = UUID.randomUUID().toString();
+            String title = safeQuestion.substring(0, Math.min(160, safeQuestion.length()));
+            store.update("insert into assistant_sessions(id,owner_id,document_id,title,scope_type,next_sequence,created_at,updated_at) values (?,?,?,?,?,?,?,?)",
+                    sessionId, owner, null, title, "GLOBAL_CORPUS", 3, now, now);
+            store.update("insert into assistant_messages(id,session_id,client_message_id,role,sequence_number,status,content,index_id,created_at,code) values (?,?,?,?,?,?,?,?,?,?)",
+                    UUID.randomUUID().toString(), sessionId, safeClientId, "USER", 1, "COMPLETED", safeQuestion, null, now, "DIRECT");
+            store.update("insert into assistant_messages(id,session_id,client_message_id,role,sequence_number,status,content,index_id,created_at,code) values (?,?,?,?,?,?,?,?,?,?)",
+                    UUID.randomUUID().toString(), sessionId, UUID.randomUUID().toString(), "ASSISTANT", 2, "COMPLETED", safeAnswer, null, now, safeCode);
+            return sessionId;
+        });
+    }
+
+    /**
+     * Nối thêm trang kết quả ("Xem thêm") vào tin nhắn ASSISTANT gần nhất của phiên GLOBAL_CORPUS để F5 vẫn giữ đủ danh sách.
+     */
+    public void appendGlobalAssistantPage(long owner, String sessionId, String appendedMarkdown) {
+        if (owner <= 0 || sessionId == null || sessionId.isBlank() || appendedMarkdown == null || appendedMarkdown.isBlank()) {
+            return;
+        }
+        activeUser(owner);
+        tx.executeWithoutResult(status -> {
+            var existing = store.query(
+                    "select * from assistant_sessions where id=? and owner_id=? and scope_type='GLOBAL_CORPUS' for update",
+                    AssistantStore.SESSION, sessionId, owner);
+            if (existing.isEmpty()) return;
+            var latestAssistant = store.query(
+                    "select * from assistant_messages where session_id=? and role='ASSISTANT' order by sequence_number desc limit 1",
+                    AssistantStore.MESSAGE, sessionId);
+            if (latestAssistant.isEmpty()) return;
+            Message last = latestAssistant.getFirst();
+            String merged = (last.content() == null ? "" : last.content()) + "\n\n---\n\n" + appendedMarkdown;
+            store.update("update assistant_messages set content=? where id=?", merged, last.id());
+            store.update("update assistant_sessions set updated_at=? where id=?", LocalDateTime.now(), sessionId);
+        });
+    }
+
     private record Prepared(Message message, Index index, boolean existing, String directAnswer, String directCode) {}
 
     public Answer ask(long owner, String id, Ask request) {
@@ -222,16 +319,16 @@ public class ConversationService {
         }
         long docId = sessionEntity.documentId();
         if (request.documentId() != null && request.documentId() != docId) {
-            log.warn("Rejected forged document context: scope={}, sessionId={}, sessionDocumentId={}, requestedDocumentId={}",
-                    ChatScope.DOCUMENT, id, docId, request.documentId());
+            log.warn("Rejected forged document context: scope={}, sessionRef={}, sessionDocumentId={}, requestedDocumentId={}",
+                    ChatScope.DOCUMENT, AssistantMonitoringService.safeId(id), docId, request.documentId());
             throw new AssistantFailure(403, "DOCUMENT_SCOPE_VIOLATION",
                     "Phiên hỏi đáp không thuộc tài liệu được yêu cầu.");
         }
         // documentId is trusted because it came from the owner-scoped session,
         // never from the message body or a query parameter.
         RoutingResult routing = router.route(request.question(), ChatScope.DOCUMENT, docId);
-        log.info("Assistant routing: scope={}, sessionId={}, documentId={}, intent={}, rule={}",
-                ChatScope.DOCUMENT, id, docId, routing.intent(), routing.matchedRule());
+        log.info("Assistant routing: scope={}, sessionRef={}, documentId={}, intent={}, rule={}",
+                ChatScope.DOCUMENT, AssistantMonitoringService.safeId(id), docId, routing.intent(), routing.matchedRule());
 
         // 2. Chuẩn bị session và ghi nhận tin nhắn (xử lý trực tiếp nếu là DB query hoặc FAQ)
         var prepared = tx.execute(status -> prepare(owner, id, request, routing));
@@ -252,18 +349,19 @@ public class ConversationService {
         // 4. Nếu là câu hỏi RAG phân tích nội dung chuyên sâu trong tệp tin
         Index index = prepared.index();
         try {
-            // Kiểm tra lịch sử trò chuyện gần nhất trong session
-            var previous = store.query("""
+            // Kiểm tra lịch sử trò chuyện gần nhất trong session theo giới hạn maxHistoryTurns
+            int maxHistoryMessages = Math.max(0, properties.getMaxHistoryTurns()) * 2;
+            var previous = maxHistoryMessages == 0 ? List.<Message>of() : store.query("""
                 select m.* from assistant_messages m where m.session_id=? and m.sequence_number<? and m.status='COMPLETED'
-                order by m.sequence_number desc limit 6
-                """, AssistantStore.MESSAGE, id, message.sequenceNumber() - 1);
+                order by m.sequence_number desc limit ?
+                """, AssistantStore.MESSAGE, id, message.sequenceNumber() - 1, maxHistoryMessages);
             var history = new StringBuilder();
             String lastQuestion = "";
             var chronological = new ArrayList<>(previous);
             Collections.reverse(chronological);
             for (var m : chronological) {
                 if ("USER".equals(m.role())) lastQuestion = m.content();
-                if (history.length() + m.content().length() < 6000)
+                if (history.length() + m.content().length() < properties.getMaxHistoryChars())
                     history.append(m.role()).append(": ").append(m.content()).append('\n');
             }
 
@@ -292,9 +390,9 @@ public class ConversationService {
                         "Chỉ mục không thuộc tài liệu đang hỏi.");
             }
 
-            // Kiểm tra cấu hình Gemini trước khi gọi LLM
+            // Kiểm tra cấu hình OpenAI trước khi gọi LLM
             if (!properties.ready()) {
-                throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED", "Chưa cấu hình Gemini. Quản trị viên cần đặt GEMINI_API_KEY.");
+                throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED", "Chưa cấu hình OpenAI. Quản trị viên cần đặt OPENAI_API_KEY.");
             }
 
             // Gọi LLM phân tích và sinh câu trả lời
@@ -304,34 +402,48 @@ public class ConversationService {
 
             ProviderAnswer generated;
             try {
-                generated = provider.generate(normalized, history.toString(), context.text());
+                generated = AssistantToolRegistry.withOwner(owner,
+                        () -> provider.generate(normalized, history.toString(), context.text()));
             } catch (AssistantFailure e) {
                 log.warn("LLM invocation failed: code={}, message={}", e.code, e.getMessage());
                 fail(message, e.code, e.getMessage());
                 throw e;
             }
 
-            log.info("Assistant generation: scope={}, sessionId={}, documentId={}, retrieval={}, provider={}, sourceDocumentIds={}",
-                    ChatScope.DOCUMENT, id, docId, AssistantIndexService.retrievalMode(index),
+            log.info("Assistant generation: scope={}, sessionRef={}, documentId={}, retrieval={}, provider={}, sourceDocumentIds={}",
+                    ChatScope.DOCUMENT, AssistantMonitoringService.safeId(id), docId, AssistantIndexService.retrievalMode(index),
                     generated.provider(), List.of(docId));
 
             activeUser(owner);
             if (index != null) access.requireCurrent(index);
 
-            log.info("Assistant result status={} messageId={}", generated.status(), message.id());
+            log.info("Assistant result status={} messageRef={}", generated.status(), AssistantMonitoringService.safeId(message.id()));
             if (!"ANSWER".equals(generated.status())) {
                 String safe = "CLARIFY".equals(generated.status())
                         ? "Bạn hãy nói rõ khái niệm hoặc phần tài liệu muốn hỏi."
                         : "Mình chưa tìm được phần thông tin đủ rõ để trả lời chính xác. Bạn thử hỏi cụ thể hơn hoặc chọn một tài liệu để mình tìm kỹ hơn nhé.";
                 finish(message, index, safe, generated.status(), List.of(), List.of());
             } else {
-                var validated = citations.validate(generated.answer(), context.chunks().size());
-                String content = validated.answer();
-                finish(message, index, content, context.partial() ? "PARTIAL_CONTEXT" : null, context.chunks(), validated.sourceNumbers());
+                boolean usedTool = generated.routeReason() != null && generated.routeReason().contains("tool_calls=");
+                if (usedTool && !generated.answer().contains("[S")) {
+                    String content = citations.validateToolOnlyAnswer(generated.answer());
+                    finish(message, index, content, "TOOL_RESULT", List.of(), List.of());
+                } else {
+                    var validated = citations.validate(generated.answer(), context.chunks());
+                    String content = validated.answer();
+                    String retrievalCode=index!=null&&"KEYWORD_FALLBACK".equals(AssistantIndexService.retrievalMode(index))
+                        ?"KEYWORD_FALLBACK":(context.partial()?"PARTIAL_CONTEXT":null);
+                    finish(message, index, content, retrievalCode, context.chunks(), validated.sourceNumbers());
+                }
             }
         } catch (AssistantFailure e) {
             log.error("AssistantFailure in ask: code={}, msg={}", e.code, e.getMessage());
             fail(message, e.code, e.getMessage());
+            throw e;
+        } catch (org.springframework.dao.DataAccessException e) {
+            log.error("Database error in ask: ", e);
+            try { fail(message, "DATABASE_ERROR", "Hệ thống cơ sở dữ liệu đang bận. Vui lòng thử lại sau."); }
+            catch (RuntimeException ignored) {}
             throw e;
         } catch (Exception e) {
             log.error("Unexpected error in ask: ", e);
@@ -362,7 +474,8 @@ public class ConversationService {
             if (!existing.getFirst().content().equals(request.question().strip()))
                 throw new AssistantFailure(409, "IDEMPOTENCY_CONFLICT", "Mã yêu cầu đã được dùng cho câu hỏi khác.");
             var reply = existing.getLast();
-            if (reply.indexId() != null) access.requireCurrent(store.index(reply.indexId()));
+            if (reply.indexId() != null && !indexes.isCurrentActive(store.index(reply.indexId())))
+                throw new AssistantFailure(409, "STALE_SOURCE", "Nguồn trích dẫn thuộc chỉ mục cũ và không còn khả dụng.");
             return new Prepared(reply, null, true, null, null);
         }
 
@@ -370,9 +483,15 @@ public class ConversationService {
 
         // Lấy index mới nhất nếu có (có thể chưa READY hoặc null)
         var latestIndexes = store.query(
-                "select * from assistant_indexes where document_id=? order by created_at desc limit 1",
+                "select * from assistant_indexes where document_id=? and scope_type='PUBLIC' order by created_at desc limit 1",
                 AssistantStore.INDEX, s.documentId());
         Index index = latestIndexes.isEmpty() ? null : latestIndexes.getFirst();
+
+        // 0. Nếu là câu hỏi trạng thái nghiệp vụ cá nhân (trạng thái duyệt tài liệu, đơn xin quyền đăng bài)
+        if (routing.intent().isUserWorkflowStatus() && toolRegistry != null) {
+            String answer = toolRegistry.formatDirectWorkflowAnswer(owner, routing.params());
+            return createDirectAnswer(owner, s, request, index, answer, "USER_WORKFLOW_STATUS");
+        }
 
         // 1. Nếu là FAQ hệ thống -> trả lời tức thì
         if (routing.intent().isGeneralSystem()) {
@@ -403,10 +522,8 @@ public class ConversationService {
 
         // 5. Nếu là câu hỏi RAG nội dung -> Chuẩn bị trạng thái PENDING
         if (!properties.ready()) {
-            String providerName = "openai".equalsIgnoreCase(properties.getProvider()) ? "OpenAI" : "Gemini";
-            String keyName = "openai".equalsIgnoreCase(properties.getProvider()) ? "OPENAI_API_KEY" : "GEMINI_API_KEY";
             throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED",
-                    "Chưa cấu hình " + providerName + ". Quản trị viên cần đặt " + keyName + ".");
+                    "Chưa cấu hình OpenAI. Quản trị viên cần đặt OPENAI_API_KEY.");
         }
         consumeUsage(owner);
         String userId = UUID.randomUUID().toString(), assistantId = UUID.randomUUID().toString();
@@ -447,10 +564,16 @@ public class ConversationService {
     }
 
     private void consumeUsage(long owner) {
+        var actor = users.findById(owner).orElseThrow(AssistantFailure::missing);
+        int limit = properties.getRequestsPerMinute();
+        if (AssistantDataAuthorization.hasRole(actor, com.hieu.edurepo.enums.RoleName.ADMIN))
+            limit = Math.min(limit, properties.getAdminRequestsPerMinute());
+        else if (AssistantDataAuthorization.hasRole(actor, com.hieu.edurepo.enums.RoleName.REVIEWER))
+            limit = Math.min(limit, properties.getReviewerRequestsPerMinute());
         var usage = store.query("select request_count,window_start from assistant_usage where owner_id=?",
                 (r, n) -> Map.entry(r.getInt("request_count"), r.getTimestamp("window_start").toLocalDateTime()), owner);
         boolean reset = usage.isEmpty() || usage.getFirst().getValue().isBefore(LocalDateTime.now().minusMinutes(1));
-        if (!reset && usage.getFirst().getKey() >= properties.getRequestsPerMinute())
+        if (!reset && usage.getFirst().getKey() >= limit)
             throw new AssistantFailure(429, "RATE_LIMIT", "Bạn hỏi quá nhanh. Vui lòng đợi một phút.");
         if (usage.isEmpty())
             store.update("insert into assistant_usage(owner_id,window_start,request_count) values (?,?,1)", owner, LocalDateTime.now());
@@ -524,23 +647,44 @@ public class ConversationService {
             var chunk = AssistantStore.CHUNK.mapRow(r, n);
             int number = r.getInt("source_number");
             Index sourceIndex = store.index(chunk.indexId());
-            access.requireCurrent(sourceIndex);
+            if (!indexes.isCurrentActive(sourceIndex)) {
+                monitoring.recordCitation("STALE_SOURCE_REJECTED", message.id(), number, chunk.locationType());
+                throw new AssistantFailure(409, "STALE_SOURCE", "Nguồn trích dẫn thuộc chỉ mục cũ và không còn khả dụng.");
+            }
             var doc = access.document(r.getLong("document_id"));
             String filename = sourceIndex.fileName().toLowerCase(Locale.ROOT);
             Integer page = filename.endsWith(".txt") || filename.endsWith(".docx") ? null : chunk.pageNumber();
+            boolean checksumOk = access.fileChecksumMatches(sourceIndex.documentId());
+            String highlight = CitationValidationService.resolveHighlightStatus(sourceIndex, chunk, checksumOk);
+            List<HighlightBox> highlightBoxes = CitationValidationService.resolvePdfHighlightBoxes(sourceIndex, chunk, checksumOk);
+            monitoring.recordCitation("AVAILABLE".equals(highlight) ? "HIGHLIGHT_AVAILABLE" : "HIGHLIGHT_UNAVAILABLE",
+                    message.id(), number, chunk.locationType());
             return new Source(number, doc.title(), r.getInt("version_number"), page, chunk.section(), chunk.content(),
                     "/api/assistant/messages/" + message.id() + "/sources/" + number + "/file" + (page == null ? "" : "#page=" + page),
                     sourceIndex.documentId(), chunk.id(), chunk.indexId(),
                     TextLanguage.resolve("und".equals(r.getString("language_code")) ? TextLanguage.detect(chunk.content()) : r.getString("language_code"), r.getString("document_language")),
-                    TextLanguage.resolve("und", r.getString("document_language")));
+                    TextLanguage.resolve("und", r.getString("document_language")),chunk.startOffset(),chunk.endOffset(),
+                    chunk.paragraphNumber(),chunk.tableIndex(),chunk.startLine(),chunk.endLine(),chunk.locationType(),
+                    chunk.textHash(),highlight,doc.versionId(),chunk.pageWidth(),chunk.pageHeight(),highlightBoxes);
         }, message.id());
     }
 
     public Source source(long owner, String messageId, int number) {
-        var m = store.message(messageId);
-        var s = store.session(m.sessionId(), owner, false);
-        access.document(s.documentId());
-        return sources(m).stream().filter(source -> source.number() == number).findFirst().orElseThrow(AssistantFailure::missing);
+        Message m;
+        Session s;
+        try {
+            m = store.message(messageId);
+            s = store.session(m.sessionId(), owner, false);
+            access.document(s.documentId());
+        } catch (AssistantFailure denied) {
+            monitoring.recordCitation("SOURCE_ACCESS_DENIED", messageId, number, "UNKNOWN");
+            throw denied;
+        }
+        return sources(m).stream().filter(source -> source.number() == number).findFirst()
+                .orElseThrow(() -> {
+                    monitoring.recordCitation("SOURCE_ACCESS_DENIED", messageId, number, "UNKNOWN");
+                    return AssistantFailure.missing();
+                });
     }
 
     public Index sourceIndex(long owner, String messageId, int number) {
@@ -568,13 +712,37 @@ public class ConversationService {
     }
 
     public void feedback(long owner, String messageId, String rating) {
+        activeUser(owner);
         tx.executeWithoutResult(status -> {
-            var m = store.message(messageId);
+            var locked = store.query("""
+                select m.* from assistant_messages m join assistant_sessions s on s.id=m.session_id
+                where m.id=? and s.owner_id=? for update
+                """, AssistantStore.MESSAGE, messageId, owner);
+            if(locked.isEmpty()) {
+                monitoring.recordFeedback("UNAUTHORIZED", messageId, rating);
+                throw AssistantFailure.missing();
+            }
+            var m = locked.getFirst();
             var s = store.session(m.sessionId(), owner, false);
             access.document(s.documentId());
-            if (!"ASSISTANT".equals(m.role()) || !"COMPLETED".equals(m.status())) throw AssistantFailure.missing();
-            if (m.indexId() != null) access.requireCurrent(store.index(m.indexId()));
-            store.update("update assistant_messages set feedback=? where id=?", rating, messageId);
+            if (!"ASSISTANT".equals(m.role()) || !"COMPLETED".equals(m.status())) {
+                monitoring.recordFeedback("INVALID_STATUS", messageId, rating);
+                throw new AssistantFailure(409, "FEEDBACK_INVALID_STATUS", "Chỉ có thể đánh giá câu trả lời đã hoàn tất.");
+            }
+            if (m.indexId() != null && !indexes.isCurrentActive(store.index(m.indexId()))) {
+                monitoring.recordFeedback("INVALID_STATUS", messageId, rating);
+                throw new AssistantFailure(409, "STALE_SOURCE", "Câu trả lời thuộc chỉ mục cũ, không thể đánh giá.");
+            }
+            if(m.feedback()!=null) {
+                monitoring.recordFeedback("DUPLICATE_409", messageId, rating);
+                throw new AssistantFailure(409,"FEEDBACK_ALREADY_SUBMITTED",
+                        "Phản hồi cho câu trả lời này đã được ghi nhận.");
+            }
+            if(store.update("update assistant_messages set feedback=? where id=? and feedback is null", rating, messageId)!=1) {
+                monitoring.recordFeedback("DUPLICATE_409", messageId, rating);
+                throw new AssistantFailure(409,"FEEDBACK_ALREADY_SUBMITTED","Phản hồi cho câu trả lời này đã được ghi nhận.");
+            }
+            monitoring.recordFeedback("SUBMITTED", messageId, rating);
         });
     }
 

@@ -25,6 +25,9 @@ public enum QueryIntent {
     GENERAL_SYSTEM_QUERY,
     GENERAL_SYSTEM_QUESTION,
 
+    // Nhóm trạng thái nghiệp vụ cá nhân (trạng thái duyệt tài liệu, đơn xin quyền đăng bài)
+    USER_WORKFLOW_STATUS_QUERY,
+
     // Nhóm RAG đọc nội dung chuyên sâu
     RAG_CONTENT_QUERY,
     RAG_CONTENT_QUESTION,
@@ -49,5 +52,9 @@ public enum QueryIntent {
 
     public boolean isGeneralSystem() {
         return this == GENERAL_SYSTEM_QUERY || this == GENERAL_SYSTEM_QUESTION;
+    }
+
+    public boolean isUserWorkflowStatus() {
+        return this == USER_WORKFLOW_STATUS_QUERY;
     }
 }

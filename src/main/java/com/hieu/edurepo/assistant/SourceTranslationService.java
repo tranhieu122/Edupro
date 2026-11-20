@@ -13,7 +13,7 @@ import static com.hieu.edurepo.assistant.AssistantData.Source;
  * <p>
  * Đảm bảo:
  * <ul>
- *   <li>Tuyệt đối không gọi Gemini/OpenAI và không fallback sang LLM khi lỗi/hết hạn mức.</li>
+ *   <li>Chỉ gọi bộ dịch LibreTranslate tự lưu trữ trên máy; không gửi đoạn trích cho Gemini/OpenAI.</li>
  *   <li>Kiểm tra giới hạn ký tự trước khi gọi API để kiểm soát chi phí.</li>
  *   <li>Truyền mã ngôn ngữ nguồn hợp lệ nếu đã biết chắc chắn; nếu chưa xác định ({@code und}), để API tự nhận diện.</li>
  *   <li>Cache có thời hạn (TTL) gắn chặt với bộ ba {@code (nội dung nguồn, ngôn ngữ nguồn, ngôn ngữ đích)}

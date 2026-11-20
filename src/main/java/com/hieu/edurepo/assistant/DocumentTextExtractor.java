@@ -5,7 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.text.TextPosition;
 import org.apache.poi.xwpf.usermodel.*;
 import org.apache.poi.xslf.usermodel.XMLSlideShow;
 import org.apache.poi.xslf.usermodel.XSLFTextShape;
@@ -13,11 +17,27 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
  * Đọc PDF/DOCX trong JVM con, không dùng network, database hay Spring context.
- * PDF giữ trang vật lý bắt đầu từ 1. DOCX giữ heading/đoạn/bảng nhưng không
- * tự tạo số trang. File scan, mã hóa hoặc không đọc được phải báo lỗi rõ ràng.
+ * PDF giữ trang vật lý bắt đầu từ 1 và trích xuất tọa độ vật lý (bounding box)
+ * trực tiếp từ PDFBox TextPosition để phục vụ highlight chính xác.
+ * DOCX giữ heading/đoạn/bảng nhưng không tự tạo số trang.
+ * File scan, mã hóa hoặc không đọc được phải báo lỗi rõ ràng.
  */
 public final class DocumentTextExtractor {
-    public record Block(Integer page, String section, String text) {}
+    public record TextSpan(int start, int end, double x, double y, double width, double height, int lineIndex) {}
+    public record Block(Integer page, String section, String text, long startOffset, long endOffset,
+                        Integer paragraphNumber, Integer tableIndex, Integer startLine, Integer endLine,
+                        String locationType, Double pageWidth, Double pageHeight, Integer blockIndex,
+                        List<TextSpan> spans) {
+        public Block(Integer page, String section, String text, long startOffset, long endOffset,
+                     Integer paragraphNumber, Integer tableIndex, Integer startLine, Integer endLine,
+                     String locationType) {
+            this(page, section, text, startOffset, endOffset, paragraphNumber, tableIndex, startLine, endLine,
+                    locationType, null, null, null, List.of());
+        }
+        public Block(Integer page,String section,String text) {
+            this(page,section,text,-1,-1,null,null,null,null,page==null?"UNKNOWN":"PAGE",null,null,null,List.of());
+        }
+    }
     public record Extracted(List<Block> blocks, boolean partial) {}
     public static Extracted extract(Path path, String name, int maxPages, int maxChars) throws IOException {
         // Hàm này không được nhận URL hoặc path từ client; caller chỉ truyền file
@@ -30,27 +50,41 @@ public final class DocumentTextExtractor {
             try(var pdf=Loader.loadPDF(path.toFile())) {
                 if(pdf.isEncrypted()) throw new IOException("ENCRYPTED");
                 if(pdf.getNumberOfPages()>maxPages) partial=true;
-                var stripper=new PDFTextStripper();
-                stripper.setSortByPosition(true);
                 for(int page=1;page<=Math.min(pdf.getNumberOfPages(),maxPages);page++) {
-                    stripper.setStartPage(page); stripper.setEndPage(page);
-                    String text=clean(stripper.getText(pdf));
+                    PDPage pdPage=pdf.getPage(page-1);
+                    PDRectangle cropBox=pdPage.getCropBox();
+                    int rotation=Math.floorMod(pdPage.getRotation(),360);
+                    boolean swapped=rotation==90 || rotation==270;
+                    double pageWidth=swapped?cropBox.getHeight():cropBox.getWidth();
+                    double pageHeight=swapped?cropBox.getWidth():cropBox.getHeight();
+                    if(pageWidth<=0 || pageHeight<=0) { pageWidth=595.0; pageHeight=842.0; }
+                    var stripper=new PositionAwarePdfStripper(pageWidth,pageHeight);
+                    stripper.setStartPage(page);
+                    stripper.setEndPage(page);
+                    stripper.getText(pdf);
+                    var pageContent=stripper.build();
+                    String text=pageContent.text();
                     if(text.length()<20) {partial=true; continue;}
                     if(total+text.length()>maxChars) {
                         int remaining=maxChars-total;
-                        if(remaining>=20) blocks.add(new Block(page,"Trang "+page,text.substring(0,remaining)));
+                        if(remaining>=20) {
+                            var truncated=pageContent.truncate(remaining);
+                            blocks.add(new Block(page,"Trang "+page,truncated.text(),-1,-1,null,null,null,null,
+                                "PAGE",pageWidth,pageHeight,blocks.size(),truncated.spans()));
+                        }
                         partial=true;
                         break;
                     }
                     total+=text.length();
-                    blocks.add(new Block(page,"Trang "+page,text));
+                    blocks.add(new Block(page,"Trang "+page,text,-1,-1,null,null,null,null,
+                        "PAGE",pageWidth,pageHeight,blocks.size(),pageContent.spans()));
                 }
             } catch(org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException e) {
                 throw new IOException("ENCRYPTED");
             }
         } else if(extension.endsWith(".docx")) {
             try(var input=Files.newInputStream(path); var doc=new XWPFDocument(input)) {
-                int paragraph=0; String heading="";
+                int paragraph=0, tableIndex=0; String heading="";
                 for(var element:doc.getBodyElements()) {
                     String text; String section;
                     if(element instanceof XWPFParagraph p) {
@@ -59,7 +93,7 @@ public final class DocumentTextExtractor {
                         if(p.getStyle()!=null && p.getStyle().toLowerCase(Locale.ROOT).startsWith("heading")) heading=text;
                         section=(heading.isBlank()?"":heading+" · ")+"Đoạn "+paragraph;
                     } else if(element instanceof XWPFTable table) {
-                        paragraph++;
+                        paragraph++; tableIndex++;
                         var out=new StringBuilder();
                         for(var row:table.getRows()) {
                             for(var cell:row.getTableCells()) out.append(cell.getText()).append(" | ");
@@ -70,7 +104,8 @@ public final class DocumentTextExtractor {
                     if(text.isBlank()) continue;
                     total+=text.length();
                     if(total>maxChars) throw new IOException("TEXT_LIMIT");
-                    blocks.add(new Block(null,section.substring(0,Math.min(255,section.length())),text));
+                    blocks.add(block(null,section.substring(0,Math.min(255,section.length())),text,
+                        paragraph,element instanceof XWPFTable?tableIndex:null,null,null,"PARAGRAPH"));
                 }
             }
         } else if(extension.endsWith(".txt")) {
@@ -89,15 +124,17 @@ public final class DocumentTextExtractor {
             if(content.startsWith("\uFEFF")) content=content.substring(1);
             String cleaned = clean(content);
             if(!cleaned.isBlank()) {
-                String[] paragraphs = cleaned.split("\n\n+");
+                var matcher=java.util.regex.Pattern.compile("(?s)\\S.*?(?=\\n\\n+|\\z)").matcher(cleaned);
                 int pNum = 0;
-                for(String p : paragraphs) {
+                while(matcher.find()) {
                     pNum++;
-                    String t = clean(p);
+                    String t = clean(matcher.group());
                     if(t.isBlank()) continue;
                     total += t.length();
                     if(total > maxChars) { partial=true; break; }
-                    blocks.add(new Block(null, "Đoạn " + pNum, t));
+                    int startLine=1+(int)cleaned.substring(0,matcher.start()).chars().filter(ch->ch=='\n').count();
+                    int endLine=startLine+(int)t.chars().filter(ch->ch=='\n').count();
+                    blocks.add(block(null,"Đoạn "+pNum,t,pNum,null,startLine,endLine,"LINE"));
                 }
             }
         } else if(extension.endsWith(".pptx")) {
@@ -115,7 +152,8 @@ public final class DocumentTextExtractor {
                     if(text.isBlank()) continue;
                     total += text.length();
                     if(total > maxChars) break;
-                    blocks.add(new Block(slideNum, "Slide " + slideNum + (slide.getTitle() != null ? " · " + slide.getTitle() : ""), text));
+                    blocks.add(block(null,"Slide "+slideNum+(slide.getTitle()!=null?" · "+slide.getTitle():""),text,
+                        null,null,null,null,"SECTION"));
                 }
             }
         } else if(extension.endsWith(".xlsx")) {
@@ -133,14 +171,159 @@ public final class DocumentTextExtractor {
                     if(text.isBlank()) continue;
                     total += text.length();
                     if(total > maxChars) break;
-                    blocks.add(new Block(s + 1, "Sheet: " + sheet.getSheetName(), text));
+                    blocks.add(block(null,"Sheet: "+sheet.getSheetName(),text,null,null,null,null,"SECTION"));
                 }
             }
         } else throw new IOException("UNSUPPORTED_FORMAT");
         if(blocks.isEmpty()) throw new IOException("NO_TEXT_OCR_REQUIRED");
-        return new Extracted(List.copyOf(blocks),partial);
+        return new Extracted(positioned(blocks),partial);
+    }
+    private static Block block(Integer page,String section,String text,Integer paragraph,Integer table,
+                               Integer startLine,Integer endLine,String type) {
+        return new Block(page,section,text,-1,-1,paragraph,table,startLine,endLine,type);
+    }
+    private static List<Block> positioned(List<Block> blocks) {
+        var result=new ArrayList<Block>(); long cursor=0;
+        for(int idx=0;idx<blocks.size();idx++) {
+            Block b=blocks.get(idx);
+            long start=cursor,end=start+b.text().length();
+            Integer bIdx=b.blockIndex()!=null?b.blockIndex():idx;
+            result.add(new Block(b.page(),b.section(),b.text(),start,end,b.paragraphNumber(),b.tableIndex(),
+                b.startLine(),b.endLine(),b.locationType(),b.pageWidth(),b.pageHeight(),bIdx,
+                b.spans()==null?List.of():b.spans()));
+            cursor=end+2; // Canonical extracted document joins blocks with two newlines.
+        }
+        return List.copyOf(result);
     }
     private static String clean(String text) {return text.replace("\u0000","").replace("\r\n","\n").strip();}
+
+    private record CharPos(double x, double y, double width, double height, int lineIndex) {}
+    private record PageContent(String text, List<TextSpan> spans) {
+        PageContent truncate(int limit) {
+            String cut=text.substring(0,Math.min(limit,text.length()));
+            var kept=new ArrayList<TextSpan>();
+            for(TextSpan s:spans) {
+                if(s.start()>=cut.length()) break;
+                int end=Math.min(s.end(),cut.length());
+                if(end>s.start()) kept.add(new TextSpan(s.start(),end,s.x(),s.y(),s.width(),s.height(),s.lineIndex()));
+            }
+            return new PageContent(cut,List.copyOf(kept));
+        }
+    }
+
+    private static final class PositionAwarePdfStripper extends PDFTextStripper {
+        private final double pageWidth;
+        private final double pageHeight;
+        private final StringBuilder rawText=new StringBuilder();
+        private final List<CharPos> rawBoxes=new ArrayList<>();
+        private int lineIndex=0;
+
+        PositionAwarePdfStripper(double pageWidth, double pageHeight) {
+            this.pageWidth=pageWidth;
+            this.pageHeight=pageHeight;
+            setSortByPosition(true);
+            setLineSeparator("\n");
+            setWordSeparator(" ");
+            setParagraphStart("");
+            setParagraphEnd("");
+            setArticleStart("");
+            setArticleEnd("");
+            setPageStart("");
+            setPageEnd("");
+        }
+
+        @Override
+        protected void writeString(String text, List<TextPosition> textPositions) throws IOException {
+            if(textPositions==null || textPositions.isEmpty()) return;
+            for(TextPosition tp:textPositions) {
+                String unicode=tp.getUnicode();
+                if(unicode==null || unicode.isEmpty()) continue;
+                boolean blank=unicode.isBlank();
+                CharPos box=null;
+                if(!blank) {
+                    double fontSize=tp.getFontSizeInPt()>0?tp.getFontSizeInPt():10.0;
+                    double glyphH=Math.max(tp.getHeightDir(),fontSize*0.85);
+                    if(!Double.isFinite(glyphH) || glyphH<=0.5) glyphH=10.0;
+                    double x=tp.getXDirAdj();
+                    double w=tp.getWidthDirAdj();
+                    double baselineY=tp.getYDirAdj();
+                    if(!Double.isFinite(x)) x=0;
+                    if(!Double.isFinite(w) || w<=0.5) w=Math.max(1.0,fontSize*0.45);
+                    if(!Double.isFinite(baselineY)) baselineY=glyphH;
+                    double clampedX=Math.max(0.0,Math.min(pageWidth-0.5,x));
+                    double clampedW=Math.max(0.5,Math.min(pageWidth-clampedX,w));
+                    double topY=Math.max(0.0,Math.min(pageHeight-1.0,baselineY-glyphH*0.90));
+                    double clampedH=Math.max(1.0,Math.min(pageHeight-topY,glyphH*1.18));
+                    box=new CharPos(clampedX,topY,clampedW,clampedH,lineIndex);
+                }
+                for(int i=0;i<unicode.length();i++) {
+                    rawText.append(unicode.charAt(i));
+                    rawBoxes.add(box);
+                }
+            }
+        }
+
+        @Override
+        protected void writeWordSeparator() throws IOException {
+            rawText.append(' ');
+            rawBoxes.add(null);
+        }
+
+        @Override
+        protected void writeLineSeparator() throws IOException {
+            rawText.append('\n');
+            rawBoxes.add(null);
+            lineIndex++;
+        }
+
+        PageContent build() {
+            var filteredText=new StringBuilder(rawText.length());
+            var filteredBoxes=new ArrayList<CharPos>(rawBoxes.size());
+            for(int i=0;i<rawText.length();i++) {
+                char c=rawText.charAt(i);
+                if(c=='\u0000' || c=='\r') continue;
+                filteredText.append(c);
+                filteredBoxes.add(rawBoxes.get(i));
+            }
+            int start=0,end=filteredText.length();
+            while(start<end && Character.isWhitespace(filteredText.charAt(start))) start++;
+            while(end>start && Character.isWhitespace(filteredText.charAt(end-1))) end--;
+            String cleanText=filteredText.substring(start,end);
+            var cleanBoxes=filteredBoxes.subList(start,end);
+
+            var spans=new ArrayList<TextSpan>();
+            int runStart=-1,runLine=-1;
+            double minX=0,minY=0,maxX=0,maxY=0;
+            for(int i=0;i<cleanBoxes.size();i++) {
+                CharPos p=cleanBoxes.get(i);
+                if(p==null) {
+                    if(runStart>=0) {
+                        spans.add(new TextSpan(runStart,i,minX,minY,Math.max(0.5,maxX-minX),Math.max(1.0,maxY-minY),runLine));
+                        runStart=-1;
+                    }
+                    continue;
+                }
+                if(runStart<0) {
+                    runStart=i; runLine=p.lineIndex();
+                    minX=p.x(); minY=p.y(); maxX=p.x()+p.width(); maxY=p.y()+p.height();
+                } else if(p.lineIndex()==runLine) {
+                    minX=Math.min(minX,p.x());
+                    minY=Math.min(minY,p.y());
+                    maxX=Math.max(maxX,p.x()+p.width());
+                    maxY=Math.max(maxY,p.y()+p.height());
+                } else {
+                    spans.add(new TextSpan(runStart,i,minX,minY,Math.max(0.5,maxX-minX),Math.max(1.0,maxY-minY),runLine));
+                    runStart=i; runLine=p.lineIndex();
+                    minX=p.x(); minY=p.y(); maxX=p.x()+p.width(); maxY=p.y()+p.height();
+                }
+            }
+            if(runStart>=0) {
+                spans.add(new TextSpan(runStart,cleanBoxes.size(),minX,minY,Math.max(0.5,maxX-minX),Math.max(1.0,maxY-minY),runLine));
+            }
+            return new PageContent(cleanText,List.copyOf(spans));
+        }
+    }
+
     public static void main(String[] args) {
         try {
             var result=extract(Path.of(args[0]),args[1],Integer.parseInt(args[3]),Integer.parseInt(args[4]));
@@ -148,6 +331,22 @@ public final class DocumentTextExtractor {
                 out.writeBoolean(result.partial()); out.writeInt(result.blocks().size());
                 for(var b:result.blocks()) {
                     out.writeInt(b.page()==null?0:b.page()); out.writeUTF(b.section());
+                    out.writeLong(b.startOffset());out.writeLong(b.endOffset());
+                    out.writeInt(b.paragraphNumber()==null?0:b.paragraphNumber());
+                    out.writeInt(b.tableIndex()==null?0:b.tableIndex());
+                    out.writeInt(b.startLine()==null?0:b.startLine());out.writeInt(b.endLine()==null?0:b.endLine());
+                    out.writeUTF(b.locationType());
+                    out.writeDouble(b.pageWidth()==null?0.0:b.pageWidth());
+                    out.writeDouble(b.pageHeight()==null?0.0:b.pageHeight());
+                    out.writeInt(b.blockIndex()==null?-1:b.blockIndex());
+                    List<TextSpan> spans=b.spans()==null?List.of():b.spans();
+                    out.writeInt(spans.size());
+                    for(TextSpan s:spans) {
+                        out.writeInt(s.start()); out.writeInt(s.end());
+                        out.writeDouble(s.x()); out.writeDouble(s.y());
+                        out.writeDouble(s.width()); out.writeDouble(s.height());
+                        out.writeInt(s.lineIndex());
+                    }
                     byte[] bytes=b.text().getBytes(java.nio.charset.StandardCharsets.UTF_8);
                     out.writeInt(bytes.length); out.write(bytes);
                 }

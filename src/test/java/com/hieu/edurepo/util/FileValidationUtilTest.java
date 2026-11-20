@@ -57,6 +57,15 @@ class FileValidationUtilTest {
         org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> FileValidationUtil.validateContent(pdf, "pdf"));
         org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> FileValidationUtil.validateContent(doc, "doc"));
     }
+    @Test
+    @DisplayName("Chấp thuận TXT UTF-8 và từ chối dữ liệu nhị phân giả TXT")
+    void validatesPlainTextContent() {
+        var text=new MockMultipartFile("file","notes.txt","text/plain","Dòng một\nDòng hai".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var binary=new MockMultipartFile("file","binary.txt","text/plain",new byte[]{0,1,2,3});
+        assertEquals("txt",FileValidationUtil.validateAndGetExtension(text));
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(()->FileValidationUtil.validateContent(text,"txt"));
+        assertThrows(FileStorageException.class,()->FileValidationUtil.validateContent(binary,"txt"));
+    }
 
     /**
      * Kiểm thử kiểm tra cấu trúc lưu trữ nội bộ của tệp Microsoft Word (.docx):
