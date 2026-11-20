@@ -1812,9 +1812,9 @@
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/AssistantApiController.java": {
-    "mtime": 1795193991.9600036,
-    "seen": 1795194820.1941385,
-    "ast_hash": "a45456f3d15c50a24fba8b009eecff80",
+    "mtime": 1795202078.5468993,
+    "seen": 1795202660.8830144,
+    "ast_hash": "8917b7d3ba19cdb3291b3b9f17063e73",
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/AssistantData.java": {
@@ -1854,9 +1854,9 @@
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/AssistantProperties.java": {
-    "mtime": 1795200917.8489287,
-    "seen": 1795201300.3394582,
-    "ast_hash": "7ed5072231b820c9438538d3385359e3",
+    "mtime": 1795202719.508997,
+    "seen": 1795202737.9117715,
+    "ast_hash": "fa1d3a7fcc7c21bfcf899f1dbbe02d82",
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/AssistantSecurity.java": {
@@ -1884,9 +1884,9 @@
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/ConversationService.java": {
-    "mtime": 1795200782.5728667,
-    "seen": 1795201300.3394816,
-    "ast_hash": "2a47fea1110e06e5ff658855a3a35528",
+    "mtime": 1795202079.25895,
+    "seen": 1795202660.8830733,
+    "ast_hash": "dda04f01959a41ae3863658748576186",
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/DocumentChunker.java": {
@@ -2028,9 +2028,9 @@
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/DelegatingChatProvider.java": {
-    "mtime": 1795154054.2548473,
-    "seen": 1795186033.9811158,
-    "ast_hash": "97b1626a1b1b4ecb979493ac61278dd0",
+    "mtime": 1795202720.0770526,
+    "seen": 1795202737.911795,
+    "ast_hash": "c4e5fff6b3d9ea3498598c1c7f78d979",
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/DocumentMetadataService.java": {
@@ -2118,9 +2118,9 @@
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/AiRouterService.java": {
-    "mtime": 1795111266.5709486,
-    "seen": 1795111848.0627854,
-    "ast_hash": "331d1dafe17610f487582ae6a8184b92",
+    "mtime": 1795201973.1861887,
+    "seen": 1795202660.8830109,
+    "ast_hash": "5178fed7e337dd21caeabcdae64547d1",
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/GroundedAnswerValidator.java": {
@@ -2298,9 +2298,9 @@
     "semantic_hash": ""
   },
   "src/main/java/com/hieu/edurepo/assistant/OpenAiEmbeddingProvider.java": {
-    "mtime": 1795201315.706501,
-    "seen": 1795201547.2976966,
-    "ast_hash": "628c168bcf8941553438e7845f6015cb",
+    "mtime": 1795202079.8647764,
+    "seen": 1795202660.8830962,
+    "ast_hash": "0156e38defc4e372058604862380bfc6",
     "semantic_hash": ""
   },
   "src/test/java/com/hieu/edurepo/assistant/OpenAiEmbeddingProviderTest.java": {
@@ -2667,6 +2667,24 @@
     "mtime": 1795201073.3804262,
     "seen": 1795201300.3399396,
     "ast_hash": "bc32a161797b763acc20e7ef7da0400b",
+    "semantic_hash": ""
+  },
+  "src/main/java/com/hieu/edurepo/assistant/OllamaChatProvider.java": {
+    "mtime": 1795202541.5092473,
+    "seen": 1795202660.8830936,
+    "ast_hash": "eea5fac87ab74db380d84f24c96a06f6",
+    "semantic_hash": ""
+  },
+  "src/test/java/com/hieu/edurepo/assistant/OllamaChatProviderTest.java": {
+    "mtime": 1795202546.061406,
+    "seen": 1795202660.8834417,
+    "ast_hash": "9a9cac68ef65781e6de32a1f3d868b8e",
+    "semantic_hash": ""
+  },
+  "docs/ASSISTANT_OLLAMA.md": {
+    "mtime": 1795202640.9882762,
+    "seen": 1795202660.8835206,
+    "ast_hash": "914e58c0ec682ecf1fa34fa24eef77f7",
     "semantic_hash": ""
   }
 }

@@ -12,6 +12,9 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "app.assistant")
 public class AssistantProperties {
     private boolean enabled = true;
+    private String provider = "openai";
+    private String ollamaBaseUrl = "http://127.0.0.1:11434";
+    private String ollamaModel = "qwen3.5:4b";
     private String openAiApiKey = "";
     private String openAiModel = "gpt-5-nano";
     private String openAiBaseUrl = "https://api.openai.com/v1";
@@ -82,8 +85,15 @@ public class AssistantProperties {
     private int reviewReanalyzeMaxPerWindow = 3;
     private int reviewReanalyzeWindowMinutes = 60;
     public boolean ready() {
-        return enabled && !openAiApiKey.isBlank() && !openAiModel.isBlank();
+        return enabled && ("ollama".equalsIgnoreCase(provider) && !ollamaModel.isBlank()
+                || "openai".equalsIgnoreCase(provider) && !openAiApiKey.isBlank() && !openAiModel.isBlank());
     }
+    public String getProvider() { return provider; }
+    public void setProvider(String value) { provider = value == null ? "openai" : value.trim(); }
+    public String getOllamaBaseUrl() { return ollamaBaseUrl; }
+    public void setOllamaBaseUrl(String value) { ollamaBaseUrl = value == null ? "" : value.trim(); }
+    public String getOllamaModel() { return ollamaModel; }
+    public void setOllamaModel(String value) { ollamaModel = value == null ? "" : value.trim(); }
     public String getOpenAiApiKey() { return openAiApiKey; }
     public void setOpenAiApiKey(String openAiApiKey) { this.openAiApiKey = openAiApiKey; }
     public String getOpenAiModel() { return openAiModel; }

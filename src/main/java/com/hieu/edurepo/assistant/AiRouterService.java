@@ -13,6 +13,6 @@ public class AiRouterService {
         QuestionDifficulty difficulty = classifier.classify(question, context);
         if (difficulty == QuestionDifficulty.UNSUPPORTED)
             return new Decision("none", difficulty, "unsupported or prompt-injection-like request");
-        return new Decision("openai", difficulty, "supported grounded RAG question; OpenAI-only policy");
+        return new Decision("openai", difficulty, "supported grounded RAG question");
     }
 }

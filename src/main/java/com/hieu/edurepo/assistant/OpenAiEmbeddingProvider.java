@@ -39,7 +39,7 @@ public class OpenAiEmbeddingProvider implements EmbeddingProvider {
     }
 
     @Override public boolean configured() {
-        return properties.isEnabled() && properties.isEmbeddingEnabled()
+        return properties.isEnabled() && "openai".equalsIgnoreCase(properties.getProvider()) && properties.isEmbeddingEnabled()
                 && "HYBRID".equalsIgnoreCase(properties.getRetrievalMode())
                 && !properties.getOpenAiApiKey().isBlank() && validConfiguration();
     }

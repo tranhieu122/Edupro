@@ -42,11 +42,11 @@ public class AssistantApiController {
     private long owner(CustomUserPrincipal principal){if(principal==null) throw new AssistantFailure(401,"AUTH_REQUIRED","Bạn cần đăng nhập.");return principal.getId();}
     @GetMapping("/api/assistant/client-status")
     public Map<String,Object> clientStatus(){
-        return Map.of("enabled",properties.isEnabled(),"configured",properties.ready(),"provider","OpenAI");
+        return Map.of("enabled",properties.isEnabled(),"configured",properties.ready(),"provider",properties.getProvider());
     }
     @GetMapping("/api/assistant/status")
     public Map<String,Object> status(){
-        boolean embeddingConfigured=properties.isEmbeddingEnabled() && properties.ready()
+        boolean embeddingConfigured=properties.isEmbeddingEnabled() && "openai".equalsIgnoreCase(properties.getProvider()) && properties.ready()
             && !properties.getEmbeddingModel().isBlank() && properties.getEmbeddingDimensions()>0;
         String runtimeRetrieval=retrieval.runtimeMode();
         String embeddingStatus;
@@ -57,7 +57,8 @@ public class AssistantApiController {
         IndexCorpusSummary indexSummary=indexes.corpusSummary();
         return Map.ofEntries(
             Map.entry("enabled",properties.isEnabled()),Map.entry("configured",properties.ready()),
-            Map.entry("provider","OpenAI"),Map.entry("chatModel",properties.getOpenAiModel()),
+            Map.entry("provider",properties.getProvider()),Map.entry("chatModel",
+                "ollama".equalsIgnoreCase(properties.getProvider()) ? properties.getOllamaModel() : properties.getOpenAiModel()),
             Map.entry("scope","DOCUMENT_CORPUS"),Map.entry("retrievalMode",runtimeRetrieval),
             Map.entry("configuredRetrievalMode",properties.getRetrievalMode()),
             Map.entry("embeddingEnabled",properties.isEmbeddingEnabled()),

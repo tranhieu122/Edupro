@@ -392,7 +392,7 @@ public class ConversationService {
 
             // Kiểm tra cấu hình OpenAI trước khi gọi LLM
             if (!properties.ready()) {
-                throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED", "Chưa cấu hình OpenAI. Quản trị viên cần đặt OPENAI_API_KEY.");
+                throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED", "Chưa cấu hình nhà cung cấp AI.");
             }
 
             // Gọi LLM phân tích và sinh câu trả lời
@@ -523,7 +523,7 @@ public class ConversationService {
         // 5. Nếu là câu hỏi RAG nội dung -> Chuẩn bị trạng thái PENDING
         if (!properties.ready()) {
             throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED",
-                    "Chưa cấu hình OpenAI. Quản trị viên cần đặt OPENAI_API_KEY.");
+                    "Chưa cấu hình nhà cung cấp AI.");
         }
         consumeUsage(owner);
         String userId = UUID.randomUUID().toString(), assistantId = UUID.randomUUID().toString();
