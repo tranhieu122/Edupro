@@ -1544,109 +1544,26 @@ document.querySelectorAll('.edurepo-sugg-chip').forEach(btn => {
     });
 });
 
-const operationsUrl = '/api/assistant/operations';
-const operationLabels = {
-    PREPARED: 'Chờ xác nhận', EXECUTING: 'Đang thực hiện', SUCCEEDED: 'Hoàn tất',
-    FAILED: 'Thất bại', CANCELED: 'Đã hủy', EXPIRED: 'Hết hạn'
-};
-let activeOperation;
-let operationBusy = false;
-
-function syncOperationButtons() {
-    const awaiting = activeOperation?.status === 'PREPARED';
-    const executing = activeOperation?.status === 'EXECUTING';
-    for (const id of ['assistant-reindex-all', 'assistant-reindex-stale', 'reindex']) {
-        const button = $(id);
-        if (button) button.disabled = operationBusy || awaiting || executing;
-    }
-    for (const id of ['assistant-operation-confirm', 'assistant-operation-cancel']) {
-        const button = $(id);
-        if (!button) continue;
-        button.hidden = !awaiting;
-        button.disabled = operationBusy || !awaiting;
-    }
-}
-
-function showOperation(operation, moveFocus = false) {
-    const card = $('assistant-operation-card');
-    if (!card || !operation) return;
-    activeOperation = operation;
-    const target = operation.scope === 'ALL' ? 'Toàn bộ tài liệu đã công bố'
-        : operation.scope === 'STALE' ? 'Tài liệu có chỉ mục cũ, lỗi hoặc chưa được lập'
-            : 'Tài liệu đã công bố #' + operation.targetId;
-    $('assistant-operation-state').textContent = operationLabels[operation.status] || 'Đang kiểm tra';
-    $('assistant-operation-preview').textContent = operation.result
-        ? target + ' · Đã đưa ' + operation.result.enqueued + ' tài liệu vào hàng đợi.'
-        : target + ' · Sau khi xác nhận, hệ thống sẽ đưa ' + operation.expectedDocuments
-            + ' tài liệu vào hàng đợi tạo chỉ mục mới.';
-    $('assistant-operation-error').textContent = operation.errorCode === 'CONFLICT'
-        ? 'Dữ liệu đã thay đổi. Hãy tạo đề xuất mới.' : '';
-    $('assistant-operation-details').textContent = 'Mã thao tác ' + operation.operationId
-        + ' · Tài khoản #' + operation.actorId + ' · Hết hạn '
-        + new Date(operation.expiresAt).toLocaleString('vi-VN');
-    card.hidden = false;
-    syncOperationButtons();
-    if (moveFocus) card.focus();
-}
-
 async function requestReindex(scope, documentId) {
-    if (operationBusy || activeOperation?.status === 'PREPARED') return;
-    operationBusy = true;
-    syncOperationButtons();
+    const button = scope === 'ALL' ? $('assistant-reindex-all')
+        : scope === 'STALE' ? $('assistant-reindex-stale') : $('reindex');
+    if (button) button.disabled = true;
     try {
-        showOperation(await api(operationsUrl + '/reindex', 'POST', { scope, documentId }), true);
+        const url = scope === 'ALL' ? '/api/admin/assistant/reindex/all'
+            : scope === 'STALE' ? '/api/admin/assistant/reindex/stale'
+                : '/api/admin/assistant/documents/' + encodeURIComponent(documentId) + '/reindex';
+        const result = await api(url, 'POST');
+        state('Đã đưa ' + (result.enqueued ?? 0) + ' tài liệu vào hàng đợi lập chỉ mục.');
+        if (scope === 'DOCUMENT') await indexStatus();
     } catch (error) {
         showError(error);
     } finally {
-        operationBusy = false;
-        syncOperationButtons();
-    }
-}
-
-async function finishOperation(action) {
-    if (operationBusy || activeOperation?.status !== 'PREPARED') return;
-    const operationId = activeOperation.operationId;
-    operationBusy = true;
-    syncOperationButtons();
-    $('assistant-operation-card').setAttribute('aria-busy', 'true');
-    $('assistant-operation-state').textContent = action === 'confirm' ? 'Đang thực hiện' : 'Đang hủy';
-    try {
-        showOperation(await api(operationsUrl + '/' + action, 'POST', { operationId }));
-    } catch (error) {
-        try {
-            showOperation(await api(operationsUrl + '/' + encodeURIComponent(operationId)));
-        } catch {
-            $('assistant-operation-state').textContent = 'Chưa tải được trạng thái';
-        }
-        if (activeOperation?.status !== 'SUCCEEDED') {
-            $('assistant-operation-error').textContent = error.message;
-            if (error.requestId) $('assistant-operation-details').textContent += ' · Mã yêu cầu ' + error.requestId;
-        }
-    } finally {
-        operationBusy = false;
-        $('assistant-operation-card').removeAttribute('aria-busy');
-        syncOperationButtons();
+        if (button) button.disabled = false;
     }
 }
 
 $('assistant-reindex-stale')?.addEventListener('click', () => requestReindex('STALE'));
 $('assistant-reindex-all')?.addEventListener('click', () => requestReindex('ALL'));
-$('assistant-operation-confirm')?.addEventListener('click', () => finishOperation('confirm'));
-$('assistant-operation-cancel')?.addEventListener('click', () => finishOperation('cancel'));
-async function restoreOperation() {
-    if (!$('assistant-operation-panel') || $('main-content')?.dataset.admin !== 'true') return;
-    operationBusy = true;
-    syncOperationButtons();
-    try {
-        const items = await api(operationsUrl);
-        showOperation(items?.[0]);
-    } catch (error) {
-        showError(error);
-    } finally {
-        operationBusy = false;
-        syncOperationButtons();
-    }
-}
 
 // =========================================================================
 // AI nhận xét sơ bộ theo Rubric (chỉ dành cho ADMIN)
@@ -2047,7 +1964,6 @@ async function init() {
         state('Chatbot đang tắt. Hãy liên hệ quản trị viên.', true);
         return;
     }
-    await restoreOperation();
     const params = new URLSearchParams(location.search);
     const sessionId = params.get('sessionId');
     const documentId = params.get('documentId');
