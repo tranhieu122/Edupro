@@ -318,8 +318,12 @@ public class AssistantIndexService {
                     TextLanguage.resolve(TextLanguage.detect(c.content()),declaredLanguage),c.startOffset(),c.endOffset(),
                     c.paragraphNumber(),c.tableIndex(),c.startLine(),c.endLine(),c.locationType(),c.textHash(),
                     c.pageWidth(),c.pageHeight(),c.highlightBoxesJson());
+                // A document can contain equivalent folded/prefix terms that
+                // compare equal under the database collation. The inverted index
+                // is idempotent, so ignore an already-present term instead of
+                // rolling back the entire document generation.
                 for(String term:DocumentChunker.indexTerms(c.section()+" "+c.content()))
-                    store.update("insert into assistant_terms(index_id,term,chunk_id) values (?,?,?)",job.id(),term,c.id());
+                    store.update("insert ignore into assistant_terms(index_id,term,chunk_id) values (?,?,?)",job.id(),term,c.id());
                 byte[] vector=effectiveEmbeddings.vectors().get(c.id());
                 if(vector!=null) store.update("insert into assistant_chunk_embeddings(chunk_id,index_id,model,dimensions,vector_data) values (?,?,?,?,?)",
                     c.id(),job.id(),effectiveEmbeddings.model(),vector.length/Float.BYTES,vector);
