@@ -183,6 +183,18 @@ public class GlobalChatService {
             stageStartedNanos = System.nanoTime();
             var generated = AssistantToolRegistry.withOwner(owner,
                     () -> provider.generate(question, "", context.text()));
+            // Small local models can conservatively return NO_EVIDENCE even when
+            // keyword retrieval already supplied grounded chunks. Give Ollama one
+            // explicit grounded retry instead of telling the user to select a file.
+            if (!"ANSWER".equals(generated.status())
+                    && "ollama".equalsIgnoreCase(generated.provider())
+                    && context.text() != null && !context.text().isBlank()) {
+                String groundedQuestion = question + "\n\nBẮT BUỘC: CONTEXT đã chứa các đoạn tài liệu liên quan."
+                        + " Hãy trả lời trực tiếp bằng tiếng Việt chỉ từ CONTEXT và trả status ANSWER;"
+                        + " không được yêu cầu chọn tài liệu, không được từ chối nếu có bằng chứng.";
+                generated = AssistantToolRegistry.withOwner(owner,
+                        () -> provider.generate(groundedQuestion, "", context.text()));
+            }
             long providerMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - stageStartedNanos);
             log.info("Assistant result status={} questionLanguage={} provider={} durationMs={}",
                     generated.status(), TextLanguage.detect(question), generated.provider(), providerMs);
