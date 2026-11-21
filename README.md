@@ -1,9 +1,7 @@
-# 🎓 EduRepo — Hệ Thống Quản Lý & Lưu Trữ Học Liệu Trực Tuyến
-
-
+# 🎓 EduRepo — Hệ Thống Quản Lý, Kiểm Duyệt & Trợ Lý AI Học Liệu Số
 
 <p align="center">
-  <b>Nền tảng quản lý, kiểm duyệt và tra cứu học liệu số</b>
+  <b>Nền tảng quản lý, kiểm duyệt, tra cứu học liệu số tích hợp Chatbot RAG (OpenAI), Hybrid Search 70/30 và MCP chỉ đọc</b>
 </p>
 
 <p align="center">
@@ -11,7 +9,8 @@
   <img src="https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen?logo=springboot&logoColor=white" alt="Spring Boot 4.1.2"/>
   <img src="https://img.shields.io/badge/Spring%20Security-7.x-blue?logo=springsecurity&logoColor=white" alt="Spring Security 7"/>
   <img src="https://img.shields.io/badge/MySQL-8.0+-blue?logo=mysql&logoColor=white" alt="MySQL 8.0+"/>
-  <img src="https://img.shields.io/badge/Flyway-V1_đến_V23-red?logo=flyway&logoColor=white" alt="Flyway"/>
+  <img src="https://img.shields.io/badge/Flyway-V1_đến_V36-red?logo=flyway&logoColor=white" alt="Flyway V1-V36"/>
+  <img src="https://img.shields.io/badge/AI-OpenAI%20RAG%20%7C%20MCP-purple" alt="OpenAI RAG & MCP"/>
   <img src="https://img.shields.io/badge/Realtime-SSE-blueviolet" alt="Realtime SSE"/>
   <img src="https://img.shields.io/badge/Testing-JUnit%205%20%7C%20Testcontainers-success" alt="Testing"/>
 </p>
@@ -20,53 +19,65 @@
 
 ## 📌 Giới Thiệu Dự Án
 
-**EduRepo** là ứng dụng quản lý, lưu trữ, kiểm duyệt và tra cứu học liệu số dành cho các trường đại học, cơ sở giáo dục và tổ chức nghiên cứu. Dự án sử dụng Spring Boot MVC, Spring Security, MySQL và Thymeleaf.
+**EduRepo** là ứng dụng quản lý, lưu trữ, kiểm duyệt và khai thác học liệu số dành cho các trường đại học, cơ sở giáo dục và tổ chức nghiên cứu. Hệ thống kết hợp **Spring Boot MVC, Spring Security, MySQL, Thymeleaf** cùng phân hệ **Trợ lý AI học liệu (EduRepo Assistant)** hỗ trợ hỏi đáp có trích dẫn nguồn, tìm kiếm lai ngữ nghĩa/từ khóa, AI hỗ trợ nhận xét theo Rubric và tích hợp **Model Context Protocol (MCP)** chỉ đọc.
 
-### 🌟 Điểm Nhấn Nổi Bật:
-- 📚 **Kho lưu trữ học liệu số đa phân hệ:** Quản lý giáo trình, bài giảng, đề thi, đề cương, tài liệu tham khảo với quy trình nộp và duyệt chặt chẽ theo tiêu chuẩn rubric.
-- 🔎 **Tra cứu và tương tác:** Tìm kiếm học liệu, xem và tải tài liệu; đánh giá, báo cáo nội dung và theo dõi lượt xem, lượt tải.
-- ⚡ **Tương tác Thời gian thực (SSE):** Đồng bộ thông báo, trạng thái duyệt học liệu tức thời qua Server-Sent Events không cần reload trang.
-- 🛡️ **Bảo mật đa lớp:** Xác thực OTP qua Gmail (Pepper Hashing), khóa chống brute-force đăng nhập, quét mã độc tệp tải lên, phân quyền RBAC 4 cấp độ và ghi vết kiểm toán (Audit Logging).
+### 🌟 Điểm Nhấn Nổi Bật
+- 📚 **Kho lưu trữ & kiểm duyệt học liệu chuẩn hóa:** Quản lý giáo trình, bài giảng, đề thi, đề cương, tài liệu tham khảo (PDF, DOCX, TXT) với vòng đời kiểm duyệt chặt chẽ theo thang điểm Rubric và quản lý phiên bản tệp (SHA-256).
+- 🤖 **Trợ lý AI học liệu (OpenAI RAG + Hybrid Search 70/30):**
+  - Hỏi đáp theo 3 phạm vi rõ ràng: toàn bộ kho học liệu đã công bố (`GLOBAL`), riêng một tài liệu đang mở (`DOCUMENT`), hoặc tệp cá nhân tạm thời (`PRIVATE_FILE`, TTL 30 phút).
+  - Tìm kiếm lai mặc định **70% ngữ nghĩa** (`text-embedding-3-small`, 768 chiều) + **30% từ khóa** (`assistant_terms`), tự động hạ cấp an toàn về `KEYWORD_FALLBACK` khi chưa có vector tương thích.
+  - Kiểm định trích dẫn nghiêm ngặt (`CitationValidationService`): chỉ cho phép nguồn `[S1]..[Sn]` thực sự có trong ngữ cảnh, bấm `[1]`, `[2]` mở đúng trang PDF hoặc tô sáng đúng đoạn văn bản gốc.
+- 🔌 **MCP chỉ đọc & Tool Calling an toàn:** Tách luồng câu hỏi nghiệp vụ (tìm tài liệu, metadata, trạng thái duyệt bài của tôi, hàng chờ duyệt, thống kê chỉ mục Admin) qua **MCP Streamable HTTP JSON-RPC 2.0** ký xác thực HMAC-SHA256 từ phiên đăng nhập — trả kết quả trực tiếp từ MySQL không tốn lượt gọi OpenAI.
+- 📝 **AI hỗ trợ nhận xét sơ bộ theo Rubric:** Hỗ trợ Admin/Reviewer đánh giá sơ bộ tài liệu nộp dựa trên nội dung trích xuất và tiêu chí Rubric.
+- 🌐 **Dịch đoạn trích nguồn tự lưu trữ (LibreTranslate):** Dịch trích dẫn tiếng nước ngoài (`en, zh, ja, ko` → `vi`) qua container loopback cục bộ (`compose.translate.yml`), không gửi nội dung sang OpenAI hay dịch vụ dịch bên ngoài.
+- ⚡ **Tương tác Thời gian thực (SSE):** Đồng bộ thông báo, trạng thái duyệt học liệu tức thời qua Server-Sent Events không cần tải lại trang.
+- 🛡️ **Bảo mật đa lớp:** Xác thực OTP qua Gmail (Pepper Hashing), chống brute-force đăng nhập, quét kiểm tra tệp tải lên, phân quyền RBAC 4 cấp độ và ghi vết kiểm toán (Audit Logging).
 
 ---
 
 ## 🏛️ Kiến Trúc Hệ Thống
 
-### 1. Mô Hình Kiến Trúc Đa Tầng (Enterprise Layered Architecture)
-
 ```mermaid
 graph TD
-    Client["Client (Browser / Mobile / Desktop)"]
-    
+    Client["Client (Browser: Desktop / Mobile)"]
+
     subgraph Presentation_Layer ["Tầng Giao Diện & Điều Phối (Presentation Layer)"]
-        Controllers["Spring MVC Controllers<br/>(Thymeleaf Server-Rendered Views & REST API)"]
-        SSE["Realtime SSE Controller<br/>(Notification & Status Stream)"]
-        SecFilter["Spring Security Filter Chain<br/>(Authentication, Brute-Force Lock, CSRF)"]
+        Controllers["Spring MVC Controllers<br/>(Thymeleaf SSR Views & REST API)"]
+        AssistantApi["AssistantApiController & SourceViewer<br/>(Chat, Sessions, Citations, Private Files)"]
+        SSE["Realtime SSE Controller<br/>(Thông báo & Trạng thái duyệt)"]
+        SecFilter["Spring Security 7 Filter Chain<br/>(Session Auth, Brute-Force Lock, CSRF, RBAC)"]
     end
 
-    subgraph Business_Layer ["Tầng Nghiệp Vụ (Service Layer)"]
-        DocService["Document & Review Service<br/>(Phê duyệt, Công bố, Đánh giá)"]
-        ActivityService["Search & Activity Service<br/>(Tra cứu, lượt xem, lượt tải)"]
-        AuthService["Auth & OTP Service<br/>(Gmail SMTP, Pepper Hash)"]
-        AuditService["Audit Log & Security Scanner"]
+    subgraph Business_Layer ["Tầng Nghiệp Vụ & AI Engine (Service Layer)"]
+        DocService["Document & Review Services<br/>(Vòng đời học liệu, Rubric, Phiên bản)"]
+        AuthService["Auth, OTP & Audit Services<br/>(Gmail SMTP, Pepper Hash, Audit Log)"]
+        RagEngine["RAG & Hybrid Retrieval Engine<br/>(PDFBox/POI Extractor, Chunker, Hybrid 70/30, CitationValidator)"]
+        RubricAi["Rubric AI Review Services<br/>(AdminRubricReviewService, ReviewAssistService)"]
+        McpLayer["Read-only MCP Client & Server<br/>(JSON-RPC 2.0 + HMAC-SHA256 + 6 Read-only Tools)"]
     end
 
     subgraph Data_Layer ["Tầng Dữ Liệu & Lưu Trữ (Data Layer)"]
-        Repo["Spring Data JPA Repositories"]
-        MySQL[("MySQL Database<br/>(Flyway Migrations V1 -> V23)")]
-        DiskStorage[("File Storage<br/>(Học liệu PDF/DOCX, Avatar)")]
+        Repo["Spring Data JPA & AssistantStore (JDBC)"]
+        MySQL[("MySQL 8.0+ Database<br/>(Flyway Migrations V1 -> V36)")]
+        DiskStorage[("Local File Storage<br/>(PDF, DOCX, TXT, Avatars)")]
     end
 
-    subgraph External_Services ["Dịch Vụ Bên Ngoài (External APIs)"]
+    subgraph External_Services ["Dịch Vụ Ngoài & Cục Bộ"]
+        OpenAI["OpenAI API<br/>(gpt-5-nano & text-embedding-3-small)"]
+        Translate["LibreTranslate (Loopback Docker)<br/>(http://127.0.0.1:5000)"]
         SMTP["Gmail SMTP Server<br/>(Gửi mã xác thực OTP)"]
     end
 
-    Client --> SecFilter --> Controllers
+    Client --> SecFilter --> Controllers & AssistantApi
     Client -.-> SSE
-    Controllers --> DocService & ActivityService & AuthService
-    DocService & ActivityService & AuthService & AuditService --> Repo
+    Controllers --> DocService & AuthService
+    AssistantApi --> RagEngine & McpLayer & RubricAi
+    RagEngine --> OpenAI & Translate
+    RubricAi --> OpenAI
+    McpLayer --> Repo
+    DocService & AuthService & RagEngine --> Repo
     Repo --> MySQL
-    DocService --> DiskStorage
+    DocService & RagEngine --> DiskStorage
     AuthService --> SMTP
 ```
 
@@ -75,41 +86,42 @@ graph TD
 ## ⚡ Các Tính Năng Chi Tiết Theo Phân Hệ
 
 ### 1. Phân Hệ Quản Lý & Xuất Bản Học Liệu (Document Management)
-- **Quy trình nộp & duyệt 4 bước (Document Lifecycle):**
-  1. `DRAFT`: Tác giả tạo bản nháp học liệu, đính kèm tệp PDF/Word, lưu thông tin chưa gửi duyệt.
-  2. `SUBMITTED`: Tác giả gửi yêu cầu kiểm duyệt tới hội đồng/giảng viên.
-  3. `REVIEWING`: Người kiểm duyệt (Reviewer) xem xét, đánh giá theo tiêu chí:
-     - **Phê duyệt (Approve):** Đưa học liệu vào trạng thái sẵn sàng xuất bản.
-     - **Yêu cầu chỉnh sửa (Request Revision):** Phản hồi lý do và các mục cần hoàn thiện.
-     - **Từ chối (Reject):** Từ chối xuất bản kèm lý do chi tiết.
-  4. `PUBLISHED`: Xuất bản công khai cho sinh viên, giảng viên tra cứu và tải về.
-- **Phân loại đa cấp độ:** Quản lý theo Khoa (Faculty), Bộ môn (Department), Danh mục (Category), Bộ sưu tập cá nhân (Collection).
-- **Tương tác học liệu:** Đánh giá phản hồi (Document Feedback), báo cáo vi phạm (Report Abuse), đếm lượt xem và lượt tải thực tế.
+- **Vòng đời học liệu đầy đủ (`DocumentStatus`):**
+  `DRAFT` → `SUBMITTED` → `UNDER_REVIEW` → (`REVISION_REQUIRED` ↔ `RESUBMITTED`) → `APPROVED` → `PUBLISHED` (hoặc `REJECTED` / `ARCHIVED`).
+- **Quản lý phiên bản & toàn vẹn tệp:** Lưu `DocumentVersion` kèm mã băm SHA-256; khi tài liệu thay đổi phiên bản hoặc bị thu hồi, chỉ mục RAG cũ tự động vô hiệu hóa để tránh trả lời sai nguồn.
+- **Phân loại đa cấp độ:** Khoa (`Faculty`), Bộ môn (`Department`), Danh mục (`Category`), Thư viện/Bộ sưu tập cá nhân (`Bookmark`, `DocumentCollection`).
+- **Tương tác học liệu:** Đánh giá sao & nhận xét (`DocumentReview`), báo cáo vi phạm (`DocumentReport`), thống kê lượt xem và lượt tải thực tế.
 
-### 2. Phân Hệ Bảo Mật & Xác Thực (Security & Identity)
-- **Phân quyền RBAC (Role-Based Access Control):**
-  - `ROLE_ADMIN`: Toàn quyền quản trị hệ thống, quản lý người dùng, duyệt yêu cầu nâng cấp quyền, cấu hình hệ thống, xem nhật ký kiểm toán (Audit Logs).
-  - `ROLE_REVIEWER`: Kiểm duyệt học liệu, chấm điểm rubric, duyệt hoặc yêu cầu sửa đổi học liệu.
-  - `ROLE_SUBMITTER`: Giảng viên/sinh viên được cấp quyền nộp học liệu số lên hệ thống.
-  - `ROLE_USER`: Người dùng cơ bản tra cứu, đọc trực tuyến và tải học liệu.
-- **Phòng thủ Brute-Force Đăng Nhập:**
-  - Tự động đếm số lần đăng nhập thất bại liên tiếp.
-  - Vượt quá 5 lần sai sẽ tạm khóa tài khoản trong 15 phút, ngăn chặn tấn công dò mật khẩu tự động.
-- **Xác thực OTP qua Email (Gmail SMTP):**
-  - Áp dụng khi Đăng ký tài khoản mới và Đặt lại mật khẩu bị quên.
-  - Mã OTP được băm bảo mật với chuỗi bí mật (Pepper Hash) trong database.
-  - Cơ chế chống spam: Thời hạn OTP (10 phút), giới hạn gửi lại (Cooldown 60 giây), giới hạn số lần nhập sai (tối đa 5 lần).
-- **Hồ sơ cá nhân toàn diện:** Cập nhật thông tin cá nhân, tải ảnh đại diện (avatar upload) với kiểm tra kích thước và loại tệp an toàn, đổi mật khẩu và chức năng tự xóa tài khoản.
+### 2. Phân Hệ Trợ Lý AI Học Liệu, RAG & MCP (`com.hieu.edurepo.assistant`)
+- **Phân luồng thông minh (giảm độ trễ và tiết kiệm token):**
+  - Câu hỏi FAQ hệ thống, tìm kiếm/thống kê kho học liệu (`CATALOG_*`), metadata tài liệu đang mở (`DOCUMENT_METADATA`), trạng thái duyệt tài liệu & đơn đăng ký quyền của người dùng (`USER_WORKFLOW_STATUS_QUERY`) được truy vấn trực tiếp từ MySQL (qua MCP chỉ đọc hoặc service nội bộ), **0 lượt gọi OpenAI**.
+  - Chỉ câu hỏi phân tích nội dung chuyên sâu mới chạy Hybrid Retrieval và gọi OpenAI.
+- **Kiểm soát ngân sách ngữ cảnh RAG & giới hạn cứng tại backend:**
+  - Chọn tối đa `5` chunks liên quan nhất (`max-chunks-per-answer`) từ `topK=8`, khử trùng lặp theo `chunkId`/`textHash`, cắt mỗi đoạn gửi prompt ở `1.400` ký tự (`max-chunk-chars-sent`) mà vẫn bảo toàn nguyên văn đoạn gốc cho viewer/highlight.
+  - Tổng ngữ cảnh nguồn giới hạn đồng thời `12.000` ký tự và `3.200` token ước lượng; lịch sử hội thoại giữ `3` lượt gần nhất (`4.000` ký tự).
+  - Rate limit `30` request/phút/tài khoản (bảng `assistant_usage`) và tối đa `5` request đồng thời mỗi instance.
+- **Tích hợp MCP chỉ đọc (6 công cụ an toàn):**
+  1. `search_published_documents` — Tìm tài liệu đã công bố theo từ khóa/bộ môn.
+  2. `get_document_metadata` — Tra cứu metadata & trạng thái chỉ mục tài liệu.
+  3. `list_my_documents` — Liệt kê tài liệu do người dùng hiện tại nộp (Submitter/Admin).
+  4. `get_my_document_review_status` — Tra cứu trạng thái duyệt và nhận xét Rubric gần nhất (Submitter/Admin).
+  5. `list_assigned_review_documents` — Danh sách tài liệu trong hàng chờ kiểm duyệt (Reviewer/Admin).
+  6. `get_admin_index_summary` — Thống kê trạng thái chỉ mục RAG toàn kho (Admin).
+- **Trích dẫn nguồn & Dịch tự lưu trữ:**
+  - Mọi câu trả lời RAG đều qua `CitationValidationService` (chống bịa trích dẫn, cấm URL tự tạo).
+  - Bấm vào `[1]`, `[2]` mở trình xem nguồn trực tiếp đúng số trang PDF (hỗ trợ highlight bounding box) hoặc tô sáng đoạn trích TXT/DOCX, kèm nút dịch tiếng Việt qua **LibreTranslate** chạy cục bộ.
 
-### 3. Phân Hệ Thời Gian Thực & Trải Nghiệm Người Dùng (Real-Time & UX)
-- **Server-Sent Events (SSE):** Duy trì kết nối realtime bảo mật, đẩy thông báo kiểm duyệt, tin nhắn hệ thống tức thời đến từng tài khoản.
-- **Auto-Save Form (Tự lưu trình duyệt):** Cơ chế tự động lưu dữ liệu form nộp học liệu vào `localStorage` của trình duyệt theo từng tài khoản, đảm bảo không bị mất nội dung khi mất kết nối đột ngột hoặc tải lại trang.
-- **Giao diện hiện đại (Modern Responsive UI):** Tương thích hoàn hảo mọi kích thước màn hình từ Desktop, Tablet đến Smartphone.
+### 3. Phân Hệ Bảo Mật & Xác Thực (Security & Identity)
+- **Phân quyền RBAC 4 cấp độ:**
+  - `ROLE_ADMIN`: Toàn quyền quản trị hệ thống, người dùng, danh mục, duyệt yêu cầu nâng quyền, xem Audit Logs, quản lý reindex RAG và dùng AI nhận xét sơ bộ Rubric.
+  - `ROLE_REVIEWER`: Thẩm định học liệu theo Rubric, phê duyệt/yêu cầu chỉnh sửa/từ chối học liệu.
+  - `ROLE_SUBMITTER`: Nộp học liệu, quản lý bản nháp, cập nhật phiên bản khi có yêu cầu sửa đổi.
+  - `ROLE_USER`: Tra cứu, xem trực tuyến, tải học liệu, đánh giá, lưu bộ sưu tập và sử dụng trợ lý AI trong phạm vi tài liệu đã xuất bản.
+- **Phòng thủ Brute-Force & OTP Email:** Khóa tạm 15 phút sau 5 lần đăng nhập sai liên tiếp; mã OTP đăng ký/đặt lại mật khẩu qua Gmail SMTP được băm bảo mật (Pepper Hash), thời hạn 10 phút, cooldown 60 giây.
 
-### 4. Quản Trị & Giám Sát Hệ Thống (Observability & Administration)
-- **Spring Boot Actuator & Prometheus:** Cung cấp endpoint giám sát sức khỏe (`/actuator/health`, `/actuator/prometheus`).
-- **MDC Request Tracing:** Tự động gán mã `requestId` vào từng HTTP Request và log hệ thống, hỗ trợ truy vết lỗi và giám sát hiệu năng tức thời.
-- **System Audit Logs:** Ghi nhận toàn bộ thao tác trọng yếu (đăng nhập, đổi mật khẩu, duyệt bài, xóa tài khoản, sửa danh mục...).
+### 4. Thời Gian Thực, Giám Sát & Vận Hành
+- **Server-Sent Events (SSE):** Đẩy thông báo kiểm duyệt và cập nhật trạng thái tức thời theo từng phiên đăng nhập.
+- **Spring Boot Actuator & Prometheus:** Cung cấp `/actuator/health`, `/actuator/prometheus`, gắn `requestId` qua MDC Request Tracing và lưu toàn bộ hành động quan trọng vào `audit_logs`.
 
 ---
 
@@ -121,47 +133,50 @@ EduRepo/
 |   |-- main/
 |   |   |-- java/com/hieu/edurepo/
 |   |   |   |-- EduRepoApplication.java           # Điểm khởi động ứng dụng Spring Boot
-|   |   |   |-- config/                           # Cấu hình bảo mật và khởi tạo dữ liệu
-|   |   |   |   |-- SecurityConfig.java           # Bộ lọc bảo mật Spring Security & phân quyền RBAC
-|   |   |   |   |-- DataInitializer.java          # Khởi tạo vai trò và tài khoản quản trị mặc định
-|   |   |   |-- controller/                       # Bộ điều hướng tiếp nhận request & trả về view/API
-|   |   |   |   |-- AuthController.java           # Đăng nhập, đăng ký OTP, quên mật khẩu
-|   |   |   |   |-- DocumentController.java       # Quản lý học liệu, xem chi tiết, upload, nộp duyệt
-|   |   |   |   |-- RealtimeController.java       # Endpoint Server-Sent Events (SSE)
-|   |   |   |   |-- ProfileController.java        # Hồ sơ cá nhân, đổi avatar, đổi mật khẩu
-|   |   |   |   `-- admin/                        # Các màn hình quản trị hệ thống
-|   |   |   |       |-- AdminDashboardController.java
-|   |   |   |       |-- UserManagementController.java
-|   |   |   |       `-- AdminAuditLogController.java
-|   |   |   |-- dto/                              # Data Transfer Objects (Form request, API response)
-|   |   |   |-- entity/                           # JPA Entities ánh xạ trực tiếp bảng cơ sở dữ liệu
-|   |   |   |-- enums/                            # Enums định nghĩa trạng thái, vai trò, loại học liệu
-|   |   |   |-- exception/                        # Xử lý ngoại lệ toàn cục (Global Exception Handler)
-|   |   |   |-- observability/                    # RequestId Filter, Logging Decorator, Prometheus
-|   |   |   |-- repository/                       # Tầng truy vấn dữ liệu Spring Data JPA
-|   |   |   |-- security/                         # UserDetailsService, Brute-force Login Attempt Service
-|   |   |   |-- service/                          # Interface định nghĩa nghiệp vụ hệ thống
-|   |   |   |   |-- DocumentReviewService.java    # Đánh giá học liệu
-|   |   |   |   |-- DocumentReportService.java    # Báo cáo học liệu
-|   |   |   |   |-- UserActivityService.java      # Ghi nhận lượt xem và lượt tải
-|   |   |   |   |-- OtpService.java               # Quản lý sinh mã, băm và xác thực OTP
-|   |   |   |   |-- RealtimeService.java          # Quản lý kênh SSE và phát thông báo
-|   |   |   |   `-- impl/                         # Triển khai chi tiết các dịch vụ nghiệp vụ
-|   |   |   `-- util/                             # Tiện ích kiểm tra mật khẩu, định dạng file
+|   |   |   |-- assistant/                        # Phân hệ Trợ lý AI học liệu (RAG, OpenAI, Rubric, Translation)
+|   |   |   |   |-- AssistantApiController.java   # REST API chat, sessions, citations, private files, reindex
+|   |   |   |   |-- ConversationService.java      # Điều phối hội thoại trong 1 tài liệu (DOCUMENT scope)
+|   |   |   |   |-- GlobalChatService.java        # Điều phối hỏi đáp toàn kho (GLOBAL scope)
+|   |   |   |   |-- PrivateChatService.java       # Hỏi đáp tệp riêng tư tạm thời (PRIVATE_FILE scope)
+|   |   |   |   |-- DocumentRetrievalService.java # Hybrid Search (70% semantic / 30% keyword) & rerank
+|   |   |   |   |-- OpenAiChatProvider.java       # OpenAI Chat Completions + vòng gọi Tool Calling an toàn
+|   |   |   |   |-- OpenAiEmbeddingProvider.java  # OpenAI Embeddings (text-embedding-3-small, 768 dims)
+|   |   |   |   |-- CitationValidationService.java# Kiểm định trích dẫn [S#] -> [1], chặn URL/nguồn giả
+|   |   |   |   |-- AssistantToolRegistry.java    # Danh mục công cụ chỉ đọc & kiểm soát quyền/timeout
+|   |   |   |   |-- AdminRubricReviewService.java # AI nhận xét sơ bộ theo thang Rubric (Admin/Reviewer)
+|   |   |   |   |-- SourceTranslationService.java # Dịch đoạn trích nguồn qua LibreTranslate loopback + cache
+|   |   |   |   |-- dto/                          # DTO tìm kiếm, thẻ tài liệu và Rubric
+|   |   |   |   `-- mcp/                          # MCP Client/Server chỉ đọc (JSON-RPC 2.0 + HMAC-SHA256)
+|   |   |   |-- config/                           # SecurityConfig, DataInitializer, cấu hình ứng dụng
+|   |   |   |-- controller/                       # MVC Controllers (Auth, Document, Profile, Realtime, Admin...)
+|   |   |   |-- dto/                              # Data Transfer Objects
+|   |   |   |-- entity/                           # JPA Entities ánh xạ bảng MySQL
+|   |   |   |-- enums/                            # DocumentStatus, RoleName, ReviewAction, AuditAction...
+|   |   |   |-- exception/                        # GlobalExceptionHandler & ngoại lệ nghiệp vụ
+|   |   |   |-- observability/                    # RequestCorrelationFilter (MDC), OperationalMetrics
+|   |   |   |-- repository/                       # Spring Data JPA Repositories
+|   |   |   |-- security/                         # CustomUserDetailsService, LoginAttemptService, Filters
+|   |   |   |-- service/                          # Nghiệp vụ Document, Review, OTP, Realtime, Audit, Storage...
+|   |   |   `-- util/                             # Kiểm tra định dạng file, mật khẩu, chuẩn hóa tìm kiếm
 |   |   `-- resources/
-|   |       |-- application.properties            # Cấu hình chung của ứng dụng
+|   |       |-- application.properties            # Cấu hình chung (bao gồm app.assistant.* & MCP)
 |   |       |-- application-dev.properties        # Cấu hình môi trường phát triển
 |   |       |-- application-prod.properties       # Cấu hình môi trường triển khai thực tế
-|   |       |-- db/migration/                     # Các bản di trú Flyway đến V23
-|   |       |-- static/                           # Tài nguyên tĩnh: CSS, JavaScript modules, hình ảnh
+|   |       |-- db/migration/                     # Flyway Migrations từ V1 đến V36
+|   |       |-- static/                           # CSS, JavaScript ES6 modules (assistant, widget, realtime...)
 |   |       `-- templates/                        # Giao diện Thymeleaf HTML theo từng phân hệ
-|   `-- test/                                     # Bộ kiểm thử Unit Test & Integration Test
-|-- docs/                                         # Toàn bộ tài liệu kỹ thuật, vận hành, kiểm thử
-|   |-- OPERATIONS.md                             # Hướng dẫn cấu hình, bảo mật, sao lưu và vận hành
-|   `-- AUTOMATION-TESTING-GUIDE.md               # Hướng dẫn kiểm thử tự động & tài liệu 700+ test cases
+|   `-- test/                                     # Unit Tests, Integration Tests (Java) & JS Navigation Tests
+|-- docs/                                         # Tài liệu kiến trúc, AI/MCP, vận hành & kiểm thử
+|   |-- ASSISTANT_OPENAI.md                       # Kiến trúc OpenAI RAG, Hybrid 70/30, Reindex & MCP
+|   |-- SO_DO_KIEN_TRUC_ARCHITECTURE.md           # Sơ đồ kiến trúc tổng thể (+ file .drawio)
+|   |-- SO_DO_LOP_CLASS_DIAGRAM.md                # Sơ đồ lớp rút gọn tiếng Việt (+ file .drawio)
+|   |-- OPERATIONS.md                             # Hướng dẫn cấu hình, bảo mật, sao lưu & vận hành
+|   |-- PROFILE-REALTIME.md                       # Luồng hồ sơ cá nhân & SSE Realtime
+|   `-- AUTOMATION-TESTING-GUIDE.md               # Hướng dẫn kiểm thử tự động & bộ kịch bản test
+|-- compose.translate.yml                         # Docker Compose chạy LibreTranslate cục bộ (port 5000)
 |-- .env.example                                  # Mẫu khai báo biến môi trường an toàn
-|-- pom.xml                                       # Khai báo thư viện và cấu hình Maven
-|-- run-web.bat                                   # Script tự động khởi chạy 1-click trên Windows
+|-- pom.xml                                       # Cấu hình Maven & dependencies
+|-- run-web.bat                                   # Script khởi chạy nhanh 1-click trên Windows
 `-- README.md                                     # Tài liệu tổng quan dự án
 ```
 
@@ -172,144 +187,167 @@ EduRepo/
 | Hạng mục | Công nghệ / Thư viện | Phiên bản / Chi tiết |
 |:---|:---|:---|
 | **Ngôn ngữ** | Java (JDK) | 25 |
-| **Framework chính** | Spring Boot | 3.5.16 |
-| **Bảo mật** | Spring Security | 6.x (BCrypt, Session Cookie, RBAC) |
+| **Framework chính** | Spring Boot | 4.1.2 |
+| **Bảo mật** | Spring Security | 7.x (BCrypt, Session Cookie, CSRF, RBAC) |
 | **Cơ sở dữ liệu** | MySQL Server | 8.0+ |
-| **ORM & Truy vấn** | Spring Data JPA / Hibernate | 6.x (`ddl-auto=validate`) |
-| **Quản lý Schema** | Flyway Migration | Các bản di trú đến V23 |
-| **Giao diện (Frontend)**| Thymeleaf Template Engine | Server-Side Rendering (SSR) |
-| **Kiểu dáng & Tương tác**| Vanilla Modern CSS & JavaScript | CSS Custom Properties, Modules ES6 |
-| **Thời gian thực** | Server-Sent Events (SSE) | Cập nhật thông báo và trạng thái bài nộp |
+| **ORM & Truy vấn** | Spring Data JPA / Hibernate & JDBC | `ddl-auto=validate`, `JdbcTemplate` cho bảng RAG |
+| **Quản lý Schema** | Flyway Migration | `V1` đến `V36` |
+| **Trợ lý AI & RAG** | OpenAI API | Chat (`gpt-5-nano`) & Embedding (`text-embedding-3-small`, 768 chiều) |
+| **Tích hợp công cụ** | Read-only MCP & OpenAI Tool Calling | Streamable HTTP JSON-RPC 2.0 (`2025-03-26`) + HMAC-SHA256 |
+| **Trích xuất học liệu** | Apache PDFBox & Apache POI | PDFBox `3.0.8` (PDF), POI OOXML `6.0.0` (DOCX), TXT |
+| **Dịch trích dẫn** | LibreTranslate (Self-hosted) | Docker loopback `127.0.0.1:5000` (`en, vi, zh, ja, ko`) |
+| **Giao diện (Frontend)** | Thymeleaf, Modern CSS & ES6 Modules | Server-Side Rendering + Floating Chat Widget & Workspace |
+| **Thời gian thực** | Server-Sent Events (SSE) | Thông báo & trạng thái duyệt học liệu tức thời |
 | **Email SMTP** | Spring Boot Starter Mail | Gmail SMTP qua App Password |
-| **Giám sát** | Spring Boot Actuator, Micrometer | Prometheus Metrics Export |
-| **Công cụ Build** | Maven Wrapper (`mvnw`) | Đi kèm dự án |
-| **Kiểm thử** | JUnit 5, Mockito, Testcontainers | Testcontainers MySQL cô lập |
+| **Giám sát** | Spring Boot Actuator, Micrometer | Prometheus Metrics Export, MDC `requestId` |
+| **Kiểm thử** | JUnit 5, Mockito, Testcontainers, Node Test | H2 MySQL-mode, Testcontainers MySQL, `node --test` |
 
 ---
 
 ## 🚀 Hướng Dẫn Cài Đặt & Chạy Ứng Dụng
 
 ### 1. Yêu Cầu Tiên Quyết
-- Máy tính đã cài đặt **JDK 25** (có đầy đủ `java.exe` và `javac.exe`).
-- Đã cài đặt dịch vụ **MySQL Server 8.0+** đang chạy cổng `3306`.
-- Kết nối Internet để tải thư viện Maven và gửi email OTP qua Gmail SMTP.
-
----
+- **JDK 25** (có đầy đủ `java.exe` và `javac.exe`).
+- **MySQL Server 8.0+** đang chạy ở cổng `3306`.
+- *(Tùy chọn)* **OpenAI API Key** để sử dụng tính năng Chatbot RAG, Embedding ngữ nghĩa và AI nhận xét Rubric.
+- *(Tùy chọn)* **Docker Desktop** nếu muốn bật dịch đoạn trích nguồn tự lưu trữ qua LibreTranslate (`compose.translate.yml`).
 
 ### 2. Chuẩn Bị Cơ Sở Dữ Liệu
-Mở công cụ dòng lệnh MySQL hoặc MySQL Workbench và chạy câu lệnh tạo cơ sở dữ liệu (chỉ cần thực hiện 1 lần duy nhất):
+Chạy câu lệnh sau trong MySQL (1 lần duy nhất):
 
 ```sql
 CREATE DATABASE document_management CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-> **Lưu ý:** Hệ thống dùng **Flyway Migration** để quản lý schema. Các bản di trú hiện có đến `V23` được áp dụng khi ứng dụng khởi động; `V23` xóa các bảng khóa học.
-
----
+> **Lưu ý:** Khi ứng dụng khởi động, **Flyway** tự động chạy các migration từ `V1` đến `V36` (bao gồm toàn bộ bảng học liệu, kiểm duyệt, audit logs, bảng chỉ mục RAG, vector embedding, tọa độ highlight PDF, phiên hội thoại và nhận xét Rubric).
 
 ### 3. Cấu Hình Biến Môi Trường (`.env`)
-Tạo một file `.env` tại thư mục dự án (hoặc copy từ `.env.example`) và điền các thông tin của bạn:
+Sao chép `.env.example` thành `.env` (UTF-8 không BOM) tại thư mục gốc dự án và điền các giá trị thực tế *(tuyệt đối không commit file `.env` lên Git)*:
 
 ```env
-# Mật khẩu tài khoản root MySQL trên máy của bạn
+# Cơ sở dữ liệu MySQL
 DB_PASSWORD=your_mysql_password
 
-# Cấu hình gửi OTP qua Gmail (Bắt buộc dùng App Password)
+# Gửi OTP qua Gmail (dùng Gmail App Password)
 MAIL_USERNAME=your_gmail@gmail.com
 MAIL_PASSWORD=your_gmail_app_password
 
-# Tùy chọn khởi tạo dữ liệu mẫu học thuật
+# Dữ liệu mẫu học thuật (môi trường dev/local)
 SEED_SAMPLE_DATA=true
+
+# Trợ lý AI OpenAI (Chat & Embeddings)
+ASSISTANT_ENABLED=true
+OPENAI_API_KEY=your_openai_api_key
+OPENAI_MODEL=gpt-5-nano
+OPENAI_BASE_URL=https://api.openai.com/v1
+
+# Hybrid Search 70% ngữ nghĩa / 30% từ khóa
+ASSISTANT_RETRIEVAL_MODE=HYBRID
+ASSISTANT_SEMANTIC_WEIGHT=0.70
+ASSISTANT_KEYWORD_WEIGHT=0.30
+ASSISTANT_EMBEDDING_ENABLED=true
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+OPENAI_EMBEDDING_DIMENSIONS=768
+
+# Tích hợp MCP chỉ đọc
+ASSISTANT_MCP_ENABLED=true
+ASSISTANT_MCP_EMBEDDED_SERVER_ENABLED=true
+ASSISTANT_MCP_PORT=0
+ASSISTANT_MCP_TIMEOUT_SECONDS=5
 ```
 
----
+*(Tùy chọn)* Bật dịch vụ dịch đoạn trích nguồn cục bộ bằng Docker:
+
+```powershell
+docker compose -f compose.translate.yml up -d
+```
 
 ### 4. Khởi Chạy Ứng Dụng
 
 #### Cách 1: Khởi Chạy Nhanh 1-Click trên Windows (Khuyên dùng)
-Dự án được trang bị sẵn script thông minh [run-web.bat](run-web.bat). File này sẽ:
-1. Tự động đọc cấu hình từ `.env`.
-2. Kiểm tra và giải phóng cổng `8080` nếu đang có tiến trình cũ chiếm dụng.
-3. Tự động tìm kiếm thư mục cài đặt JDK 25 trên hệ thống.
-4. Kiểm tra kết nối MySQL, biên dịch mã nguồn và tự động mở trình duyệt tới địa chỉ `http://localhost:8080`.
+Click đúp vào [run-web.bat](run-web.bat) (hoặc chạy `.\run-web.bat` trong PowerShell/CMD). Script sẽ tự động nạp `.env`, kiểm tra JDK 25, giải phóng cổng `8080` nếu bị chiếm, khởi động ứng dụng và mở `http://localhost:8080`.
 
-👉 **Thao tác:** Click đúp chuột vào file `run-web.bat` (hoặc chạy `.\run-web.bat` trong terminal PowerShell/CMD).
-
----
-
-#### Cách 2: Khởi Chạy Bằng Lệnh Maven Wrapper
-Mở cửa sổ PowerShell tại thư mục dự án và chạy:
-
+#### Cách 2: Khởi Chạy Bằng Maven Wrapper
 ```powershell
-# Thiết lập biến môi trường (nếu chưa có trong file .env)
-$env:DB_PASSWORD="your_mysql_password"
-
-# Khởi động ứng dụng
 .\mvnw.cmd spring-boot:run
 ```
 
-Sau khi màn hình hiển thị `Started EduRepoApplication in ... seconds`, truy cập vào trình duyệt:
+Sau khi thấy `Started EduRepoApplication in ... seconds`, truy cập:
 👉 **[http://localhost:8080](http://localhost:8080)**
+
+> **Mẹo sử dụng RAG lần đầu:** Sau khi đăng nhập bằng tài khoản Admin và đã đặt `OPENAI_API_KEY`, hãy kiểm thử lập chỉ mục trên 1 tài liệu mẫu (`POST /api/admin/assistant/documents/{docId}/reindex`) trước khi lập chỉ mục hàng loạt. Xem chi tiết tại [docs/ASSISTANT_OPENAI.md](docs/ASSISTANT_OPENAI.md).
 
 ---
 
 ## 👥 Danh Sách Tài Khoản Mặc Định (Môi Trường Dev)
 
-Hệ thống tự động khởi tạo các tài khoản mẫu để bạn trải nghiệm đầy đủ các phân quyền trong hệ thống:
-
 | Vai trò | Email đăng nhập | Mật khẩu mặc định | Quyền hạn chính |
 |:---|:---|:---|:---|
-| **Quản trị viên (Admin)** | `admin@edurepo.local` | `Admin@123456` | Quản trị toàn hệ thống, danh mục, người dùng và xem audit logs |
-| **Người duyệt bài (Reviewer)** | `reviewer@edurepo.local` | `Reviewer@123456` | Thẩm định, chấm điểm rubric, phê duyệt/yêu cầu sửa đổi học liệu |
-| **Người nộp bài (Submitter)** | `submitter@edurepo.local` | `Submitter@123456` | Soạn thảo học liệu, lưu bản nháp, nộp hồ sơ xin xuất bản tài liệu |
-| **Người dùng (User)** | `user@edurepo.local` | `User@123456` | Tìm kiếm, xem và tải học liệu |
+| **Quản trị viên (Admin)** | `admin@edurepo.local` | `Admin@123456` | Quản trị hệ thống, người dùng, danh mục, audit logs, reindex RAG & AI Rubric |
+| **Người duyệt bài (Reviewer)** | `reviewer@edurepo.local` | `Reviewer@123456` | Thẩm định học liệu theo Rubric, phê duyệt / yêu cầu chỉnh sửa / từ chối |
+| **Người nộp bài (Submitter)** | `submitter@edurepo.local` | `Submitter@123456` | Tạo bản nháp, nộp học liệu, cập nhật phiên bản và theo dõi trạng thái duyệt |
+| **Người dùng (User)** | `user@edurepo.local` | `User@123456` | Tra cứu, xem/tải học liệu, đánh giá, lưu bộ sưu tập & hỏi đáp Trợ lý AI |
 
-> 🔒 **Ghi chú bảo mật:** Các tài khoản demo chỉ được kích hoạt ở profile `dev` hoặc `local`. Khi triển khai sang profile `prod`, hệ thống sẽ tắt tính năng tạo tài khoản demo để bảo mật tuyệt đối.
+> 🔒 **Ghi chú bảo mật:** Các tài khoản demo chỉ được khởi tạo ở profile `dev` / `local` và tự động tắt ở profile `prod`.
 
 ---
 
 ## 🧪 Kiểm Thử Tự Động (Automated Testing)
 
-Dự án sở hữu bộ kiểm thử chất lượng cao, bao gồm Unit Tests, Integration Tests và Database Migration Tests:
+Toàn bộ kiểm thử mặc định chạy **offline** bằng H2, Mockito, MockMvc và loopback HTTP server (không gọi OpenAI thật nên không phát sinh chi phí):
 
 ```powershell
-# Chạy toàn bộ các bài kiểm thử tự động
+# Chạy toàn bộ test backend
 .\mvnw.cmd test
 
-# Chạy riêng kiểm thử luồng di chuyển cơ sở dữ liệu MySQL
-.\mvnw.cmd test -Dtest=MysqlProfileMigrationTest
+# Chạy riêng bộ test Chatbot RAG, Hybrid Search, MCP và Tool Calling
+.\mvnw.cmd -Dtest=com.hieu.edurepo.assistant.** test
+
+# Chạy kiểm thử migration MySQL thực tế qua Testcontainers
+.\mvnw.cmd -Dtest=MysqlProfileMigrationTest test
+
+# Chạy kiểm thử JavaScript frontend (điều hướng & phạm vi chat)
+node --test src/test/js/*.test.mjs
 ```
 
-- Hệ thống hỗ trợ **Testcontainers** giúp chạy kiểm thử tích hợp trên môi trường MySQL Docker thực tế.
-- Bộ **700+ kịch bản kiểm thử chi tiết** và hướng dẫn tự động hóa được tổng hợp tại: [docs/AUTOMATION-TESTING-GUIDE.md](docs/AUTOMATION-TESTING-GUIDE.md).
+> Lưu ý: `OpenAiLiveAcceptanceTest` mặc định bị bỏ qua (`Skipped`) và chỉ chạy khi đặt tường minh `$env:ASSISTANT_LIVE_TEST='true'`.
 
 ---
 
 ## 📊 Bảng Tra Cứu Biến Môi Trường (Environment Reference)
 
-| Tên biến | Kiểu giá trị | Giá trị mặc định | Giải thích chi tiết |
-|:---|:---:|:---|:---|
-| `SPRING_PROFILES_ACTIVE` | String | `dev` | Profile hoạt động (`dev`, `local`, `prod`) |
-| `DB_URL` | String | `jdbc:mysql://localhost:3306/document_management...` | Địa chỉ kết nối JDBC tới cơ sở dữ liệu MySQL |
-| `DB_USERNAME` | String | `root` | Tên người dùng truy cập MySQL |
-| `DB_PASSWORD` | String | *(Trống)* | Mật khẩu truy cập cơ sở dữ liệu MySQL |
-| `UPLOAD_DIR` | Path | `${user.home}/.edurepo/uploads` | Thư mục lưu trữ vật lý các tệp học liệu tải lên |
-| `MAIL_HOST` | String | `smtp.gmail.com` | Máy chủ gửi thư SMTP |
-| `MAIL_USERNAME` | String | *(Trống)* | Địa chỉ Gmail dùng để gửi mã xác thực OTP |
-| `MAIL_PASSWORD` | String | *(Trống)* | Mật khẩu ứng dụng (App Password) của Gmail |
-| `OTP_TTL_MINUTES` | Integer | `10` | Thời gian sống của mã OTP (phút) |
-| `LOGIN_MAX_FAILURES` | Integer | `5` | Số lần đăng nhập sai tối đa trước khi khóa tài khoản |
-| `LOGIN_LOCK_MINUTES` | Integer | `15` | Thời gian tạm khóa tài khoản sau khi nhập sai |
+| Tên biến | Mặc định | Giải thích |
+|:---|:---|:---|
+| `SPRING_PROFILES_ACTIVE` | `dev` | Profile hoạt động (`dev`, `local`, `prod`) |
+| `DB_URL` | `jdbc:mysql://localhost:3306/document_management...` | Chuỗi kết nối JDBC MySQL |
+| `DB_USERNAME` / `DB_PASSWORD` | `root` / *(trống)* | Thông tin đăng nhập MySQL |
+| `UPLOAD_DIR` | `${user.home}/.edurepo/uploads` | Thư mục lưu tệp học liệu và avatar |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | *(trống)* | Gmail & App Password để gửi mã OTP |
+| `ASSISTANT_ENABLED` | `true` | Bật/tắt toàn bộ phân hệ Trợ lý AI |
+| `OPENAI_API_KEY` | *(trống)* | Khóa API OpenAI (chỉ đặt trong `.env`/env prod) |
+| `OPENAI_MODEL` | `gpt-5-nano` | Model OpenAI dùng cho RAG & Tool Calling |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Model tạo vector embedding (768 chiều) |
+| `ASSISTANT_RETRIEVAL_MODE` | `HYBRID` | Chế độ truy xuất (`HYBRID` hoặc `KEYWORD`) |
+| `ASSISTANT_SEMANTIC_WEIGHT` / `ASSISTANT_KEYWORD_WEIGHT` | `0.70` / `0.30` | Trọng số tìm kiếm lai ngữ nghĩa / từ khóa |
+| `ASSISTANT_MAX_CHUNKS_PER_ANSWER` | `5` | Số chunks tối đa đưa vào prompt (trần cứng `10`) |
+| `ASSISTANT_MAX_CONTEXT_TOKENS_BUDGET` | `3200` | Ngân sách token ước lượng cho ngữ cảnh tài liệu |
+| `ASSISTANT_MAX_TOOL_CALLS_PER_TURN` | `2` | Số lần gọi công cụ tối đa trong một câu hỏi |
+| `ASSISTANT_MCP_ENABLED` | `true` | Bật/tắt tích hợp MCP chỉ đọc |
+| `ASSISTANT_MCP_EMBEDDED_SERVER_ENABLED` | `true` | Chạy MCP Server nhúng trên loopback hay tách riêng |
 
 ---
 
 ## 📚 Thư Mục Tài Liệu Kỹ Thuật Chi Tiết
 
+- 🤖 [Chatbot OpenAI, Hybrid Search 70/30 & MCP chỉ đọc](docs/ASSISTANT_OPENAI.md) — Kiến trúc RAG, công thức tính điểm, quy trình Admin reindex an toàn và danh sách 6 công cụ MCP.
+- 🏗️ [Sơ Đồ Kiến Trúc Hệ Thống](docs/SO_DO_KIEN_TRUC_ARCHITECTURE.md) — Kiến trúc phân tầng tổng thể kèm file thiết kế Draw.io.
+- 📐 [Sơ Đồ Lớp Hệ Thống (Class Diagram)](docs/SO_DO_LOP_CLASS_DIAGRAM.md) — Sơ đồ lớp 5 phân hệ rút gọn tiếng Việt kèm file Draw.io.
 - ⚙️ [Hướng Dẫn Vận Hành & Bảo Mật](docs/OPERATIONS.md) — Triển khai Production, sao lưu MySQL, cấu hình bảo mật.
-- 👤 [Hồ Sơ Cá Nhân & SSE Realtime](docs/PROFILE-REALTIME.md) — Luồng xác thực hồ sơ, avatar, Server-Sent Events.
+- 👤 [Hồ Sơ Cá Nhân & SSE Realtime](docs/PROFILE-REALTIME.md) — Luồng hồ sơ cá nhân, avatar và Server-Sent Events.
+- 🧪 [Hướng Dẫn Kiểm Thử Tự Động](docs/AUTOMATION-TESTING-GUIDE.md) — Kịch bản kiểm thử toàn diện của hệ thống.
 
 ---
 
 <p align="center">
-  <b>EduRepo</b> — Kiến tạo nền tảng tri thức học thuật số thông minh và bền vững.
+  <b>EduRepo</b> — Kiến tạo nền tảng tri thức học thuật số thông minh, an toàn và bền vững.
 </p>
