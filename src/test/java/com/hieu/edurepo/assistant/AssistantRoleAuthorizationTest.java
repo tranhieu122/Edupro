@@ -40,7 +40,7 @@ class AssistantRoleAuthorizationTest {
     }
 
     @Test
-    void recordPolicyFollowsOwnerAndExistingReviewQueue() {
+    void recordPolicyFollowsUserLevelForSubmitterAndReviewerWhileAdminHasFullAccess() {
         User owner = user(1, RoleName.USER, RoleName.SUBMITTER);
         User reviewer = user(2, RoleName.USER, RoleName.REVIEWER);
         User admin = user(3, RoleName.ADMIN);
@@ -48,18 +48,22 @@ class AssistantRoleAuthorizationTest {
         for (DocumentStatus status : Set.of(DocumentStatus.SUBMITTED, DocumentStatus.RESUBMITTED,
                 DocumentStatus.UNDER_REVIEW, DocumentStatus.APPROVED)) {
             Document doc = document(owner, status);
-            assertTrue(AssistantDataAuthorization.canReadMetadata(owner, doc));
-            assertTrue(AssistantDataAuthorization.canReview(reviewer, doc));
+            assertFalse(AssistantDataAuthorization.canReadMetadata(owner, doc));
+            assertFalse(AssistantDataAuthorization.canReview(reviewer, doc));
             assertTrue(AssistantDataAuthorization.canReview(admin, doc));
+            assertTrue(AssistantDataAuthorization.canReadMetadata(admin, doc));
             assertFalse(AssistantDataAuthorization.canReadMetadata(other, doc));
         }
         for (DocumentStatus status : Set.of(DocumentStatus.DRAFT, DocumentStatus.REVISION_REQUIRED,
                 DocumentStatus.REJECTED, DocumentStatus.ARCHIVED)) {
             Document doc = document(owner, status);
-            assertTrue(AssistantDataAuthorization.canReadMetadata(owner, doc));
+            assertFalse(AssistantDataAuthorization.canReadMetadata(owner, doc));
             assertFalse(AssistantDataAuthorization.canReadMetadata(reviewer, doc));
             assertFalse(AssistantDataAuthorization.canReadMetadata(admin, doc));
+            assertTrue(AssistantDataAuthorization.canReadMetadata(admin, document(admin, status)));
         }
+        assertTrue(AssistantDataAuthorization.canReadMetadata(owner, document(owner, DocumentStatus.PUBLISHED)));
+        assertTrue(AssistantDataAuthorization.canReadMetadata(reviewer, document(owner, DocumentStatus.PUBLISHED)));
         assertTrue(AssistantDataAuthorization.canReadMetadata(other, document(owner, DocumentStatus.PUBLISHED)));
         assertFalse(AssistantDataAuthorization.canReadMetadata(other,
                 document(other, DocumentStatus.DRAFT)));
@@ -85,11 +89,27 @@ class AssistantRoleAuthorizationTest {
         assertFalse(registry.executeTool(5, AssistantToolRegistry.TOOL_GET_DOCUMENT_METADATA,
                 "{\"documentId\":42,\"role\":\"ADMIN\"}").success());
 
+        User submitter = user(5, RoleName.USER, RoleName.SUBMITTER);
+        when(users.findById(5L)).thenReturn(Optional.of(submitter));
+        assertFalse(registry.openAiToolDefinitions(5).toString().contains(
+                AssistantToolRegistry.TOOL_LIST_MY_DOCUMENTS));
+        assertFalse(registry.openAiToolDefinitions(5).toString().contains(
+                AssistantToolRegistry.TOOL_GET_MY_DOCUMENT_REVIEW_STATUS));
+
         User reviewer = user(5, RoleName.USER, RoleName.REVIEWER);
         when(users.findById(5L)).thenReturn(Optional.of(reviewer));
-        assertTrue(registry.openAiToolDefinitions(5).toString().contains(
+        assertFalse(registry.openAiToolDefinitions(5).toString().contains(
                 AssistantToolRegistry.TOOL_GET_REVIEW_DOCUMENT));
         assertFalse(registry.openAiToolDefinitions(5).toString().contains(
+                AssistantToolRegistry.TOOL_GET_ADMIN_INDEX_SUMMARY));
+        assertFalse(registry.executeTool(5, AssistantToolRegistry.TOOL_GET_REVIEW_DOCUMENT,
+                "{\"documentId\":42}").success());
+
+        User admin = user(5, RoleName.USER, RoleName.ADMIN);
+        when(users.findById(5L)).thenReturn(Optional.of(admin));
+        assertTrue(registry.openAiToolDefinitions(5).toString().contains(
+                AssistantToolRegistry.TOOL_GET_REVIEW_DOCUMENT));
+        assertTrue(registry.openAiToolDefinitions(5).toString().contains(
                 AssistantToolRegistry.TOOL_GET_ADMIN_INDEX_SUMMARY));
         when(documents.findById(42L)).thenReturn(Optional.of(document(user(7, RoleName.SUBMITTER), DocumentStatus.DRAFT)));
         var denied = registry.executeTool(5, AssistantToolRegistry.TOOL_GET_REVIEW_DOCUMENT,

@@ -42,11 +42,12 @@ public class AssistantApiController {
     private long owner(CustomUserPrincipal principal){if(principal==null) throw new AssistantFailure(401,"AUTH_REQUIRED","Bạn cần đăng nhập.");return principal.getId();}
     @GetMapping("/api/assistant/client-status")
     public Map<String,Object> clientStatus(){
-        return Map.of("enabled",properties.isEnabled(),"configured",properties.ready(),"provider",properties.getProvider());
+        return Map.of("enabled",properties.isEnabled(),"configured",properties.ready(),
+            "provider","OpenAI","mcpEnabled",properties.getMcp().isEnabled());
     }
     @GetMapping("/api/assistant/status")
     public Map<String,Object> status(){
-        boolean embeddingConfigured=properties.isEmbeddingEnabled() && "openai".equalsIgnoreCase(properties.getProvider()) && properties.ready()
+        boolean embeddingConfigured=properties.isEmbeddingEnabled() && properties.ready()
             && !properties.getEmbeddingModel().isBlank() && properties.getEmbeddingDimensions()>0;
         String runtimeRetrieval=retrieval.runtimeMode();
         String embeddingStatus;
@@ -57,15 +58,19 @@ public class AssistantApiController {
         IndexCorpusSummary indexSummary=indexes.corpusSummary();
         return Map.ofEntries(
             Map.entry("enabled",properties.isEnabled()),Map.entry("configured",properties.ready()),
-            Map.entry("provider",properties.getProvider()),Map.entry("chatModel",
-                "ollama".equalsIgnoreCase(properties.getProvider()) ? properties.getOllamaModel() : properties.getOpenAiModel()),
+            Map.entry("provider","OpenAI"),Map.entry("chatModel",properties.getOpenAiModel()),
             Map.entry("scope","DOCUMENT_CORPUS"),Map.entry("retrievalMode",runtimeRetrieval),
             Map.entry("configuredRetrievalMode",properties.getRetrievalMode()),
+            Map.entry("keywordWeight",properties.getKeywordWeight()),
+            Map.entry("semanticWeight",properties.getSemanticWeight()),
             Map.entry("embeddingEnabled",properties.isEmbeddingEnabled()),
             Map.entry("embeddingConfigured",embeddingConfigured),
             Map.entry("embeddingModel",properties.getEmbeddingModel()),
             Map.entry("embeddingDimensions",properties.getEmbeddingDimensions()),
             Map.entry("embeddingStatus",embeddingStatus),
+            Map.entry("compatibleHybridDocuments",indexSummary.hybridReady()),
+            Map.entry("keywordFallbackDocuments",indexSummary.keywordFallback()),
+            Map.entry("mcpEnabled",properties.getMcp().isEnabled()),
             Map.entry("indexStatus",indexSummary.status()),
             Map.entry("indexAlgorithm",indexSummary.algorithm()),
             Map.entry("indexSummary",indexSummary));
@@ -114,7 +119,11 @@ public class AssistantApiController {
         // This endpoint is authenticated by SecurityConfig just like /chat. Passing owner=0
         // made RAG questions fail activeUser() even though the browser session was valid.
         var res = globalChat.ask(owner(p), request);
-        return new com.hieu.edurepo.assistant.dto.DocumentSearchResponse(res.success(), res.intent(), res.source(), res.message(), res.documents(), res.total());
+        boolean llmCalled = "openai".equalsIgnoreCase(res.provider())
+                || "openai".equalsIgnoreCase(res.source());
+        String scope = res.scope() != null && !res.scope().isBlank() ? res.scope() : ChatScope.GLOBAL.name();
+        return new com.hieu.edurepo.assistant.dto.DocumentSearchResponse(
+                res.success(), res.intent(), scope, res.source(), llmCalled, "", res.message(), res.documents(), res.total());
     }
     @GetMapping("/api/documents/search")
     public com.hieu.edurepo.assistant.dto.DocumentSearchResponse searchDocumentsApi(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "10") int limit) {
@@ -194,7 +203,7 @@ public class AssistantApiController {
         return response;
     }
 
-    @PreAuthorize("hasAnyRole('SUBMITTER','ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/api/assistant/inventory/my-documents")
     public com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryQueryResponse queryMyDocumentsInventory(
             @AuthenticationPrincipal CustomUserPrincipal p,

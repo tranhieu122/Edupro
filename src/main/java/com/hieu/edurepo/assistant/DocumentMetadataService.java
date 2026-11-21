@@ -46,7 +46,7 @@ public class DocumentMetadataService {
         }
 
         Document document = documentRepository.findById(params.documentId()).orElse(null);
-        if (document == null) {
+        if (document == null || document.getStatus() != com.hieu.edurepo.enums.DocumentStatus.PUBLISHED) {
             return "Không tìm thấy tài liệu này trong hệ thống hoặc tài liệu đã bị xóa.";
         }
 
@@ -85,7 +85,8 @@ public class DocumentMetadataService {
             case AUTHOR:
             case UPLOADER:
                 String author = document.getAuthorName() != null && !document.getAuthorName().isBlank() ? document.getAuthorName() : "Chưa rõ tác giả gốc";
-                String uploader = document.getCreatedBy() != null ? document.getCreatedBy().getFullName() + " (" + document.getCreatedBy().getEmail() + ")" : "Chưa rõ người đăng";
+                String uploader = document.getCreatedBy() != null && document.getCreatedBy().getFullName() != null && !document.getCreatedBy().getFullName().isBlank()
+                        ? document.getCreatedBy().getFullName() : "Chưa rõ người đăng";
                 return "Tài liệu **\"" + document.getTitle() + "\"**:\n- ✍️ **Tác giả:** " + author + "\n- 👤 **Người tải lên:** " + uploader;
 
             case CATEGORY:
@@ -158,6 +159,8 @@ public class DocumentMetadataService {
             case "INDEX_FAILED":
                 String reason = row.errorCode() != null ? row.errorCode() : "Lỗi đọc tệp tin";
                 return "Tài liệu **\"" + title + "\"** chưa thể lập chỉ mục (Trạng thái: " + row.status() + ", Mã lỗi: " + reason + "). Nguyên nhân có thể do tệp tin PDF quét ảnh (không có văn bản số), file bị đặt mật khẩu bảo vệ hoặc định dạng không hỗ trợ. Bạn vẫn có thể tra cứu thông tin metadata của tài liệu hoặc tải tệp về để xem.";
+            case "SUPERSEDED":
+                return "Tài liệu **\"" + title + "\"** vừa có phiên bản hoặc chỉ mục mới thay thế và đang chờ cập nhật lại chỉ mục tìm kiếm.";
             default:
                 return "Trạng thái chỉ mục hiện tại của tài liệu: " + row.status();
         }

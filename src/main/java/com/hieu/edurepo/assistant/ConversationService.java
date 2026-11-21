@@ -7,6 +7,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import com.hieu.edurepo.assistant.mcp.EduRepoMcpClient;
+import com.hieu.edurepo.assistant.mcp.McpAnswerFormatter;
+import com.hieu.edurepo.assistant.mcp.McpBusinessToolExecutor;
+import com.hieu.edurepo.assistant.mcp.McpModels.McpException;
 import com.hieu.edurepo.repository.UserRepository;
 import static com.hieu.edurepo.assistant.AssistantData.*;
 
@@ -37,6 +41,7 @@ public class ConversationService {
     private final SourceTranslationService sourceTranslation;
     private final AssistantToolRegistry toolRegistry;
     private final AssistantMonitoringService monitoring;
+    private final EduRepoMcpClient mcpClient;
 
     public ConversationService(AssistantStore store, AssistantAccessPolicy access, AssistantIndexService indexes,
                                ChatGenerationProvider provider,
@@ -49,7 +54,22 @@ public class ConversationService {
                                AssistantToolRegistry toolRegistry) {
         this(store, access, indexes, provider, citations, properties, users, manager, router,
                 catalogQueryService, metadataService, faqService, scopedRetrieval, sourceTranslation,
-                toolRegistry, AssistantMonitoringService.noop());
+                toolRegistry, AssistantMonitoringService.noop(), null);
+    }
+
+    public ConversationService(AssistantStore store, AssistantAccessPolicy access, AssistantIndexService indexes,
+                               ChatGenerationProvider provider,
+                               CitationValidationService citations, AssistantProperties properties,
+                               UserRepository users, PlatformTransactionManager manager,
+                               AssistantQueryRouter router, CatalogQueryService catalogQueryService,
+                               DocumentMetadataService metadataService, SystemFaqService faqService,
+                               ScopedRetrievalService scopedRetrieval,
+                               SourceTranslationService sourceTranslation,
+                               AssistantToolRegistry toolRegistry,
+                               AssistantMonitoringService monitoring) {
+        this(store, access, indexes, provider, citations, properties, users, manager, router,
+                catalogQueryService, metadataService, faqService, scopedRetrieval, sourceTranslation,
+                toolRegistry, monitoring, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -62,7 +82,8 @@ public class ConversationService {
                                ScopedRetrievalService scopedRetrieval,
                                SourceTranslationService sourceTranslation,
                                @org.springframework.beans.factory.annotation.Autowired(required = false) AssistantToolRegistry toolRegistry,
-                               @org.springframework.beans.factory.annotation.Autowired(required = false) AssistantMonitoringService monitoring) {
+                               @org.springframework.beans.factory.annotation.Autowired(required = false) AssistantMonitoringService monitoring,
+                               @org.springframework.beans.factory.annotation.Autowired(required = false) EduRepoMcpClient mcpClient) {
         this.store = store;
         this.access = access;
         this.indexes = indexes;
@@ -79,6 +100,7 @@ public class ConversationService {
         this.sourceTranslation = sourceTranslation;
         this.toolRegistry = toolRegistry;
         this.monitoring = monitoring != null ? monitoring : AssistantMonitoringService.noop();
+        this.mcpClient = mcpClient;
     }
 
     private void enabled() {
@@ -330,8 +352,15 @@ public class ConversationService {
         log.info("Assistant routing: scope={}, sessionRef={}, documentId={}, intent={}, rule={}",
                 ChatScope.DOCUMENT, AssistantMonitoringService.safeId(id), docId, routing.intent(), routing.matchedRule());
 
-        // 2. Chuẩn bị session và ghi nhận tin nhắn (xử lý trực tiếp nếu là DB query hoặc FAQ)
-        var prepared = tx.execute(status -> prepare(owner, id, request, routing));
+        // 1.5. Xác minh tài liệu & kiểm tra idempotency trước khi gọi MCP ngoài transaction
+        access.document(docId);
+        var preExisting = store.query(
+                "select * from assistant_messages where session_id=? and client_message_id=? order by sequence_number",
+                AssistantStore.MESSAGE, id, request.clientMessageId());
+        DirectMcpAnswer mcpDirect = preExisting.isEmpty() ? resolveDirectViaMcp(owner, docId, routing) : null;
+
+        // 2. Chuẩn bị session và ghi nhận tin nhắn (xử lý trực tiếp nếu là MCP/DB query hoặc FAQ)
+        var prepared = tx.execute(status -> prepare(owner, id, request, routing, mcpDirect));
         if (prepared.existing()) return answer(prepared.message(), requestId);
 
         Message message = prepared.message();
@@ -392,7 +421,8 @@ public class ConversationService {
 
             // Kiểm tra cấu hình OpenAI trước khi gọi LLM
             if (!properties.ready()) {
-                throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED", "Chưa cấu hình nhà cung cấp AI.");
+                throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED",
+                        "Chưa cấu hình OpenAI. Quản trị viên cần đặt OPENAI_API_KEY.");
             }
 
             // Gọi LLM phân tích và sinh câu trả lời
@@ -411,7 +441,7 @@ public class ConversationService {
             }
 
             log.info("Assistant generation: scope={}, sessionRef={}, documentId={}, retrieval={}, provider={}, sourceDocumentIds={}",
-                    ChatScope.DOCUMENT, AssistantMonitoringService.safeId(id), docId, AssistantIndexService.retrievalMode(index),
+                    ChatScope.DOCUMENT, AssistantMonitoringService.safeId(id), docId, context.retrievalMode(),
                     generated.provider(), List.of(docId));
 
             activeUser(owner);
@@ -429,10 +459,10 @@ public class ConversationService {
                     String content = citations.validateToolOnlyAnswer(generated.answer());
                     finish(message, index, content, "TOOL_RESULT", List.of(), List.of());
                 } else {
-                    var validated = citations.validate(generated.answer(), context.chunks());
+                    var validated = new GroundedAnswerValidator(citations).validate(generated, context.chunks());
                     String content = validated.answer();
-                    String retrievalCode=index!=null&&"KEYWORD_FALLBACK".equals(AssistantIndexService.retrievalMode(index))
-                        ?"KEYWORD_FALLBACK":(context.partial()?"PARTIAL_CONTEXT":null);
+                    String retrievalCode = "KEYWORD_FALLBACK".equals(context.retrievalMode())
+                            ? "KEYWORD_FALLBACK" : (context.partial() ? "PARTIAL_CONTEXT" : null);
                     finish(message, index, content, retrievalCode, context.chunks(), validated.sourceNumbers());
                 }
             }
@@ -454,7 +484,46 @@ public class ConversationService {
         return answer(store.message(message.id()), requestId);
     }
 
-    private Prepared prepare(long owner, String id, Ask request, RoutingResult routing) {
+    private record DirectMcpAnswer(String answer, String code) {}
+
+    private DirectMcpAnswer resolveDirectViaMcp(long owner, long docId, RoutingResult routing) {
+        if (mcpClient == null || !mcpClient.isEnabled() || owner <= 0) return null;
+        if (routing.intent().isUserWorkflowStatus()
+                && (routing.params().workflowTopic() == null
+                || routing.params().workflowTopic() == RoutingResult.WorkflowTopic.MY_DOCUMENT_REVIEWS)) {
+            Map<String, Object> args = new LinkedHashMap<>();
+            if (routing.params().documentId() != null && routing.params().documentId() > 0) {
+                args.put("documentId", routing.params().documentId());
+            }
+            args.put("limit", 5);
+            try {
+                var res = mcpClient.callTool(owner, McpBusinessToolExecutor.TOOL_GET_MY_DOCUMENT_REVIEW_STATUS, args);
+                String code = res.isAccessDenied() ? "ACCESS_DENIED"
+                        : (res.isError() ? res.errorCode() : "USER_WORKFLOW_STATUS");
+                return new DirectMcpAnswer(McpAnswerFormatter.formatMyDocumentReviewStatus(res), code);
+            } catch (McpException ex) {
+                log.warn("MCP review status failed in document session: code={}", ex.code);
+                return new DirectMcpAnswer(McpAnswerFormatter.formatMcpFailure(ex), ex.code);
+            }
+        }
+        if (routing.intent().isDocumentMetadata()
+                && EnumSet.of(RoutingResult.MetadataField.INDEX_STATUS,
+                        RoutingResult.MetadataField.VERSIONS,
+                        RoutingResult.MetadataField.ALL).contains(routing.params().metadataField())) {
+            try {
+                var res = mcpClient.callTool(owner, McpBusinessToolExecutor.TOOL_GET_DOCUMENT_METADATA,
+                        Map.of("documentId", docId));
+                return new DirectMcpAnswer(McpAnswerFormatter.formatDocumentMetadata(res),
+                        res.isError() ? res.errorCode() : "DOCUMENT_METADATA");
+            } catch (McpException ex) {
+                log.warn("MCP metadata failed in document session: code={}", ex.code);
+                return new DirectMcpAnswer(McpAnswerFormatter.formatMcpFailure(ex), ex.code);
+            }
+        }
+        return null;
+    }
+
+    private Prepared prepare(long owner, String id, Ask request, RoutingResult routing, DirectMcpAnswer mcpDirect) {
         store.jdbc().queryForObject("select id from users where id=? for update", Long.class, owner);
         var s = store.session(id, owner, true);
         if (sessionScope(s) != ChatScope.DOCUMENT)
@@ -487,7 +556,12 @@ public class ConversationService {
                 AssistantStore.INDEX, s.documentId());
         Index index = latestIndexes.isEmpty() ? null : latestIndexes.getFirst();
 
-        // 0. Nếu là câu hỏi trạng thái nghiệp vụ cá nhân (trạng thái duyệt tài liệu, đơn xin quyền đăng bài)
+        // 0. Nếu đã có kết quả trực tiếp từ MCP (được thực thi ngoài DB transaction)
+        if (mcpDirect != null) {
+            return createDirectAnswer(owner, s, request, index, mcpDirect.answer(), mcpDirect.code());
+        }
+
+        // 0.5. Nếu là câu hỏi trạng thái nghiệp vụ cá nhân (trạng thái duyệt tài liệu, đơn xin quyền đăng bài)
         if (routing.intent().isUserWorkflowStatus() && toolRegistry != null) {
             String answer = toolRegistry.formatDirectWorkflowAnswer(owner, routing.params());
             return createDirectAnswer(owner, s, request, index, answer, "USER_WORKFLOW_STATUS");
@@ -523,7 +597,7 @@ public class ConversationService {
         // 5. Nếu là câu hỏi RAG nội dung -> Chuẩn bị trạng thái PENDING
         if (!properties.ready()) {
             throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED",
-                    "Chưa cấu hình nhà cung cấp AI.");
+                    "Chưa cấu hình OpenAI. Quản trị viên cần đặt OPENAI_API_KEY.");
         }
         consumeUsage(owner);
         String userId = UUID.randomUUID().toString(), assistantId = UUID.randomUUID().toString();
@@ -568,8 +642,6 @@ public class ConversationService {
         int limit = properties.getRequestsPerMinute();
         if (AssistantDataAuthorization.hasRole(actor, com.hieu.edurepo.enums.RoleName.ADMIN))
             limit = Math.min(limit, properties.getAdminRequestsPerMinute());
-        else if (AssistantDataAuthorization.hasRole(actor, com.hieu.edurepo.enums.RoleName.REVIEWER))
-            limit = Math.min(limit, properties.getReviewerRequestsPerMinute());
         var usage = store.query("select request_count,window_start from assistant_usage where owner_id=?",
                 (r, n) -> Map.entry(r.getInt("request_count"), r.getTimestamp("window_start").toLocalDateTime()), owner);
         boolean reset = usage.isEmpty() || usage.getFirst().getValue().isBefore(LocalDateTime.now().minusMinutes(1));
@@ -675,7 +747,9 @@ public class ConversationService {
         try {
             m = store.message(messageId);
             s = store.session(m.sessionId(), owner, false);
-            access.document(s.documentId());
+            if (sessionScope(s) == ChatScope.DOCUMENT || s.documentId() > 0) {
+                access.document(s.documentId());
+            }
         } catch (AssistantFailure denied) {
             monitoring.recordCitation("SOURCE_ACCESS_DENIED", messageId, number, "UNKNOWN");
             throw denied;
@@ -724,7 +798,9 @@ public class ConversationService {
             }
             var m = locked.getFirst();
             var s = store.session(m.sessionId(), owner, false);
-            access.document(s.documentId());
+            if (sessionScope(s) == ChatScope.DOCUMENT || s.documentId() > 0) {
+                access.document(s.documentId());
+            }
             if (!"ASSISTANT".equals(m.role()) || !"COMPLETED".equals(m.status())) {
                 monitoring.recordFeedback("INVALID_STATUS", messageId, rating);
                 throw new AssistantFailure(409, "FEEDBACK_INVALID_STATUS", "Chỉ có thể đánh giá câu trả lời đã hoàn tất.");

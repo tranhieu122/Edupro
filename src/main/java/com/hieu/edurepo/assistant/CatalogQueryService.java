@@ -100,8 +100,15 @@ public class CatalogQueryService {
             case BY_CATEGORY:
                 return formatCategoryCounts(limit);
 
-            case BY_DEPARTMENT:
-                return formatList("Tài liệu thuộc " + params.department(), findDocumentsByDepartment(params.department(), limit));
+            case BY_DEPARTMENT: {
+                var deptRes = searchService.search(
+                        new DocumentSearchRequest(params.keyword(), CatalogSortType.SEARCH, limit, null, params.department()),
+                        "CATALOG_BY_DEPARTMENT", null);
+                if (deptRes.documents() == null || deptRes.documents().isEmpty()) {
+                    return "Không tìm thấy tài liệu phù hợp thuộc " + params.department() + " trong kho học liệu EduRepo.";
+                }
+                return AssistantResponseBuilder.buildMarkdownAnswer(deptRes.message(), deptRes.documents());
+            }
 
             case BY_RATING:
                 double minRating = params.minRating() != null ? params.minRating() : 4.0;

@@ -154,13 +154,12 @@ public class AdminAssistantQueryService {
     }
 
     /**
-     * Phân trang danh sách tài liệu của chính người dùng (dành cho SUBMITTER hoặc ADMIN).
+     * Phân trang danh sách tài liệu của chính người dùng (chỉ dành cho ADMIN).
      */
     public InventoryQueryResponse queryMyDocuments(long actorUserId, InventoryApiRequest request) {
         User actor = requireActiveUser(actorUserId);
-        if (!AssistantDataAuthorization.hasRole(actor, RoleName.ADMIN)
-                && !AssistantDataAuthorization.hasRole(actor, RoleName.SUBMITTER)) {
-            throw new AccessDeniedException("Bạn không có quyền truy vấn danh sách tài liệu cá nhân.");
+        if (!AssistantDataAuthorization.hasRole(actor, RoleName.ADMIN)) {
+            throw new AccessDeniedException("Chức năng truy vấn danh sách tài liệu trong chatbot chỉ dành cho quản trị viên (ADMIN).");
         }
         int page = request == null || request.page() == null ? 0 : Math.max(0, Math.min(1000, request.page()));
         int size = request == null || request.size() == null ? AdminInventoryQueryParser.DEFAULT_PAGE_SIZE
@@ -182,7 +181,7 @@ public class AdminAssistantQueryService {
                 request == null ? null : request.toDate(),
                 request == null ? null : request.lastDays(),
                 dateField,
-                null,
+                request == null ? null : sanitizeText(request.keyword()),
                 List.of(),
                 null,
                 page,
@@ -193,11 +192,10 @@ public class AdminAssistantQueryService {
 
     private InventoryQueryResponse executeConversational(User actor, InventoryQuerySpec spec) {
         boolean isAdmin = AssistantDataAuthorization.hasRole(actor, RoleName.ADMIN);
-        boolean isSubmitter = AssistantDataAuthorization.hasRole(actor, RoleName.SUBMITTER);
 
         // Kiểm tra bộ lọc chưa hỗ trợ (vẫn tôn trọng phân quyền trước)
         if (spec.intent() == InventoryIntent.UNSUPPORTED_FILTER) {
-            if (spec.scope() == InventoryScope.ALL_DOCUMENTS && !isAdmin) {
+            if (!isAdmin) {
                 return deniedResponse(spec.scope());
             }
             return buildUnsupportedFilterResponse(spec);
@@ -215,27 +213,8 @@ public class AdminAssistantQueryService {
             return lookupById(actor, spec.documentId());
         }
 
-        if (spec.scope() == InventoryScope.ALL_DOCUMENTS && !isAdmin) {
-            return deniedResponse(InventoryScope.ALL_DOCUMENTS);
-        }
-
-        if (spec.scope() == InventoryScope.MY_DOCUMENTS && !isAdmin && !isSubmitter) {
-            String msg = "Tài khoản của bạn hiện chưa có quyền đăng tải tài liệu (SUBMITTER hoặc ADMIN), nên không có danh sách tài liệu cá nhân để tra cứu.";
-            return new InventoryQueryResponse(
-                    spec.intent().name(),
-                    InventoryScope.MY_DOCUMENTS.name(),
-                    Map.of("scope", InventoryScope.MY_DOCUMENTS.name()),
-                    0,
-                    List.of(),
-                    0,
-                    spec.size(),
-                    false,
-                    null,
-                    nowIso(),
-                    msg,
-                    null,
-                    null
-            );
+        if (!isAdmin) {
+            return deniedResponse(spec.scope());
         }
 
         return executeForAuthorizedActor(actor, spec);
@@ -450,6 +429,11 @@ public class AdminAssistantQueryService {
             conditions.add("(lower(coalesce(f.name, '')) like :facultyPattern escape '!' "
                     + "or lower(coalesce(dep.name, '')) like :facultyPattern escape '!')");
             params.addValue("facultyPattern", likePattern(spec.facultyQuery()));
+        }
+
+        if (spec.keyword() != null && !spec.keyword().isBlank()) {
+            conditions.add("lower(coalesce(d.title, '')) like :keywordPattern escape '!'");
+            params.addValue("keywordPattern", likePattern(spec.keyword()));
         }
 
         DateField dateField = spec.dateField() != null ? spec.dateField() : DateField.CREATED_AT;
@@ -682,6 +666,9 @@ public class AdminAssistantQueryService {
         if (spec.categoryQuery() != null && !spec.categoryQuery().isBlank()) {
             labels.add("Danh mục: " + spec.categoryQuery());
         }
+        if (spec.keyword() != null && !spec.keyword().isBlank()) {
+            labels.add("Từ khóa: " + spec.keyword());
+        }
         if (spec.fromDate() != null || spec.toDate() != null) {
             String fieldLabel = spec.dateField() != null ? spec.dateField().getLabel() : DateField.CREATED_AT.getLabel();
             String fromStr = spec.fromDate() != null ? spec.fromDate().format(DATE_FMT) : "…";
@@ -716,6 +703,7 @@ public class AdminAssistantQueryService {
         if (spec.facultyQuery() != null) map.put("faculty", spec.facultyQuery());
         if (spec.departmentQuery() != null) map.put("department", spec.departmentQuery());
         if (spec.categoryQuery() != null) map.put("category", spec.categoryQuery());
+        if (spec.keyword() != null && !spec.keyword().isBlank()) map.put("keyword", spec.keyword());
         if (spec.documentId() != null) map.put("documentId", spec.documentId());
         if (spec.fromDate() != null) map.put("fromDate", spec.fromDate().toString());
         if (spec.toDate() != null) map.put("toDate", spec.toDate().toString());
@@ -866,16 +854,14 @@ public class AdminAssistantQueryService {
         if (status == DocumentStatus.PUBLISHED) {
             return "/repository/" + docId;
         }
-        boolean isAdminOrReviewer = AssistantDataAuthorization.hasRole(actor, RoleName.ADMIN)
-                || AssistantDataAuthorization.hasRole(actor, RoleName.REVIEWER);
-        if (isAdminOrReviewer && (status == DocumentStatus.SUBMITTED
+        boolean isAdmin = AssistantDataAuthorization.hasRole(actor, RoleName.ADMIN);
+        if (isAdmin && (status == DocumentStatus.SUBMITTED
                 || status == DocumentStatus.RESUBMITTED
                 || status == DocumentStatus.UNDER_REVIEW
                 || status == DocumentStatus.APPROVED)) {
             return "/reviews/" + docId;
         }
-        if (AssistantDataAuthorization.hasRole(actor, RoleName.ADMIN)
-                || (createdById != null && Objects.equals(actor.getId(), createdById))) {
+        if (isAdmin) {
             return "/documents/" + docId;
         }
         return "/repository/" + docId;

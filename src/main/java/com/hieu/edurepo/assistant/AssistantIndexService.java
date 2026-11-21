@@ -17,6 +17,7 @@ import static com.hieu.edurepo.assistant.AssistantData.*;
 @Service
 public class AssistantIndexService {
     static final String ALGORITHM_PREFIX="hybrid-v4-pdfbox-openai-";
+    static final String VERIFIED_EMBEDDING_PREFIX=ALGORITHM_PREFIX+"emb-";
     private final AssistantStore store;
     private final AssistantAccessPolicy access;
     private final AssistantProperties properties;
@@ -133,7 +134,7 @@ public class AssistantIndexService {
                 skipped++;
                 continue;
             }
-            var latestList=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? order by created_at desc limit 1",
+            var latestList=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? and scope_type='PUBLIC' order by created_at desc limit 1",
                 AssistantStore.INDEX,docId,doc.fingerprint(),algorithm);
             Index latest=latestList.isEmpty()?null:latestList.getFirst();
             if(latest!=null && Set.of("QUEUED","PROCESSING").contains(latest.status())) {
@@ -176,9 +177,21 @@ public class AssistantIndexService {
                 processing++;
                 continue;
             }
-            var latestList=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? order by created_at desc limit 1",
+            var latestList=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? and scope_type='PUBLIC' order by created_at desc limit 1",
                 AssistantStore.INDEX,docId,doc.fingerprint(),algorithm);
             if(latestList.isEmpty()) {
+                var legacyV4=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and scope_type='PUBLIC' and status='READY' and partial_content=false and chunk_count>0 and algorithm like ? order by created_at desc limit 1",
+                    AssistantStore.INDEX,docId,doc.fingerprint(),ALGORITHM_PREFIX+"%");
+                if(!legacyV4.isEmpty()) {
+                    if(hybridRequired) {
+                        staleOrUnindexed++;
+                        keywordFallback++;
+                    } else {
+                        ready++;
+                        keywordFallback++;
+                    }
+                    continue;
+                }
                 staleOrUnindexed++;
                 continue;
             }
@@ -187,7 +200,7 @@ public class AssistantIndexService {
                 case "READY" -> {
                     if(latest.partialContent() || latest.chunkCount()<=0) {
                         staleOrUnindexed++;
-                    } else if("READY".equals(latest.embeddingStatus())) {
+                    } else if(hasCompatibleEmbedding(latest)) {
                         ready++;
                         hybridReady++;
                     } else if(hybridRequired) {
@@ -220,12 +233,22 @@ public class AssistantIndexService {
     public boolean isCurrentActive(Index index) {
         if(index==null || !"PUBLIC".equals(index.scopeType()) || !"READY".equals(index.status())) return false;
         String currentAlgorithm=algorithm(properties);
-        if(!currentAlgorithm.equals(index.algorithm())) return false;
+        boolean exactAlgo=currentAlgorithm.equals(index.algorithm());
+        boolean legacyV4=!exactAlgo && isV4TextIndex(index);
+        if(!exactAlgo && !legacyV4) return false;
         if(!access.current(index)) return false;
         if(hasProcessingIndex(index.documentId())) return false;
-        var latest=store.query("select id from assistant_indexes where document_id=? and fingerprint=? and algorithm=? and status='READY' order by created_at desc limit 1",
-            (r,n)->r.getString("id"),index.documentId(),index.fingerprint(),currentAlgorithm);
-        return !latest.isEmpty() && index.id().equals(latest.getFirst());
+        if(exactAlgo) {
+            var latest=store.query("select id from assistant_indexes where document_id=? and fingerprint=? and algorithm=? and scope_type='PUBLIC' and status='READY' order by created_at desc limit 1",
+                (r,n)->r.getString("id"),index.documentId(),index.fingerprint(),currentAlgorithm);
+            return !latest.isEmpty() && index.id().equals(latest.getFirst());
+        }
+        long hasCurrentReady=store.count("select count(*) from assistant_indexes where document_id=? and fingerprint=? and algorithm=? and scope_type='PUBLIC' and status='READY'",
+            index.documentId(),index.fingerprint(),currentAlgorithm);
+        if(hasCurrentReady>0) return false;
+        var latestLegacy=store.query("select id from assistant_indexes where document_id=? and fingerprint=? and scope_type='PUBLIC' and status='READY' and algorithm like ? order by created_at desc limit 1",
+            (r,n)->r.getString("id"),index.documentId(),index.fingerprint(),ALGORITHM_PREFIX+"%");
+        return !latestLegacy.isEmpty() && index.id().equals(latestLegacy.getFirst());
     }
 
     public Index ready(long documentId) {
@@ -234,7 +257,7 @@ public class AssistantIndexService {
             throw new AssistantFailure(409,"INDEX_PROCESSING","Tài liệu đang được lập lại chỉ mục. Vui lòng thử lại sau.");
         }
         String currentAlgorithm=algorithm(properties);
-        var latestList=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? order by created_at desc limit 1",
+        var latestList=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? and scope_type='PUBLIC' order by created_at desc limit 1",
             AssistantStore.INDEX,documentId,doc.fingerprint(),currentAlgorithm);
         if(latestList.isEmpty()) {
             throw new AssistantFailure(409,"INDEX_NOT_READY","Tài liệu chưa sẵn sàng. Hãy đợi xử lý hoặc nhờ quản trị viên lập lại chỉ mục.");
@@ -245,7 +268,7 @@ public class AssistantIndexService {
             throw new AssistantFailure(409,"INDEX_FAILED","Chỉ mục tài liệu gặp lỗi. Quản trị viên cần lập lại chỉ mục.");
         }
         if("QUEUED".equals(latest.status())) {
-            var priorReady=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? and status='READY' order by created_at desc limit 1",
+            var priorReady=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? and scope_type='PUBLIC' and status='READY' order by created_at desc limit 1",
                 AssistantStore.INDEX,documentId,doc.fingerprint(),currentAlgorithm);
             if(!priorReady.isEmpty()) return priorReady.getFirst();
         }
@@ -254,11 +277,29 @@ public class AssistantIndexService {
 
     public IndexStatus status(long documentId) {
         var doc=access.document(documentId);
-        var found=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? order by created_at desc limit 1",
+        if(hasProcessingIndex(documentId)) {
+            return new IndexStatus("PROCESSING",null,0,false,"KEYWORD_FALLBACK");
+        }
+        var found=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and algorithm=? and scope_type='PUBLIC' order by created_at desc limit 1",
             AssistantStore.INDEX,documentId,doc.fingerprint(),algorithm(properties));
-        if(found.isEmpty()) return new IndexStatus("NOT_INDEXED",null,0,false,"KEYWORD_FALLBACK");
+        if(found.isEmpty()) {
+            var legacyV4=store.query("select * from assistant_indexes where document_id=? and fingerprint=? and scope_type='PUBLIC' and status='READY' and partial_content=false and chunk_count>0 and algorithm like ? order by created_at desc limit 1",
+                AssistantStore.INDEX,documentId,doc.fingerprint(),ALGORITHM_PREFIX+"%");
+            if(!legacyV4.isEmpty()) {
+                Index legacy=legacyV4.getFirst();
+                String code=isHybridEmbeddingRequired()?"EMBEDDING_REINDEX_REQUIRED":legacy.errorCode();
+                return new IndexStatus(legacy.status(),code,legacy.chunkCount(),legacy.partialContent(),"KEYWORD_FALLBACK");
+            }
+            return new IndexStatus("NOT_INDEXED",null,0,false,"KEYWORD_FALLBACK");
+        }
         Index i=found.getFirst();
-        return new IndexStatus(i.status(),i.errorCode(),i.chunkCount(),i.partialContent(),retrievalMode(i));
+        boolean compatible=hasCompatibleEmbedding(i);
+        String retrieval="READY".equals(i.status()) && compatible ? "HYBRID" : "KEYWORD_FALLBACK";
+        String code=i.errorCode();
+        if("READY".equals(i.status()) && !compatible && isHybridEmbeddingRequired() && (code==null || code.isBlank())) {
+            code="EMBEDDING_REINDEX_REQUIRED";
+        }
+        return new IndexStatus(i.status(),code,i.chunkCount(),i.partialContent(),retrieval);
     }
 
     Index claim() {
@@ -421,17 +462,32 @@ public class AssistantIndexService {
 
     private boolean isUpToDateReadyIndex(Index index,boolean hybridRequired) {
         if(!"READY".equals(index.status()) || index.partialContent() || index.chunkCount()<=0) return false;
-        if(!hybridRequired) return true;
-        return "READY".equals(index.embeddingStatus())
-            && Objects.equals(index.embeddingModel(),properties.getEmbeddingModel())
-            && store.count("select count(*) from assistant_chunk_embeddings where index_id=? and model=? and dimensions=?",
-                index.id(),properties.getEmbeddingModel(),properties.getEmbeddingDimensions())==index.chunkCount();
+        if(!hybridRequired) return algorithm(properties).equals(index.algorithm());
+        return hasCompatibleEmbedding(index);
+    }
+
+    /**
+     * Xác minh vector của generation tương thích hoàn toàn với không gian embedding OpenAI hiện hành:
+     * cùng provider (mã hóa trong verified algorithm), cùng model, cùng số chiều và đủ số vector cho mọi chunk.
+     */
+    public boolean hasCompatibleEmbedding(Index index) {
+        if(index==null || !"READY".equals(index.status()) || index.partialContent() || index.chunkCount()<=0) return false;
+        if(!algorithm(properties).equals(index.algorithm())) return false;
+        if(!"READY".equals(index.embeddingStatus())) return false;
+        if(!Objects.equals(index.embeddingModel(),properties.getEmbeddingModel())) return false;
+        return store.count("select count(*) from assistant_chunk_embeddings where index_id=? and model=? and dimensions=?",
+            index.id(),properties.getEmbeddingModel(),properties.getEmbeddingDimensions())==index.chunkCount();
+    }
+
+    static boolean isV4TextIndex(Index index) {
+        return index!=null && index.algorithm()!=null && index.algorithm().startsWith(ALGORITHM_PREFIX);
     }
 
     static String retrievalMode(Index index) {return "READY".equals(index.embeddingStatus())?"HYBRID":"KEYWORD_FALLBACK";}
-    /** Model and dimension are part of the generation identity, so changing either requires a fresh index. */
+    /** Provider (openai), model and dimension are part of the generation identity, so legacy or mismatched vectors require reindex. */
     static String algorithm(AssistantProperties properties) {
-        String identity=properties.getEmbeddingModel().strip().toLowerCase(Locale.ROOT)+":"+properties.getEmbeddingDimensions();
-        return ALGORITHM_PREFIX+Integer.toUnsignedString(identity.hashCode(),16);
+        String identity="openai:"+properties.getEmbeddingModel().strip().toLowerCase(Locale.ROOT)+":"+properties.getEmbeddingDimensions();
+        String digest=AssistantAccessPolicy.hash(identity).substring(0,10);
+        return VERIFIED_EMBEDDING_PREFIX+digest;
     }
 }

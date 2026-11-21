@@ -316,6 +316,12 @@ public class AdminInventoryQueryParser {
         if (norm.contains("chi muc") || norm.contains("index rag")) {
             return true;
         }
+        if ((norm.contains("duoc duyet chua") || norm.contains("da duyet chua")
+                || norm.contains("nhan xet duyet") || norm.contains("nhan xet kiem duyet")
+                || norm.contains("ket qua duyet") || norm.contains("trang thai duyet"))
+                && (isPersonalScope(norm) || norm.contains("toi gui") || norm.contains("toi da gui"))) {
+            return true;
+        }
         return false;
     }
 

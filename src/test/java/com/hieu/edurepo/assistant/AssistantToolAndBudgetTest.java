@@ -156,7 +156,7 @@ class AssistantToolAndBudgetTest {
         RoutingResult faqRoute = router.route("Làm thế nào để đăng ký làm người nộp bài?", ChatScope.GLOBAL, null);
         assertEquals(QueryIntent.GENERAL_SYSTEM_QUERY, faqRoute.intent());
 
-        User owner = activeUser(15L, "student15", RoleName.SUBMITTER);
+        User owner = activeUser(15L, "admin15", RoleName.ADMIN);
         when(userRepository.findById(15L)).thenReturn(Optional.of(owner));
 
         Document myDoc = new Document();

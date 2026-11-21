@@ -383,7 +383,7 @@ public class AdminRubricReviewService {
         }
 
         List<Index> latestIndexes = store.query(
-                "select * from assistant_indexes where document_id = ? and scope_type = ? order by created_at desc limit 1",
+                "select * from assistant_indexes where document_id = ? and scope_type = ? order by case when status = 'SUPERSEDED' then 1 else 0 end, version_number desc, created_at desc, id desc limit 1",
                 AssistantStore.INDEX,
                 documentId, privateReview ? "REVIEW_PRIVATE" : "PUBLIC"
         );

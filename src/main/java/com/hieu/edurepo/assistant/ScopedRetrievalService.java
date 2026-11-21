@@ -96,10 +96,22 @@ public class ScopedRetrievalService {
                     "Tài liệu chưa có tệp tin đính kèm để trích xuất nội dung.", null, null);
         }
 
-        // 4. Lấy chỉ mục mới nhất của tài liệu
+        // 4. Lấy chỉ mục mới nhất của tài liệu (ưu tiên generation OpenAI hiện hành,
+        // fallback sang generation v4 READY cũ cho keyword-only nếu chưa kịp reindex)
         var indexes = store.query(
                 "select * from assistant_indexes where document_id=? and scope_type='PUBLIC' and algorithm=? order by created_at desc limit 1",
                 AssistantStore.INDEX, documentId, AssistantIndexService.algorithm(properties));
+
+        if (indexes.isEmpty()) {
+            boolean processingAny = store.count(
+                    "select count(*) from assistant_indexes where document_id=? and scope_type='PUBLIC' and status='PROCESSING'",
+                    documentId) > 0;
+            if (!processingAny) {
+                indexes = store.query(
+                        "select * from assistant_indexes where document_id=? and scope_type='PUBLIC' and status='READY' and partial_content=false and chunk_count>0 and algorithm like ? order by created_at desc limit 1",
+                        AssistantStore.INDEX, documentId, AssistantIndexService.ALGORITHM_PREFIX + "%");
+            }
+        }
 
         if (indexes.isEmpty()) {
             monitoring.recordRetrieval("DOCUMENT", retrieval.runtimeMode(), 0, 0, 0, 1, true, elapsedMs(startedNanos));
@@ -108,6 +120,22 @@ public class ScopedRetrievalService {
         }
 
         Index index = indexes.getFirst();
+
+        // Nếu job mới nhất chỉ mới QUEUED (chưa PROCESSING), tạm dùng bản READY trước đó nếu còn hợp lệ
+        if ("QUEUED".equals(index.status())) {
+            boolean processingAny = store.count(
+                    "select count(*) from assistant_indexes where document_id=? and scope_type='PUBLIC' and status='PROCESSING'",
+                    documentId) > 0;
+            if (!processingAny) {
+                var priorReady = store.query(
+                        "select * from assistant_indexes where document_id=? and scope_type='PUBLIC' and status='READY' and partial_content=false and chunk_count>0 and (algorithm=? or algorithm like ?) order by case when algorithm=? then 0 else 1 end, created_at desc limit 1",
+                        AssistantStore.INDEX, documentId, AssistantIndexService.algorithm(properties),
+                        AssistantIndexService.ALGORITHM_PREFIX + "%", AssistantIndexService.algorithm(properties));
+                if (!priorReady.isEmpty() && access.current(priorReady.getFirst())) {
+                    index = priorReady.getFirst();
+                }
+            }
+        }
 
         // 5. Kiểm tra trạng thái chỉ mục
         switch (index.status()) {

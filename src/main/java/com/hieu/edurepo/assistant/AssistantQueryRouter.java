@@ -27,6 +27,7 @@ public class AssistantQueryRouter {
     private static final Pattern LIMIT_PATTERN = Pattern.compile("(?:top|lấy|hiển thị|khoảng|chừng|xem|tìm|tim)\\s*([0-9]{1,2})", Pattern.CASE_INSENSITIVE);
     private static final Pattern DIACRITICS = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
     private static final Pattern RATING_PATTERN = Pattern.compile("(trên|>|>=)\\s*([0-5](?:[.,]\\d+)?)\\s*(?:sao|điểm)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DOC_ID_PATTERN = Pattern.compile("(?:tai lieu|bai|ho so)?\\s*(?:id|ma|so|#)\\s*[:#]?\\s*([1-9]\\d{0,10})\\b", Pattern.CASE_INSENSITIVE);
 
     /** Backward-compatible entry point for existing callers and tests. */
     public RoutingResult route(String rawQuestion, Long scopedDocumentId) {
@@ -64,8 +65,9 @@ public class AssistantQueryRouter {
                     "WORKFLOW_MY_SUBMITTER_STATUS");
         }
         if (matchesMyDocumentReviewStatus(norm)) {
+            Long targetDocId = scopedDocumentId != null ? scopedDocumentId : extractDocumentId(norm);
             return new RoutingResult(QueryIntent.USER_WORKFLOW_STATUS_QUERY,
-                    QueryParameters.builder().documentId(scopedDocumentId)
+                    QueryParameters.builder().documentId(targetDocId)
                             .workflowTopic(RoutingResult.WorkflowTopic.MY_DOCUMENT_REVIEWS).build(),
                     "WORKFLOW_MY_DOCUMENT_REVIEWS");
         }
@@ -245,11 +247,15 @@ public class AssistantQueryRouter {
                         QueryParameters.builder().sortType(CatalogSortType.LOWEST_RATED).limit(limit).build(), "CATALOG_LOWEST_RATED");
             }
 
-            // 3.12. Thống kê theo Khoa / Bộ môn
+            // 3.12. Thống kê / tìm kiếm theo Khoa / Bộ môn (giữ lại cả từ khóa chủ đề nếu có)
             String facultyOrDept = extractFacultyOrDepartment(raw, norm);
             if (facultyOrDept != null) {
+                String topicWithoutDept = stripDepartmentClause(keyword);
                 return new RoutingResult(QueryIntent.CATALOG_QUERY,
-                        QueryParameters.builder().sortType(CatalogSortType.BY_DEPARTMENT).department(facultyOrDept).limit(limit).build(), "CATALOG_BY_DEPARTMENT");
+                        QueryParameters.builder().sortType(CatalogSortType.BY_DEPARTMENT)
+                                .keyword(topicWithoutDept)
+                                .department(facultyOrDept)
+                                .limit(limit).build(), "CATALOG_BY_DEPARTMENT");
             }
 
             // 3.13. Thống kê theo Danh mục / Thể loại
@@ -334,6 +340,7 @@ public class AssistantQueryRouter {
                 || norm.contains("liet ke tai lieu")
                 || norm.contains("danh sach tai lieu")
                 || norm.contains("co tai lieu nao")
+                || norm.matches(".*\\bco\\s+tai\\s+lieu\\b.*\\bnao\\b.*")
                 || norm.contains("tim kiem tai lieu")
                 || norm.contains("bao nhieu tai lieu")
                 || norm.contains("tong so tai lieu")
@@ -407,6 +414,8 @@ public class AssistantQueryRouter {
                 "tất cả tài liệu", "tat ca tai lieu",
                 "có tài liệu nào về", "co tai lieu nao ve",
                 "có tài liệu nào", "co tai lieu nao",
+                "có tài liệu về", "co tai lieu ve",
+                "có tài liệu", "co tai lieu",
                 "liệt kê tài liệu về", "liet ke tai lieu ve",
                 "liệt kê tài liệu", "liet ke tai lieu",
                 "danh sách tài liệu về", "danh sach tai lieu ve",
@@ -517,13 +526,31 @@ public class AssistantQueryRouter {
     private static boolean matchesMyDocumentReviewStatus(String norm) {
         boolean mentionsMyDoc = norm.contains("tai lieu cua toi") || norm.contains("bai nop cua toi")
                 || norm.contains("tai lieu toi dang") || norm.contains("tai lieu toi nop")
+                || norm.contains("tai lieu toi gui") || norm.contains("tai lieu toi da gui")
+                || norm.contains("bai toi gui") || norm.contains("bai toi nop")
                 || norm.contains("tai lieu cua minh") || norm.contains("bai cua toi");
         boolean mentionsApproval = norm.contains("trang thai duyet") || norm.contains("tinh trang duyet")
                 || norm.contains("trang thai kiem duyet") || norm.contains("duoc duyet chua")
                 || norm.contains("da duyet chua") || norm.contains("phe duyet chua")
-                || norm.contains("ket qua duyet") || norm.contains("lich su duyet");
+                || norm.contains("ket qua duyet") || norm.contains("lich su duyet")
+                || norm.contains("nhan xet duyet") || norm.contains("nhan xet kiem duyet");
+        boolean mentionsPersonal = norm.contains("cua toi") || norm.contains("cua minh")
+                || norm.contains("toi gui") || norm.contains("toi da gui")
+                || norm.contains("toi nop") || norm.contains("toi dang")
+                || norm.contains("tai lieu nay");
         return (mentionsMyDoc && (mentionsApproval || norm.contains("trang thai") || norm.contains("duyet")))
-                || (mentionsApproval && (norm.contains("cua toi") || norm.contains("cua minh") || norm.contains("tai lieu nay")));
+                || (mentionsApproval && mentionsPersonal);
+    }
+
+    private static Long extractDocumentId(String norm) {
+        Matcher m = DOC_ID_PATTERN.matcher(norm);
+        if (m.find()) {
+            try {
+                long id = Long.parseLong(m.group(1));
+                if (id > 0) return id;
+            } catch (NumberFormatException ignored) {}
+        }
+        return null;
     }
 
     private static boolean matchesFaqUpload(String norm) {
@@ -576,26 +603,65 @@ public class AssistantQueryRouter {
                 || norm.contains("gioi thieu ve he thong");
     }
 
+    private static final Pattern FACULTY_DEPT_CLAUSE = Pattern.compile(
+            "(?iu)\\b(?:thuộc\\s+|thuoc\\s+|của\\s+|cua\\s+)?(?:khoa|bộ\\s*môn|bo\\s*mon)\\s+([^?,.;:()]+)");
+    private static final Pattern SEARCH_TOPIC_VE = Pattern.compile(
+            "(?iu)\\b(?:về|ve)\\s+([^?,.;:()]+)");
+
     private static String extractFacultyOrDepartment(String raw, String norm) {
-        String[] prefixes = {"khoa ", "bo mon "};
-        for (String p : prefixes) {
-            int idx = norm.indexOf(p);
-            if (idx >= 0) {
-                String sub = raw.substring(idx + p.length()).trim();
-                sub = sub.replaceAll("(?i)[?!.]+$", "");
-                if (!sub.isBlank()) return sub;
-            }
-        }
-        return null;
+        if (raw == null || raw.isBlank()) return null;
+        Matcher m = FACULTY_DEPT_CLAUSE.matcher(raw);
+        if (!m.find()) return null;
+        String sub = m.group(1).trim();
+        sub = stripTrailingFiller(sub);
+        return sub.isBlank() ? null : sub;
+    }
+
+    private static String stripDepartmentClause(String keyword) {
+        if (keyword == null || keyword.isBlank()) return "";
+        String stripped = FACULTY_DEPT_CLAUSE.matcher(keyword).replaceFirst("").trim();
+        stripped = stripped.replaceAll("(?iu)\\b(?:thuộc|thuoc|của|cua)\\s*$", "").trim();
+        return stripped;
     }
 
     private static String extractSearchTopic(String raw, String norm, String trigger) {
-        int idx = norm.indexOf("ve ");
-        if (idx >= 0) {
-            String topic = raw.substring(idx + 3).trim();
-            return topic.replaceAll("(?i)[?!.]+$", "");
+        if (raw == null || raw.isBlank()) return "";
+        Matcher m = SEARCH_TOPIC_VE.matcher(raw);
+        if (m.find()) {
+            String topic = m.group(1).trim();
+            topic = topic.replaceAll("(?iu)\\b(?:tiếng\\s*việt|tieng\\s*viet)\\b", "").trim();
+            return stripTrailingFiller(topic);
         }
         return "";
+    }
+
+    private static String stripTrailingFiller(String value) {
+        if (value == null) return "";
+        String clean = value.replaceAll("[?!.]+$", "").trim();
+        String[] trailing = {
+                "có những tài liệu nào", "co nhung tai lieu nao",
+                "có tài liệu nào", "co tai lieu nao",
+                "có gì", "co gi", "hiện có", "hien co", "đang có", "dang co",
+                "có sẵn", "co san", "được không", "duoc khong",
+                "không", "khong", "nào", "nao", "vậy", "vay", "nhỉ", "nhi"
+        };
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            clean = clean.replaceAll("[?!.]+$", "").trim();
+            String lower = clean.toLowerCase(Locale.ROOT);
+            for (String suffix : trailing) {
+                if (lower.equals(suffix)) {
+                    return "";
+                }
+                if (lower.endsWith(" " + suffix)) {
+                    clean = clean.substring(0, clean.length() - suffix.length()).trim();
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return clean;
     }
 
     public static String removeDiacritics(String str) {

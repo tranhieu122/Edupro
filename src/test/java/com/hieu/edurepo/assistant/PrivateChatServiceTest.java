@@ -53,4 +53,19 @@ class PrivateChatServiceTest {
         assertEquals(410,expired.status);assertEquals("PRIVATE_FILE_EXPIRED",expired.code);
         assertEquals(0,jdbc.queryForObject("select count(*) from private_chat_files",Integer.class));verify(storage).delete("stored-private.txt");verifyNoInteractions(provider);
     }
+
+    @Test void stripsInternalSourceTagsAndRejectsWhenAssistantDisabled() {
+        when(provider.generate(anyString(),anyString(),anyString()))
+            .thenReturn(new AssistantData.ProviderAnswer("Tệp đề cập Dependency Injection [S1] và IoC [S1, S2].","ANSWER"));
+        var uploaded=upload();
+        var ans=service().ask(10L,uploaded.token(),new AssistantData.Ask("Tệp nói gì?",UUID.randomUUID().toString()));
+        assertEquals("Tệp đề cập Dependency Injection và IoC.",ans.answer());
+
+        properties.setEnabled(false);
+        AssistantFailure uploadDisabled=assertThrows(AssistantFailure.class,this::upload);
+        assertEquals(503,uploadDisabled.status);assertEquals("DISABLED",uploadDisabled.code);
+        AssistantFailure askDisabled=assertThrows(AssistantFailure.class,
+            ()->service().ask(10L,uploaded.token(),new AssistantData.Ask("Tệp nói gì?",UUID.randomUUID().toString())));
+        assertEquals(503,askDisabled.status);assertEquals("DISABLED",askDisabled.code);
+    }
 }

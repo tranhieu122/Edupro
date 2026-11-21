@@ -43,10 +43,13 @@ public class AssistantIndexWorker {
                 indexes.fail(job,"NO_CHUNKS",startedAt,0,0);
                 return;
             }
-            indexes.complete(job,chunks,extracted.partial(),
-                    "REVIEW_PRIVATE".equals(job.scopeType())
-                            ? EmbeddingService.Outcome.fallback("REVIEW_PRIVATE_NO_EMBEDDING")
-                            : embeddings.documents(chunks),startedAt);
+            EmbeddingService.Outcome outcome = "REVIEW_PRIVATE".equals(job.scopeType())
+                    ? EmbeddingService.Outcome.fallback("REVIEW_PRIVATE_NO_EMBEDDING")
+                    : embeddings.documents(chunks);
+            indexes.complete(job,chunks,extracted.partial(),outcome,startedAt);
+            log.info("Assistant index completed: indexRef={} documentId={} scope={} chunks={} embeddingStatus={} validVectors={} embeddingModel={}",
+                    AssistantMonitoringService.safeId(job.id()), job.documentId(), job.scopeType(), chunks.size(),
+                    outcome.status(), outcome.vectors().size(), outcome.model() == null ? "none" : outcome.model());
         } catch(Exception e) {
             String code=e instanceof AssistantFailure f?f.code:"EXTRACTION_FAILED";
             indexes.fail(job,code,startedAt,0,extractedChunks);

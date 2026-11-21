@@ -157,11 +157,15 @@ class AssistantIntegrationTest {
                                                 + r.getTimestamp("next_attempt_at"),
                                 queued.id()));
                 assertEquals(queued.id(), job.id());
+                String page3Text = "Đa hình cho phép một giao diện có nhiều cách triển khai. Ví dụ hình tròn và hình vuông.";
+                String page5Text = "Kế thừa tái sử dụng hành vi từ lớp cha.";
                 var extracted = new DocumentTextExtractor.Extracted(List.of(
-                                new DocumentTextExtractor.Block(3, "Trang 3",
-                                                "Đa hình cho phép một giao diện có nhiều cách triển khai. Ví dụ hình tròn và hình vuông."),
-                                new DocumentTextExtractor.Block(5, "Trang 5",
-                                                "Kế thừa tái sử dụng hành vi từ lớp cha.")),
+                                new DocumentTextExtractor.Block(3, "Trang 3", page3Text, -1, -1, null, null, null, null,
+                                                "PAGE", 595.0, 842.0, 0,
+                                                List.of(new DocumentTextExtractor.TextSpan(0, page3Text.length(), 72.0, 120.0, 420.0, 14.0, 0))),
+                                new DocumentTextExtractor.Block(5, "Trang 5", page5Text, -1, -1, null, null, null, null,
+                                                "PAGE", 595.0, 842.0, 1,
+                                                List.of(new DocumentTextExtractor.TextSpan(0, page5Text.length(), 72.0, 160.0, 380.0, 14.0, 0)))),
                                 false);
                 indexes.complete(job, chunker.chunks(job.id(), extracted), false);
                 return indexes.ready(d.getId());
@@ -244,7 +248,8 @@ class AssistantIntegrationTest {
                 mvc.perform(get("/api/assistant/messages/" + answer.messageId() + "/sources/1/viewer")
                                 .with(user(CustomUserPrincipal.from(owner)))).andExpect(status().isOk())
                                 .andExpect(content().string(containsString("/sources/1/file#page=7")))
-                                .andExpect(content().string(containsString("<iframe")));
+                                .andExpect(content().string(containsString("id=\"pdf-viewer-root\"")))
+                                .andExpect(content().string(containsString("assistant-pdf-viewer.js")));
                 clearInvocations(provider, translationProvider);
                 assertThrows(AssistantFailure.class,
                                 () -> conversations.translateSource(userAccount().getId(), answer.messageId(), 1));
@@ -411,7 +416,7 @@ class AssistantIntegrationTest {
                 var empty = conversations.ask(owner.getId(), id, ask("Thiên văn lỗ đen"));
                 assertEquals("NO_EVIDENCE", empty.code());
                 assertEquals(
-                                "Mình chưa tìm được phần thông tin đủ rõ để trả lời chính xác từ kho học liệu. Bạn hãy thử diễn đạt lại câu hỏi cụ thể hơn nhé.",
+                                "Mình chưa tìm được phần thông tin đủ rõ để trả lời chính xác. Bạn thử hỏi cụ thể hơn hoặc chọn một tài liệu để mình tìm kỹ hơn nhé.",
                                 empty.answer());
                 verifyNoInteractions(provider);
                 String fresh = session();

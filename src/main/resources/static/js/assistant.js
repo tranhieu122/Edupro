@@ -1178,9 +1178,12 @@ async function send(question, clientMessageId = crypto.randomUUID()) {
             if (['PRIVATE_FILE_EXPIRED', 'PRIVATE_FILE_NOT_FOUND', 'PRIVATE_FILE_ACCESS_DENIED'].includes(error.code)) {
                 activePrivateFileToken = null;
                 activePrivateFileName = null;
-                state(error.code === 'PRIVATE_FILE_EXPIRED' ? 'Tệp riêng đã hết hạn. Hãy tải tệp lên lại.' : error.message, true);
+                if ($('selected-file-chip')) $('selected-file-chip').hidden = true;
+                if ($('local-file-input')) $('local-file-input').value = '';
+                state(error.code === 'PRIVATE_FILE_EXPIRED' ? 'Tệp riêng đã hết hạn. Hãy tải tệp lên lại.' : (error.message || 'Không tìm thấy tệp riêng.'), true);
+            } else {
+                showError(error);
             }
-            showError(error);
             // Giữ lại nội dung câu hỏi trong ô nhập để người dùng không bị mất (Requirement 4)
             restoreQuestionIfEmpty(question);
             updateSendBtnState();
@@ -1235,7 +1238,7 @@ async function send(question, clientMessageId = crypto.randomUUID()) {
             }, $('messages'));
             resetComposerIfEmpty();
             updateSendBtnState();
-            state('Đã tìm kiếm xong.');
+            state(answer.status === 'ERROR' ? (answer.answer || 'Không xử lý được yêu cầu.') : 'Đã tìm kiếm xong.', answer.status === 'ERROR');
             // Global-corpus exchanges are persisted by the backend; refresh the sidebar history.
             await loadSessions();
             scrollToLatest();
@@ -1465,9 +1468,13 @@ localFileInput?.addEventListener('change', async () => {
             body: formData
         });
 
-        const data = await response.json();
-        if (!response.ok) {
-            throw new Error(data?.detail || 'Không thể xử lý tệp này.');
+        const contentType = response.headers.get('Content-Type') || '';
+        const data = contentType.includes('json') ? await response.json() : null;
+        if (!response.ok || response.redirected) {
+            const msg = response.status === 401 || response.redirected
+                ? 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'
+                : (data?.detail || data?.message || 'Không thể xử lý tệp này (' + response.status + ').');
+            throw new Error(msg);
         }
 
         activePrivateFileToken = data.token;
@@ -1553,8 +1560,14 @@ async function requestReindex(scope, documentId) {
             : scope === 'STALE' ? '/api/admin/assistant/reindex/stale'
                 : '/api/admin/assistant/documents/' + encodeURIComponent(documentId) + '/reindex';
         const result = await api(url, 'POST');
-        state('Đã đưa ' + (result.enqueued ?? 0) + ' tài liệu vào hàng đợi lập chỉ mục.');
-        if (scope === 'DOCUMENT') await indexStatus();
+        if (scope === 'DOCUMENT') {
+            state(result?.status === 'READY'
+                ? 'Chỉ mục tài liệu đã sẵn sàng.'
+                : 'Đã đưa tài liệu vào hàng đợi lập lại chỉ mục.');
+            await indexStatus();
+        } else {
+            state('Đã đưa ' + (result?.enqueued ?? 0) + ' tài liệu vào hàng đợi lập chỉ mục.');
+        }
     } catch (error) {
         showError(error);
     } finally {

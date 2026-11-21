@@ -44,42 +44,36 @@ function workspace(href, selected = { id: 'spring-chat', scopeType: 'GLOBAL_CORP
         loadMessages = async () => { $('messages').children = ['saved message']; calls.push('messages'); };
         indexStatus = async () => { calls.push('index'); };
         globalThis.navigation = { init, selectSession, openSource, sourceTranslation, preloadSourceTranslations,
-            restoreOperation, finishOperation };
+            requestReindex };
     `, context);
     return { context, element };
 }
 
-test('operation state is loaded from the server after a reload and confirm sends only the id', async () => {
-    const saved = {
-        operationId: '14200669-1134-47e8-af56-da760c0b28ce', status: 'PREPARED',
-        scope: 'DOCUMENT', targetId: 10, actorId: 2, expectedDocuments: 1,
-        expiresAt: '2030-01-01T00:00:00Z'
+test('direct reindex sends POST to document and batch admin endpoints and reports accurate status', async () => {
+    const { context, element } = workspace('https://example.test/assistant');
+    element('main-content').dataset.admin = 'true';
+    const posted = [];
+    context.api = async (path, method) => {
+        posted.push([path, method]);
+        if (path === '/api/admin/assistant/documents/10/reindex') {
+            return { status: 'QUEUED', code: null, chunks: 0, partial: false, retrieval: 'KEYWORD_FALLBACK' };
+        }
+        if (path === '/api/admin/assistant/reindex/stale') {
+            return { scope: 'STALE_OR_FAILED', totalPublished: 5, enqueued: 2, alreadyActive: 0, skipped: 3 };
+        }
+        return {};
     };
-    const first = workspace('https://example.test/assistant');
-    first.element('main-content').dataset.admin = 'true';
-    let complete;
-    first.context.api = async (path, method, body) => {
-        if (path === '/api/assistant/operations') return [saved];
-        assert.equal(path, '/api/assistant/operations/confirm');
-        assert.equal(method, 'POST');
-        assert.deepEqual(JSON.parse(JSON.stringify(body)), { operationId: saved.operationId });
-        return new Promise(resolve => { complete = resolve; });
-    };
-    await first.context.navigation.restoreOperation();
-    assert.equal(first.element('assistant-operation-state').textContent, 'Chờ xác nhận');
-    const send = first.context.navigation.finishOperation('confirm');
-    assert.equal(first.element('assistant-operation-confirm').disabled, true);
-    await first.context.navigation.finishOperation('confirm');
-    complete({ ...saved, status: 'SUCCEEDED', result: { enqueued: 1 } });
-    await send;
-    assert.equal(first.element('assistant-operation-state').textContent, 'Hoàn tất');
 
-    const reloaded = workspace('https://example.test/assistant');
-    reloaded.element('main-content').dataset.admin = 'true';
-    reloaded.context.api = async () => [{ ...saved, status: 'SUCCEEDED', result: { enqueued: 1 } }];
-    await reloaded.context.navigation.restoreOperation();
-    assert.equal(reloaded.element('assistant-operation-state').textContent, 'Hoàn tất');
-    assert.equal(reloaded.element('assistant-operation-confirm').hidden, true);
+    await context.navigation.requestReindex('DOCUMENT', 10);
+    assert.deepEqual(posted[0], ['/api/admin/assistant/documents/10/reindex', 'POST']);
+    assert.match(element('assistant-status').textContent, /Đã đưa tài liệu vào hàng đợi lập lại chỉ mục/);
+    assert.ok(context.calls.includes('index'));
+    assert.equal(element('reindex').disabled, false);
+
+    await context.navigation.requestReindex('STALE');
+    assert.deepEqual(posted[1], ['/api/admin/assistant/reindex/stale', 'POST']);
+    assert.match(element('assistant-status').textContent, /Đã đưa 2 tài liệu vào hàng đợi/);
+    assert.equal(element('assistant-reindex-stale').disabled, false);
 });
 
 test('citation opens its original quote, translation and authenticated document viewer', async () => {

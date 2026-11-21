@@ -243,7 +243,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     });
 
     questionTextarea?.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !event.shiftKey) {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
             event.preventDefault();
             if (!sendBtn.disabled) {
                 submitQuestion();
@@ -315,6 +315,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
             if (answerData && answerData.answer) {
                 appendAssistantMessage(answerData.answer, answerData.sources || [], answerData.documents || [],
                     answerData.message || '', answerData.scope || 'GLOBAL', answerData.inventory || null);
+                setStatus(answerData.status === 'ERROR' ? answerData.answer : '', answerData.status === 'ERROR' ? 'error' : 'normal');
                 messageCount++;
                 retryCount = 0;
             } else {
@@ -384,7 +385,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
             const sourceByNum = new Map((sources || []).map(s => [Number(s.number), s]));
             const openWidgetSource = num => {
                 const s = sourceByNum.get(Number(num));
-                if (!s?.url || !s.url.startsWith('/')) return;
+                if (!s?.url || !s.url.startsWith('/') || s.url.startsWith('//')) return;
                 const viewerUrl = s.url.replace(/\/file(?:#page=\d+)?$/, '/viewer')
                     + (s.chunkId ? '#chunk-' + encodeURIComponent(s.chunkId) : (s.page != null ? '#page=' + s.page : ''));
                 window.open(viewerUrl, '_blank', 'noopener');
@@ -504,11 +505,16 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
             const item = document.createElement('div');
             item.className = 'assistant-source-item';
 
-            const loc = document.createElement(s.url && s.url.startsWith('/') ? 'a' : 'div');
+            const safeRelativeUrl = s.url && s.url.startsWith('/') && !s.url.startsWith('//');
+            const loc = document.createElement(safeRelativeUrl ? 'a' : 'div');
             loc.style.fontWeight = '600';
             loc.textContent = (s.documentTitle || 'Tài liệu') + (s.section ? ' · ' + s.section : '');
             if (loc.tagName === 'A') {
-                loc.href = s.url;
+                const isSourceFile = /\/api\/assistant\/messages\/[^/]+\/sources\/\d+\/file(?:#page=\d+)?$/.test(s.url);
+                loc.href = isSourceFile
+                    ? s.url.replace(/\/file(?:#page=\d+)?$/, '/viewer')
+                        + (s.chunkId ? '#chunk-' + encodeURIComponent(s.chunkId) : (s.page != null ? '#page=' + s.page : ''))
+                    : s.url;
                 loc.target = '_blank';
                 loc.rel = 'noopener';
             }

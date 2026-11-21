@@ -9,8 +9,8 @@ Chatbot đã được sửa để hoạt động theo mô hình hỏi–đáp tr
 
 Retrieval đã được nâng từ keyword-only lên weighted hybrid retrieval:
 
-- Keyword/lexical weight: `0.45`.
-- Semantic/cosine weight: `0.55`.
+- Keyword/lexical weight: `0.30`.
+- Semantic/cosine weight: `0.70`.
 - Top-K: `8`.
 - Minimum score: `0.35`.
 - Kết quả được hợp nhất theo chunk ID, loại trùng, giữ nguyên document/index/page/section.

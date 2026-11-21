@@ -535,5 +535,38 @@ class CatalogSearchFlowTest {
         assertEquals("Kho học liệu hiện chưa có tài liệu đã xuất bản để đề xuất.", result.message());
     }
 
+    @Test
+    @DisplayName("Tìm từ đồng nghĩa AI/CSDL giữ lại tài liệu khớp mở rộng mà không cần chứa đúng ký tự viết tắt")
+    void expandedSynonymSearchPreservesVietnameseSynonymDocuments() {
+        Document vietnameseAi = createSampleDoc(90L, "Nhập môn Trí tuệ nhân tạo", 100, 50);
+        vietnameseAi.setDescription("Giáo trình nhập môn học máy");
+        vietnameseAi.setSummary("Giới thiệu trí tuệ nhân tạo");
+        vietnameseAi.setKeywords("trí tuệ nhân tạo, học máy");
+
+        when(documentRepository.searchPublishedByPattern(anyString(), any(Pageable.class)))
+                .thenReturn(List.of(vietnameseAi));
+        when(reviewRepository.findVisibleRatingSummaries(anyCollection())).thenReturn(List.of());
+
+        DocumentSearchResponse result = searchService.search(
+                new DocumentSearchRequest("AI", CatalogSortType.SEARCH, 5, null, null),
+                "CATALOG_SEARCH", "synonym-ai-test");
+
+        assertEquals(1, result.total());
+        assertEquals(90L, result.documents().getFirst().id());
+    }
+
+    @Test
+    @DisplayName("Router giữ cả từ khóa chủ đề và khoa/bộ môn, đồng thời loại bỏ từ đệm cuối câu")
+    void routerPreservesKeywordWithDepartmentAndStripsTrailingFiller() {
+        RoutingResult withTopic = router.route("Tìm tài liệu Spring Boot khoa CNTT nào?", null);
+        assertEquals(CatalogSortType.BY_DEPARTMENT, withTopic.params().sortType());
+        assertEquals("Spring Boot", withTopic.params().keyword());
+        assertEquals("CNTT", withTopic.params().department());
+
+        RoutingResult deptOnly = router.route("Tài liệu khoa CNTT có gì?", null);
+        assertEquals(CatalogSortType.BY_DEPARTMENT, deptOnly.params().sortType());
+        assertEquals("CNTT", deptOnly.params().department());
+    }
+
 }
 

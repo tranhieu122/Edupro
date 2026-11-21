@@ -12,9 +12,6 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "app.assistant")
 public class AssistantProperties {
     private boolean enabled = true;
-    private String provider = "openai";
-    private String ollamaBaseUrl = "http://127.0.0.1:11434";
-    private String ollamaModel = "qwen3.5:4b";
     private String openAiApiKey = "";
     private String openAiModel = "gpt-5-nano";
     private String openAiBaseUrl = "https://api.openai.com/v1";
@@ -49,8 +46,8 @@ public class AssistantProperties {
     private int extractionSeconds = 40;
     private boolean workerEnabled = true;
     private String retrievalMode = "HYBRID";
-    private double keywordWeight = 0.45;
-    private double semanticWeight = 0.55;
+    private double keywordWeight = 0.30;
+    private double semanticWeight = 0.70;
     private int topK = 8;
     private double minScore = 0.35;
     private double minSimilarityScore = 0.35;
@@ -84,22 +81,43 @@ public class AssistantProperties {
     private int reviewComparisonMaxCharsPerChunk = 600;
     private int reviewReanalyzeMaxPerWindow = 3;
     private int reviewReanalyzeWindowMinutes = 60;
-    public boolean ready() {
-        return enabled && ("ollama".equalsIgnoreCase(provider) && !ollamaModel.isBlank()
-                || "openai".equalsIgnoreCase(provider) && !openAiApiKey.isBlank() && !openAiModel.isBlank());
+    private Mcp mcp = new Mcp();
+
+    public static class Mcp {
+        private boolean enabled = true;
+        private boolean embeddedServerEnabled = true;
+        private String serverUrl = "";
+        private int port = 0;
+        private int timeoutSeconds = 5;
+        private String sharedSecret = "";
+
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public boolean isEmbeddedServerEnabled() { return embeddedServerEnabled; }
+        public void setEmbeddedServerEnabled(boolean embeddedServerEnabled) { this.embeddedServerEnabled = embeddedServerEnabled; }
+        public String getServerUrl() { return serverUrl; }
+        public void setServerUrl(String serverUrl) { this.serverUrl = serverUrl == null ? "" : serverUrl.trim(); }
+        public int getPort() { return port; }
+        public void setPort(int port) { this.port = Math.max(0, Math.min(65535, port)); }
+        public int getTimeoutSeconds() { return timeoutSeconds; }
+        public void setTimeoutSeconds(int timeoutSeconds) { this.timeoutSeconds = Math.max(1, Math.min(30, timeoutSeconds)); }
+        public String getSharedSecret() { return sharedSecret; }
+        public void setSharedSecret(String sharedSecret) { this.sharedSecret = sharedSecret == null ? "" : sharedSecret.trim(); }
     }
-    public String getProvider() { return provider; }
-    public void setProvider(String value) { provider = value == null ? "openai" : value.trim(); }
-    public String getOllamaBaseUrl() { return ollamaBaseUrl; }
-    public void setOllamaBaseUrl(String value) { ollamaBaseUrl = value == null ? "" : value.trim(); }
-    public String getOllamaModel() { return ollamaModel; }
-    public void setOllamaModel(String value) { ollamaModel = value == null ? "" : value.trim(); }
+
+    public Mcp getMcp() { return mcp; }
+    public void setMcp(Mcp mcp) { this.mcp = mcp != null ? mcp : new Mcp(); }
+
+    public boolean ready() {
+        return enabled && openAiApiKey != null && !openAiApiKey.isBlank()
+                && openAiModel != null && !openAiModel.isBlank();
+    }
     public String getOpenAiApiKey() { return openAiApiKey; }
-    public void setOpenAiApiKey(String openAiApiKey) { this.openAiApiKey = openAiApiKey; }
+    public void setOpenAiApiKey(String openAiApiKey) { this.openAiApiKey = openAiApiKey == null ? "" : openAiApiKey.trim(); }
     public String getOpenAiModel() { return openAiModel; }
-    public void setOpenAiModel(String openAiModel) { this.openAiModel = openAiModel; }
+    public void setOpenAiModel(String openAiModel) { this.openAiModel = openAiModel == null ? "" : openAiModel.trim(); }
     public String getOpenAiBaseUrl() { return openAiBaseUrl; }
-    public void setOpenAiBaseUrl(String openAiBaseUrl) { this.openAiBaseUrl = openAiBaseUrl; }
+    public void setOpenAiBaseUrl(String openAiBaseUrl) { this.openAiBaseUrl = openAiBaseUrl == null ? "" : openAiBaseUrl.trim(); }
     public boolean isEnabled() {return enabled;}
     public void setEnabled(boolean value) {this.enabled=value;}
     public int getTimeoutSeconds() {return timeoutSeconds;}
@@ -175,9 +193,9 @@ public class AssistantProperties {
     public String getRetrievalMode() {return retrievalMode;}
     public void setRetrievalMode(String value) {this.retrievalMode=value;}
     public double getKeywordWeight() {return keywordWeight;}
-    public void setKeywordWeight(double value) {this.keywordWeight=value;}
+    public void setKeywordWeight(double value) {this.keywordWeight=(Double.isFinite(value) && value>=0) ? value : 0.30;}
     public double getSemanticWeight() {return semanticWeight;}
-    public void setSemanticWeight(double value) {this.semanticWeight=value;}
+    public void setSemanticWeight(double value) {this.semanticWeight=(Double.isFinite(value) && value>=0) ? value : 0.70;}
     public int getTopK() {return topK;}
     public void setTopK(int value) {this.topK=value;}
     public double getMinScore() {return minScore;}
@@ -231,9 +249,9 @@ public class AssistantProperties {
     public Double getRubricOutputPricePerMillionUsd() { return rubricOutputPricePerMillionUsd; }
     public void setRubricOutputPricePerMillionUsd(Double value) { this.rubricOutputPricePerMillionUsd = (value != null && value >= 0) ? value : null; }
     public String getRubricPricingVersion() { return rubricPricingVersion; }
-    public void setRubricPricingVersion(String value) { rubricPricingVersion = value.strip(); }
+    public void setRubricPricingVersion(String value) { rubricPricingVersion = value == null ? "" : value.strip(); }
     public String getRubricPricingModel() { return rubricPricingModel; }
-    public void setRubricPricingModel(String value) { rubricPricingModel = value.strip(); }
+    public void setRubricPricingModel(String value) { rubricPricingModel = value == null ? "" : value.strip(); }
     boolean hasRubricPricing(String model) {
         return !rubricPricingVersion.isBlank() && rubricPricingModel.equals(model)
                 && rubricInputPricePerMillionUsd != null && Double.isFinite(rubricInputPricePerMillionUsd)

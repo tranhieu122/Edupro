@@ -22,6 +22,8 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -103,6 +105,7 @@ public class AssistantToolRegistry {
     private final AssistantStore assistantStore;
     private final AssistantProperties properties;
     private final ObjectMapper json;
+    private final TransactionTemplate readOnlyTx;
 
     public AssistantToolRegistry(DocumentRepository documentRepository,
                                  DocumentReviewRepository reviewRepository,
@@ -114,6 +117,23 @@ public class AssistantToolRegistry {
                                  AssistantStore assistantStore,
                                  AssistantProperties properties,
                                  ObjectMapper json) {
+        this(documentRepository, reviewRepository, versionRepository, approvalHistoryRepository,
+                submitterRequestRepository, userRepository, catalogSearchService, assistantStore,
+                properties, json, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AssistantToolRegistry(DocumentRepository documentRepository,
+                                 DocumentReviewRepository reviewRepository,
+                                 DocumentVersionRepository versionRepository,
+                                 ApprovalHistoryRepository approvalHistoryRepository,
+                                 SubmitterRequestRepository submitterRequestRepository,
+                                 UserRepository userRepository,
+                                 CatalogSearchService catalogSearchService,
+                                 AssistantStore assistantStore,
+                                 AssistantProperties properties,
+                                 ObjectMapper json,
+                                 @org.springframework.beans.factory.annotation.Autowired(required = false) PlatformTransactionManager transactionManager) {
         this.documentRepository = documentRepository;
         this.reviewRepository = reviewRepository;
         this.versionRepository = versionRepository;
@@ -124,6 +144,12 @@ public class AssistantToolRegistry {
         this.assistantStore = assistantStore;
         this.properties = properties;
         this.json = json;
+        if (transactionManager != null) {
+            this.readOnlyTx = new TransactionTemplate(transactionManager);
+            this.readOnlyTx.setReadOnly(true);
+        } else {
+            this.readOnlyTx = null;
+        }
     }
 
     /**
@@ -233,8 +259,7 @@ public class AssistantToolRegistry {
                         false, elapsedMs(started));
             }
             args = json.readTree(normalizedJson);
-            if (args.has("userId") || args.has("ownerId") || args.has("user_id") || args.has("owner_id")
-                    || args.has("role") || args.has("reviewerId") || args.has("reviewer_id")) {
+            if (containsForbiddenIdentityKey(args)) {
                 log.warn("Assistant tool rejected forbidden identity parameter: requestId={} ownerId={} tool={}",
                         MDC.get("requestId"), ownerId, safeName);
                 return new ToolExecutionResult(safeName,
@@ -257,7 +282,13 @@ public class AssistantToolRegistry {
         int timeoutSec = Math.max(1, properties.getToolTimeoutSeconds());
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         try {
-            Future<Map<String, Object>> future = executor.submit(() -> dispatch(ownerId, safeName, args));
+            Future<Map<String, Object>> future = executor.submit(() -> {
+                if (readOnlyTx != null) {
+                    Map<String, Object> result = readOnlyTx.execute(status -> dispatch(ownerId, safeName, args));
+                    return result != null ? result : Map.of("error", "TOOL_EMPTY");
+                }
+                return dispatch(ownerId, safeName, args);
+            });
             Map<String, Object> payload = future.get(
                     Math.min(remainingNanos, TimeUnit.SECONDS.toNanos(timeoutSec)), TimeUnit.NANOSECONDS);
             User latestActor = userRepository.findById(ownerId).orElse(null);
@@ -597,8 +628,7 @@ public class AssistantToolRegistry {
         if (topic == RoutingResult.WorkflowTopic.MY_SUBMITTER_REQUEST) {
             return formatSubmitterStatusMarkdown(currentUser);
         }
-        if (!AssistantDataAuthorization.hasRole(currentUser, RoleName.SUBMITTER)
-                && !AssistantDataAuthorization.hasRole(currentUser, RoleName.ADMIN))
+        if (!AssistantDataAuthorization.canUseTool(currentUser, TOOL_GET_MY_DOCUMENT_REVIEW_STATUS))
             return "Bạn không có quyền xem trạng thái tài liệu chưa công bố.";
         return formatDocumentReviewStatusMarkdown(currentUser, params != null ? params.documentId() : null,
                 params != null ? params.keyword() : null);
@@ -724,6 +754,23 @@ public class AssistantToolRegistry {
                 }
             }
         }
+    }
+
+    private static boolean containsForbiddenIdentityKey(JsonNode node) {
+        if (node == null || node.isNull()) return false;
+        if (node.isObject()) {
+            for (String field : com.hieu.edurepo.assistant.mcp.McpBusinessToolExecutor.FORBIDDEN_IDENTITY_PARAMS) {
+                if (node.has(field)) return true;
+            }
+            for (var entry : node.properties()) {
+                if (containsForbiddenIdentityKey(entry.getValue())) return true;
+            }
+        } else if (node.isArray()) {
+            for (JsonNode child : node) {
+                if (containsForbiddenIdentityKey(child)) return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasAnyRole(User user, RoleName... roles) {

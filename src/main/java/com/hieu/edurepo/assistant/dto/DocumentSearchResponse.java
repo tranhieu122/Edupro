@@ -18,7 +18,9 @@ public record DocumentSearchResponse(
 ) {
     /** Constructor tương thích ngược với 6 tham số */
     public DocumentSearchResponse(boolean success, String intent, String source, String message, List<DocumentCardDto> documents, int total) {
-        this(success, intent, "GLOBAL", source, false, "", message, documents, total);
+        this(success, intent, "GLOBAL", source,
+                "openai".equalsIgnoreCase(source),
+                "", message, documents, total);
     }
 
     public static DocumentSearchResponse empty(String intent, String keyword) {

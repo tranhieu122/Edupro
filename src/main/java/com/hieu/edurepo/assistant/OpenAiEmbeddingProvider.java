@@ -16,7 +16,6 @@ import tools.jackson.databind.ObjectMapper;
 
 /** OpenAI embeddings adapter. It never logs the key, input text, or vectors. */
 @Component
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "app.assistant", name = "provider", havingValue = "openai", matchIfMissing = true)
 public class OpenAiEmbeddingProvider implements EmbeddingProvider {
     private static final Logger log = LoggerFactory.getLogger(OpenAiEmbeddingProvider.class);
     private static final int MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
@@ -40,7 +39,7 @@ public class OpenAiEmbeddingProvider implements EmbeddingProvider {
     }
 
     @Override public boolean configured() {
-        return properties.isEnabled() && "openai".equalsIgnoreCase(properties.getProvider()) && properties.isEmbeddingEnabled()
+        return properties.isEnabled() && properties.isEmbeddingEnabled()
                 && "HYBRID".equalsIgnoreCase(properties.getRetrievalMode())
                 && !properties.getOpenAiApiKey().isBlank() && validConfiguration();
     }

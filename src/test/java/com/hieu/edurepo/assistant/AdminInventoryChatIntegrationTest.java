@@ -357,15 +357,13 @@ class AdminInventoryChatIntegrationTest {
             assertTrue(denied.path("answer").asText().toLowerCase(Locale.ROOT).contains("quản trị viên"));
 
             // 3. Hỏi tài liệu nội bộ không thuộc quyền qua ID -> không tiết lộ sự tồn tại
-            if (!nonAdmin.getId().equals(submitterUser.getId())) {
-                JsonNode hiddenDoc = chatAs(nonAdmin,
-                        "Ai đăng tài liệu có ID " + submitterDraftDoc.getId() + " và trạng thái hiện tại là gì?", null);
-                assertEquals("DOCUMENT_LOOKUP_BY_ID", hiddenDoc.path("inventory").path("intent").asText());
-                assertEquals(0, hiddenDoc.path("inventory").path("total").asInt());
-                assertEquals(0, hiddenDoc.path("inventory").path("items").size());
-                assertFalse(hiddenDoc.path("answer").asText().contains(submitterDraftDoc.getTitle()));
-                assertFalse(hiddenDoc.path("answer").asText().contains("Nguyễn Minh Khôi"));
-            }
+            JsonNode hiddenDoc = chatAs(nonAdmin,
+                    "Ai đăng tài liệu có ID " + submitterDraftDoc.getId() + " và trạng thái hiện tại là gì?", null);
+            assertEquals("DOCUMENT_LOOKUP_BY_ID", hiddenDoc.path("inventory").path("intent").asText());
+            assertEquals(0, hiddenDoc.path("inventory").path("total").asInt());
+            assertEquals(0, hiddenDoc.path("inventory").path("items").size());
+            assertFalse(hiddenDoc.path("answer").asText().contains(submitterDraftDoc.getTitle()));
+            assertFalse(hiddenDoc.path("answer").asText().contains("Nguyễn Minh Khôi"));
         }
 
         // 4. Gợi ý nhanh Admin chỉ hiển thị trên /assistant với ADMIN, ẩn với các role khác

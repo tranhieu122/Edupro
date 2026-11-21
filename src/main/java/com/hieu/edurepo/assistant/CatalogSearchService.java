@@ -57,12 +57,15 @@ public class CatalogSearchService {
         rawKeyword = rawKeyword.replaceFirst("(?iu)\\s+(?:là gì|la gì|là gi|la gi|là cái gì|la cái gì|là cai gi|la cai gi|như thế nào|nhu the nao)\\s*[?!.]*$", "")
                 .replaceFirst("[?!.]+$", "").trim();
         int limit = (request.limit() != null && request.limit() > 0) ? Math.min(request.limit(), 50) : 10;
+        String departmentFilter = request.department() != null ? request.department().trim() : "";
         CatalogSortType sortType = request.sortType() != null ? request.sortType() : CatalogSortType.SEARCH;
 
         log.info("[Assistant] requestId={} intent={} sortType={}", effectiveRequestId, effectiveIntent, sortType);
 
         List<Document> matchedDocs;
-        if (rawKeyword.isBlank()) {
+        if (rawKeyword.isBlank() && !departmentFilter.isBlank()) {
+            matchedDocs = fetchDocumentsByDepartment(departmentFilter, limit * 3);
+        } else if (rawKeyword.isBlank()) {
             // Không có từ khóa: lấy danh sách theo tiêu chí toàn hệ thống
             matchedDocs = fetchDocumentsBySortType(sortType, limit);
         } else {
@@ -82,6 +85,13 @@ public class CatalogSearchService {
                 if (candidateMap.size() >= limit * 3) break;
             }
             matchedDocs = new ArrayList<>(candidateMap.values());
+        }
+
+        if (!departmentFilter.isBlank() && !matchedDocs.isEmpty()) {
+            String deptNorm = normalizeDepartmentAlias(departmentFilter);
+            matchedDocs = matchedDocs.stream()
+                    .filter(doc -> matchesDepartmentOrFaculty(doc, deptNorm))
+                    .toList();
         }
 
         // Lấy thống kê đánh giá (ratings) từ MySQL cho các tài liệu tìm thấy
@@ -112,6 +122,42 @@ public class CatalogSearchService {
 
         String message = buildSuccessMessage(effectiveIntent, sortType, rawKeyword, cardDtos.size());
         return DocumentSearchResponse.success(effectiveIntent, rawKeyword, message, cardDtos);
+    }
+
+    private List<Document> fetchDocumentsByDepartment(String departmentFilter, int limit) {
+        String resolved = resolveDepartmentQuery(departmentFilter);
+        PageRequest page = PageRequest.of(0, Math.min(Math.max(limit, 10), 100));
+        List<Document> direct = documentRepository.findPublishedByDepartmentOrFaculty(resolved, page);
+        if (!direct.isEmpty() || resolved.equalsIgnoreCase(departmentFilter)) {
+            return direct;
+        }
+        return documentRepository.findPublishedByDepartmentOrFaculty(departmentFilter, page);
+    }
+
+    private static String resolveDepartmentQuery(String raw) {
+        String norm = removeDiacritics(raw == null ? "" : raw.toLowerCase(Locale.ROOT)).trim();
+        return switch (norm) {
+            case "cntt", "it" -> "Công nghệ Thông tin";
+            case "ddt" -> "Điện - Điện tử";
+            case "khcb" -> "Khoa học Cơ bản";
+            default -> raw == null ? "" : raw.trim();
+        };
+    }
+
+    private static String normalizeDepartmentAlias(String raw) {
+        return removeDiacritics(resolveDepartmentQuery(raw).toLowerCase(Locale.ROOT)).replaceAll("\\s+", " ").trim();
+    }
+
+    private static boolean matchesDepartmentOrFaculty(Document doc, String normalizedTarget) {
+        if (normalizedTarget.isBlank()) return true;
+        if (doc.getDepartment() == null) return false;
+        String deptName = removeDiacritics(doc.getDepartment().getName() == null ? "" : doc.getDepartment().getName().toLowerCase(Locale.ROOT));
+        if (deptName.contains(normalizedTarget)) return true;
+        if (doc.getDepartment().getFaculty() != null && doc.getDepartment().getFaculty().getName() != null) {
+            String facultyName = removeDiacritics(doc.getDepartment().getFaculty().getName().toLowerCase(Locale.ROOT));
+            return facultyName.contains(normalizedTarget);
+        }
+        return false;
     }
 
     private List<Document> fetchDocumentsBySortType(CatalogSortType sortType, int limit) {
@@ -149,6 +195,24 @@ public class CatalogSearchService {
 
     private static boolean isAiAcronym(String term) {
         return "ai".equalsIgnoreCase(removeDiacritics(term).trim());
+    }
+
+    private static boolean matchesAnyExpandedTerm(Document doc, List<String> normalizedTerms) {
+        if (normalizedTerms.isEmpty()) return true;
+        StringBuilder searchable = new StringBuilder();
+        appendSearchText(searchable, doc.getTitle());
+        appendSearchText(searchable, doc.getDescription());
+        appendSearchText(searchable, doc.getSummary());
+        appendSearchText(searchable, doc.getKeywords());
+        String normSearchable = removeDiacritics(searchable.toString().toLowerCase(Locale.ROOT));
+        for (String term : normalizedTerms) {
+            if ("ai".equals(term)) {
+                if (containsStandaloneAi(doc)) return true;
+            } else if (normSearchable.contains(term)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean containsStandaloneAi(Document document) {
@@ -247,15 +311,12 @@ public class CatalogSearchService {
 
         List<Document> sorted = new ArrayList<>(docs);
         if (!lowerKeyword.isBlank()) {
-            String subject = removeDiacritics(lowerKeyword).replaceAll("\\s+", " ").trim();
-            sorted.removeIf(d -> {
-                StringBuilder searchable = new StringBuilder();
-                appendSearchText(searchable, d.getTitle());
-                appendSearchText(searchable, d.getDescription());
-                appendSearchText(searchable, d.getSummary());
-                appendSearchText(searchable, d.getKeywords());
-                return !removeDiacritics(searchable.toString().toLowerCase(Locale.ROOT)).contains(subject);
-            });
+            List<String> expandedNormTerms = expandSearchTerms(rawKeyword).stream()
+                    .map(t -> removeDiacritics(t.toLowerCase(Locale.ROOT)).replaceAll("\\s+", " ").trim())
+                    .filter(t -> !t.isBlank())
+                    .distinct()
+                    .toList();
+            sorted.removeIf(d -> !matchesAnyExpandedTerm(d, expandedNormTerms));
         }
         sorted.sort((d1, d2) -> {
             DocumentRatingSummary r1 = ratingMap.get(d1.getId());
