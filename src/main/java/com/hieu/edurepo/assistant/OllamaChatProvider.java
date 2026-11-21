@@ -96,7 +96,7 @@ public class OllamaChatProvider implements ChatGenerationProvider {
             }
             String content = message.path("content").asString("");
             try {
-                JsonNode parsed = json.readTree(content);
+                JsonNode parsed = parseJsonObject(content);
                 String answer = parsed.path("answer").asString("");
                 String status = parsed.path("status").asString("");
                 if (!answer.isBlank() && Set.of("ANSWER", "NO_EVIDENCE", "CLARIFY").contains(status))
@@ -107,6 +107,22 @@ public class OllamaChatProvider implements ChatGenerationProvider {
             throw new AssistantFailure(502, "PROVIDER_INVALID_RESPONSE", "Ollama trả JSON không hợp lệ.");
         }
         throw new AssistantFailure(429, "RATE_LIMITED", "Đã đạt giới hạn vòng gọi công cụ.");
+    }
+
+    /** Accept strict JSON plus the harmless wrappers emitted by local thinking models. */
+    private JsonNode parseJsonObject(String raw) throws Exception {
+        if (raw == null || raw.isBlank()) throw new IllegalArgumentException("empty response");
+        String value = raw.strip().replaceFirst("^```(?:json)?\\s*", "").replaceFirst("\\s*```$", "").strip();
+        try {
+            JsonNode direct = json.readTree(value);
+            if (direct != null && direct.isObject()) return direct;
+        } catch (Exception ignored) { }
+        int start = value.indexOf('{');
+        int end = value.lastIndexOf('}');
+        if (start < 0 || end <= start) throw new IllegalArgumentException("no JSON object");
+        JsonNode extracted = json.readTree(value.substring(start, end + 1));
+        if (extracted == null || !extracted.isObject()) throw new IllegalArgumentException("JSON is not an object");
+        return extracted;
     }
 
     private URI endpoint() {
