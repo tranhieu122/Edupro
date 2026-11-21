@@ -102,7 +102,15 @@ public class OllamaChatProvider implements ChatGenerationProvider {
                 if (!answer.isBlank() && Set.of("ANSWER", "NO_EVIDENCE", "CLARIFY").contains(status))
                     return new ProviderAnswer(answer, status, "ollama", "UNKNOWN", "tool_calls=" + calls, false, 0);
             } catch (Exception ignored) {
-                // Invalid model output is returned as a stable failure, not as untrusted markup.
+                // Some local thinking models still emit useful grounded text despite
+                // ignoring format=json. Keep that answer instead of turning it into
+                // a generic 502; citation validation remains the final safety gate.
+                String fallback = content == null ? "" : content.strip()
+                        .replaceFirst("^```(?:json)?\\s*", "")
+                        .replaceFirst("\\s*```$", "").strip();
+                if (!fallback.isBlank())
+                    return new ProviderAnswer(fallback, "ANSWER", "ollama", "UNKNOWN",
+                            "tool_calls=" + calls + ";json_fallback", false, 0);
             }
             throw new AssistantFailure(502, "PROVIDER_INVALID_RESPONSE", "Ollama trả JSON không hợp lệ.");
         }
