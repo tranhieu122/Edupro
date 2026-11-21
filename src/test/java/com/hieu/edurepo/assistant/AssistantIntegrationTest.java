@@ -411,7 +411,7 @@ class AssistantIntegrationTest {
                 var empty = conversations.ask(owner.getId(), id, ask("Thiên văn lỗ đen"));
                 assertEquals("NO_EVIDENCE", empty.code());
                 assertEquals(
-                                "Mình chưa tìm được phần thông tin đủ rõ để trả lời chính xác. Bạn thử hỏi cụ thể hơn hoặc chọn một tài liệu để mình tìm kỹ hơn nhé.",
+                                "Mình chưa tìm được phần thông tin đủ rõ để trả lời chính xác từ kho học liệu. Bạn hãy thử diễn đạt lại câu hỏi cụ thể hơn nhé.",
                                 empty.answer());
                 verifyNoInteractions(provider);
                 String fresh = session();

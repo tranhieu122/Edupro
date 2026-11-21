@@ -189,7 +189,7 @@ public class GlobalChatService {
             if (!"ANSWER".equals(generated.status())) {
                 String answer = "CLARIFY".equals(generated.status())
                         ? "Bạn hãy nêu rõ khái niệm hoặc chủ đề muốn tìm trong kho tài liệu."
-                        : "Mình chưa tìm được phần thông tin đủ rõ để trả lời chính xác. Bạn thử hỏi cụ thể hơn hoặc chọn một tài liệu để mình tìm kỹ hơn nhé.";
+                        : "Mình chưa tìm được phần thông tin đủ rõ để trả lời chính xác từ kho học liệu. Bạn hãy thử diễn đạt lại câu hỏi cụ thể hơn nhé.";
                 if (owner > 0 && !context.chunks().isEmpty()) {
                     try {
                         long historyDocumentId = store.index(context.chunks().getFirst().indexId()).documentId();
