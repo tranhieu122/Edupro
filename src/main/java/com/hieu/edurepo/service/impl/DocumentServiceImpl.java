@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +54,8 @@ public class DocumentServiceImpl implements DocumentService {
     private com.hieu.edurepo.assistant.AssistantIndexService assistantIndexes;
     @Autowired(required = false)
     private com.hieu.edurepo.assistant.AssistantProperties assistantProperties;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     public DocumentServiceImpl(DocumentRepository documentRepository) {
         this(documentRepository, null, null, null, null, null, null);
@@ -304,6 +307,7 @@ public class DocumentServiceImpl implements DocumentService {
             filePaths.add(document.getFilePath());
         }
 
+        cleanupAssistantDocumentReferences(documentId);
         documentRepository.delete(document);
 
         // Xóa sạch file vật lý trên đĩa sau khi xóa bản nháp để tránh rò rỉ dung lượng ổ cứng.
@@ -332,6 +336,42 @@ public class DocumentServiceImpl implements DocumentService {
             }
         }
         realtimeChanged(owner.getId());
+    }
+
+    private void cleanupAssistantDocumentReferences(Long documentId) {
+        if (jdbcTemplate == null) {
+            return;
+        }
+        // Dọn các bảng assistant không có ON DELETE CASCADE theo đúng thứ tự khóa ngoại trước khi xóa tài liệu nháp.
+        boolean hasIndexes = tableExists("assistant_indexes");
+        if (hasIndexes && tableExists("assistant_chunks") && tableExists("assistant_sources")) {
+            jdbcTemplate.update("""
+                    delete from assistant_sources
+                    where chunk_id in (
+                        select c.id from assistant_chunks c
+                        join assistant_indexes i on i.id = c.index_id
+                        where i.document_id = ?
+                    )
+                    """, documentId);
+        }
+        if (hasIndexes && tableExists("assistant_messages")) {
+            jdbcTemplate.update(
+                    "update assistant_messages set index_id = null where index_id in (select id from assistant_indexes where document_id = ?)",
+                    documentId);
+        }
+        if (tableExists("assistant_sessions")) {
+            jdbcTemplate.update("delete from assistant_sessions where document_id = ?", documentId);
+        }
+        if (hasIndexes) {
+            jdbcTemplate.update("delete from assistant_indexes where document_id = ?", documentId);
+        }
+    }
+
+    private boolean tableExists(String tableName) {
+        Integer count = jdbcTemplate.queryForObject(
+                "select count(*) from information_schema.tables where lower(table_schema) = lower(schema()) and lower(table_name) = ?",
+                Integer.class, tableName.toLowerCase(java.util.Locale.ROOT));
+        return count != null && count > 0;
     }
 
     private Document findOwnedDocument(Long documentId, User owner) {

@@ -95,15 +95,28 @@ public class OpenAiEmbeddingProvider implements EmbeddingProvider {
 
             URI endpoint = URI.create(properties.getOpenAiBaseUrl().replaceAll("/+$", "") + "/embeddings");
             String body = json.writeValueAsString(payload);
+            String usedKey = properties.getOpenAiApiKey();
             var request = HttpRequest.newBuilder(endpoint)
                     .timeout(AssistantWorkflowBudget.reserveIfActive(body, Duration.ofSeconds(timeoutSeconds)))
                     .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + properties.getOpenAiApiKey())
+                    .header("Authorization", "Bearer " + usedKey)
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
             var response = AssistantWorkflowBudget.send(client(), request,
                     info -> new OpenAiChatProvider.LimitedBodySubscriber(MAX_RESPONSE_BYTES));
             lastHttpStatus = response.statusCode();
+            if ((lastHttpStatus == 401 || lastHttpStatus == 403)
+                    && properties.tryReloadApiKeyFromDotEnvOnAuthError(usedKey)) {
+                var retryReq = HttpRequest.newBuilder(endpoint)
+                        .timeout(AssistantWorkflowBudget.reserveIfActive(body, Duration.ofSeconds(timeoutSeconds)))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + properties.getOpenAiApiKey())
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build();
+                response = AssistantWorkflowBudget.send(client(), retryReq,
+                        info -> new OpenAiChatProvider.LimitedBodySubscriber(MAX_RESPONSE_BYTES));
+                lastHttpStatus = response.statusCode();
+            }
             byte[] bytes = response.body().getBytes(StandardCharsets.UTF_8);
             if (lastHttpStatus != 200) throw providerError(lastHttpStatus, bytes);
 

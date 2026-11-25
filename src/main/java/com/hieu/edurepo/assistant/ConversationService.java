@@ -181,14 +181,16 @@ public class ConversationService {
                 AssistantStore.MESSAGE, id, page * 20);
         var visible = new ArrayList<MessageView>();
         for (var m : rows.stream().limit(20).toList()) {
-            boolean accessible = m.indexId() == null || indexes.isCurrentActive(store.index(m.indexId()));
+            boolean accessible = true;
             List<Source> msgSources = List.of();
-            if (accessible && "ASSISTANT".equals(m.role())) {
-                try {
-                    msgSources = sources(m);
-                } catch (AssistantFailure staleOrDenied) {
+            try {
+                if (m.indexId() != null && !indexes.isCurrentActive(store.index(m.indexId()))) {
                     accessible = false;
+                } else if ("ASSISTANT".equals(m.role())) {
+                    msgSources = sources(m);
                 }
+            } catch (AssistantFailure staleOrDenied) {
+                accessible = false;
             }
             visible.add(new MessageView(m.id(), m.clientMessageId(), m.role(), m.sequenceNumber(), m.status(),
                     accessible ? m.content() : "Nội dung thuộc phiên bản cũ, không còn khả dụng.",
@@ -219,7 +221,7 @@ public class ConversationService {
             if (title.isBlank()) title = "Tra cứu kho học liệu";
             title = title.substring(0, Math.min(160, title.length()));
             store.update("insert into assistant_sessions(id,owner_id,document_id,title,scope_type,next_sequence,created_at,updated_at) values (?,?,?,?,?,?,?,?)",
-                    sessionId, owner, doc.id(), title, "GLOBAL_CORPUS", 2, now, now);
+                    sessionId, owner, doc.id(), title, "GLOBAL_CORPUS", 3, now, now);
             String userMessageId = UUID.randomUUID().toString();
             String assistantMessageId = UUID.randomUUID().toString();
             store.update("insert into assistant_messages(id,session_id,client_message_id,role,sequence_number,status,content,index_id,created_at) values (?,?,?,?,?,?,?,?,?)",
@@ -251,7 +253,7 @@ public class ConversationService {
             String title = question == null || question.isBlank() ? "Tra cứu kho học liệu" : question.strip();
             title = title.substring(0, Math.min(160, title.length()));
             store.update("insert into assistant_sessions(id,owner_id,document_id,title,scope_type,next_sequence,created_at,updated_at) values (?,?,?,?,?,?,?,?)",
-                    sessionId, owner, documentId, title, "GLOBAL_CORPUS", 2, now, now);
+                    sessionId, owner, documentId, title, "GLOBAL_CORPUS", 3, now, now);
             store.update("insert into assistant_messages(id,session_id,client_message_id,role,sequence_number,status,content,index_id,created_at) values (?,?,?,?,?,?,?,?,?)",
                     UUID.randomUUID().toString(), sessionId, clientMessageId, "USER", 1, "COMPLETED", question, null, now);
             store.update("insert into assistant_messages(id,session_id,client_message_id,role,sequence_number,status,content,index_id,created_at) values (?,?,?,?,?,?,?,?,?)",

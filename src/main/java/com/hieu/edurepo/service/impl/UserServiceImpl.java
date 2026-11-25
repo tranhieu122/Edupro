@@ -10,7 +10,9 @@ import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.service.UserService;
 import com.hieu.edurepo.service.RealtimeChangeTracker;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,8 @@ public class UserServiceImpl implements UserService {
     private final DocumentRepository documentRepository;
     private final ApprovalHistoryRepository approvalHistoryRepository;
     private final RealtimeChangeTracker realtimeChanges;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder,
                            RoleRepository roleRepository, DocumentRepository documentRepository,
@@ -136,9 +140,33 @@ public class UserServiceImpl implements UserService {
                 || approvalHistoryRepository.existsByReviewerId(id)) {
             throw new IllegalStateException("USER_IN_USE");
         }
+        cleanupAssistantReferences(id);
         userRepository.delete(user);
         userRepository.flush();
         realtimeChanges.changedForUserAfterCommit(id);
+    }
+
+    private void cleanupAssistantReferences(Long userId) {
+        if (jdbcTemplate == null) {
+            return;
+        }
+        // Xóa dữ liệu phụ thuộc ở các bảng trợ lý AI không có ON DELETE CASCADE để tránh lỗi FK khi xóa tài khoản.
+        if (tableExists("assistant_rubric_drafts")) {
+            jdbcTemplate.update("delete from assistant_rubric_drafts where requested_by = ?", userId);
+        }
+        if (tableExists("assistant_sessions")) {
+            jdbcTemplate.update("delete from assistant_sessions where owner_id = ?", userId);
+        }
+        if (tableExists("assistant_usage")) {
+            jdbcTemplate.update("delete from assistant_usage where owner_id = ?", userId);
+        }
+    }
+
+    private boolean tableExists(String tableName) {
+        Integer count = jdbcTemplate.queryForObject(
+                "select count(*) from information_schema.tables where lower(table_schema) = lower(schema()) and lower(table_name) = ?",
+                Integer.class, tableName.toLowerCase(Locale.ROOT));
+        return count != null && count > 0;
     }
 
     private User persistUser(User user) {

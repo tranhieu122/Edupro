@@ -6,16 +6,19 @@ import com.hieu.edurepo.repository.DocumentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
 
 import static com.hieu.edurepo.assistant.AssistantData.*;
 
 /**
  * Service trích xuất nội dung (Retrieval) chuyên biệt và an toàn khi hỏi riêng một tài liệu cụ thể.
  * Luôn giới hạn chặt chẽ theo documentId, kiểm tra tính toàn vẹn và xử lý mọi trạng thái chỉ mục.
+ *
+ * Lưu ý: Không gắn @Transactional ở cấp class để tránh giữ kết nối MySQL (HikariCP)
+ * xuyên suốt thời gian gọi mạng OpenAI Embedding trong DocumentRetrievalService.retrieve().
  */
 @Service
-@Transactional(readOnly = true)
 public class ScopedRetrievalService {
 
     private static final Logger log = LoggerFactory.getLogger(ScopedRetrievalService.class);
@@ -44,7 +47,7 @@ public class ScopedRetrievalService {
             DocumentRetrievalService.Context context
     ) {
         public boolean isUsable() {
-            return state == RetrievalState.READY && context != null && !context.chunks().isEmpty();
+            return state == RetrievalState.READY && context != null && context.chunks() != null && !context.chunks().isEmpty();
         }
     }
 
@@ -73,6 +76,10 @@ public class ScopedRetrievalService {
 
     public ScopedRetrievalResult retrieveForDocument(long documentId, String question, String recentQuestion) {
         long startedNanos = System.nanoTime();
+        if (question == null || question.isBlank()) {
+            return new ScopedRetrievalResult(RetrievalState.NO_EVIDENCE,
+                    "Vui lòng nhập câu hỏi cụ thể về nội dung tài liệu.", null, null);
+        }
         // 1. Kiểm tra tài liệu tồn tại
         Document document = documentRepository.findById(documentId).orElse(null);
         if (document == null) {
@@ -108,7 +115,7 @@ public class ScopedRetrievalService {
                     documentId) > 0;
             if (!processingAny) {
                 indexes = store.query(
-                        "select * from assistant_indexes where document_id=? and scope_type='PUBLIC' and status='READY' and partial_content=false and chunk_count>0 and algorithm like ? order by created_at desc limit 1",
+                        "select * from assistant_indexes where document_id=? and scope_type='PUBLIC' and status='READY' and chunk_count>0 and algorithm like ? order by created_at desc limit 1",
                         AssistantStore.INDEX, documentId, AssistantIndexService.ALGORITHM_PREFIX + "%");
             }
         }
@@ -128,7 +135,7 @@ public class ScopedRetrievalService {
                     documentId) > 0;
             if (!processingAny) {
                 var priorReady = store.query(
-                        "select * from assistant_indexes where document_id=? and scope_type='PUBLIC' and status='READY' and partial_content=false and chunk_count>0 and (algorithm=? or algorithm like ?) order by case when algorithm=? then 0 else 1 end, created_at desc limit 1",
+                        "select * from assistant_indexes where document_id=? and scope_type='PUBLIC' and status='READY' and chunk_count>0 and (algorithm=? or algorithm like ?) order by case when algorithm=? then 0 else 1 end, created_at desc limit 1",
                         AssistantStore.INDEX, documentId, AssistantIndexService.algorithm(properties),
                         AssistantIndexService.ALGORITHM_PREFIX + "%", AssistantIndexService.algorithm(properties));
                 if (!priorReady.isEmpty() && access.current(priorReady.getFirst())) {
@@ -137,8 +144,9 @@ public class ScopedRetrievalService {
             }
         }
 
-        // 5. Kiểm tra trạng thái chỉ mục
-        switch (index.status()) {
+        // 5. Kiểm tra trạng thái chỉ mục (tránh NPE nếu cột status bị null)
+        String indexStatus = index.status() == null ? "" : index.status();
+        switch (indexStatus) {
             case "QUEUED":
             case "PROCESSING":
                 return new ScopedRetrievalResult(RetrievalState.INDEX_PROCESSING,
@@ -159,7 +167,7 @@ public class ScopedRetrievalService {
 
             default:
                 return new ScopedRetrievalResult(RetrievalState.INDEX_PROCESSING,
-                        "Tài liệu đang được chuẩn bị chỉ mục (" + index.status() + "). Vui lòng thử lại sau.", index, null);
+                        "Tài liệu đang được chuẩn bị chỉ mục (" + (indexStatus.isEmpty() ? "UNKNOWN" : indexStatus) + "). Vui lòng thử lại sau.", index, null);
         }
 
         // 6. Kiểm tra phiên bản hiện hành của chỉ mục
@@ -169,12 +177,7 @@ public class ScopedRetrievalService {
                     "Tài liệu đã có phiên bản cập nhật mới, đang chuẩn bị lại chỉ mục.", index, null);
         }
 
-        if (index.partialContent()) {
-            return new ScopedRetrievalResult(RetrievalState.INDEX_FAILED,
-                    "Chỉ mục tài liệu chưa đầy đủ. Vui lòng lập lại chỉ mục trước khi hỏi.", index, null);
-        }
-
-        // 7. Kiểm tra số lượng chunk
+        // 7. Kiểm tra số lượng chunk (cho phép tài liệu lớn partial_content=true vẫn tra cứu được phần đã lập chỉ mục)
         if (index.chunkCount() <= 0) {
             monitoring.recordRetrieval("DOCUMENT", retrieval.runtimeMode(), 0, 0, 0, 0, true, elapsedMs(startedNanos));
             return new ScopedRetrievalResult(RetrievalState.NO_CHUNKS,
@@ -184,13 +187,17 @@ public class ScopedRetrievalService {
         // 8. Thực hiện retrieval CHỈ TRÊN ĐÚNG INDEX CỦA TÀI LIỆU NÀY
         try {
             var context = retrieval.retrieve(index, question, recentQuestion);
-            validateDocumentScope(documentId, index, context, startedNanos);
-            if (context.chunks().isEmpty()) {
+            if (context == null || context.chunks() == null || context.chunks().isEmpty()) {
                 return new ScopedRetrievalResult(RetrievalState.NO_EVIDENCE,
                         "Mình chưa tìm được phần thông tin đủ rõ để trả lời chính xác. Bạn thử hỏi cụ thể hơn hoặc chọn một tài liệu để mình tìm kỹ hơn nhé.", index, context);
             }
+            validateDocumentScope(documentId, index, context, startedNanos);
             return new ScopedRetrievalResult(RetrievalState.READY, "Thành công", index, context);
         } catch (AssistantFailure e) {
+            if ("INDEX_REINDEX_REQUIRED".equals(e.code) || "INDEX_PROCESSING".equals(e.code)) {
+                return new ScopedRetrievalResult(RetrievalState.INDEX_PROCESSING,
+                        "Tài liệu đang được cập nhật chỉ mục, vui lòng thử lại sau giây lát.", index, null);
+            }
             throw e;
         } catch (Exception e) {
             log.error("Error during retrieval for documentId={}, indexRef={}, causeType={}",
@@ -202,28 +209,39 @@ public class ScopedRetrievalService {
 
     /**
      * Defence in depth: retrieval currently filters by index id, but the
-     * authorization invariant is document based. Verify both relations before
-     * any chunk can enter the model context.
+     * authorization invariant is document based. Verify all chunks in a single
+     * batched SQL query (avoiding N+1 round-trips) before entering model context.
      */
     private void validateDocumentScope(long documentId, Index index, DocumentRetrievalService.Context context, long startedNanos) {
+        List<Chunk> chunks = context.chunks();
         if (index.documentId() != documentId) {
-            monitoring.recordRetrieval("DOCUMENT", retrieval.runtimeMode(), context.chunks().size(), 0,
-                    context.chunks().size(), 0, true, elapsedMs(startedNanos));
+            monitoring.recordRetrieval("DOCUMENT", retrieval.runtimeMode(), chunks.size(), 0,
+                    chunks.size(), 0, true, elapsedMs(startedNanos));
             throw scopeViolation();
         }
-        for (Chunk chunk : context.chunks()) {
-            long matches = store.count("""
-                    select count(*) from assistant_chunks c
-                    join assistant_indexes i on i.id=c.index_id
-                    where c.id=? and c.index_id=? and i.document_id=?
-                    """, chunk.id(), index.id(), documentId);
-            if (matches != 1) {
-                log.error("Document scope violation: requestedDocumentId={}, indexRef={}, chunkRef={}",
-                        documentId, AssistantMonitoringService.safeId(index.id()), AssistantMonitoringService.safeId(chunk.id()));
-                monitoring.recordRetrieval("DOCUMENT", retrieval.runtimeMode(), context.chunks().size(), 0,
+        Set<String> chunkIds = new LinkedHashSet<>();
+        for (Chunk chunk : chunks) {
+            if (chunk == null || chunk.id() == null || chunk.id().isBlank() || !index.id().equals(chunk.indexId())) {
+                log.error("Document scope violation (in-memory mismatch): requestedDocumentId={}, indexRef={}, chunkIndexRef={}",
+                        documentId, AssistantMonitoringService.safeId(index.id()),
+                        chunk == null ? "null" : AssistantMonitoringService.safeId(chunk.indexId()));
+                monitoring.recordRetrieval("DOCUMENT", retrieval.runtimeMode(), chunks.size(), 0,
                         1, 0, true, elapsedMs(startedNanos));
                 throw scopeViolation();
             }
+            chunkIds.add(chunk.id());
+        }
+        Long matchedCount = store.named().queryForObject("""
+                select count(distinct c.id) from assistant_chunks c
+                join assistant_indexes i on i.id=c.index_id
+                where c.id in (:chunkIds) and c.index_id=:indexId and i.document_id=:documentId
+                """, Map.of("chunkIds", List.copyOf(chunkIds), "indexId", index.id(), "documentId", documentId), Long.class);
+        if (matchedCount == null || matchedCount != chunkIds.size()) {
+            log.error("Document scope violation (DB verification failed): requestedDocumentId={}, indexRef={}, expectedChunks={}, matchedChunks={}",
+                    documentId, AssistantMonitoringService.safeId(index.id()), chunkIds.size(), matchedCount);
+            monitoring.recordRetrieval("DOCUMENT", retrieval.runtimeMode(), chunks.size(), 0,
+                    chunks.size(), 0, true, elapsedMs(startedNanos));
+            throw scopeViolation();
         }
     }
 

@@ -130,9 +130,18 @@ public final class DocumentTextExtractor {
                     pNum++;
                     String t = clean(matcher.group());
                     if(t.isBlank()) continue;
-                    total += t.length();
-                    if(total > maxChars) { partial=true; break; }
                     int startLine=1+(int)cleaned.substring(0,matcher.start()).chars().filter(ch->ch=='\n').count();
+                    if(total + t.length() > maxChars) {
+                        int remaining = maxChars - total;
+                        if(remaining >= 20) {
+                            String cut = t.substring(0, remaining);
+                            int endLine=startLine+(int)cut.chars().filter(ch->ch=='\n').count();
+                            blocks.add(block(null,"Đoạn "+pNum,cut,pNum,null,startLine,endLine,"LINE"));
+                        }
+                        partial=true;
+                        break;
+                    }
+                    total += t.length();
                     int endLine=startLine+(int)t.chars().filter(ch->ch=='\n').count();
                     blocks.add(block(null,"Đoạn "+pNum,t,pNum,null,startLine,endLine,"LINE"));
                 }
@@ -150,9 +159,18 @@ public final class DocumentTextExtractor {
                     }
                     String text = clean(sb.toString());
                     if(text.isBlank()) continue;
+                    String section = "Slide "+slideNum+(slide.getTitle()!=null?" · "+slide.getTitle():"");
+                    section = section.substring(0, Math.min(255, section.length()));
+                    if(total + text.length() > maxChars) {
+                        int remaining = maxChars - total;
+                        if(remaining >= 20) {
+                            blocks.add(block(null,section,text.substring(0, remaining),null,null,null,null,"SECTION"));
+                        }
+                        partial = true;
+                        break;
+                    }
                     total += text.length();
-                    if(total > maxChars) break;
-                    blocks.add(block(null,"Slide "+slideNum+(slide.getTitle()!=null?" · "+slide.getTitle():""),text,
+                    blocks.add(block(null,section,text,
                         null,null,null,null,"SECTION"));
                 }
             }
@@ -169,9 +187,18 @@ public final class DocumentTextExtractor {
                     }
                     String text = clean(sb.toString());
                     if(text.isBlank()) continue;
+                    String section = "Sheet: "+sheet.getSheetName();
+                    section = section.substring(0, Math.min(255, section.length()));
+                    if(total + text.length() > maxChars) {
+                        int remaining = maxChars - total;
+                        if(remaining >= 20) {
+                            blocks.add(block(null,section,text.substring(0, remaining),null,null,null,null,"SECTION"));
+                        }
+                        partial = true;
+                        break;
+                    }
                     total += text.length();
-                    if(total > maxChars) break;
-                    blocks.add(block(null,"Sheet: "+sheet.getSheetName(),text,null,null,null,null,"SECTION"));
+                    blocks.add(block(null,section,text,null,null,null,null,"SECTION"));
                 }
             }
         } else throw new IOException("UNSUPPORTED_FORMAT");

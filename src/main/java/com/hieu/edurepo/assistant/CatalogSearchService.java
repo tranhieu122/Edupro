@@ -274,6 +274,11 @@ public class CatalogSearchService {
         }
 
         terms.add(norm);
+        for (String bilingualTerm : DocumentChunker.expandBilingualTopicTerms(rawKeyword)) {
+            if (bilingualTerm != null && bilingualTerm.length() >= 3) {
+                terms.add(bilingualTerm);
+            }
+        }
         return new ArrayList<>(terms);
     }
 

@@ -99,6 +99,19 @@ public class OpenAiRubricAiProvider implements RubricAiProvider {
             HttpResponse<String> response = AssistantWorkflowBudget.send(httpClient(), request,
                     info -> new OpenAiChatProvider.LimitedBodySubscriber(524288));
             lastHttpStatus = response.statusCode();
+            if ((lastHttpStatus == 401 || lastHttpStatus == 403)
+                    && properties.tryReloadApiKeyFromDotEnvOnAuthError(activeKey)) {
+                activeKey = properties.getOpenAiApiKey();
+                HttpRequest retryReq = HttpRequest.newBuilder(endpoint)
+                        .timeout(budget.reserve(body, Duration.ofSeconds(properties.getTimeoutSeconds())))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + activeKey)
+                        .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                        .build();
+                response = AssistantWorkflowBudget.send(httpClient(), retryReq,
+                        info -> new OpenAiChatProvider.LimitedBodySubscriber(524288));
+                lastHttpStatus = response.statusCode();
+            }
             long durationMs = elapsedMs(startedNanos);
 
             if (lastHttpStatus == 429) {

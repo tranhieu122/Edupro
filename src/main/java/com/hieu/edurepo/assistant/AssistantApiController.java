@@ -108,8 +108,20 @@ public class AssistantApiController {
     public Map<String,Object> privateAsk(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String token,@RequestBody @Valid Ask request){
         long ownerId=owner(p);
         conversations.consumeStandalone(ownerId);
+        boolean autoPublished=PrivateChatService.isPublishCommand(request.question());
         var answer=privateChat.ask(ownerId,token,request);
-        return Map.of("answer",answer.answer(),"status",answer.status(),"sources",List.of(),"scope",ChatScope.PRIVATE_FILE.name());
+        return Map.of("answer",answer.answer(),"status",answer.status(),"sources",List.of(),"scope",ChatScope.PRIVATE_FILE.name(),"autoPublished",autoPublished);
+    }
+    @PostMapping("/api/assistant/private-files/{token}/publish")
+    @PreAuthorize("hasRole('ADMIN')")
+    public PrivateChatService.PublishedDocumentResult publishPrivateFile(
+            @AuthenticationPrincipal CustomUserPrincipal p,
+            @PathVariable String token,
+            @RequestBody(required = false) Map<String, String> body) {
+        long ownerId = owner(p);
+        conversations.consumeStandalone(ownerId);
+        String instruction = body != null ? body.getOrDefault("instruction", "") : "";
+        return privateChat.publishToRepository(ownerId, token, instruction);
     }
     @PostMapping("/api/assistant/chat")
     public GlobalAnswer chat(@AuthenticationPrincipal CustomUserPrincipal p,@RequestBody @Valid Ask request){return globalChat.ask(owner(p),request);}

@@ -68,4 +68,14 @@ class PrivateChatServiceTest {
             ()->service().ask(10L,uploaded.token(),new AssistantData.Ask("Tệp nói gì?",UUID.randomUUID().toString())));
         assertEquals(503,askDisabled.status);assertEquals("DISABLED",askDisabled.code);
     }
+
+    @Test void detectsPublishCommandsAccuratelyWithoutFalsePositives() {
+        assertTrue(PrivateChatService.isPublishCommand("Đăng tài liệu này lên kho"));
+        assertTrue(PrivateChatService.isPublishCommand("Đăng tải và xuất bản tài liệu này lên kho học liệu"));
+        assertTrue(PrivateChatService.isPublishCommand("Hãy xuất bản tệp này lên hệ thống với danh mục Lập trình"));
+        assertTrue(PrivateChatService.isPublishCommand("publish file này lên kho"));
+        assertFalse(PrivateChatService.isPublishCommand("Tài liệu này nói về gì?"));
+        assertFalse(PrivateChatService.isPublishCommand("Làm sao để đăng tài liệu lên kho?"));
+        assertFalse(PrivateChatService.isPublishCommand("Tóm tắt nội dung chính của tệp này"));
+    }
 }

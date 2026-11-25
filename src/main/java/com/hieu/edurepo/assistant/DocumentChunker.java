@@ -61,10 +61,84 @@ public class DocumentChunker {
     private static final Set<String> STOP=Set.of("và","là","của","có","cho","với","trong","những","các","một","này","đó","thì","ở","được","tôi","hãy","về","the","a","an","is","of","to","and","thế","nào","gì","không","bạn");
     private static final Set<String> FOLDED_STOP=STOP.stream().map(DocumentChunker::fold).collect(java.util.stream.Collectors.toUnmodifiableSet());
     private static final Set<String> QUESTION_WORDS=Set.of("giai","thich","khai","niem","thuat","ngu","dinh","nghia","trinh","bay","concept","explain","define","definition","terms");
+    private static final Set<String> TRANSLATION_META_WORDS=Set.of("dich","sang","bang","tieng","viet","anh","translate","vietnamese","english","tra","loi","tom","tat","noi","dung","tai","lieu");
+
+    private static final Map<String, List<String>> BILINGUAL_CONCEPT_MAP = Map.ofEntries(
+            Map.entry("mat khau", List.of("password", "passwords", "passphrase", "credential")),
+            Map.entry("password", List.of("mat", "khau", "passwords")),
+            Map.entry("passwords", List.of("mat", "khau", "password")),
+            Map.entry("quet", List.of("scan", "scanning", "scanner")),
+            Map.entry("scanning", List.of("quet", "do", "tim", "scan")),
+            Map.entry("scan", List.of("quet", "scanning")),
+            Map.entry("khong day", List.of("wireless", "wifi", "wlan", "wpa", "wpa2")),
+            Map.entry("wifi", List.of("wireless", "wpa", "wpa2", "khong", "day")),
+            Map.entry("wireless", List.of("khong", "day", "wifi", "wpa", "wpa2")),
+            Map.entry("wpa", List.of("wpa2", "wireless", "password", "passwords", "mat", "khau")),
+            Map.entry("wpa2", List.of("wpa", "wireless", "password", "passwords", "mat", "khau")),
+            Map.entry("sap xep", List.of("sort", "sorting", "quicksort", "mergesort", "heapsort", "bubblesort")),
+            Map.entry("sort", List.of("sap", "xep", "sorting")),
+            Map.entry("sorting", List.of("sap", "xep", "sort")),
+            Map.entry("tim kiem", List.of("search", "searching", "binary")),
+            Map.entry("thuat toan", List.of("algorithm", "algorithms")),
+            Map.entry("algorithm", List.of("thuat", "toan", "algorithms")),
+            Map.entry("cau truc du lieu", List.of("data", "structure", "structures")),
+            Map.entry("cay nhi phan", List.of("binary", "tree", "bst")),
+            Map.entry("do thi", List.of("graph", "graphs")),
+            Map.entry("mang may tinh", List.of("computer", "network", "networking", "tcp", "ip")),
+            Map.entry("bao mat", List.of("security", "secure", "cybersecurity", "attack", "vulnerability")),
+            Map.entry("an toan", List.of("security", "secure", "safety")),
+            Map.entry("security", List.of("bao", "mat", "an", "toan")),
+            Map.entry("ma hoa", List.of("encryption", "decrypt", "cryptography", "cipher")),
+            Map.entry("xac thuc", List.of("authentication", "auth", "login")),
+            Map.entry("phan quyen", List.of("authorization", "access", "permission", "rbac")),
+            Map.entry("co so du lieu", List.of("database", "databases", "sql", "relational")),
+            Map.entry("database", List.of("co", "so", "du", "lieu", "sql")),
+            Map.entry("tri tue nhan tao", List.of("artificial", "intelligence")),
+            Map.entry("hoc may", List.of("machine", "learning", "ml")),
+            Map.entry("machine learning", List.of("hoc", "may")),
+            Map.entry("hoc sau", List.of("deep", "learning", "neural", "network")),
+            Map.entry("deep learning", List.of("hoc", "sau", "neural")),
+            Map.entry("mang no ron", List.of("neural", "network", "cnn", "rnn", "transformer")),
+            Map.entry("lap trinh", List.of("programming", "code", "coding", "developer")),
+            Map.entry("programming", List.of("lap", "trinh")),
+            Map.entry("huong doi tuong", List.of("object", "oriented", "oop", "class", "polymorphism", "inheritance")),
+            Map.entry("kien truc", List.of("architecture", "design", "pattern", "patterns")),
+            Map.entry("architecture", List.of("kien", "truc")),
+            Map.entry("he dieu hanh", List.of("operating", "system", "os", "process", "thread", "memory")),
+            Map.entry("kiem thu", List.of("test", "testing", "unit", "junit")),
+            Map.entry("phan mem", List.of("software", "application", "engineering")),
+            Map.entry("phan tan", List.of("distributed", "microservice", "microservices", "cluster")),
+            Map.entry("dien toan dam may", List.of("cloud", "computing", "docker", "kubernetes"))
+    );
+
     public static Set<String> topicTerms(String question) {
-        var result=new LinkedHashSet<>(terms(question));
-        result.removeAll(QUESTION_WORDS);
-        return result;
+        var rawTerms=new LinkedHashSet<>(terms(question));
+        rawTerms.removeAll(QUESTION_WORDS);
+        var stripped=new LinkedHashSet<>(rawTerms);
+        stripped.removeAll(TRANSLATION_META_WORDS);
+        return stripped.isEmpty() ? rawTerms : stripped;
+    }
+
+    /**
+     * Mở rộng song ngữ Việt <-> Anh cho các từ khóa chủ đề của câu hỏi.
+     * Luôn giữ nguyên 100% các từ khóa gốc để không ảnh hưởng câu hỏi cùng ngôn ngữ,
+     * đồng thời bổ sung thuật ngữ tương đương để câu hỏi tiếng Việt tìm được tài liệu tiếng Anh (và ngược lại).
+     */
+    public static Set<String> expandBilingualTopicTerms(String question) {
+        var base = new LinkedHashSet<>(topicTerms(question));
+        if (question == null || question.isBlank()) {
+            return base;
+        }
+        String foldedQuestion = fold(Normalizer.normalize(question, Normalizer.Form.NFC).toLowerCase(Locale.ROOT))
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim();
+        for (var entry : BILINGUAL_CONCEPT_MAP.entrySet()) {
+            String key = entry.getKey();
+            if (foldedQuestion.contains(key) || base.contains(key)) {
+                base.addAll(entry.getValue());
+            }
+        }
+        return base;
     }
     public static Set<String> terms(String text) {
         var terms=new LinkedHashSet<String>();

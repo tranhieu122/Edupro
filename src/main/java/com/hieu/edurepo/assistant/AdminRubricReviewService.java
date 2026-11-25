@@ -273,7 +273,7 @@ public class AdminRubricReviewService {
                 totalDurationMs
         );
 
-        persistDraft(report, actor.getId(), docInfo.fingerprint());
+        persistDraft(report, actor.getId(), docInfo.fingerprint(), index.scopeType());
 
         log.info("Rubric review completed: requestId={} documentId={} versionId={} draftId={} sampledChunks={} sampledChars={} estimatedInputTokens={} actualInputTokens={} actualOutputTokens={} actualTotalTokens={} droppedInvalidCitations={} durationMs={} status=SUCCESS",
                 requestId, documentId, docInfo.versionId(), draftId,
@@ -297,9 +297,10 @@ public class AdminRubricReviewService {
             throw AssistantFailure.missing();
         }
         List<StoredDraftRow> rows = store.query(
-                "select * from assistant_rubric_drafts where id = ?",
+                "select * from assistant_rubric_drafts where id = ? and rubric_version = ?",
                 this::mapDraftRow,
-                draftId
+                draftId,
+                RUBRIC_VERSION
         );
         if (rows.isEmpty()) {
             throw AssistantFailure.missing();
@@ -768,22 +769,24 @@ public class AdminRubricReviewService {
         return inCost.add(outCost).setScale(6, RoundingMode.HALF_UP);
     }
 
-    private void persistDraft(RubricDraftReport report, long requestedBy, String fingerprint) {
+    private void persistDraft(RubricDraftReport report, long requestedBy, String fingerprint, String indexScope) {
         String serialized = json.writeValueAsString(report);
+        String scope = (indexScope == null || indexScope.isBlank()) ? "PUBLIC" : indexScope;
         store.update("""
                 insert into assistant_rubric_drafts(
-                    id, document_id, version_id, version_number, index_id, fingerprint,
+                    id, document_id, version_id, version_number, index_id, index_scope, fingerprint,
                     rubric_version, prompt_version, model_name, status, requested_by,
                     total_chunks, sampled_chunk_count, sampled_chars,
                     estimated_input_tokens, actual_input_tokens, actual_output_tokens, actual_total_tokens,
                     estimated_cost_usd, duration_ms, report_json, created_at
-                ) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """,
                 report.draftId(),
                 report.documentId(),
                 report.versionId(),
                 report.versionNumber(),
                 report.indexId(),
+                scope,
                 fingerprint,
                 report.rubricVersion(),
                 report.promptVersion(),
@@ -824,9 +827,10 @@ public class AdminRubricReviewService {
     private RubricDraftReport loadLatestDraftWithStaleness(long documentId, Long currentVersionId,
                                                            String currentIndexId, String currentFingerprint) {
         List<StoredDraftRow> rows = store.query(
-                "select * from assistant_rubric_drafts where document_id = ? order by created_at desc limit 1",
+                "select * from assistant_rubric_drafts where document_id = ? and rubric_version = ? order by created_at desc limit 1",
                 this::mapDraftRow,
-                documentId
+                documentId,
+                RUBRIC_VERSION
         );
         if (rows.isEmpty()) return null;
         StoredDraftRow row = rows.getFirst();

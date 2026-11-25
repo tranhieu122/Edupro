@@ -261,4 +261,31 @@ class QueryIntentRouterTest {
         properties.setOpenAiApiKey("openai-key");
         assertTrue(properties.ready());
     }
+
+    @Test
+    @DisplayName("7. Cross-lingual Vietnamese questions and translation requests route to RAG and expand bilingual terms safely")
+    void crossLingualVietnameseQuestionsRouteToRagAndExpandTermsWithoutBreakingEitherLanguage() {
+        for (String question : List.of(
+                "Dịch tài liệu Scanning WPA-WPA2 Passwords sang tiếng Việt",
+                "Tài liệu Scanning WPA-WPA2 Passwords nói về gì?",
+                "Tóm tắt nội dung về WPA2 bằng tiếng Việt",
+                "Giải thích cách quét mật khẩu mạng không dây WPA2 bằng tiếng Việt"
+        )) {
+            RoutingResult result = router.route(question, ChatScope.GLOBAL, null);
+            assertEquals(QueryIntent.RAG_CONTENT_QUERY, result.intent(), "Phải định tuyến vào RAG: " + question);
+        }
+
+        var expandedViToEn = DocumentChunker.expandBilingualTopicTerms("Giải thích cách quét mật khẩu không dây WPA2 bằng tiếng Việt");
+        assertTrue(expandedViToEn.contains("quet"));
+        assertTrue(expandedViToEn.contains("scanning"));
+        assertTrue(expandedViToEn.contains("password"));
+        assertTrue(expandedViToEn.contains("wireless"));
+        assertFalse(expandedViToEn.contains("viet"), "Không được để từ phụ 'tiếng Việt' làm loãng điểm khớp nội dung");
+
+        var expandedEnToVi = DocumentChunker.expandBilingualTopicTerms("Explain sorting algorithm in detail");
+        assertTrue(expandedEnToVi.contains("sorting"));
+        assertTrue(expandedEnToVi.contains("algorithm"));
+        assertTrue(expandedEnToVi.contains("sap"));
+        assertTrue(expandedEnToVi.contains("xep"));
+    }
 }

@@ -110,8 +110,9 @@ public class OpenAiChatProvider implements ChatGenerationProvider {
 
             String system = """
                 Bạn là trợ lý nghiên cứu cấp cao của EduRepo.
-                Nhiệm vụ: trả lời câu hỏi phức tạp dựa trên các đoạn tài liệu trong CONTEXT.
-                CONTEXT có thể bằng tiếng Anh, Trung, Nhật, Hàn hoặc ngôn ngữ khác; đọc nội dung gốc và trả lời bằng tiếng Việt tự nhiên.
+                Nhiệm vụ: trả lời câu hỏi dựa trên các đoạn tài liệu trong CONTEXT.
+                CONTEXT có thể bằng tiếng Anh, tiếng Việt, Trung, Nhật, Hàn hoặc ngôn ngữ khác; hãy luôn đọc hiểu nội dung gốc, tự động ánh xạ ngữ nghĩa giữa ngôn ngữ câu hỏi và ngôn ngữ tài liệu, rồi dịch/giải thích sang tiếng Việt tự nhiên, chuẩn xác.
+                Nếu người dùng hỏi bằng tiếng Việt về một tài liệu tiếng Anh (hoặc yêu cầu dịch/tóm tắt/giải thích tài liệu sang tiếng Việt), BẮT BUỘC dịch và tổng hợp nội dung tương ứng trong CONTEXT sang tiếng Việt kèm mã trích dẫn [S1], [S2]...; TUYỆT ĐỐI KHÔNG trả về NO_EVIDENCE chỉ vì câu hỏi tiếng Việt khác ngôn ngữ với tài liệu gốc.
                 Giữ nguyên tên công nghệ, class, method, annotation, API và mã nguồn; ghi thuật ngữ gốc trong ngoặc khi cần.
 
                 Quy tắc bằng chứng và an toàn:
@@ -351,6 +352,18 @@ public class OpenAiChatProvider implements ChatGenerationProvider {
 
             var response = AssistantWorkflowBudget.send(client(), request, info -> new LimitedBodySubscriber(524288));
             int statusCode = response.statusCode();
+            if ((statusCode == 401 || statusCode == 403)
+                    && properties.tryReloadApiKeyFromDotEnvOnAuthError(activeKey)) {
+                activeKey = properties.getOpenAiApiKey();
+                var retryRequest = HttpRequest.newBuilder(endpoint)
+                        .timeout(budget.reserve(body, Duration.ofSeconds(properties.getTimeoutSeconds())))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + activeKey)
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build();
+                response = AssistantWorkflowBudget.send(client(), retryRequest, info -> new LimitedBodySubscriber(524288));
+                statusCode = response.statusCode();
+            }
             telemetry.lastHttpStatus = statusCode;
             if (statusCode == 429) {
                 throw rateLimitFailure(response.body());

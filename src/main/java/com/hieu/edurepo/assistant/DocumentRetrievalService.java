@@ -111,6 +111,19 @@ public class DocumentRetrievalService {
             ranked = rank(index,question,recentQuestion,queryVector,true);
             fallbackUsed = !ranked.isEmpty();
         }
+        if(ranked.isEmpty() && isCrossLanguageDocumentQuery(index, question)) {
+            // Chỉ fallback lấy các đoạn đầu đại diện khi câu hỏi và tài liệu KHÁC ngôn ngữ
+            // (ví dụ hỏi tiếng Việt trên tài liệu tiếng Anh khi chưa có embedding/từ khóa trùng trực tiếp).
+            var fallbackChunks = store.query("select * from assistant_chunks where index_id=? order by ordinal limit ?",
+                AssistantStore.CHUNK, index.id(), Math.min(topK(), 5));
+            if(!fallbackChunks.isEmpty()) {
+                fallbackUsed = true;
+                Context ctx = context(fallbackChunks, index.partialContent() || index.chunkCount() > fallbackChunks.size(), effectiveMode);
+                long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+                monitoring.recordRetrieval("DOCUMENT", effectiveMode, fallbackChunks.size(), ctx.chunks().size(), 0, 0, ctx.chunks().isEmpty(), durationMs);
+                return ctx;
+            }
+        }
         Context ctx = context(ranked.stream().map(Ranked::chunk).toList(),index.partialContent() || ranked.size()<index.chunkCount(),effectiveMode);
         long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
         monitoring.recordRetrieval("DOCUMENT",effectiveMode,ranked.size(),ctx.chunks().size(),0,0,ctx.chunks().isEmpty(),durationMs);
@@ -180,7 +193,6 @@ public class DocumentRetrievalService {
     boolean hasCompatibleEmbedding(Index index) {
         return index!=null
             && "READY".equals(index.status())
-            && !index.partialContent()
             && index.chunkCount()>0
             && AssistantIndexService.algorithm(properties).equals(index.algorithm())
             && "READY".equals(index.embeddingStatus())
@@ -200,21 +212,29 @@ public class DocumentRetrievalService {
         String currentAlgorithm=AssistantIndexService.algorithm(properties);
         String v4Pattern=AssistantIndexService.ALGORITHM_PREFIX+"%";
 
-        // Start with indexes that contain the actual query terms. Prefer current verified
-        // OpenAI generation first, while still allowing legacy v4 READY indexes
-        // to serve keyword fallback until Admin reindexes them.
-        var candidateTerms=DocumentChunker.queryTerms(String.join(" ",DocumentChunker.topicTerms(question)))
+        // Start with indexes that match the highest number of distinct query terms (including bilingual expansions).
+        // Ranking by matched distinct terms avoids filling the candidate window with unrelated recent documents
+        // that only match a single generic syllable, and allows large textbooks (partial_content=true) to be found.
+        var candidateTerms=DocumentChunker.queryTerms(String.join(" ",DocumentChunker.expandBilingualTopicTerms(question)))
             .stream().limit(64).toList();
         if(!candidateTerms.isEmpty()) {
             store.named().query("""
-                select distinct i.* from assistant_terms t
-                join assistant_indexes i on i.id=t.index_id
+                select i.* from assistant_indexes i
                 join documents d on d.id=i.document_id
+                join (
+                    select index_id, count(distinct term) as matched_terms, count(distinct chunk_id) as matched_chunks
+                    from assistant_terms
+                    where term in (:terms)
+                    group by index_id
+                ) m on m.index_id=i.id
                 where (i.algorithm=:algorithm or i.algorithm like :v4Pattern)
-                  and i.scope_type='PUBLIC' and i.status='READY' and d.status='PUBLISHED'
-                  and i.partial_content=false and t.term in (:terms)
+                  and i.scope_type='PUBLIC' and i.status='READY' and i.chunk_count>0 and d.status='PUBLISHED'
                   and not exists (select 1 from assistant_indexes p where p.document_id=i.document_id and p.scope_type='PUBLIC' and p.status='PROCESSING')
-                order by case when i.algorithm=:algorithm then 0 else 1 end, i.finished_at desc limit 100
+                order by m.matched_terms desc,
+                         case when i.algorithm=:algorithm then 0 else 1 end,
+                         m.matched_chunks desc,
+                         i.finished_at desc
+                limit 30
                 """,Map.of("algorithm",currentAlgorithm,"v4Pattern",v4Pattern,"terms",candidateTerms),AssistantStore.INDEX)
                 .forEach(index->{
                     if(byDocument.putIfAbsent(index.documentId(),index)==null) found.putIfAbsent(index.id(),index);
@@ -224,9 +244,9 @@ public class DocumentRetrievalService {
         // Keep a bounded recent set for semantic-only matches and summary questions.
         store.query("""
             select i.* from assistant_indexes i join documents d on d.id=i.document_id
-            where (i.algorithm=? or i.algorithm like ?) and i.scope_type='PUBLIC' and i.status='READY' and i.partial_content=false and d.status='PUBLISHED'
+            where (i.algorithm=? or i.algorithm like ?) and i.scope_type='PUBLIC' and i.status='READY' and i.chunk_count>0 and d.status='PUBLISHED'
               and not exists (select 1 from assistant_indexes p where p.document_id=i.document_id and p.scope_type='PUBLIC' and p.status='PROCESSING')
-            order by case when i.algorithm=? then 0 else 1 end, i.finished_at desc limit 40
+            order by case when i.algorithm=? then 0 else 1 end, i.finished_at desc limit 20
             """,AssistantStore.INDEX,currentAlgorithm,v4Pattern,currentAlgorithm)
             .forEach(index->{
                 if(byDocument.putIfAbsent(index.documentId(),index)==null) found.putIfAbsent(index.id(),index);
@@ -244,10 +264,11 @@ public class DocumentRetrievalService {
 
     private List<Ranked> rank(Index index,String question,String recentQuestion,Optional<float[]> queryVector,boolean relaxedFallback) {
         Set<String> queryWords=DocumentChunker.topicTerms(question);
-        var words=new LinkedHashSet<>(DocumentChunker.queryTerms(String.join(" ",queryWords)));
-        if (isFollowUp(question)) words.addAll(DocumentChunker.queryTerms(String.join(" ",DocumentChunker.topicTerms(recentQuestion))));
+        Set<String> bilingualWords=DocumentChunker.expandBilingualTopicTerms(question);
+        var words=new LinkedHashSet<>(DocumentChunker.queryTerms(String.join(" ",bilingualWords)));
+        if (isFollowUp(question)) words.addAll(DocumentChunker.queryTerms(String.join(" ",DocumentChunker.expandBilingualTopicTerms(recentQuestion))));
         var bounded=words.stream().limit(64).toList();
-        if (relaxedFallback && queryWords.size() < 2) {
+        if (relaxedFallback && queryWords.size() < 2 && bilingualWords.size() < 2) {
             return List.of();
         }
         log.debug("Assistant retrieval terms: queryTermCount={} lexicalTermCount={} indexRef={} relaxedFallback={}",
@@ -301,11 +322,15 @@ public class DocumentRetrievalService {
             if(navigationChunk(chunk.content())) continue;
             double lexicalScore=l==null?0:l.lexical(),semanticScore=s==null?0:s.semantic();
             String content = fold(chunk.content());
-            double titleScore = keywordScore(normalizedQuestion, queryWords, fold(metadata.title()));
-            double contentScore = keywordScore(normalizedQuestion, queryWords, content);
-            double metadataScore = keywordScore(normalizedQuestion, queryWords,
-                fold(String.join(" ", nullToEmpty(metadata.keywords()), nullToEmpty(metadata.description()), nullToEmpty(metadata.summary()),
-                    nullToEmpty(metadata.category()), nullToEmpty(metadata.department()))));
+            String foldedTitle = fold(metadata.title());
+            String foldedMeta = fold(String.join(" ", nullToEmpty(metadata.keywords()), nullToEmpty(metadata.description()), nullToEmpty(metadata.summary()),
+                nullToEmpty(metadata.category()), nullToEmpty(metadata.department())));
+            double titleScore = Math.max(keywordScore(normalizedQuestion, queryWords, foldedTitle),
+                bilingualOverlapScore(bilingualWords, queryWords.size(), foldedTitle));
+            double contentScore = Math.max(keywordScore(normalizedQuestion, queryWords, content),
+                bilingualOverlapScore(bilingualWords, queryWords.size(), content));
+            double metadataScore = Math.max(keywordScore(normalizedQuestion, queryWords, foldedMeta),
+                bilingualOverlapScore(bilingualWords, queryWords.size(), foldedMeta));
             double retrievalScore = combineRetrievalScores(lexicalScore,semanticScore,
                 properties.getKeywordWeight(),properties.getSemanticWeight());
             double finalScore = calculateFinalScore(retrievalScore, titleScore, contentScore, metadataScore)
@@ -314,6 +339,11 @@ public class DocumentRetrievalService {
             boolean strongTitleMatch = titleScore >= 0.80;
             boolean semanticEvidence = semanticScore >= effectiveThreshold;
             boolean strongSemanticMatch = semanticScore >= Math.max(0.55, properties.getMinSimilarityScore());
+            // Khi câu hỏi và tài liệu khác ngôn ngữ (ví dụ hỏi tiếng Việt trên tài liệu tiếng Anh),
+            // nếu semanticScore đã đạt ngưỡng minSimilarityScore thì không để hệ số 0.40 của từ khóa cùng ngôn ngữ loại bỏ chunk.
+            if (semanticEvidence && !explicitEvidence && titleScore == 0) {
+                finalScore = Math.max(finalScore, semanticScore);
+            }
             if (relaxedFallback) {
                 // Controlled 2nd-pass fallback: requires at least 50% topic term overlap in content + lexical match,
                 // never matches unrelated questions where contentScore is 0.
@@ -339,6 +369,19 @@ public class DocumentRetrievalService {
         }
         return limited;
     }
+    private boolean isCrossLanguageDocumentQuery(Index index, String question) {
+        String qLang = TextLanguage.detect(question);
+        String docLang = store.query("select language_code from documents where id=?",
+                (r, n) -> r.getString(1), index.documentId()).stream().findFirst().orElse("und");
+        if (docLang == null || docLang.isBlank() || "und".equalsIgnoreCase(docLang)) {
+            docLang = store.query("select language_code from assistant_chunks where index_id=? limit 1",
+                    (r, n) -> r.getString(1), index.id()).stream().findFirst().orElse("und");
+        }
+        return qLang != null && !qLang.equals("und")
+                && docLang != null && !docLang.equals("und")
+                && !qLang.equalsIgnoreCase(docLang);
+    }
+
     private Optional<float[]> semanticQuery(String query) {
         if(!"HYBRID".equalsIgnoreCase(properties.getRetrievalMode())) return Optional.empty();
         return embeddings.query(query.strip());
@@ -347,14 +390,14 @@ public class DocumentRetrievalService {
         String currentAlgorithm=AssistantIndexService.algorithm(properties);
         long eligible=store.count("""
             select count(*) from assistant_indexes i
-            where i.id=? and i.scope_type='PUBLIC' and i.status='READY' and i.partial_content=false and i.algorithm=?
+            where i.id=? and i.scope_type='PUBLIC' and i.status='READY' and i.chunk_count>0 and i.algorithm=?
               and not exists (select 1 from assistant_indexes p where p.document_id=i.document_id and p.scope_type='PUBLIC' and p.status='PROCESSING')
               and not exists (select 1 from assistant_indexes newer where newer.document_id=i.document_id and newer.status='READY' and newer.algorithm=i.algorithm and newer.created_at>i.created_at)
             """, index.id(), currentAlgorithm);
         if(eligible!=1 && AssistantIndexService.isV4TextIndex(index) && !currentAlgorithm.equals(index.algorithm())) {
             eligible=store.count("""
                 select count(*) from assistant_indexes i
-                where i.id=? and i.scope_type='PUBLIC' and i.status='READY' and i.partial_content=false and i.algorithm like ?
+                where i.id=? and i.scope_type='PUBLIC' and i.status='READY' and i.chunk_count>0 and i.algorithm like ?
                   and not exists (select 1 from assistant_indexes p where p.document_id=i.document_id and p.scope_type='PUBLIC' and p.status='PROCESSING')
                   and not exists (select 1 from assistant_indexes cur where cur.document_id=i.document_id and cur.scope_type='PUBLIC' and cur.status='READY' and cur.algorithm=?)
                   and not exists (select 1 from assistant_indexes newer where newer.document_id=i.document_id and newer.scope_type='PUBLIC' and newer.status='READY' and newer.algorithm like ? and newer.created_at>i.created_at)
@@ -376,6 +419,13 @@ public class DocumentRetrievalService {
         double score = (double) matched / words.size();
         if (exactPhrase) score = 1.0;
         return Math.min(1.0, score);
+    }
+    private static double bilingualOverlapScore(Set<String> expandedWords, int baseWordCount, String haystack) {
+        if (haystack.isBlank() || expandedWords == null || expandedWords.isEmpty()) return 0;
+        long matched = expandedWords.stream().filter(w -> w.length() >= 3 && haystack.contains(w)).count();
+        if (matched == 0) return 0;
+        int denominator = Math.max(1, baseWordCount);
+        return Math.min(1.0, (double) matched / denominator);
     }
     private Context context(List<Chunk> candidates,boolean partial,String retrievalMode) {
         var selected=new ArrayList<Chunk>();var text=new StringBuilder();
@@ -416,7 +466,10 @@ public class DocumentRetrievalService {
         return content.substring(0, cut).stripTrailing() + " ...";
     }
     private int topK(){return Math.max(1,Math.min(20,properties.getTopK()));}
-    private static boolean isSummary(String question){return question.toLowerCase(Locale.ROOT).matches("(?s).*(tóm tắt|tổng quan|ôn tập).*");}
+    private static boolean isSummary(String question){
+        String q = fold(question);
+        return q.matches("(?s).*(tom tat|tong quan|on tap|noi ve gi|noi dung chinh|dich tai lieu|dich noi dung|lap dan y|summarize|overview).*");
+    }
     private static boolean isFollowUp(String question) {
         String q = question == null ? "" : question.toLowerCase(Locale.ROOT);
         return q.matches("(?s).*(đó|đây|này|trên|vừa nêu|tiếp tục|còn|ví dụ thêm|giải thích thêm).*" );

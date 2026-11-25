@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -435,6 +436,86 @@ class AdminInventoryChatIntegrationTest {
 
         verifyNoInteractions(provider, embeddingProvider);
         assertEquals(0, countAiUsageRows());
+    }
+
+    @Test
+    void adminCanAutoPublishUploadedFileByChatCommandWhileNonAdminIsForbiddenAndRemovedUiElementsStayGone() throws Exception {
+        // 1. Kiểm tra UI /assistant đã xóa hẳn 2 nút reindex và panel "Chọn tài liệu" bên phải
+        mvc.perform(get("/assistant").with(user(CustomUserPrincipal.from(adminUser))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Lập lại chỉ mục cũ hoặc lỗi"))))
+                .andExpect(content().string(not(containsString("Lập lại toàn bộ chỉ mục"))))
+                .andExpect(content().string(not(containsString("id=\"document-panel\""))))
+                .andExpect(content().string(not(containsString("id=\"publish-selected-file-btn\""))));
+
+        // 2. Admin tải tệp lên chatbot
+        byte[] sampleBytes = ("Giáo trình Kiến trúc Phần mềm và Thiết kế Hệ thống Phân tán cho sinh viên Công nghệ Thông tin. "
+                + "Nội dung bao gồm nguyên lý SOLID, Clean Architecture, Microservices và bảo mật ứng dụng Java Spring Boot.")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        org.springframework.mock.web.MockMultipartFile mockFile = new org.springframework.mock.web.MockMultipartFile(
+                "file", "giao-trinh-kien-truc-phan-mem.txt", "text/plain", sampleBytes);
+
+        MvcResult uploadRes = mvc.perform(multipart("/api/assistant/private-files")
+                        .file(mockFile)
+                        .with(user(CustomUserPrincipal.from(adminUser)))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andReturn();
+        String adminToken = json.readTree(uploadRes.getResponse().getContentAsString()).path("token").asText();
+        assertFalse(adminToken.isBlank());
+
+        long countBefore = documents.count();
+
+        // 3. Admin ra lệnh trong chat: "Đăng tài liệu này lên kho"
+        MvcResult publishChatRes = mvc.perform(post("/api/assistant/private-files/" + adminToken + "/messages")
+                        .with(user(CustomUserPrincipal.from(adminUser)))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(Map.of(
+                                "question", "Đăng tài liệu này lên kho",
+                                "clientMessageId", "msg_publish_admin_1"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode publishJson = json.readTree(publishChatRes.getResponse().getContentAsString());
+        assertTrue(publishJson.path("autoPublished").asBoolean(), "Phải đánh dấu autoPublished = true");
+        String markdownAnswer = publishJson.path("answer").asText();
+        assertTrue(markdownAnswer.contains("PUBLISHED"), "Phản hồi phải xác nhận trạng thái PUBLISHED");
+        assertEquals(countBefore + 1, documents.count(), "Phải tạo đúng 1 tài liệu mới trong bảng documents");
+
+        // Kiểm tra chống trùng lặp khi Admin gõ lệnh đăng lần 2 trên cùng tệp
+        mvc.perform(post("/api/assistant/private-files/" + adminToken + "/messages")
+                        .with(user(CustomUserPrincipal.from(adminUser)))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(Map.of(
+                                "question", "Đăng tài liệu này lên kho",
+                                "clientMessageId", "msg_publish_admin_2"
+                        ))))
+                .andExpect(status().isOk());
+        assertEquals(countBefore + 1, documents.count(), "Gõ lệnh lần 2 trên cùng tệp không được tạo bản ghi trùng");
+
+        // 4. Các vai trò USER / SUBMITTER / REVIEWER tải tệp lên và ra lệnh "Đăng tài liệu này lên kho" -> bị chặn 403
+        for (User nonAdmin : List.of(regularUser, submitterUser, reviewerUser)) {
+            MvcResult nonAdminUpload = mvc.perform(multipart("/api/assistant/private-files")
+                            .file(mockFile)
+                            .with(user(CustomUserPrincipal.from(nonAdmin)))
+                            .with(csrf()))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            String nonAdminToken = json.readTree(nonAdminUpload.getResponse().getContentAsString()).path("token").asText();
+
+            mvc.perform(post("/api/assistant/private-files/" + nonAdminToken + "/messages")
+                            .with(user(CustomUserPrincipal.from(nonAdmin)))
+                            .with(csrf())
+                            .contentType("application/json")
+                            .content(json.writeValueAsString(Map.of(
+                                    "question", "Đăng tài liệu này lên kho",
+                                    "clientMessageId", "msg_publish_denied_" + nonAdmin.getId()
+                            ))))
+                    .andExpect(status().isForbidden());
+        }
+        assertEquals(countBefore + 1, documents.count(), "Người không phải Admin tuyệt đối không được đăng tài liệu qua chatbot");
     }
 
     private JsonNode chatAs(User actor, String question, String sessionId) throws Exception {

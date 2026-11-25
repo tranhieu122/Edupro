@@ -3,6 +3,14 @@ package com.hieu.edurepo.assistant;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
+
 /**
  * Cấu hình giới hạn và OpenAI provider của chatbot.
  * API key chỉ đọc từ biến môi trường hoặc .env, không ghi trong mã nguồn.
@@ -11,8 +19,14 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "app.assistant")
 public class AssistantProperties {
+    private static final List<Path> DOT_ENV_CANDIDATES = List.of(
+            Path.of(".env"),
+            Path.of("EduRepo", ".env")
+    );
     private boolean enabled = true;
     private String openAiApiKey = "";
+    private volatile long lastDotEnvModifiedMs = currentDotEnvMaxModifiedMs();
+    private volatile long lastDotEnvCheckAtMs = System.currentTimeMillis();
     private String openAiModel = "gpt-5-nano";
     private String openAiBaseUrl = "https://api.openai.com/v1";
     private int timeoutSeconds = 45;
@@ -109,11 +123,113 @@ public class AssistantProperties {
     public void setMcp(Mcp mcp) { this.mcp = mcp != null ? mcp : new Mcp(); }
 
     public boolean ready() {
+        refreshFromDotEnvIfModified();
         return enabled && openAiApiKey != null && !openAiApiKey.isBlank()
                 && openAiModel != null && !openAiModel.isBlank();
     }
-    public String getOpenAiApiKey() { return openAiApiKey; }
-    public void setOpenAiApiKey(String openAiApiKey) { this.openAiApiKey = openAiApiKey == null ? "" : openAiApiKey.trim(); }
+    public String getOpenAiApiKey() {
+        refreshFromDotEnvIfModified();
+        return openAiApiKey;
+    }
+    public void setOpenAiApiKey(String openAiApiKey) {
+        this.openAiApiKey = openAiApiKey == null ? "" : openAiApiKey.trim();
+        this.lastDotEnvModifiedMs = currentDotEnvMaxModifiedMs();
+        this.lastDotEnvCheckAtMs = System.currentTimeMillis();
+    }
+
+    /**
+     * Tự động nạp lại OPENAI_API_KEY từ tệp .env trên đĩa nếu tệp .env vừa được cập nhật sau khi ứng dụng khởi động.
+     * Không áp dụng cho môi trường test cục bộ (127.0.0.1 / localhost hoặc test key).
+     */
+    public boolean refreshFromDotEnvIfModified() {
+        long now = System.currentTimeMillis();
+        if (now - lastDotEnvCheckAtMs < 2000L) {
+            return false;
+        }
+        lastDotEnvCheckAtMs = now;
+        if (!isRealOpenAiEndpoint() || isTestKey(this.openAiApiKey)) {
+            return false;
+        }
+        long currentMod = currentDotEnvMaxModifiedMs();
+        if (currentMod > lastDotEnvModifiedMs) {
+            lastDotEnvModifiedMs = currentMod;
+            return reloadApiKeyFromDotEnvFile(this.openAiApiKey);
+        }
+        return false;
+    }
+
+    /**
+     * Khi gặp lỗi 401/403 từ api.openai.com (ví dụ biến môi trường cũ trong cmd/shell đè lên tệp .env mới),
+     * thử đọc lại trực tiếp từ tệp .env trên đĩa. Nếu có khóa khác hợp lệ thì cập nhật ngay trong bộ nhớ.
+     */
+    public synchronized boolean tryReloadApiKeyFromDotEnvOnAuthError(String failedKey) {
+        if (!isRealOpenAiEndpoint() || isTestKey(failedKey)) {
+            return false;
+        }
+        lastDotEnvModifiedMs = currentDotEnvMaxModifiedMs();
+        lastDotEnvCheckAtMs = System.currentTimeMillis();
+        return reloadApiKeyFromDotEnvFile(failedKey);
+    }
+
+    private boolean isRealOpenAiEndpoint() {
+        return openAiBaseUrl != null && openAiBaseUrl.toLowerCase(Locale.ROOT).contains("api.openai.com");
+    }
+
+    private static boolean isTestKey(String key) {
+        if (key == null) return false;
+        String lower = key.toLowerCase(Locale.ROOT);
+        return lower.startsWith("test-") || lower.startsWith("sk-secret-test") || lower.equals("bad-key");
+    }
+
+    private static long currentDotEnvMaxModifiedMs() {
+        long max = 0L;
+        for (Path candidate : DOT_ENV_CANDIDATES) {
+            try {
+                if (Files.isRegularFile(candidate)) {
+                    long mod = Files.getLastModifiedTime(candidate).toMillis();
+                    if (mod > max) max = mod;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return max;
+    }
+
+    private synchronized boolean reloadApiKeyFromDotEnvFile(String previousKey) {
+        Path bestFile = null;
+        long bestMod = -1L;
+        for (Path candidate : DOT_ENV_CANDIDATES) {
+            try {
+                if (Files.isRegularFile(candidate)) {
+                    long mod = Files.getLastModifiedTime(candidate).toMillis();
+                    if (mod > bestMod) {
+                        bestMod = mod;
+                        bestFile = candidate;
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (bestFile == null) return false;
+        try (Reader reader = Files.newBufferedReader(bestFile, StandardCharsets.UTF_8)) {
+            Properties props = new Properties();
+            props.load(reader);
+            String rawKey = props.getProperty("OPENAI_API_KEY");
+            if (rawKey != null) {
+                String cleaned = rawKey.trim();
+                if ((cleaned.startsWith("\"") && cleaned.endsWith("\""))
+                        || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
+                    cleaned = cleaned.substring(1, cleaned.length() - 1).trim();
+                }
+                if (!cleaned.isBlank() && !cleaned.equals(previousKey)) {
+                    this.openAiApiKey = cleaned;
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
     public String getOpenAiModel() { return openAiModel; }
     public void setOpenAiModel(String openAiModel) { this.openAiModel = openAiModel == null ? "" : openAiModel.trim(); }
     public String getOpenAiBaseUrl() { return openAiBaseUrl; }

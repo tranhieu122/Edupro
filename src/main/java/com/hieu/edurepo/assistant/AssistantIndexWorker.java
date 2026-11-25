@@ -47,6 +47,9 @@ public class AssistantIndexWorker {
                     ? EmbeddingService.Outcome.fallback("REVIEW_PRIVATE_NO_EMBEDDING")
                     : embeddings.documents(chunks);
             indexes.complete(job,chunks,extracted.partial(),outcome,startedAt);
+            if ("READY".equals(outcome.status())) {
+                indexes.requeueAuthFailedIndexes();
+            }
             log.info("Assistant index completed: indexRef={} documentId={} scope={} chunks={} embeddingStatus={} validVectors={} embeddingModel={}",
                     AssistantMonitoringService.safeId(job.id()), job.documentId(), job.scopeType(), chunks.size(),
                     outcome.status(), outcome.vectors().size(), outcome.model() == null ? "none" : outcome.model());

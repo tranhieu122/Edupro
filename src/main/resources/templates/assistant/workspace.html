@@ -89,8 +89,7 @@
 
     <!-- Vùng nội dung trung tâm: Welcome & Messages -->
     <div class="edurepo-canvas-content" id="canvas-content">
-        <div id="chat-workspace" class="edurepo-chat-workspace"
-             th:classappend="${restoringSession} ? '' : ' is-document-picker-visible'">
+        <div id="chat-workspace" class="edurepo-chat-workspace">
             <div class="edurepo-chat-column">
         
         <!-- Màn hình Welcome ban đầu chuẩn phong cách ChatGPT (Ảnh 4 & 5 & 6) -->
@@ -171,13 +170,6 @@
         </div>
 
         <!-- Thanh nhập câu hỏi dạng Capsule cố định ở đáy -->
-        <section class="assistant-operation-panel" id="assistant-operation-panel"
-                 th:if="${#authorization.expression('hasRole(''ADMIN'')')}" aria-label="Thao tác lập chỉ mục">
-            <div class="assistant-operation-actions">
-                <button id="assistant-reindex-stale" type="button" class="btn btn-secondary">Lập lại chỉ mục cũ hoặc lỗi</button>
-                <button id="assistant-reindex-all" type="button" class="btn btn-secondary">Lập lại toàn bộ chỉ mục</button>
-            </div>
-        </section>
         <div class="edurepo-composer-wrapper">
             <!-- File chip hiển thị tài liệu đã chọn từ máy tính (Requirement 1) -->
             <div id="selected-file-chip" class="edurepo-selected-file-chip" hidden>
@@ -235,41 +227,6 @@
             </form>
         </div>
             </div>
-
-            <aside id="document-panel" class="edurepo-document-panel" aria-labelledby="document-panel-title"
-                   th:hidden="${restoringSession}">
-                <div class="edurepo-document-panel-header">
-                    <div>
-                        <p class="edurepo-document-panel-eyebrow">Kho học liệu</p>
-                        <h2 id="document-panel-title">Chọn tài liệu</h2>
-                        <p class="edurepo-document-panel-description">Chọn tài liệu để EduRepo AI tập trung trả lời.</p>
-                    </div>
-                    <span class="edurepo-document-panel-mark" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path>
-                        </svg>
-                    </span>
-                </div>
-
-                <!-- Hộp chọn tài liệu tinh gọn trong kho (Requirement 2) -->
-                <div class="edurepo-doc-selector-box" id="doc-selector-box">
-                    <div class="edurepo-doc-search-wrap">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="11" cy="11" r="8"></circle>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                        <label for="document-search" class="sr-only">Tìm tài liệu</label>
-                        <input id="document-search" type="search" maxlength="100" placeholder="Tìm tài liệu trong kho...">
-                    </div>
-                    <div class="edurepo-doc-list-toolbar">
-                        <span id="document-result-summary" role="status" aria-live="polite">Đang tải tài liệu…</span>
-                        <span class="edurepo-doc-list-hint">Chọn để bắt đầu</span>
-                    </div>
-                    <div id="document-list" class="edurepo-doc-list" aria-label="Tài liệu có thể chọn"></div>
-                    <button type="button" id="doc-load-more-btn" class="edurepo-doc-more-btn" hidden>Xem thêm tài liệu ↓</button>
-                </div>
-            </aside>
         </div>
     </div>
 

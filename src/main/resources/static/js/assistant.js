@@ -117,12 +117,8 @@ function scrollToLatest(force = false) {
     messages.scrollTo({ top: messages.scrollHeight, behavior: force ? 'smooth' : 'auto' });
 }
 
-// Keep the document picker and its surrounding panel in sync without changing
-// the document search, selection, or session APIs.
-function setDocumentPickerVisibility(visible) {
-    if ($('doc-selector-box')) $('doc-selector-box').hidden = !visible;
-    if ($('document-panel')) $('document-panel').hidden = !visible;
-    $('chat-workspace')?.classList.toggle('is-document-picker-visible', visible);
+function setDocumentPickerVisibility() {
+    $('chat-workspace')?.classList.remove('is-document-picker-visible');
 }
 
 async function api(path, method = 'GET', data) {
@@ -300,166 +296,8 @@ async function deleteSession(id) {
     await loadSessions();
 }
 
-async function documents(filterQuery = '') {
-    const query = filterQuery !== undefined && filterQuery !== '' ? filterQuery : ($('document-search') ? $('document-search').value : '');
-    try {
-        const items = await api('/api/assistant/documents?q=' + encodeURIComponent(query));
-        allDocsList = items;
-        renderDocumentList();
-        if (!query) loadPopularDocuments();
-    } catch (e) {
-        showError(e);
-    }
-}
-
-function documentIcon() {
-    const icon = document.createElement('span');
-    icon.className = 'doc-card-icon';
-    icon.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h6"/></svg>`;
-    return icon;
-}
-
-async function loadPopularDocuments() {
-    const section = $('popular-documents');
-    const list = $('popular-document-list');
-    if (!section || !list) return;
-    try {
-        const items = await api('/api/assistant/documents?popular=true');
-        list.replaceChildren();
-        if (!items.length || items.every(item => !Number(item.viewCount))) { section.hidden = true; return; }
-        items.forEach((item, index) => {
-            const card = document.createElement('button');
-            card.type = 'button';
-            card.className = 'edurepo-popular-card';
-            card.title = item.title;
-            card.innerHTML = `<span class="popular-rank">${index + 1}</span><span class="popular-icon" aria-hidden="true"></span><span class="popular-copy"><strong></strong><small>${Number(item.viewCount).toLocaleString('vi-VN')} lượt xem</small></span>`;
-            card.querySelector('.popular-copy strong').textContent = item.title;
-            card.querySelector('.popular-icon').append(documentIcon());
-            card.addEventListener('click', async () => {
-                const target = allDocsList.find(doc => doc.id === item.id);
-                if (target) {
-                    document.querySelector(`.edurepo-doc-card[data-id="${item.id}"]`)?.click();
-                    return;
-                }
-                if ($('document-search')) $('document-search').value = item.title;
-                await documents(item.title);
-                document.querySelector(`.edurepo-doc-card[data-id="${item.id}"]`)?.click();
-            });
-            list.append(card);
-        });
-        section.hidden = false;
-    } catch (e) { section.hidden = true; }
-}
-
-function renderDocumentList() {
-    const docList = $('document-list');
-    const loadMoreBtn = $('doc-load-more-btn');
-    const resultSummary = $('document-result-summary');
-    if (!docList) return;
-    docList.replaceChildren();
-
-    if (!allDocsList.length) {
-        const empty = document.createElement('div');
-        empty.className = 'edurepo-doc-empty';
-        empty.textContent = 'Không tìm thấy tài liệu phù hợp.';
-        docList.append(empty);
-        if (resultSummary) resultSummary.textContent = 'Không có kết quả';
-        if (loadMoreBtn) loadMoreBtn.hidden = true;
-        return;
-    }
-
-    const limit = showAllDocs ? allDocsList.length : 8;
-    const displayed = allDocsList.slice(0, limit);
-    if (resultSummary) {
-        resultSummary.textContent = showAllDocs || allDocsList.length <= limit
-            ? `${allDocsList.length} tài liệu`
-            : `Hiển thị ${displayed.length} / ${allDocsList.length} tài liệu`;
-    }
-
-    for (const item of displayed) {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'edurepo-doc-card' + (session && session.documentId === item.id ? ' selected' : '');
-        card.title = item.title;
-        card.dataset.id = item.id;
-        card.setAttribute('aria-pressed', session && session.documentId === item.id ? 'true' : 'false');
-
-        const icon = documentIcon();
-
-        const title = document.createElement('span');
-        title.className = 'doc-card-title';
-        title.textContent = item.title;
-
-        const badge = document.createElement('span');
-        badge.className = 'doc-card-badge';
-        badge.textContent = item.title.toLowerCase().endsWith('.docx') ? 'DOCX' : 'PDF';
-
-        const meta = document.createElement('span');
-        meta.className = 'doc-card-meta';
-        const viewCount = Number(item.viewCount || 0).toLocaleString('vi-VN');
-        meta.textContent = `${viewCount} lượt xem`;
-
-        const copy = document.createElement('span');
-        copy.className = 'doc-card-copy';
-        copy.append(title, meta);
-
-        const trailing = document.createElement('span');
-        trailing.className = 'doc-card-trailing';
-        const indicator = document.createElement('span');
-        indicator.className = 'doc-card-indicator';
-        indicator.setAttribute('aria-hidden', 'true');
-        indicator.innerHTML = '<svg class="doc-card-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><svg class="doc-card-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 4 4L19 6"/></svg>';
-        trailing.append(badge, indicator);
-        card.append(icon, copy, trailing);
-        card.setAttribute('aria-label', `Chọn tài liệu ${item.title}, ${viewCount} lượt xem`);
-
-        card.addEventListener('click', async () => {
-            if (card.classList.contains('is-loading')) return;
-            document.querySelectorAll('.edurepo-doc-card').forEach(c => {
-                c.classList.remove('selected');
-                c.setAttribute('aria-pressed', 'false');
-            });
-            card.classList.add('selected');
-            card.classList.add('is-loading');
-            card.setAttribute('aria-pressed', 'true');
-            card.setAttribute('aria-busy', 'true');
-
-            const panel = $('selected-doc-panel');
-            if (panel) {
-                panel.hidden = false;
-                if ($('selected-doc-title')) {
-                    $('selected-doc-title').textContent = item.title;
-                    $('selected-doc-title').title = item.title;
-                }
-                if ($('selected-doc-type')) $('selected-doc-type').textContent = badge.textContent;
-                if ($('selected-doc-status')) $('selected-doc-status').textContent = 'Đang chuẩn bị…';
-            }
-
-            try {
-                await createSession(item.id);
-                if ($('selected-doc-status')) $('selected-doc-status').textContent = 'Sẵn sàng hỏi đáp';
-                if ($('welcome')) $('welcome').hidden = false;
-                state('Đã chọn: ' + item.title + '. Hãy chọn câu hỏi gợi ý hoặc nhập câu hỏi.');
-            } catch (e) {
-                if ($('selected-doc-status')) $('selected-doc-status').textContent = 'Lỗi chuẩn bị';
-                showError(e);
-            } finally {
-                card.classList.remove('is-loading');
-                card.removeAttribute('aria-busy');
-            }
-        });
-
-        docList.append(card);
-    }
-
-    if (loadMoreBtn) {
-        if (allDocsList.length > 8 && !showAllDocs) {
-            loadMoreBtn.hidden = false;
-            loadMoreBtn.textContent = `Xem thêm (${allDocsList.length - 8} tài liệu) ↓`;
-        } else {
-            loadMoreBtn.hidden = true;
-        }
-    }
+async function documents() {
+    // Đã gỡ bỏ bảng "Kho học liệu / Chọn tài liệu" bên phải theo yêu cầu.
 }
 
 async function createSession(documentId) {
@@ -1171,7 +1009,16 @@ async function send(question, clientMessageId = crypto.randomUUID()) {
                 scope: answer.scope || CHAT_SCOPES.PRIVATE_FILE }, $('messages'));
             resetComposerIfEmpty();
             updateSendBtnState();
-            state('Đã trả lời từ tệp ' + activePrivateFileName);
+            if (answer.autoPublished) {
+                if ($('selected-file-status')) {
+                    $('selected-file-status').textContent = 'Đã xuất bản lên kho học liệu';
+                    $('selected-file-status').className = 'file-chip-status ready';
+                }
+                state('Đã tự động xuất bản tệp ' + activePrivateFileName + ' lên kho học liệu.');
+                documents().catch(() => {});
+            } else {
+                state('Đã trả lời từ tệp ' + activePrivateFileName);
+            }
             scrollToLatest();
         } catch (error) {
             loadingMsg.remove();
@@ -1932,18 +1779,6 @@ $('rubric-rerun-btn')?.addEventListener('click', () => executeRubricEvaluation(t
 $('close-rubric-dialog')?.addEventListener('click', closeRubricDialog);
 $('rubric-cancel-btn')?.addEventListener('click', closeRubricDialog);
 
-// Xem thêm tài liệu trong kho (Requirement 2)
-$('doc-load-more-btn')?.addEventListener('click', () => {
-    showAllDocs = true;
-    renderDocumentList();
-});
-
-$('document-search')?.addEventListener('input', (e) => {
-    showAllDocs = false;
-    clearTimeout(documentsTimer);
-    documentsTimer = setTimeout(() => documents(e.target.value).catch(showError), 250);
-});
-
 $('rename-session')?.addEventListener('click', async () => {
     if (session) try { await renameSession(session.id, session.title); } catch (e) { showError(e); }
 });
@@ -1963,11 +1798,6 @@ $('older-messages')?.addEventListener('click', () => { messagePage++; loadMessag
 $('history-search')?.addEventListener('input', () => {
     clearTimeout(historyTimer);
     historyTimer = setTimeout(() => loadSessions().catch(showError), 250);
-});
-
-$('document-search')?.addEventListener('input', () => {
-    clearTimeout(documentsTimer);
-    documentsTimer = setTimeout(() => documents().catch(showError), 250);
 });
 
 async function init() {
