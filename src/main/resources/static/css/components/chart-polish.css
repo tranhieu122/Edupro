@@ -1,0 +1,578 @@
+/* ==========================================================================
+   EDUREPO CHART UX/UI POLISH (Design System 3.0)
+   Cohesive analytics cards, interactive chart modal, tactile toolbar pills,
+   animated breakdown bars, crisp tabular numerals & reduced-motion support.
+   ========================================================================== */
+
+:root {
+    --chart-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --chart-dur: 240ms;
+    --chart-dur-fast: 150ms;
+    --chart-accent: var(--v3-indigo, #6366f1);
+    --chart-accent-deep: var(--v3-indigo-deep, #4f46e5);
+    --chart-border: rgba(203, 213, 225, 0.72);
+    --chart-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 14px 32px -18px rgba(15, 23, 42, 0.16);
+    --chart-shadow-hover:
+        0 4px 10px rgba(79, 70, 229, 0.08),
+        0 20px 42px -18px rgba(15, 23, 42, 0.2);
+}
+
+/* --------------------------------------------------------------------------
+   1. Unified Analytics Chart Cards
+   -------------------------------------------------------------------------- */
+:is(.dashboard-echarts-card, .dashboard-structure-card, .audit-chart-card, .audit-trend-panel, .audit-donut-panel) {
+    position: relative;
+    border: 1px solid var(--chart-border);
+    border-radius: 20px;
+    background:
+        radial-gradient(640px 180px at 0% 0%, rgba(99, 102, 241, 0.045), transparent 62%),
+        #ffffff;
+    box-shadow: var(--chart-shadow);
+    transition:
+        border-color var(--chart-dur) var(--chart-ease),
+        box-shadow var(--chart-dur) var(--chart-ease),
+        transform var(--chart-dur) var(--chart-ease);
+}
+
+:is(.dashboard-echarts-card, .dashboard-structure-card, .audit-chart-card, .audit-trend-panel, .audit-donut-panel):hover {
+    border-color: rgba(99, 102, 241, 0.26);
+    box-shadow: var(--chart-shadow-hover);
+}
+
+/* --------------------------------------------------------------------------
+   2. Chart Viewer Toolbar & Summary Stat Pills
+   -------------------------------------------------------------------------- */
+.chart-viewer-toolbar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.chart-viewer-toolbar button,
+.chart-viewer-header-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 32px;
+    padding: 0.32rem 0.68rem;
+    border: 1px solid rgba(203, 213, 225, 0.85);
+    border-radius: 10px;
+    background: rgba(248, 250, 252, 0.9);
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 650;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+        background-color var(--chart-dur-fast) var(--chart-ease),
+        border-color var(--chart-dur-fast) var(--chart-ease),
+        color var(--chart-dur-fast) var(--chart-ease),
+        transform var(--chart-dur-fast) var(--chart-ease),
+        box-shadow var(--chart-dur-fast) var(--chart-ease);
+}
+
+.chart-viewer-toolbar button:hover,
+.chart-viewer-header-btn:hover {
+    border-color: rgba(99, 102, 241, 0.42);
+    background: rgba(238, 242, 255, 0.92);
+    color: var(--chart-accent-deep);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px -8px rgba(79, 70, 229, 0.42);
+}
+
+.chart-viewer-toolbar button:active,
+.chart-viewer-header-btn:active {
+    transform: translateY(0) scale(0.97);
+    box-shadow: none;
+}
+
+.chart-viewer-toolbar button:focus-visible,
+.chart-viewer-header-btn:focus-visible,
+.chart-viewer-close:focus-visible {
+    outline: 2.5px solid var(--chart-accent);
+    outline-offset: 2px;
+}
+
+.chart-viewer-toolbar button.is-copied {
+    border-color: rgba(16, 185, 129, 0.45);
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.chart-viewer-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 0.6rem;
+    margin: 0.65rem 0 0.9rem;
+}
+
+.chart-viewer-stats[hidden] {
+    display: none;
+}
+
+.chart-viewer-stat {
+    padding: 0.62rem 0.85rem;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 12px;
+    background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+    transition: border-color var(--chart-dur-fast) ease, background-color var(--chart-dur-fast) ease;
+}
+
+.chart-viewer-stat:hover {
+    border-color: rgba(99, 102, 241, 0.25);
+    background: #f8faff;
+}
+
+.chart-viewer-stat span {
+    color: #64748b;
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+}
+
+.chart-viewer-stat strong {
+    color: #0f172a;
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   3. Interactive Expanded Chart Modal Dialog
+   -------------------------------------------------------------------------- */
+@keyframes edurepoChartDialogIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.chart-viewer-dialog {
+    border: 1px solid rgba(203, 213, 225, 0.8);
+    border-radius: 24px;
+    background: #ffffff;
+    box-shadow: 0 32px 72px -24px rgba(15, 23, 42, 0.42);
+}
+
+.chart-viewer-dialog[open] {
+    animation: edurepoChartDialogIn 240ms var(--chart-ease) both;
+}
+
+.chart-viewer-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.chart-viewer-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
+}
+
+.chart-viewer-close {
+    transition:
+        background-color var(--chart-dur-fast) var(--chart-ease),
+        border-color var(--chart-dur-fast) var(--chart-ease),
+        color var(--chart-dur-fast) var(--chart-ease),
+        transform var(--chart-dur-fast) var(--chart-ease);
+}
+
+.chart-viewer-close:hover {
+    transform: scale(1.04);
+}
+
+/* --------------------------------------------------------------------------
+   4. Structure Breakdown Bars & Library Category Donut Sync
+   -------------------------------------------------------------------------- */
+.dashboard-structure-row {
+    border-radius: 12px;
+    cursor: pointer;
+    transition:
+        background-color var(--chart-dur-fast) var(--chart-ease),
+        transform var(--chart-dur-fast) var(--chart-ease),
+        box-shadow var(--chart-dur-fast) var(--chart-ease);
+}
+
+.dashboard-structure-row:hover,
+.dashboard-structure-row.is-active,
+.dashboard-structure-row:focus-visible {
+    background: rgba(238, 242, 255, 0.72);
+    box-shadow: inset 3px 0 0 var(--chart-accent);
+    transform: translateX(2px);
+    outline: none;
+}
+
+.dashboard-structure-row:focus-visible {
+    box-shadow: inset 3px 0 0 var(--chart-accent), 0 0 0 2px rgba(99, 102, 241, 0.28);
+}
+
+.dashboard-structure-bar-fill {
+    transition: width 480ms var(--chart-ease), filter var(--chart-dur-fast) ease;
+}
+
+.dashboard-structure-row:hover .dashboard-structure-bar-fill,
+.dashboard-structure-row.is-active .dashboard-structure-bar-fill {
+    filter: brightness(1.06) saturate(1.1);
+}
+
+/* Library category donut smooth transitions */
+.library-category-chart-legend li {
+    border-radius: 10px;
+    transition:
+        background-color var(--chart-dur-fast) var(--chart-ease),
+        transform var(--chart-dur-fast) var(--chart-ease);
+}
+
+.library-category-chart-legend li:hover,
+.library-category-chart-legend li.is-active {
+    background: rgba(238, 242, 255, 0.65);
+    transform: translateX(2px);
+}
+
+/* --------------------------------------------------------------------------
+   5. Interactive Chart Mode Switcher (Line <-> Bar) & Top-3 Medal Badges
+   -------------------------------------------------------------------------- */
+.chart-mode-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 12px;
+    border: 1px solid rgba(203, 213, 225, 0.85);
+    background: rgba(241, 245, 249, 0.92);
+}
+
+.chart-mode-switch button {
+    min-height: 28px;
+    padding: 0.25rem 0.72rem;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #475569;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color var(--chart-dur-fast) var(--chart-ease),
+        color var(--chart-dur-fast) var(--chart-ease),
+        box-shadow var(--chart-dur-fast) var(--chart-ease),
+        transform var(--chart-dur-fast) var(--chart-ease);
+}
+
+.chart-mode-switch button:hover:not(.is-active) {
+    color: #0f172a;
+}
+
+.chart-mode-switch button.is-active {
+    background: #ffffff;
+    color: #4338ca;
+    box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(99, 102, 241, 0.14);
+}
+
+/* Gold / Silver / Bronze Top-3 Medal Badges across ALL charts */
+:is(.ranking-col-rank, .dashboard-structure-rank)[data-rank="1"] {
+    background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px -4px rgba(245, 158, 11, 0.65);
+}
+
+:is(.ranking-col-rank, .dashboard-structure-rank)[data-rank="2"] {
+    background: linear-gradient(135deg, #6366f1 0%, #818cf8 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px -4px rgba(99, 102, 241, 0.55);
+}
+
+:is(.ranking-col-rank, .dashboard-structure-rank)[data-rank="3"] {
+    background: linear-gradient(135deg, #0d9488 0%, #2dd4bf 100%) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px -4px rgba(13, 148, 136, 0.55);
+}
+
+/* --------------------------------------------------------------------------
+   6. Ranking Charts Bold Visual Upgrade (Views Donut + Downloads/Ratings Bars)
+   -------------------------------------------------------------------------- */
+/* Views Donut + Interactive Synced Breakdown Stage */
+.ranking-analytics-section .ranking-pie-stage-clean {
+    display: grid;
+    grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1.1rem, 2.5vw, 2rem);
+}
+
+.ranking-analytics-section .ranking-pie-outer-ring {
+    stroke: rgba(99, 102, 241, 0.18);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 5;
+}
+
+.ranking-analytics-section .ranking-pie-details {
+    display: grid;
+    gap: 0.9rem;
+    min-width: 0;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown {
+    display: grid;
+    gap: 0.45rem;
+    max-height: 290px;
+    overflow-y: auto;
+    padding-right: 4px;
+    scrollbar-width: thin;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-row {
+    display: grid;
+    gap: 0.36rem;
+    padding: 0.58rem 0.78rem;
+    border-radius: 14px;
+    border: 1px solid rgba(226, 232, 240, 0.85);
+    background: rgba(255, 255, 255, 0.94);
+    text-decoration: none;
+    color: #0f172a;
+    transition:
+        transform var(--chart-dur) var(--chart-ease),
+        background-color var(--chart-dur) var(--chart-ease),
+        border-color var(--chart-dur) var(--chart-ease),
+        box-shadow var(--chart-dur) var(--chart-ease),
+        opacity var(--chart-dur) var(--chart-ease);
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-row:hover,
+.ranking-analytics-section .ranking-pie-breakdown-row:focus-visible,
+.ranking-analytics-section .ranking-pie-breakdown-row.is-highlighted {
+    background: rgba(238, 242, 255, 0.72);
+    border-color: color-mix(in srgb, var(--slice-color, #4f46e5) 45%, transparent);
+    box-shadow: 0 10px 22px -14px rgba(15, 23, 42, 0.28);
+    transform: translateX(4px);
+    outline: none;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-row.is-dimmed {
+    opacity: 0.44;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+    min-width: 0;
+}
+
+.ranking-analytics-section .ranking-pie-swatch {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9), 0 0 0 4px rgba(15, 23, 42, 0.08);
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-title {
+    font-size: 0.84rem;
+    font-weight: 650;
+    color: #1e293b;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.42rem;
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-metric strong {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-metric small {
+    padding: 0.12rem 0.44rem;
+    border-radius: 999px;
+    background: rgba(241, 245, 249, 0.95);
+    color: #475569;
+    font-size: 0.72rem;
+    font-weight: 750;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-track {
+    display: block;
+    height: 5px;
+    border-radius: 999px;
+    background: #edf2f7;
+    overflow: hidden;
+}
+
+.ranking-analytics-section .ranking-pie-breakdown-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transition: width 460ms var(--chart-ease), filter 200ms ease;
+}
+
+/* Downloads & Ratings Luminous Gradient Pillars + Cross-Dimming */
+.ranking-analytics-section .ranking-chart-card.theme-green .ranking-column-stage,
+.ranking-analytics-section .ranking-chart-card.theme-amber .ranking-column-stage {
+    border-radius: 18px;
+    padding: 2.3rem 1rem 0.75rem;
+    background: linear-gradient(180deg, rgba(248, 250, 252, 0.65) 0%, #ffffff 100%);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.ranking-analytics-section .ranking-chart-card.theme-green .ranking-col-bar {
+    position: relative;
+    width: min(60px, 74%);
+    border-radius: 14px 14px 5px 5px;
+    background: linear-gradient(180deg, #34d399 0%, #10b981 48%, #047857 100%);
+    box-shadow:
+        0 12px 24px -10px rgba(5, 150, 105, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.ranking-analytics-section .ranking-chart-card.theme-amber .ranking-col-bar {
+    position: relative;
+    width: min(60px, 74%);
+    border-radius: 14px 14px 5px 5px;
+    background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 48%, #d97706 100%);
+    box-shadow:
+        0 12px 24px -10px rgba(217, 119, 6, 0.52),
+        inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.ranking-analytics-section .ranking-chart-card.theme-green .ranking-col-bar::after,
+.ranking-analytics-section .ranking-chart-card.theme-amber .ranking-col-bar::after {
+    content: "";
+    position: absolute;
+    inset: 3px 4px auto 4px;
+    height: 30%;
+    max-height: 36px;
+    border-radius: 10px 10px 4px 4px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0) 100%);
+    pointer-events: none;
+}
+
+.ranking-analytics-section .ranking-chart-card.theme-green .ranking-col-value,
+.ranking-analytics-section .ranking-chart-card.theme-amber .ranking-col-value {
+    padding: 0.18rem 0.52rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(203, 213, 225, 0.85);
+    box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.28);
+    font-size: 0.82rem;
+    font-weight: 800;
+}
+
+.ranking-analytics-section .ranking-column-bars .ranking-col-item {
+    transition: opacity var(--chart-dur) var(--chart-ease), transform var(--chart-dur) var(--chart-ease);
+}
+
+.ranking-analytics-section .ranking-column-bars.has-active-col .ranking-col-item.is-dimmed {
+    opacity: 0.4;
+}
+
+.ranking-analytics-section .ranking-chart-card.theme-green .ranking-col-item:hover .ranking-col-bar,
+.ranking-analytics-section .ranking-chart-card.theme-green .ranking-col-item.is-highlighted .ranking-col-bar,
+.ranking-analytics-section .ranking-chart-card.theme-amber .ranking-col-item:hover .ranking-col-bar,
+.ranking-analytics-section .ranking-chart-card.theme-amber .ranking-col-item.is-highlighted .ranking-col-bar {
+    transform: translateY(-3px) scaleX(1.06);
+    filter: saturate(1.14) brightness(1.04);
+}
+
+/* Comparison twin bars upgraded from flat squares to sleek gradient bars */
+.ranking-analytics-section .ranking-chart-card.theme-green .ranking-compare-column,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column {
+    border-radius: 10px 10px 3px 3px;
+    transition: transform var(--chart-dur) var(--chart-ease), filter var(--chart-dur) ease;
+}
+
+.ranking-analytics-section .ranking-chart-card.theme-green .ranking-compare-column.is-previous,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column.is-previous {
+    background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%);
+}
+
+.ranking-analytics-section .ranking-chart-card.theme-green .ranking-compare-column.is-current,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column.is-current {
+    background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+    box-shadow: 0 10px 20px -10px rgba(5, 150, 105, 0.5);
+}
+
+.ranking-analytics-section .ranking-compare-group:hover .ranking-compare-column {
+    transform: translateY(-2px);
+    filter: saturate(1.12);
+}
+
+/* Rich dark frosted tooltip matching ECharts glass tooltips */
+.ranking-chart-tooltip {
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 16px;
+    background: rgba(15, 23, 42, 0.94);
+    color: #f8fafc;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 24px 52px -12px rgba(15, 23, 42, 0.52);
+}
+
+.ranking-chart-tooltip .ranking-tooltip-title {
+    color: #ffffff;
+}
+
+.ranking-chart-tooltip .ranking-tooltip-meta {
+    color: #cbd5e1;
+}
+
+.ranking-chart-tooltip .ranking-tooltip-metric {
+    color: #6ee7b7;
+    font-weight: 750;
+}
+
+.ranking-chart-tooltip .ranking-tooltip-hint {
+    color: #93c5fd;
+    border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 860px) {
+    .ranking-analytics-section .ranking-pie-stage-clean {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   7. Reduced Motion Accessibility
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    .chart-viewer-dialog[open] {
+        animation: none !important;
+    }
+
+    :is(.dashboard-echarts-card, .dashboard-structure-card, .audit-chart-card, .audit-trend-panel, .audit-donut-panel),
+    .chart-viewer-toolbar button,
+    .chart-viewer-header-btn,
+    .chart-viewer-close,
+    .dashboard-structure-row,
+    .dashboard-structure-bar-fill,
+    .library-category-chart-legend li {
+        transition: none !important;
+        transform: none !important;
+    }
+}

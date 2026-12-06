@@ -1,22 +1,30 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.entity.Role;
 import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.RoleName;
+import com.hieu.edurepo.enums.ReviewAction;
 import com.hieu.edurepo.repository.DocumentRepository;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.service.DocumentService;
 import com.hieu.edurepo.service.FileStorageService;
+import com.hieu.edurepo.service.ReviewService;
 import com.hieu.edurepo.service.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.RowMapper;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -30,9 +38,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.hieu.edurepo.assistant.AssistantData.Chunk;
-import static com.hieu.edurepo.assistant.AssistantData.DocumentInfo;
-import static com.hieu.edurepo.assistant.AssistantData.Index;
+import static com.hieu.edurepo.assistant.dto.AssistantData.Chunk;
+import static com.hieu.edurepo.assistant.dto.AssistantData.DocumentInfo;
+import static com.hieu.edurepo.assistant.dto.AssistantData.Index;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -59,12 +67,38 @@ class DatabaseIntegrityAndLockingTest {
 
     @Autowired UserService userService;
     @Autowired DocumentService documentService;
+    @Autowired ReviewService reviewService;
     @Autowired AssistantIndexService indexService;
     @Autowired AssistantStore store;
     @Autowired UserRepository users;
     @Autowired RoleRepository roles;
     @Autowired DocumentRepository documents;
     @MockitoBean FileStorageService files;
+
+    @Test
+    void publishingCommitsEvenIfTheAssistantCannotReadTheIndexSource() {
+        User admin = createUser("publish-" + UUID.randomUUID() + "@test.local", RoleName.ADMIN);
+        Document doc = createDocument(admin, DocumentStatus.APPROVED, "publish-source.pdf");
+        when(files.checksum(doc.getFilePath())).thenThrow(new DataAccessResourceFailureException("Source unavailable"));
+
+        assertEquals(DocumentStatus.PUBLISHED,
+                reviewService.review(doc.getId(), ReviewAction.PUBLISHED, "Publish", admin).getStatus());
+        verify(files, timeout(3000)).checksum(doc.getFilePath());
+        assertEquals(DocumentStatus.PUBLISHED, documents.findById(doc.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void submissionCommitsEvenIfTheAssistantCannotReadTheIndexSource() {
+        User owner = createUser("submit-" + UUID.randomUUID() + "@test.local", RoleName.SUBMITTER);
+        Document doc = createDocument(owner, DocumentStatus.DRAFT, "submitted-source.pdf");
+        when(files.checksum(doc.getFilePath())).thenReturn(null)
+                .thenThrow(new DataAccessResourceFailureException("Source unavailable"));
+        documentService.saveDraft(doc, owner);
+
+        assertEquals(DocumentStatus.SUBMITTED, documentService.submit(doc.getId(), owner).getStatus());
+        verify(files, timeout(3000).times(2)).checksum(doc.getFilePath());
+        assertEquals(DocumentStatus.SUBMITTED, documents.findById(doc.getId()).orElseThrow().getStatus());
+    }
 
     @Test
     @DisplayName("Xóa người dùng từng chat AI và tạo rubric draft không bị lỗi Foreign Key")
@@ -185,7 +219,7 @@ class DatabaseIntegrityAndLockingTest {
         var props = new AssistantProperties();
         var service = new AssistantIndexService(mockStore, mockAccess, props, mock(PlatformTransactionManager.class));
 
-        when(mockStore.query(anyString(), any(RowMapper.class), any(Object[].class)))
+        when(mockStore.query(anyString(), notNull(), any(Object[].class)))
                 .thenReturn(List.of(1L, 2L))
                 .thenReturn(List.of())
                 .thenReturn(List.of());
@@ -196,7 +230,7 @@ class DatabaseIntegrityAndLockingTest {
         assertEquals(2, batchTargets.size());
 
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(mockStore, atLeast(1)).query(sqlCaptor.capture(), any(RowMapper.class), any(Object[].class));
+        verify(mockStore, atLeast(1)).query(sqlCaptor.capture(), notNull(), any(Object[].class));
         for (String sql : sqlCaptor.getAllValues()) {
             assertFalse(sql.toLowerCase().contains("for update"),
                     "Batch reindexTargets must not lock all rows with FOR UPDATE: " + sql);
@@ -204,14 +238,14 @@ class DatabaseIntegrityAndLockingTest {
 
         // Single target (targetId != null, lock = true) may lock only that single row.
         reset(mockStore);
-        when(mockStore.query(anyString(), any(RowMapper.class), any(Object[].class)))
+        when(mockStore.query(anyString(), notNull(), any(Object[].class)))
                 .thenReturn(List.of(1L))
                 .thenReturn(List.of());
         var singleTargets = service.reindexTargets("DOCUMENT", 1L, true);
         assertEquals(1, singleTargets.size());
 
         ArgumentCaptor<String> singleSqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(mockStore, atLeast(1)).query(singleSqlCaptor.capture(), any(RowMapper.class), any(Object[].class));
+        verify(mockStore, atLeast(1)).query(singleSqlCaptor.capture(), notNull(), any(Object[].class));
         assertTrue(singleSqlCaptor.getAllValues().getFirst().toLowerCase().contains("for update"));
     }
 

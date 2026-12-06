@@ -11,6 +11,7 @@ import java.util.Optional;
  */
 public interface DocumentCollectionRepository extends JpaRepository<DocumentCollection, Long> {
     List<DocumentCollection> findByOwnerIdOrderByUpdatedAtDesc(Long ownerId);
+    long countByOwnerId(Long ownerId);
     Optional<DocumentCollection> findByIdAndOwnerId(Long id, Long ownerId);
     boolean existsByOwnerIdAndNameIgnoreCase(Long ownerId, String name);
     boolean existsByOwnerIdAndNameIgnoreCaseAndIdNot(Long ownerId, String name, Long id);

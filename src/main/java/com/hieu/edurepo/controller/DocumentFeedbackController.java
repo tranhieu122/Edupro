@@ -70,10 +70,30 @@ public class DocumentFeedbackController {
                                RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) return validationError(documentId, bindingResult, redirectAttributes);
         try {
-            reviewService.create(documentId, currentUser(principal), documentReviewForm);
-            redirectAttributes.addFlashAttribute("success", "Cảm ơn bạn đã đánh giá chất lượng tài liệu.");
+            var created = reviewService.create(documentId, currentUser(principal), documentReviewForm);
+            if ("PENDING_REVIEW".equals(created.getModerationStatus())) {
+                redirectAttributes.addFlashAttribute("warning", "Bình luận của bạn đang được kiểm duyệt.");
+                addToast(redirectAttributes, "warning", "Đang kiểm duyệt",
+                        "Bình luận của bạn đang được kiểm duyệt trước khi hiển thị công khai.", "info");
+            } else {
+                redirectAttributes.addFlashAttribute("success", "Cảm ơn bạn đã đánh giá chất lượng tài liệu.");
+                boolean hasComment = documentReviewForm.getComment() != null && !documentReviewForm.getComment().isBlank();
+                boolean hasRating = documentReviewForm.getRating() != null;
+                if (hasRating) {
+                    addToast(redirectAttributes, "success", "Đánh giá thành công!",
+                            "Cảm ơn bạn đã đánh giá tài liệu. Đóng góp của bạn giúp kho học liệu ngày càng chất lượng hơn.",
+                            "check");
+                } else if (hasComment) {
+                    addToast(redirectAttributes, "success", "Gửi nhận xét thành công!",
+                            "Cảm ơn bạn đã chia sẻ nhận xét về tài liệu.", "check");
+                }
+            }
+        } catch (com.hieu.edurepo.moderation.ModerationRejectedException modEx) {
+            redirectAttributes.addFlashAttribute("error", modEx.getMessage());
+            addToast(redirectAttributes, "error", "Nội dung chưa phù hợp", modEx.getMessage(), "error");
         } catch (InvalidStatusException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            addToast(redirectAttributes, "error", "Không thể gửi đánh giá", exception.getMessage(), "error");
         }
         return detail(documentId);
     }
@@ -96,8 +116,21 @@ public class DocumentFeedbackController {
                                @AuthenticationPrincipal CustomUserPrincipal principal,
                                RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) return validationError(documentId, bindingResult, redirectAttributes);
-        reviewService.update(documentId, reviewId, currentUser(principal), documentReviewForm);
-        redirectAttributes.addFlashAttribute("success", "Đánh giá tài liệu của bạn đã được cập nhật.");
+        try {
+            var updated = reviewService.update(documentId, reviewId, currentUser(principal), documentReviewForm);
+            if ("PENDING_REVIEW".equals(updated.getModerationStatus())) {
+                redirectAttributes.addFlashAttribute("warning", "Bình luận của bạn đang được kiểm duyệt.");
+                addToast(redirectAttributes, "warning", "Đang kiểm duyệt",
+                        "Bình luận của bạn đang được kiểm duyệt trước khi hiển thị công khai.", "info");
+            } else {
+                redirectAttributes.addFlashAttribute("success", "Đánh giá tài liệu của bạn đã được cập nhật.");
+                addToast(redirectAttributes, "success", "Đánh giá thành công!",
+                        "Đánh giá của bạn đã được cập nhật thành công.", "check");
+            }
+        } catch (com.hieu.edurepo.moderation.ModerationRejectedException modEx) {
+            redirectAttributes.addFlashAttribute("error", modEx.getMessage());
+            addToast(redirectAttributes, "error", "Nội dung chưa phù hợp", modEx.getMessage(), "error");
+        }
         return detail(documentId);
     }
 
@@ -116,6 +149,8 @@ public class DocumentFeedbackController {
                                RedirectAttributes redirectAttributes) {
         reviewService.delete(documentId, reviewId, currentUser(principal));
         redirectAttributes.addFlashAttribute("success", "Đã xóa đánh giá tài liệu của bạn.");
+        addToast(redirectAttributes, "info", "Đã xóa đánh giá",
+                "Đánh giá tài liệu của bạn đã được gỡ bỏ.", "info");
         return detail(documentId);
     }
 
@@ -144,8 +179,11 @@ public class DocumentFeedbackController {
                     com.hieu.edurepo.enums.AuditResult.SUCCESS);
             redirectAttributes.addFlashAttribute("success",
                     "Đã gửi báo cáo để đội ngũ kiểm duyệt xem xét. Tài liệu chưa bị xóa.");
+            addToast(redirectAttributes, "success", "Đã gửi báo cáo",
+                    "Báo cáo của bạn đã được chuyển tới đội ngũ kiểm duyệt xem xét.", "check");
         } catch (InvalidStatusException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            addToast(redirectAttributes, "error", "Không thể gửi báo cáo", exception.getMessage(), "error");
         }
         return detail(documentId);
     }
@@ -156,7 +194,17 @@ public class DocumentFeedbackController {
                 ? "Dữ liệu chưa hợp lệ"
                 : fieldError.getDefaultMessage();
         attributes.addFlashAttribute("error", message);
+        addToast(attributes, "error", "Thông tin chưa hợp lệ", message, "error");
         return detail(documentId);
+    }
+
+    private void addToast(RedirectAttributes attributes, String type, String title, String message, String icon) {
+        attributes.addFlashAttribute("toastType", type);
+        attributes.addFlashAttribute("toastTitle", title);
+        attributes.addFlashAttribute("toastMessage", message);
+        if (icon != null && !icon.isBlank()) {
+            attributes.addFlashAttribute("toastIcon", icon);
+        }
     }
 
     private com.hieu.edurepo.entity.User currentUser(CustomUserPrincipal principal) {

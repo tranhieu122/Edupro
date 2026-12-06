@@ -79,6 +79,12 @@ public class DocumentReview {
     @Column(nullable = false)
     private boolean hidden;
 
+    @Column(name = "moderation_status", nullable = false, length = 24)
+    private String moderationStatus = "PUBLISHED";
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
     /** Thời điểm tạo đánh giá, không thể sửa sau khi lưu. */
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -91,7 +97,11 @@ public class DocumentReview {
      * Callback JPA: gán thời điểm tạo và cập nhật khi persist lần đầu.
      */
     @PrePersist
-    void onCreate() { createdAt = updatedAt = LocalDateTime.now(); }
+    void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        if (createdAt == null) createdAt = now;
+        if (updatedAt == null) updatedAt = now;
+    }
 
     /**
      * Callback JPA: cập nhật trường updatedAt mỗi khi entity được sửa.
@@ -143,9 +153,19 @@ public class DocumentReview {
     public boolean isHidden() { return hidden; }
     public void setHidden(boolean hidden) { this.hidden = hidden; }
 
+    public String getModerationStatus() { return moderationStatus; }
+    public void setModerationStatus(String moderationStatus) {
+        this.moderationStatus = (moderationStatus == null || moderationStatus.isBlank()) ? "PUBLISHED" : moderationStatus;
+    }
+
+    public LocalDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
+
     /** @return Thời điểm tạo đánh giá. */
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
     /** @return Thời điểm cập nhật đánh giá gần nhất. */
     public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

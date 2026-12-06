@@ -31,6 +31,9 @@ public class UserActivityServiceImpl implements UserActivityService {
     private final UserRepository users;
     private final DocumentRepository documents;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryConsolidationService;
+
     public UserActivityServiceImpl(DocumentViewHistoryRepository views,
                                    DocumentDownloadHistoryRepository downloads,
                                    DocumentReviewRepository reviews,
@@ -53,10 +56,23 @@ public class UserActivityServiceImpl implements UserActivityService {
                     DocumentViewHistory item = new DocumentViewHistory();
                     item.setUser(user);
                     item.setDocument(documents.getReferenceById(documentId));
+                    item.setViewCount(0);
                     return item;
                 });
         history.setViewedAt(LocalDateTime.now());
+        history.setViewCount(history.getViewCount() + 1);
         views.save(history);
+
+        if (memoryConsolidationService != null) {
+            try {
+                documents.findById(documentId).ifPresent(doc -> {
+                    String catName = doc.getCategory() != null ? doc.getCategory().getName() : null;
+                    memoryConsolidationService.recordViewedDocumentInterest(userId, doc.getTitle(), catName);
+                });
+            } catch (Exception ignored) {
+                // Viewed-document memory enrichment never blocks view tracking
+            }
+        }
     }
 
     @Override
@@ -85,8 +101,20 @@ public class UserActivityServiceImpl implements UserActivityService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<DocumentViewHistory> recentlyViewedPreview(Long userId) {
+        return views.findTop5ByUserIdOrderByViewedAtDesc(userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<DocumentDownloadHistory> downloadHistory(Long userId) {
         return downloads.findByUserIdOrderByDownloadedAtDesc(userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DocumentDownloadHistory> downloadHistoryPreview(Long userId) {
+        return downloads.findTop5ByUserIdOrderByDownloadedAtDesc(userId);
     }
 
     @Override

@@ -32,7 +32,7 @@ public class AuditLogoutSuccessHandler implements LogoutSuccessHandler {
     public AuditLogoutSuccessHandler(AuditLogService auditLogs) {
         this.auditLogs = auditLogs;
         // Đặt URL chuyển hướng sau khi đăng xuất thành công
-        delegate.setDefaultTargetUrl("/login?logout");
+        delegate.setDefaultTargetUrl("/login");
     }
 
     /**
@@ -45,6 +45,8 @@ public class AuditLogoutSuccessHandler implements LogoutSuccessHandler {
         // Ghi lại sự kiện đăng xuất an toàn vào bảng audit_logs
         auditLogs.record(authentication, AuditAction.LOGOUT, AuditTargetType.LOGIN, null,
                 "Đăng xuất khỏi EduRepo", AuditResult.SUCCESS);
+        com.hieu.edurepo.controller.ToastFlash.save(request, response, "/login",
+                "success", "Đã đăng xuất", "Bạn đã đăng xuất an toàn.");
 
         // Chuyển hướng trình duyệt về URL đích mặc định
         delegate.onLogoutSuccess(request, response, authentication);

@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -75,6 +76,8 @@ class UserModulePagesIntegrationTest {
         mockMvc.perform(get("/library").with(user(CustomUserPrincipal.from(reader))))
                 .andExpect(status().isOk()).andExpect(view().name("library/index"))
                 .andExpect(content().string(containsString("Kệ tài liệu đang chờ bạn")))
+                .andExpect(content().string(containsString("Đã xem gần đây")))
+                .andExpect(content().string(containsString("Đã tải xuống")))
                 .andExpect(content().string(containsString("Chưa có bộ sưu tập")))
                 .andExpect(content().string(containsString("Tìm học liệu đầu tiên")));
     }
@@ -124,14 +127,21 @@ class UserModulePagesIntegrationTest {
                 .andExpect(status().isOk()).andExpect(view().name("library/index"))
                 .andExpect(content().string(containsString("library-dashboard")))
                 .andExpect(content().string(containsString("Học liệu Java cho USER")))
+                .andExpect(content().string(containsString("Đã xem gần đây")))
+                .andExpect(content().string(containsString("Đã tải xuống")))
                 .andExpect(content().string(containsString("Lộ trình Java")))
+                .andExpect(content().string(containsString("Tài liệu đã lưu theo danh mục")))
                 .andExpect(content().string(containsString("Tạo bộ sưu tập mới")));
         mockMvc.perform(get("/library/recently-viewed").with(readerPrincipal))
                 .andExpect(status().isOk()).andExpect(view().name("library/activity"))
+                .andExpect(content().string(containsString("Tài liệu đã xem theo danh mục")))
+                .andExpect(content().string(not(containsString("Tài liệu đã tải theo danh mục"))))
                 .andExpect(content().string(containsString("Học liệu Java cho USER")))
                 .andExpect(content().string(containsString(category.getName())));
         mockMvc.perform(get("/library/download-history").with(readerPrincipal))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("1 lượt tải")))
+                .andExpect(content().string(containsString("Tài liệu đã tải theo danh mục")))
+                .andExpect(content().string(not(containsString("Tài liệu đã xem theo danh mục"))))
                 .andExpect(content().string(containsString(category.getName())));
         mockMvc.perform(get("/library/my-reviews").with(readerPrincipal))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Tài liệu hữu ích")));

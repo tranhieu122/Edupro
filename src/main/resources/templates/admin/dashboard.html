@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Trung tâm điều hành hệ thống học liệu số EduRepo.">
     <title>Bảng điều khiển quản trị | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body class="admin-dashboard-page">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -14,18 +14,18 @@
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
     <main id="main-content" class="content workspace-content admin-dashboard dashboard-v2"
-          data-admin-dashboard>
+          data-admin-dashboard
+          th:attr="data-metrics-period=${metricsPeriod != null ? metricsPeriod : 'ALL'}">
         <!-- Hero Operational Banner -->
         <section class="dashboard-v2-hero" aria-labelledby="dashboard-title">
             <div class="dashboard-v2-copy">
                 <span class="dashboard-v2-kicker">Trung tâm điều hành</span>
                 <h1 id="dashboard-title">Chào mừng trở lại,<br><em>Quản trị viên</em></h1>
-                <p>Nắm bắt toàn diện các luồng học liệu, tài khoản thành viên và hiệu suất kiểm duyệt của EduRepo trong thời gian thực.</p>
                 <div class="dashboard-v2-date">
                     <time data-dashboard-date th:attr="datetime=${currentDateTime}"
                           th:text="${currentDateTimeText}">01/01/2026 00:00</time>
                     <b>·</b>
-                    <span class="dashboard-online"><i></i> Hệ thống sẵn sàng</span>
+                    <span class="dashboard-online"><i></i> <span data-dashboard-live-status>Hệ thống sẵn sàng · Tự động cập nhật</span></span>
                 </div>
             </div>
             <div class="dashboard-hero-score">
@@ -33,7 +33,6 @@
                     <div><strong th:text="|${reviewRate}%|">0%</strong><span>đã xử lý</span></div>
                 </div>
                 <p>Hiệu suất kiểm duyệt</p>
-                <small th:text="${pendingCount == 0 ? 'Không còn hồ sơ tồn đọng' : pendingCount + ' hồ sơ cần ưu tiên'}">Đang cập nhật</small>
             </div>
         </section>
 
@@ -53,79 +52,232 @@
             </a>
         </div>
 
-        <!-- 6 Core KPI Metrics (Clean, Minimalist, No Emojis) -->
-        <section class="dashboard-v2-metrics" aria-label="Chỉ số chính">
+        <!-- 7 Core KPI Metrics (Colorful Bento Grid) -->
+        <section class="dashboard-metrics-section" aria-label="Chỉ số chính" data-dashboard-metrics-section>
+            <header class="dashboard-metrics-toolbar">
+                <div class="dashboard-metrics-toolbar-copy">
+                    <span class="dashboard-section-label">Tổng quan chỉ số</span>
+                    <p class="dashboard-metrics-range-note" data-metrics-period-note
+                       th:text="${metricsRangeDescription != null ? metricsRangeDescription : 'Toàn bộ thời gian'}">Toàn bộ thời gian</p>
+                </div>
+                <div class="dashboard-period-tabs" role="tablist" aria-label="Lọc chỉ số chính theo khoảng thời gian"
+                     th:attr="data-metrics-api-url=@{/admin/dashboard/metrics}">
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == null or metricsPeriod == 'ALL'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == null or metricsPeriod == 'ALL'}"
+                            data-metrics-period="ALL" role="tab">Tất cả</button>
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == 'DAY'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == 'DAY'}"
+                            data-metrics-period="DAY" role="tab">Ngày</button>
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == 'WEEK'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == 'WEEK'}"
+                            data-metrics-period="WEEK" role="tab">Tuần</button>
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == 'MONTH'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == 'MONTH'}"
+                            data-metrics-period="MONTH" role="tab">Tháng</button>
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == 'YEAR'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == 'YEAR'}"
+                            data-metrics-period="YEAR" role="tab">Năm</button>
+                </div>
+            </header>
+
+            <div class="dashboard-v2-metrics" data-dashboard-metrics aria-live="polite" aria-busy="false">
             <article class="dashboard-kpi kpi-users">
                 <div class="dashboard-kpi-top">
-                    <span class="dashboard-kpi-dot"></span>
-                    <span class="dashboard-kpi-label">Người dùng</span>
+                    <div class="dashboard-kpi-title">
+                        <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                        <span class="dashboard-kpi-label">Người dùng</span>
+                    </div>
+                    <span class="dashboard-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                        </svg>
+                    </span>
                 </div>
-                <strong data-count-up th:attr="data-count-up=${userCount}" th:text="${userCount}">0</strong>
-                <p>Tài khoản đang được quản lý</p>
+                <strong data-count-up th:attr="data-count-up=${kpiUserCount != null ? kpiUserCount : userCount}" th:text="${kpiUserCount != null ? kpiUserCount : userCount}">0</strong>
                 <a th:href="@{/admin/users}">Quản lý tài khoản <span>→</span></a>
             </article>
 
             <article class="dashboard-kpi kpi-documents">
                 <div class="dashboard-kpi-top">
-                    <span class="dashboard-kpi-dot"></span>
-                    <span class="dashboard-kpi-label">Kho tài liệu</span>
+                    <div class="dashboard-kpi-title">
+                        <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                        <span class="dashboard-kpi-label">Kho tài liệu</span>
+                    </div>
+                    <span class="dashboard-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                        </svg>
+                    </span>
                 </div>
-                <strong data-count-up th:attr="data-count-up=${documentCount}" th:text="${documentCount}">0</strong>
-                <p th:text="|${draftCount} bản nháp trong hệ thống|">Tổng quy mô kho</p>
+                <strong data-count-up th:attr="data-count-up=${kpiDocumentCount != null ? kpiDocumentCount : documentCount}" th:text="${kpiDocumentCount != null ? kpiDocumentCount : documentCount}">0</strong>
                 <a th:href="@{/repository}">Xem kho công khai <span>→</span></a>
             </article>
 
             <article class="dashboard-kpi kpi-pending">
                 <div class="dashboard-kpi-top">
-                    <span class="dashboard-kpi-dot"></span>
-                    <span class="dashboard-kpi-label">Chờ kiểm duyệt</span>
+                    <div class="dashboard-kpi-title">
+                        <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                        <span class="dashboard-kpi-label">Chờ kiểm duyệt</span>
+                    </div>
+                    <span class="dashboard-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                    </span>
                 </div>
-                <strong data-count-up th:attr="data-count-up=${pendingCount}" th:text="${pendingCount}">0</strong>
-                <p th:text="|Chiếm ${pendingRate}% tổng tài liệu|">Cần xử lý ưu tiên</p>
+                <strong data-count-up th:attr="data-count-up=${kpiPendingCount != null ? kpiPendingCount : pendingCount}" th:text="${kpiPendingCount != null ? kpiPendingCount : pendingCount}">0</strong>
                 <a th:href="@{/reviews/pending}">Xử lý hàng chờ <span>→</span></a>
             </article>
 
             <article class="dashboard-kpi kpi-published">
                 <div class="dashboard-kpi-top">
-                    <span class="dashboard-kpi-dot"></span>
-                    <span class="dashboard-kpi-label">Đã công bố</span>
+                    <div class="dashboard-kpi-title">
+                        <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                        <span class="dashboard-kpi-label">Đã công bố</span>
+                    </div>
+                    <span class="dashboard-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                            <polyline points="22 4 12 14.01 9 11.01"/>
+                        </svg>
+                    </span>
                 </div>
-                <strong data-count-up th:attr="data-count-up=${publishedCount}" th:text="${publishedCount}">0</strong>
-                <p th:text="|${publicationRate}% kho đã sẵn sàng|">Sẵn sàng cho cộng đồng</p>
+                <strong data-count-up th:attr="data-count-up=${kpiPublishedCount != null ? kpiPublishedCount : publishedCount}" th:text="${kpiPublishedCount != null ? kpiPublishedCount : publishedCount}">0</strong>
                 <a th:href="@{/repository}">Kiểm tra nội dung <span>→</span></a>
             </article>
 
-            <article class="dashboard-kpi">
+            <article class="dashboard-kpi kpi-rejected">
                 <div class="dashboard-kpi-top">
-                    <span class="dashboard-kpi-dot" style="background: #3b82f6;"></span>
-                    <span class="dashboard-kpi-label">Lượt xem</span>
+                    <div class="dashboard-kpi-title">
+                        <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                        <span class="dashboard-kpi-label">Đã từ chối</span>
+                    </div>
+                    <span class="dashboard-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="15" y1="9" x2="9" y2="15"/>
+                            <line x1="9" y1="9" x2="15" y2="15"/>
+                        </svg>
+                    </span>
                 </div>
-                <strong data-count-up th:attr="data-count-up=${totalViews}" th:text="${totalViews}">0</strong>
-                <p>Tổng lượt mở tài liệu</p>
+                <strong data-count-up th:attr="data-count-up=${kpiRejectedCount != null ? kpiRejectedCount : rejectedCount}" th:text="${kpiRejectedCount != null ? kpiRejectedCount : rejectedCount}">0</strong>
+                <a href="#attention-documents-title">Xem tài liệu <span>→</span></a>
+            </article>
+
+            <article class="dashboard-kpi kpi-views">
+                <div class="dashboard-kpi-top">
+                    <div class="dashboard-kpi-title">
+                        <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                        <span class="dashboard-kpi-label">Lượt xem</span>
+                    </div>
+                    <span class="dashboard-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                    </span>
+                </div>
+                <strong data-count-up th:attr="data-count-up=${kpiTotalViews != null ? kpiTotalViews : totalViews}" th:text="${kpiTotalViews != null ? kpiTotalViews : totalViews}">0</strong>
+                <p data-kpi-views-sub th:text="${metricsViewsSubtitle != null ? metricsViewsSubtitle : 'Tổng lượt truy cập học liệu'}">Tổng lượt truy cập học liệu</p>
                 <a th:href="@{/repository}">Chi tiết kho <span>→</span></a>
             </article>
 
-            <article class="dashboard-kpi">
+            <article class="dashboard-kpi kpi-downloads">
                 <div class="dashboard-kpi-top">
-                    <span class="dashboard-kpi-dot" style="background: #0284c7;"></span>
-                    <span class="dashboard-kpi-label">Lượt tải</span>
+                    <div class="dashboard-kpi-title">
+                        <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                        <span class="dashboard-kpi-label">Lượt tải</span>
+                    </div>
+                    <span class="dashboard-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                    </span>
                 </div>
-                <strong data-count-up th:attr="data-count-up=${totalDownloads}" th:text="${totalDownloads}">0</strong>
-                <p>Tổng lượt tải học liệu</p>
+                <strong data-count-up th:attr="data-count-up=${kpiTotalDownloads != null ? kpiTotalDownloads : totalDownloads}" th:text="${kpiTotalDownloads != null ? kpiTotalDownloads : totalDownloads}">0</strong>
+                <p data-kpi-downloads-sub th:text="${metricsDownloadsSubtitle != null ? metricsDownloadsSubtitle : 'Tổng lượt tải học liệu'}">Tổng lượt tải học liệu</p>
                 <a th:href="@{/repository}">Chi tiết kho <span>→</span></a>
+            </article>
+
+            <article class="dashboard-kpi kpi-reviews">
+                <div class="dashboard-kpi-top">
+                    <div class="dashboard-kpi-title">
+                        <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                        <span class="dashboard-kpi-label">Đánh giá</span>
+                    </div>
+                    <span class="dashboard-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                        </svg>
+                    </span>
+                </div>
+                <strong data-kpi-avg-rating th:text="${kpiTotalReviews != null and kpiTotalReviews > 0 ? #numbers.formatDecimal(kpiAverageRating, 1, 2) + ' ★' : '0,00 ★'}">0,00 ★</strong>
+                <p data-kpi-reviews-sub th:text="${metricsReviewsSubtitle != null ? metricsReviewsSubtitle : 'Chưa có đánh giá'}">Chưa có đánh giá</p>
+                <a th:href="@{/moderation/reports}">Quản lý đánh giá <span>→</span></a>
+            </article>
+            </div>
+        </section>
+
+        <!-- Apache ECharts 6.1.0 Interactive Analytics (Real Backend Metrics) -->
+        <section class="dashboard-echarts-v3-grid" aria-label="Biểu đồ phân tích trực quan"
+                 data-dashboard-echarts
+                 th:attr="data-users=${userCount},
+                          data-documents=${documentCount},
+                          data-published=${publishedCount},
+                          data-pending=${pendingCount},
+                          data-rejected=${rejectedCount},
+                          data-views=${totalViews},
+                          data-downloads=${totalDownloads}">
+            <article class="dashboard-echarts-card">
+                <div class="dashboard-echarts-card-head">
+                    <h2>Phân bố trạng thái kiểm duyệt</h2>
+                    <span>Phân loại hồ sơ</span>
+                </div>
+                <div class="dashboard-echarts-canvas" data-echart-status role="img"
+                     aria-label="Biểu đồ tròn phân bố trạng thái kiểm duyệt học liệu"></div>
+            </article>
+            <article class="dashboard-echarts-card">
+                <div class="dashboard-echarts-card-head">
+                    <h2>Xu hướng lượt xem &amp; lượt tải (6 tháng)</h2>
+                    <span>6 tháng gần nhất</span>
+                </div>
+                <div class="dashboard-echarts-canvas" data-echart-overview role="img"
+                     aria-label="Biểu đồ xu hướng lượt xem và lượt tải học liệu trong 6 tháng gần nhất"></div>
             </article>
         </section>
 
         <!-- Pending Review Documents Table -->
-        <section class="dashboard-v2-panel dashboard-activity" aria-labelledby="pending-review-title" data-dashboard-table="pending-review">
+        <section class="dashboard-v2-panel dashboard-activity dashboard-pending-panel" aria-labelledby="pending-review-title" data-dashboard-table="pending-review">
             <header class="dashboard-panel-heading">
-                <div>
-                    <span class="dashboard-section-label">Hàng chờ ưu tiên</span>
-                    <h2 id="pending-review-title">Tài liệu đang chờ duyệt</h2>
+                <div class="dashboard-pending-title-wrap">
+                    <span class="dashboard-pending-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <div class="dashboard-pending-kicker-row">
+                            <span class="dashboard-section-label">Hàng chờ ưu tiên</span>
+                            <span class="dashboard-pending-count" th:if="${pendingCount > 0}" th:text="|${pendingCount} đang chờ|">1 đang chờ</span>
+                        </div>
+                        <h2 id="pending-review-title">Tài liệu đang chờ duyệt</h2>
+                    </div>
                 </div>
-                <a class="dashboard-heading-link" th:href="@{/reviews/pending}">Mở hàng chờ đầy đủ →</a>
+                <a class="dashboard-heading-link dashboard-pending-cta" th:href="@{/reviews/pending}">Mở hàng chờ đầy đủ <span>→</span></a>
             </header>
-            <div class="table-scroll" tabindex="0">
+            <div class="table-scroll dashboard-pending-table-wrap" tabindex="0">
                 <table class="dashboard-activity-table">
                     <thead>
                     <tr>
@@ -140,20 +292,44 @@
                     <tbody>
                     <tr th:each="doc : ${pendingReviewDocuments}">
                         <td>
-                            <strong class="dashboard-doc-title" th:text="${doc.title}">Tài liệu</strong>
+                            <div class="dashboard-doc-cell">
+                                <span class="dashboard-doc-badge" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                        <polyline points="14 2 14 8 20 8"/>
+                                        <line x1="16" y1="13" x2="8" y2="13"/>
+                                        <line x1="16" y1="17" x2="8" y2="17"/>
+                                    </svg>
+                                </span>
+                                <strong class="dashboard-doc-title" th:text="${doc.title}">Tài liệu</strong>
+                            </div>
                         </td>
-                        <td th:text="${doc.displaySubmitter()}">Người nộp</td>
-                        <td th:text="${doc.displayCategory()}">Danh mục</td>
+                        <td>
+                            <div class="dashboard-submitter-cell">
+                                <span class="dashboard-submitter-avatar" aria-hidden="true"
+                                      th:text="${!#strings.isEmpty(doc.displaySubmitter()) ? #strings.substring(doc.displaySubmitter(), 0, 1).toUpperCase() : 'U'}">U</span>
+                                <span th:text="${doc.displaySubmitter()}">Người nộp</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="dashboard-category-pill" th:text="${doc.displayCategory()}">Danh mục</span>
+                        </td>
                         <td>
                             <span class="status-pill"
                                   th:classappend="|status-${#strings.toLowerCase(doc.status.name())}|"
                                   th:text="${doc.status.label}">Đã gửi duyệt</span>
                         </td>
                         <td class="dashboard-nowrap">
-                            <time th:text="${doc.displaySubmittedAt() != null ? #temporals.format(doc.displaySubmittedAt(), 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                            <span class="dashboard-time-cell">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <polyline points="12 7 12 12 15 14"/>
+                                </svg>
+                                <time th:text="${doc.displaySubmittedAt() != null ? #temporals.format(doc.displaySubmittedAt(), 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                            </span>
                         </td>
                         <td class="dashboard-action-col">
-                            <a class="table-action" th:href="@{/reviews/{id}(id=${doc.id})}">Xem</a>
+                            <a class="table-action dashboard-review-btn" th:href="@{/reviews/{id}(id=${doc.id})}">Xem <span>→</span></a>
                         </td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(pendingReviewDocuments)}">
@@ -163,6 +339,9 @@
                 </table>
             </div>
         </section>
+
+        <!-- Interactive 3-Chart Document Ranking Analytics -->
+        <div th:replace="~{fragments/document-rankings :: documentRankings(true)}"></div>
 
         <!-- Top Downloaded Published Documents Table -->
         <section class="dashboard-v2-panel dashboard-activity" aria-labelledby="top-downloaded-title" data-dashboard-table="top-downloaded">
@@ -193,13 +372,31 @@
                                   th:text="|#${loop.count}|">#1</span>
                         </td>
                         <td>
-                            <a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tài liệu</a>
+                            <div class="dashboard-doc-cell">
+                                <span class="dashboard-doc-badge" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                        <polyline points="14 2 14 8 20 8"/>
+                                        <line x1="16" y1="13" x2="8" y2="13"/>
+                                        <line x1="16" y1="17" x2="8" y2="17"/>
+                                    </svg>
+                                </span>
+                                <a class="dashboard-doc-title" th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tài liệu</a>
+                            </div>
                         </td>
-                        <td th:text="${doc.displayCategory()}">Danh mục</td>
+                        <td>
+                            <span class="dashboard-category-pill" th:text="${doc.displayCategory()}">Danh mục</span>
+                        </td>
                         <td class="dashboard-metric-col"><strong th:text="${doc.viewCount}">0</strong></td>
                         <td class="dashboard-metric-col"><strong th:text="${doc.downloadCount}">0</strong></td>
                         <td class="dashboard-nowrap">
-                            <time th:text="${doc.publishedAt != null ? #temporals.format(doc.publishedAt, 'dd/MM/yyyy') : '—'}">—</time>
+                            <span class="dashboard-time-cell">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <polyline points="12 7 12 12 15 14"/>
+                                </svg>
+                                <time th:text="${doc.publishedAt != null ? #temporals.format(doc.publishedAt, 'dd/MM/yyyy') : '—'}">—</time>
+                            </span>
                         </td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(topDownloadedDocuments)}">
@@ -308,18 +505,48 @@
                     <tbody>
                     <tr th:each="doc : ${attentionDocuments}">
                         <td>
-                            <strong class="dashboard-doc-title" th:text="${doc.title}">Tài liệu</strong>
+                            <div class="dashboard-doc-cell">
+                                <span class="dashboard-doc-badge" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                        <polyline points="14 2 14 8 20 8"/>
+                                        <line x1="16" y1="13" x2="8" y2="13"/>
+                                        <line x1="16" y1="17" x2="8" y2="17"/>
+                                    </svg>
+                                </span>
+                                <strong class="dashboard-doc-title" th:text="${doc.title}">Tài liệu</strong>
+                            </div>
                         </td>
-                        <td th:text="${doc.displaySubmitter()}">Người nộp</td>
+                        <td>
+                            <div class="dashboard-submitter-cell">
+                                <span class="dashboard-submitter-avatar" aria-hidden="true"
+                                      th:text="${!#strings.isEmpty(doc.displaySubmitter()) ? #strings.substring(doc.displaySubmitter(), 0, 1).toUpperCase() : 'U'}">U</span>
+                                <span th:text="${doc.displaySubmitter()}">Người nộp</span>
+                            </div>
+                        </td>
                         <td>
                             <span class="status-pill"
                                   th:classappend="|status-${#strings.toLowerCase(doc.status.name())}|"
                                   th:text="${doc.status.label}">Cần chỉnh sửa</span>
                         </td>
                         <td class="dashboard-nowrap">
-                            <time th:text="${doc.updatedAt != null ? #temporals.format(doc.updatedAt, 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                            <span class="dashboard-time-cell">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <polyline points="12 7 12 12 15 14"/>
+                                </svg>
+                                <time th:text="${doc.updatedAt != null ? #temporals.format(doc.updatedAt, 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                            </span>
                         </td>
-                        <td th:text="${doc.displayHandler()}">Chưa ghi nhận</td>
+                        <td>
+                            <div class="dashboard-submitter-cell" th:if="${!#strings.isEmpty(doc.displayHandler()) and doc.displayHandler() != 'Chưa ghi nhận' and doc.displayHandler() != '—'}">
+                                <span class="dashboard-submitter-avatar" aria-hidden="true"
+                                      th:text="${#strings.substring(doc.displayHandler(), 0, 1).toUpperCase()}">H</span>
+                                <span th:text="${doc.displayHandler()}">Người xử lý</span>
+                            </div>
+                            <span th:if="${#strings.isEmpty(doc.displayHandler()) or doc.displayHandler() == 'Chưa ghi nhận' or doc.displayHandler() == '—'}"
+                                  th:text="${doc.displayHandler()}">Chưa ghi nhận</span>
+                        </td>
                         <td class="dashboard-action-col">
                             <a class="table-action" th:href="@{/documents/{id}(id=${doc.id})}">Xem chi tiết</a>
                         </td>
@@ -346,27 +573,21 @@
                     </div>
                 </header>
 
-                <div class="dashboard-chart" data-dashboard-panel="category">
-                    <div class="dashboard-chart-row" th:each="item, loop : ${categoryCounts}">
-                        <span class="chart-rank" th:text="${#numbers.formatInteger(loop.index + 1, 2)}">01</span>
-                        <div>
-                            <span th:text="${item.name}">Danh mục</span>
-                            <div class="chart-track"><i th:style="|--width:${documentCount == 0 ? 0 : item.count * 100 / documentCount}%;|"></i></div>
-                        </div>
-                        <strong th:text="${item.count}">0</strong>
+                <div class="dashboard-treemap-wrap" data-structure-treemap>
+                    <div class="dashboard-structure-layout">
+                        <div class="dashboard-treemap-canvas" data-echart-structure role="img"
+                             aria-label="Biểu đồ phân bổ cơ cấu học liệu theo danh mục và khoa"></div>
+                        <div class="dashboard-structure-breakdown" data-structure-breakdown></div>
                     </div>
-                    <p class="dashboard-no-data" th:if="${#lists.isEmpty(categoryCounts)}">Chưa có dữ liệu danh mục.</p>
-                </div>
-                <div class="dashboard-chart" data-dashboard-panel="faculty" hidden>
-                    <div class="dashboard-chart-row" th:each="item, loop : ${facultyCounts}">
-                        <span class="chart-rank" th:text="${#numbers.formatInteger(loop.index + 1, 2)}">01</span>
-                        <div>
-                            <span th:text="${item.name}">Khoa</span>
-                            <div class="chart-track"><i th:style="|--width:${documentCount == 0 ? 0 : item.count * 100 / documentCount}%;|"></i></div>
-                        </div>
-                        <strong th:text="${item.count}">0</strong>
+                    <p class="dashboard-no-data" data-structure-empty hidden>Chưa có dữ liệu phân bổ.</p>
+                    <div hidden data-structure-source="category">
+                        <span th:each="item : ${categoryCounts}"
+                              th:attr="data-name=${item.name},data-count=${item.count}"></span>
                     </div>
-                    <p class="dashboard-no-data" th:if="${#lists.isEmpty(facultyCounts)}">Chưa có dữ liệu khoa.</p>
+                    <div hidden data-structure-source="faculty">
+                        <span th:each="item : ${facultyCounts}"
+                              th:attr="data-name=${item.name},data-count=${item.count}"></span>
+                    </div>
                 </div>
             </article>
 
@@ -434,6 +655,8 @@
             </aside>
         </section>
 
+        <div th:replace="~{admin/audit-logs :: actionChart}"></div>
+
         <!-- Recent Admin Audit Activity Table -->
         <section class="dashboard-v2-panel dashboard-activity" aria-labelledby="recent-audit-title" data-dashboard-table="recent-audit">
             <header class="dashboard-panel-heading">
@@ -457,15 +680,27 @@
                     <tbody>
                     <tr th:each="log : ${recentAuditLogs}">
                         <td class="dashboard-nowrap">
-                            <time th:text="${log.occurredAt != null ? #temporals.format(log.occurredAt, 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                            <span class="dashboard-time-cell">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <polyline points="12 7 12 12 15 14"/>
+                                </svg>
+                                <time th:text="${log.occurredAt != null ? #temporals.format(log.occurredAt, 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                            </span>
                         </td>
                         <td>
-                            <div class="dashboard-cell-stack">
-                                <strong th:text="${log.displayActor()}">Quản trị viên</strong>
-                                <small th:if="${!#strings.isEmpty(log.actorRoles)}" th:text="${log.actorRoles}">ADMIN</small>
+                            <div class="dashboard-submitter-cell">
+                                <span class="dashboard-submitter-avatar" aria-hidden="true"
+                                      th:text="${!#strings.isEmpty(log.displayActor()) ? #strings.substring(log.displayActor(), 0, 1).toUpperCase() : 'Q'}">Q</span>
+                                <div class="dashboard-cell-stack">
+                                    <strong th:text="${log.displayActor()}">Quản trị viên</strong>
+                                    <small th:if="${!#strings.isEmpty(log.actorRoles)}" th:text="${log.actorRoles}">ADMIN</small>
+                                </div>
                             </div>
                         </td>
-                        <td th:text="${log.action != null ? log.action.label : '—'}">Hành động</td>
+                        <td>
+                            <span class="dashboard-category-pill" th:text="${log.action != null ? log.action.label : '—'}">Hành động</span>
+                        </td>
                         <td>
                             <div class="dashboard-cell-stack">
                                 <span th:text="${log.displayTargetLabel()}">Tài liệu</span>
@@ -509,15 +744,39 @@
                     <tbody>
                     <tr th:each="doc : ${recentDocuments}">
                         <td>
-                            <strong th:text="${doc.title}">Tài liệu</strong>
+                            <div class="dashboard-doc-cell">
+                                <span class="dashboard-doc-badge" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                        <polyline points="14 2 14 8 20 8"/>
+                                        <line x1="16" y1="13" x2="8" y2="13"/>
+                                        <line x1="16" y1="17" x2="8" y2="17"/>
+                                    </svg>
+                                </span>
+                                <strong class="dashboard-doc-title" th:text="${doc.title}">Tài liệu</strong>
+                            </div>
                         </td>
-                        <td th:text="${doc.displaySubmitter()}">Người nộp</td>
-                        <td th:text="${doc.displayCategory()}">Danh mục</td>
+                        <td>
+                            <div class="dashboard-submitter-cell">
+                                <span class="dashboard-submitter-avatar" aria-hidden="true"
+                                      th:text="${!#strings.isEmpty(doc.displaySubmitter()) ? #strings.substring(doc.displaySubmitter(), 0, 1).toUpperCase() : 'U'}">U</span>
+                                <span th:text="${doc.displaySubmitter()}">Người nộp</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="dashboard-category-pill" th:text="${doc.displayCategory()}">Danh mục</span>
+                        </td>
                         <td>
                             <span class="status-pill" th:classappend="|status-${#strings.toLowerCase(doc.status.name())}|" th:text="${doc.status.label}">Bản nháp</span>
                         </td>
                         <td class="dashboard-nowrap">
-                            <time th:text="${doc.updatedAt != null ? #temporals.format(doc.updatedAt, 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                            <span class="dashboard-time-cell">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <polyline points="12 7 12 12 15 14"/>
+                                </svg>
+                                <time th:text="${doc.updatedAt != null ? #temporals.format(doc.updatedAt, 'dd/MM/yyyy HH:mm') : '—'}">—</time>
+                            </span>
                         </td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(recentDocuments)}">
@@ -531,6 +790,6 @@
 </div>
 
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script type="module" th:src="@{/js/main.js}"></script>
 </body>
 </html>
+

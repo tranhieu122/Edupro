@@ -16,39 +16,42 @@
                 </span>
             </a>
             <p class="footer-mission-text">
-                Không gian lưu trữ, thẩm định và lan tỏa học liệu số nội sinh đáng tin cậy. Phục vụ học tập, nghiên cứu và giảng dạy chất lượng cao.
+                Nền tảng lưu trữ, thẩm định và khai thác học liệu số chuẩn hóa tích hợp trợ lý AI EduRepo, phục vụ học tập và nghiên cứu đại học.
             </p>
             <div class="footer-academic-badge">
                 <span class="badge-dot" aria-hidden="true"></span>
-                <span>Nội dung đã thẩm định chuyên môn</span>
+                <span>Học liệu đã thẩm định chuyên môn</span>
             </div>
         </div>
 
-        <!-- Cột 2: Khám phá học liệu -->
+        <!-- Cột 2: Kho học liệu & AI -->
         <div class="footer-column">
-            <h3>Khám phá học liệu</h3>
-            <a th:href="@{/repository}">Kho tài liệu toàn diện</a>
-            <a th:href="@{/repository(resourceType='TEXTBOOK')}">Giáo trình &amp; Bài giảng</a>
-            <a th:href="@{/repository(resourceType='EXAM_QUESTION')}">Đề thi &amp; Bài tập ôn luyện</a>
-            <a th:href="@{/repository(resourceType='THESIS')}">Luận văn &amp; Đồ án tốt nghiệp</a>
-            <a th:href="@{/repository(resourceType='REFERENCE_BOOK')}">Tài liệu tham khảo chuyên ngành</a>
+            <h3>Khám phá</h3>
+            <a th:href="@{/repository}">Kho học liệu số</a>
+            <a th:href="@{/assistant}">Trợ lý EduRepo AI</a>
+            <a th:href="@{/repository(sort='most-viewed')}">Tài liệu xem nhiều nhất</a>
+            <a th:href="@{/repository(sort='top-rated')}">Tài liệu đánh giá cao</a>
+            <a th:href="@{/repository(sort='newest')}">Học liệu mới công bố</a>
         </div>
 
-        <!-- Cột 3: Quản trị & Hoạt động -->
+        <!-- Cột 3: Lĩnh vực đào tạo -->
         <div class="footer-column">
-            <h3>Quản trị &amp; Đóng góp</h3>
+            <h3>Lĩnh vực đào tạo</h3>
+            <a th:href="@{/repository(keyword='Công nghệ phần mềm')}">Công nghệ phần mềm</a>
+            <a th:href="@{/repository(keyword='Trí tuệ nhân tạo')}">Trí tuệ nhân tạo</a>
+            <a th:href="@{/repository(keyword='Khoa học máy tính')}">Khoa học máy tính</a>
+            <a th:href="@{/repository(keyword='Ngôn ngữ Anh')}">Ngôn ngữ Anh</a>
+        </div>
+
+        <!-- Cột 4: Tài khoản & Hỗ trợ -->
+        <div class="footer-column footer-contact">
+            <h3>Tài khoản &amp; Hỗ trợ</h3>
             <a sec:authorize="isAnonymous()" th:href="@{/login}">Đăng nhập hệ thống</a>
-            <a sec:authorize="isAnonymous()" th:href="@{/register}">Đăng ký tài khoản mới</a>
-            <a sec:authorize="hasAnyRole('SUBMITTER','REVIEWER','ADMIN')" th:href="@{/dashboard}">Khu vực công việc</a>
-            <a sec:authorize="isAuthenticated()" th:href="@{/library}">Thư viện đã lưu</a>
+            <a sec:authorize="isAnonymous()" th:href="@{/register}">Đăng ký tài khoản</a>
+            <a sec:authorize="isAuthenticated()" th:href="@{/library}">Thư viện của tôi</a>
+            <a sec:authorize="hasAnyRole('SUBMITTER','REVIEWER','ADMIN')" th:href="@{/dashboard}">Bảng điều khiển</a>
             <a sec:authorize="hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/documents/new}">Nộp học liệu mới</a>
             <a sec:authorize="hasAnyRole('REVIEWER','ADMIN')" th:href="@{/reviews/pending}">Hàng chờ kiểm duyệt</a>
-        </div>
-
-        <!-- Cột 4: Hỗ trợ -->
-        <div class="footer-column footer-contact">
-            <h3>Hỗ trợ</h3>
-            <p>Tri thức có giá trị bền vững hơn khi được sắp xếp chuẩn mực và chia sẻ đúng cách.</p>
             <div class="footer-contact-item">
                 <span class="contact-label">Hỗ trợ kỹ thuật:</span>
                 <a class="footer-mail" href="mailto:support@edurepo.local">support@edurepo.local</a>
@@ -56,17 +59,10 @@
         </div>
     </div>
 
-    <!-- Thanh bản quyền đáy trang (Footer Bottom) -->
-    <div class="footer-bottom page-container">
-        <div class="footer-bottom-copy">
-            <span>© <span data-current-year>2026</span> EduRepo. Nền tảng quản lý và công bố học liệu số nội sinh.</span>
-        </div>
-        <div class="footer-bottom-links">
-            <span class="footer-version">Phiên bản học thuật · Spring Boot</span>
-            <span class="footer-sep" aria-hidden="true">·</span>
-            <a th:href="@{/repository}">Quy chuẩn học liệu</a>
-            <span class="footer-sep" aria-hidden="true">·</span>
-            <a th:href="@{/repository}">Bản quyền số</a>
+    <div class="footer-bottom">
+        <div class="page-container footer-bottom-inner">
+            <p class="footer-copyright">© 2026 EduRepo · Nền tảng Học liệu số &amp; Trợ lý AI Học thuật.</p>
+            <p class="footer-meta">Môi trường học thuật chuẩn hóa · Hỗ trợ tiếng Việt đầy đủ</p>
         </div>
     </div>
 

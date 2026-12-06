@@ -18,6 +18,7 @@
     let busy = false;
     let currentPreflight = null;
     let currentReport = null;
+    let evidenceTranslationQueue = Promise.resolve();
 
     function getCsrf() {
         const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -169,6 +170,7 @@
     }
 
     function renderReport(report) {
+        evidenceTranslationQueue = Promise.resolve();
         currentReport = report;
         reportEl.replaceChildren();
         if (!report) {
@@ -251,21 +253,24 @@
                 ? `Gợi ý: ${c.suggestedScore}/5 · ${c.evidenceLevelLabel || 'Đủ căn cứ'}`
                 : (c.evidenceLevelLabel || 'Chưa đủ căn cứ');
             head.append(title, badge);
-            card.append(head);
 
             const assess = document.createElement('p');
             assess.textContent = c.assessment || '';
-            card.append(assess);
-
+            const strengths = document.createElement('section');
+            strengths.className = 'review-ai-rubric-section';
             if (Array.isArray(c.strengths) && c.strengths.length > 0) {
-                card.append(createSubLabel('Điểm mạnh'), createBulletList(c.strengths));
+                strengths.append(createSubLabel('Điểm mạnh'), createBulletList(c.strengths));
             }
+            const issues = document.createElement('section');
+            issues.className = 'review-ai-rubric-section';
             if (Array.isArray(c.issuesToVerify) && c.issuesToVerify.length > 0) {
-                card.append(createSubLabel('Vấn đề cần kiểm tra'), createBulletList(c.issuesToVerify));
+                issues.append(createSubLabel('Vấn đề cần kiểm tra'), createBulletList(c.issuesToVerify));
             }
-
-            card.append(createSubLabel('Bằng chứng trích dẫn'));
-            card.append(createEvidenceLinks(c.evidence));
+            const evidence = document.createElement('section');
+            evidence.className = 'review-ai-rubric-section';
+            evidence.append(createSubLabel('Bằng chứng trích dẫn'),
+                    createEvidenceLinks(c.evidence, report.documentTitle));
+            card.append(head, assess, strengths, issues, evidence);
             grid.append(card);
         }
         reportEl.append(grid);
@@ -299,7 +304,7 @@
                         const li = document.createElement('li');
                         const span = document.createElement('span');
                         span.textContent = item.summary + ' ';
-                        li.append(span, createEvidenceLinks(item.evidence));
+                        li.append(span, createEvidenceLinks(item.evidence, report.documentTitle));
                         ul.append(li);
                     }
                     cmpSec.append(ul);
@@ -434,7 +439,7 @@
         return ul;
     }
 
-    function createEvidenceLinks(evidenceList) {
+    function createEvidenceLinks(evidenceList, documentTitle) {
         const wrap = document.createElement('div');
         wrap.className = 'review-ai-evidence-list';
         if (!Array.isArray(evidenceList) || evidenceList.length === 0) {
@@ -444,16 +449,64 @@
             wrap.append(empty);
             return wrap;
         }
-        for (const ev of evidenceList) {
-            const link = document.createElement('a');
-            link.className = 'review-ai-evidence-chip';
-            link.href = (ev.viewerUrl && ev.viewerUrl.startsWith('/')) ? (base + ev.viewerUrl) : '#';
-            link.target = '_blank';
-            link.rel = 'noopener';
+        for (const [index, ev] of evidenceList.entries()) {
+            const card = document.createElement('details');
+            card.className = 'review-ai-evidence-card rubric-source-preview';
+            const header = document.createElement('summary');
+            header.className = 'citation-popover-header';
+            const badge = document.createElement('span');
+            badge.className = 'citation-popover-badge';
+            badge.textContent = `[${index + 1}]`;
+            const title = document.createElement('span');
+            title.className = 'citation-popover-doc';
+            title.textContent = documentTitle || 'Nguồn trích dẫn';
+            title.title = title.textContent;
+            const page = document.createElement('span');
+            page.className = 'citation-popover-page';
+            const viewerPath = ev.viewerUrl && ev.viewerUrl.startsWith('/api/reviews/ai/drafts/')
+                    && ev.viewerUrl.endsWith('/viewer') ? ev.viewerUrl : null;
             const loc = ev.page != null ? `Trang ${ev.page}` : (ev.section || `Đoạn #${(ev.ordinal ?? 0) + 1}`);
-            link.textContent = `${loc} ↗`;
-            link.title = ev.quote || '';
-            wrap.append(link);
+            page.textContent = loc;
+            header.append(badge, title, page);
+            card.append(header);
+            const translationBox = document.createElement('section');
+            translationBox.className = 'citation-popover-translation';
+            translationBox.setAttribute('aria-live', 'polite');
+            const translationLabel = document.createElement('strong');
+            translationLabel.textContent = 'Bản dịch tiếng Việt';
+            const translated = document.createElement('span');
+            translated.textContent = viewerPath && ev.quote
+                ? 'Mở trích dẫn để tải bản dịch…' : 'Chưa có bản dịch cho đoạn trích này.';
+            translationBox.append(translationLabel, translated);
+            card.append(translationBox);
+            if (viewerPath && ev.quote) {
+                let translationRequested = false;
+                card.addEventListener('toggle', () => {
+                    if (!card.open || translationRequested) return;
+                    translationRequested = true;
+                    translated.textContent = 'Đang dịch đoạn trích…';
+                    evidenceTranslationQueue = evidenceTranslationQueue
+                        .then(() => api(viewerPath.replace(/\/viewer$/, '/translation'), 'POST'))
+                        .then(result => { translated.textContent = result?.translation || 'Chưa có bản dịch cho đoạn trích này.'; })
+                        .catch(error => {
+                            translated.textContent = error.message || 'Chưa dịch được đoạn trích này.';
+                            translationBox.dataset.error = 'true';
+                        });
+                });
+            }
+            if (viewerPath) {
+                const footer = document.createElement('div');
+                footer.className = 'citation-popover-footer';
+                const openLink = document.createElement('a');
+                openLink.className = 'citation-popover-jump';
+                openLink.href = base + viewerPath;
+                openLink.target = '_blank';
+                openLink.rel = 'noopener';
+                openLink.textContent = ev.page != null ? `Mở đến trang ${ev.page} ↗` : 'Mở trang trích dẫn ↗';
+                footer.append(openLink);
+                card.append(footer);
+            }
+            wrap.append(card);
         }
         return wrap;
     }

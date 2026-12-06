@@ -11,12 +11,18 @@ import com.hieu.edurepo.exception.ResourceNotFoundException;
 import com.hieu.edurepo.repository.DocumentRepository;
 import com.hieu.edurepo.repository.DocumentReviewRepository;
 import com.hieu.edurepo.service.DocumentReviewService;
+import com.hieu.edurepo.service.RealtimeChangeTracker;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,10 +38,48 @@ import java.util.Optional;
 public class DocumentReviewServiceImpl implements DocumentReviewService {
     private final DocumentReviewRepository reviewRepository;
     private final DocumentRepository documentRepository;
+    private final Clock clock;
+    private final ZoneId storageZoneId;
+    private final int maxReviewsPerMinute;
+    private RealtimeChangeTracker realtimeChanges;
+    private com.hieu.edurepo.moderation.ContentModerationService contentModerationService;
+    @Autowired(required = false)
+    private com.hieu.edurepo.service.AuditLogService auditLogService;
+
+    @Autowired(required = false)
+    public void setContentModerationService(com.hieu.edurepo.moderation.ContentModerationService contentModerationService) {
+        this.contentModerationService = contentModerationService;
+    }
+
+    @Autowired(required = false)
+    public void setRealtimeChanges(RealtimeChangeTracker realtimeChanges) {
+        this.realtimeChanges = realtimeChanges;
+    }
 
     public DocumentReviewServiceImpl(DocumentReviewRepository reviewRepository, DocumentRepository documentRepository) {
+        this(reviewRepository, documentRepository, Clock.systemUTC(), ZoneId.systemDefault(), 10);
+    }
+
+    @Autowired
+    public DocumentReviewServiceImpl(
+            DocumentReviewRepository reviewRepository,
+            DocumentRepository documentRepository,
+            Clock clock,
+            @Value("${app.analytics.max-reviews-per-minute:10}") int maxReviewsPerMinute) {
+        this(reviewRepository, documentRepository, clock, ZoneId.systemDefault(), maxReviewsPerMinute);
+    }
+
+    public DocumentReviewServiceImpl(
+            DocumentReviewRepository reviewRepository,
+            DocumentRepository documentRepository,
+            Clock clock,
+            ZoneId storageZoneId,
+            int maxReviewsPerMinute) {
         this.reviewRepository = reviewRepository;
         this.documentRepository = documentRepository;
+        this.clock = clock;
+        this.storageZoneId = storageZoneId;
+        this.maxReviewsPerMinute = Math.max(0, maxReviewsPerMinute);
     }
 
     @Override
@@ -45,12 +89,35 @@ public class DocumentReviewServiceImpl implements DocumentReviewService {
         if (reviewRepository.existsByDocumentIdAndUserId(documentId, user.getId())) {
             throw new InvalidStatusException("Bạn đã đánh giá tài liệu này. Hãy chỉnh sửa đánh giá hiện có.");
         }
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), storageZoneId);
+        if (maxReviewsPerMinute > 0 && user.getId() != null) {
+            long recentReviews = reviewRepository.countByUserIdAndCreatedAtGreaterThanEqual(
+                    user.getId(), now.minusSeconds(60));
+            if (recentReviews >= maxReviewsPerMinute) {
+                throw new InvalidStatusException("Bạn gửi đánh giá quá nhanh. Vui lòng thử lại sau ít phút.");
+            }
+        }
         DocumentReview review = new DocumentReview();
         review.setDocument(document);
         review.setUser(user);
+        review.setCreatedAt(now);
+        review.setUpdatedAt(now);
+        if (contentModerationService != null && form.getComment() != null && !form.getComment().isBlank()) {
+            String roleName = resolveUserRole(user);
+            var decision = contentModerationService.moderateComment(user.getId(), roleName, documentId, form.getComment());
+            if (decision.isPendingReview()) {
+                review.setModerationStatus("PENDING_REVIEW");
+                review.setHidden(true);
+            } else {
+                review.setModerationStatus("PUBLISHED");
+                review.setHidden(false);
+            }
+        }
         apply(review, form);
         try {
-            return reviewRepository.saveAndFlush(review);
+            DocumentReview saved = reviewRepository.saveAndFlush(review);
+            notifyAnalyticsChanged();
+            return saved;
         } catch (DataIntegrityViolationException exception) {
             throw new InvalidStatusException("Bạn đã đánh giá tài liệu này. Hãy chỉnh sửa đánh giá hiện có.");
         }
@@ -61,14 +128,35 @@ public class DocumentReviewServiceImpl implements DocumentReviewService {
         requirePublished(documentId);
         validate(form);
         DocumentReview review = ownedReview(documentId, reviewId, user.getId());
+        if (contentModerationService != null && form.getComment() != null && !form.getComment().isBlank()) {
+            String roleName = resolveUserRole(user);
+            var decision = contentModerationService.moderateComment(user.getId(), roleName, documentId, form.getComment());
+            if (decision.isPendingReview()) {
+                review.setModerationStatus("PENDING_REVIEW");
+                review.setHidden(true);
+            } else {
+                review.setModerationStatus("PUBLISHED");
+                review.setHidden(false);
+            }
+        }
         apply(review, form);
-        return reviewRepository.save(review);
+        DocumentReview saved = reviewRepository.save(review);
+        notifyAnalyticsChanged();
+        return saved;
+    }
+
+    private String resolveUserRole(User user) {
+        if (user == null || user.getRoles() == null) return "USER";
+        return user.getRoles().stream()
+                .map(r -> r.getName().name())
+                .findFirst().orElse("USER");
     }
 
     @Override
     public void delete(Long documentId, Long reviewId, User user) {
         DocumentReview review = ownedReview(documentId, reviewId, user.getId());
         reviewRepository.delete(review);
+        notifyAnalyticsChanged();
     }
 
     @Override
@@ -80,8 +168,7 @@ public class DocumentReviewServiceImpl implements DocumentReviewService {
     @Override
     @Transactional(readOnly = true)
     public List<DocumentReview> visibleComments(Long documentId) {
-        return reviewRepository.findByDocumentIdAndHiddenFalseAndCommentIsNotNullOrderByCreatedAtDesc(documentId)
-                .stream().filter(review -> !review.getComment().isBlank()).toList();
+        return reviewRepository.findByDocumentIdAndHiddenFalseOrderByCreatedAtDesc(documentId);
     }
 
     @Override
@@ -95,7 +182,7 @@ public class DocumentReviewServiceImpl implements DocumentReviewService {
     @PreAuthorize("hasAnyRole('ADMIN','REVIEWER')")
     @Transactional(readOnly = true)
     public List<DocumentReview> findAllForModeration() {
-        return reviewRepository.findAllByOrderByCreatedAtDesc();
+        return reviewRepository.findTop200ByOrderByCreatedAtDesc();
     }
 
     @Override
@@ -104,7 +191,25 @@ public class DocumentReviewServiceImpl implements DocumentReviewService {
         DocumentReview review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đánh giá"));
         review.setHidden(hidden);
+        review.setModerationStatus(hidden ? "REJECTED" : "APPROVED");
         reviewRepository.save(review);
+        if (auditLogService != null) {
+            auditLogService.record(
+                    com.hieu.edurepo.enums.AuditAction.MODERATION_DECISION,
+                    com.hieu.edurepo.enums.AuditTargetType.DOCUMENT,
+                    review.getDocument() != null ? review.getDocument().getId() : reviewId,
+                    "review#" + reviewId,
+                    hidden ? "Kiểm duyệt viên ẩn/từ chối bình luận (status=REJECTED)"
+                            : "Kiểm duyệt viên phê duyệt hiển thị bình luận (status=APPROVED)",
+                    com.hieu.edurepo.enums.AuditResult.SUCCESS);
+        }
+        notifyAnalyticsChanged();
+    }
+
+    private void notifyAnalyticsChanged() {
+        if (realtimeChanges != null) {
+            realtimeChanges.analyticsChangedAfterCommit();
+        }
     }
 
     private Document requirePublished(Long documentId) {

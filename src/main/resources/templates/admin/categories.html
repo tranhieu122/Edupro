@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Quản lý danh mục học liệu số EduRepo.">
     <title>Danh mục học liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -60,7 +60,7 @@
                     <span class="record-count" th:text="|${#lists.size(categories)} danh mục|">0 danh mục</span>
                 </div>
 
-                <div class="table-scroll" th:if="${!#lists.isEmpty(categories)}">
+                <div class="table-scroll" th:if="${!#lists.isEmpty(categories)}" tabindex="0" aria-label="Bảng danh mục, có thể cuộn ngang trên màn hình hẹp">
                     <table class="data-table">
                         <caption class="sr-only">Danh sách danh mục học liệu</caption>
                         <thead>
@@ -83,7 +83,7 @@
                                       th:text="${item.active ? 'Đang sử dụng' : 'Đã tạm ngừng'}">Trạng thái</span>
                             </td>
                             <td style="text-align: right;">
-                                <div style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                                <div class="category-row-actions">
                                     <a class="table-action" th:href="@{/admin/categories/{id}/edit(id=${item.id})}">Sửa</a>
                                     <form th:if="${item.active}" th:action="@{/admin/categories/{id}/delete(id=${item.id})}" method="post" style="display:inline; margin: 0;">
                                         <button class="button button-warning button-sm" type="submit"
@@ -114,6 +114,6 @@
 </div>
 
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script type="module" th:src="@{/js/main.js}"></script>
+<script type="module" th:src="@{/js/main.js(v='11.0')}"></script>
 </body>
 </html>

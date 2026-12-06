@@ -6,6 +6,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -24,21 +25,25 @@ public class GlobalModelAttributes {
     private final Clock clock;
     private final ZoneId appZoneId;
     private final DateTimeFormatter displayFormatter;
+    private final int rankingDefaultMinReviews;
 
-    /**
-     * Khởi tạo advice với Clock hệ thống, múi giờ và mẫu định dạng thời gian tiếng Việt.
-     *
-     * @param clock Đồng hồ thời gian hệ thống
-     * @param zoneId Múi giờ ứng dụng (mặc định: Asia/Ho_Chi_Minh)
-     * @param displayFormat Chuỗi mẫu định dạng ngày giờ hiển thị (mặc định: dd/MM/yyyy HH:mm)
-     */
+    public GlobalModelAttributes(
+            Clock clock,
+            String zoneId,
+            String displayFormat) {
+        this(clock, zoneId, displayFormat, 10);
+    }
+
+    @Autowired
     public GlobalModelAttributes(
             Clock clock,
             @Value("${app.time.zone:Asia/Ho_Chi_Minh}") String zoneId,
-            @Value("${app.time.display-format:dd/MM/yyyy HH:mm}") String displayFormat) {
+            @Value("${app.time.display-format:dd/MM/yyyy HH:mm}") String displayFormat,
+            @Value("${app.analytics.rating-min-reviews:10}") int rankingDefaultMinReviews) {
         this.clock = clock;
         this.appZoneId = ZoneId.of(zoneId);
         this.displayFormatter = DateTimeFormatter.ofPattern(displayFormat, VIETNAMESE_LOCALE);
+        this.rankingDefaultMinReviews = Math.max(1, rankingDefaultMinReviews);
     }
 
     /**
@@ -52,5 +57,6 @@ public class GlobalModelAttributes {
         model.addAttribute("currentDateTime", currentDateTime);
         model.addAttribute("currentDateTimeText", displayFormatter.format(currentDateTime));
         model.addAttribute("appZoneId", appZoneId.getId());
+        model.addAttribute("rankingDefaultMinReviews", rankingDefaultMinReviews);
     }
 }

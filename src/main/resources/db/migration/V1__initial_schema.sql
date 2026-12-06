@@ -91,3 +91,7 @@ CREATE TABLE approval_history (
     CONSTRAINT fk_approval_history_document FOREIGN KEY (document_id) REFERENCES documents (id),
     CONSTRAINT fk_approval_history_reviewer FOREIGN KEY (reviewer_id) REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SELECT id, document_id, status, attempts, error_code, chunk_count, created_at
+FROM assistant_indexes
+ORDER BY created_at DESC
+LIMIT 20;

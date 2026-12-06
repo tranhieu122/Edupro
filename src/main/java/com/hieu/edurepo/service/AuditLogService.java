@@ -122,6 +122,15 @@ public interface AuditLogService {
      */
     Page<AuditLog> search(AuditLogFilter filter, Pageable pageable);
 
+    /** Tổng hợp các hành động theo cùng bộ lọc với bảng nhật ký, trên toàn bộ kết quả. */
+    List<com.hieu.edurepo.dto.AuditActionCount> countByAction(AuditLogFilter filter);
+
+    /** Tổng hợp kết quả thành công và thất bại theo cùng bộ lọc. */
+    com.hieu.edurepo.dto.AuditOutcomeSummary summarizeOutcomes(AuditLogFilter filter);
+
+    /** Database-aggregated analytics for the same filter as the audit explorer. */
+    com.hieu.edurepo.dto.AuditDashboardSnapshot dashboardSnapshot(AuditLogFilter filter);
+
     /**
      * Tìm một bản ghi audit log theo ID.
      *

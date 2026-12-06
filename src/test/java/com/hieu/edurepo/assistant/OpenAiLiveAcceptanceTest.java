@@ -1,5 +1,13 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.service.ConversationService;
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexWorker;
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingService;
+import com.hieu.edurepo.assistant.retrieval.IsolatedDocumentExtractor;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import java.io.ByteArrayOutputStream;
 import java.util.UUID;
 import com.hieu.edurepo.entity.*;
@@ -15,7 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.jdbc.Sql;
 import static org.junit.jupiter.api.Assertions.*;
-import static com.hieu.edurepo.assistant.AssistantData.*;
+import static com.hieu.edurepo.assistant.dto.AssistantData.*;
 
 /** Opt-in only: sends a synthetic, non-user document through the real OpenAI API. */
 @EnabledIfEnvironmentVariable(named="ASSISTANT_LIVE_TEST",matches="true")

@@ -36,12 +36,28 @@ public interface UserActivityService {
     List<DocumentViewHistory> recentlyViewed(Long userId);
 
     /**
+     * Lấy tối đa năm tài liệu được người dùng xem gần nhất để hiển thị trên trang thư viện.
+     *
+     * @param userId Mã người dùng
+     * @return Danh sách tài liệu xem gần đây
+     */
+    List<DocumentViewHistory> recentlyViewedPreview(Long userId);
+
+    /**
      * Lấy toàn bộ lịch sử các lượt tải học liệu của người dùng.
      *
      * @param userId Mã người dùng
      * @return Danh sách lịch sử tải tệp
      */
     List<DocumentDownloadHistory> downloadHistory(Long userId);
+
+    /**
+     * Lấy tối đa năm tài liệu người dùng tải gần nhất để hiển thị trên trang thư viện.
+     *
+     * @param userId Mã người dùng
+     * @return Danh sách tài liệu tải gần đây
+     */
+    List<DocumentDownloadHistory> downloadHistoryPreview(Long userId);
 
     /**
      * Lấy danh sách các bài viết mà người dùng đã từng để lại nhận xét, chấm điểm.

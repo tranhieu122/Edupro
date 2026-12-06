@@ -21,6 +21,7 @@ function workspace(href, selected = { id: 'spring-chat', scopeType: 'GLOBAL_CORP
     };
     const context = vm.createContext({
         URL, URLSearchParams, location: new URL(href), clearTimeout,
+        Toast: { info() {} },
         document: {
             getElementById: element, querySelector: () => element('meta'),
             querySelectorAll: () => [], addEventListener() {}

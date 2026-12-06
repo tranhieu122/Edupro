@@ -1,0 +1,473 @@
+/* ==========================================================================
+   EDUREPO TABLE UX/UI POLISH (Design System 3.0)
+   Silky-smooth hover, sticky frosted headers, scroll affordance shadows,
+   tactile row actions, gentle row reveals & accessible focus/reduced-motion.
+   ========================================================================== */
+
+:root {
+    --table-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --table-dur: 210ms;
+    --table-dur-fast: 150ms;
+    --table-border: rgba(203, 213, 225, 0.72);
+    --table-row-divider: rgba(226, 232, 240, 0.78);
+    --table-zebra: rgba(248, 250, 252, 0.62);
+    --table-hover-bg: rgba(238, 242, 255, 0.68);
+    --table-focus-bg: rgba(224, 231, 255, 0.62);
+    --table-accent: var(--v3-indigo, #6366f1);
+    --table-accent-deep: var(--v3-indigo-deep, #4f46e5);
+    --table-header-bg: rgba(248, 250, 252, 0.94);
+    --table-panel-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 12px 28px -18px rgba(15, 23, 42, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   1. Table Panel Containers & Loading State
+   -------------------------------------------------------------------------- */
+.workspace-content .data-panel {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--table-border);
+    border-radius: 18px;
+    background: var(--v3-surface, #ffffff);
+    box-shadow: var(--table-panel-shadow);
+    transition:
+        border-color var(--table-dur) var(--table-ease),
+        box-shadow var(--table-dur) var(--table-ease),
+        opacity var(--table-dur) var(--table-ease);
+}
+
+.workspace-content .data-panel:hover {
+    border-color: rgba(148, 163, 184, 0.62);
+}
+
+.workspace-content .data-panel-header {
+    background: linear-gradient(180deg, rgba(248, 250, 252, 0.85) 0%, rgba(255, 255, 255, 0.96) 100%);
+    border-bottom: 1px solid var(--table-row-divider);
+}
+
+/* Smooth busy / AJAX refresh state (e.g. audit logs) */
+.workspace-content .data-panel[aria-busy="true"] {
+    opacity: 0.64;
+    pointer-events: none;
+}
+
+.workspace-content .data-panel[aria-busy="true"]::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: 3px;
+    z-index: 6;
+    background: linear-gradient(90deg, transparent 0%, var(--table-accent) 45%, var(--v3-cyan, #06b6d4) 70%, transparent 100%);
+    background-size: 200% 100%;
+    animation: edurepoTableShimmer 1.15s linear infinite;
+}
+
+@keyframes edurepoTableShimmer {
+    0% { background-position: 180% 0; }
+    100% { background-position: -180% 0; }
+}
+
+/* --------------------------------------------------------------------------
+   2. Scrollable Table Wrappers: Custom Scrollbars & Dynamic Edge Shadows
+   -------------------------------------------------------------------------- */
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap) {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
+    scroll-behavior: smooth;
+    /* Native zero-repaint scroll edge shadows */
+    background-image:
+        linear-gradient(to right, #ffffff 30%, rgba(255, 255, 255, 0)),
+        linear-gradient(to left, #ffffff 30%, rgba(255, 255, 255, 0)),
+        radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0)),
+        radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0));
+    background-position: left center, right center, left center, right center;
+    background-repeat: no-repeat;
+    background-size: 28px 100%, 28px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+    transition: box-shadow var(--table-dur) var(--table-ease);
+}
+
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap)::-webkit-scrollbar {
+    height: 7px;
+    width: 7px;
+}
+
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap)::-webkit-scrollbar-track {
+    background: rgba(241, 245, 249, 0.65);
+    border-radius: 999px;
+}
+
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap)::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.58);
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    background-clip: padding-box;
+    transition: background-color var(--table-dur-fast) ease;
+}
+
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap)::-webkit-scrollbar-thumb:hover {
+    background: rgba(99, 102, 241, 0.68);
+    background-clip: padding-box;
+}
+
+/* Interactive horizontal drag-to-scroll cues added by table-ux.js */
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap).is-scrollable-x {
+    cursor: grab;
+}
+
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap).is-dragging {
+    cursor: grabbing;
+    scroll-behavior: auto;
+    user-select: none;
+}
+
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap).has-scroll-left {
+    box-shadow: inset 10px 0 12px -10px rgba(79, 70, 229, 0.22);
+}
+
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap).has-scroll-right {
+    box-shadow: inset -10px 0 12px -10px rgba(79, 70, 229, 0.22);
+}
+
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap).has-scroll-left.has-scroll-right {
+    box-shadow:
+        inset 10px 0 12px -10px rgba(79, 70, 229, 0.22),
+        inset -10px 0 12px -10px rgba(79, 70, 229, 0.22);
+}
+
+:is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap):focus-visible {
+    outline: 2.5px solid var(--table-accent);
+    outline-offset: -2px;
+    border-radius: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   3. Sticky Frosted Headers & Core Table Geometry
+   -------------------------------------------------------------------------- */
+:is(.data-table, .aic-table, .ranking-data-table, .assistant-table-wrap table),
+.dashboard-activity-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+/* Keep top-downloaded card-row spacing intact */
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table {
+    border-spacing: 0 5px;
+}
+
+:is(.data-table, .aic-table, .ranking-data-table, .assistant-table-wrap table) thead th,
+.dashboard-activity-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--table-header-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #475569;
+    border-bottom: 1.5px solid rgba(203, 213, 225, 0.85);
+    font-weight: 700;
+    transition: background-color var(--table-dur-fast) ease, color var(--table-dur-fast) ease;
+}
+
+/* Preserve top-downloaded custom header look */
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table thead th {
+    background: rgba(240, 245, 251, 0.94);
+    border-bottom: 0;
+}
+
+/* Tabular numerals for crisp vertical alignment */
+:is(.data-table, .dashboard-activity-table, .aic-table, .ranking-data-table) :is(time, .record-count, .ranking-number, .dashboard-metric-col, .dashboard-nowrap),
+.audit-table td:first-child {
+    font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   4. Silky Row Hover, Zebra Rhythm, Left Accent Bar & Focus-Within
+   -------------------------------------------------------------------------- */
+:is(.data-table, .aic-table, .ranking-data-table, .assistant-table-wrap table) tbody tr,
+.dashboard-activity-table tbody tr {
+    transition: background-color var(--table-dur) var(--table-ease);
+}
+
+:is(.data-table, .aic-table, .ranking-data-table, .assistant-table-wrap table) tbody td,
+.dashboard-activity-table tbody td {
+    border-bottom: 1px solid var(--table-row-divider);
+    transition:
+        background-color var(--table-dur) var(--table-ease),
+        box-shadow var(--table-dur) var(--table-ease),
+        border-color var(--table-dur) var(--table-ease),
+        color var(--table-dur-fast) ease;
+}
+
+/* Gentle alternating zebra tone for wide tables */
+:is(.data-table, .aic-table, .ranking-data-table) tbody tr:nth-child(even) td,
+.dashboard-v2 :not([data-dashboard-table="top-downloaded"]) .dashboard-activity-table tbody tr:nth-child(even) td {
+    background-color: var(--table-zebra);
+}
+
+/* Fluid hover wash + crisp left indigo accent bar (zero layout shift) */
+:is(.data-table, .aic-table, .ranking-data-table, .assistant-table-wrap table) tbody tr:hover td,
+.dashboard-v2 :not([data-dashboard-table="top-downloaded"]) .dashboard-activity-table tbody tr:hover td {
+    background-color: var(--table-hover-bg);
+}
+
+:is(.data-table, .aic-table, .ranking-data-table) tbody tr:hover td:first-child,
+.dashboard-v2 :not([data-dashboard-table="top-downloaded"]) .dashboard-activity-table tbody tr:hover td:first-child {
+    box-shadow: inset 3px 0 0 var(--table-accent);
+}
+
+/* Keyboard focus-within highlight */
+:is(.data-table, .aic-table, .ranking-data-table) tbody tr:focus-within td,
+.dashboard-v2 :not([data-dashboard-table="top-downloaded"]) .dashboard-activity-table tbody tr:focus-within td {
+    background-color: var(--table-focus-bg);
+}
+
+:is(.data-table, .aic-table, .ranking-data-table) tbody tr:focus-within td:first-child,
+.dashboard-v2 :not([data-dashboard-table="top-downloaded"]) .dashboard-activity-table tbody tr:focus-within td:first-child {
+    box-shadow: inset 3px 0 0 var(--table-accent-deep);
+}
+
+/* Serious report rows retain semantic alert accent */
+.moderation-table tbody tr.serious-report-row td {
+    background-color: rgba(254, 242, 242, 0.78);
+}
+
+.moderation-table tbody tr.serious-report-row td:first-child {
+    box-shadow: inset 3px 0 0 #dc2626;
+}
+
+.moderation-table tbody tr.serious-report-row:hover td {
+    background-color: rgba(254, 226, 226, 0.72);
+}
+
+/* Clean bottom row without double hairline */
+:is(.data-table, .aic-table, .ranking-data-table) tbody tr:last-child td,
+.dashboard-v2 :not([data-dashboard-table="top-downloaded"]) .dashboard-activity-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Prevent hover accent on empty-state single-cell rows */
+:is(.data-table, .aic-table, .dashboard-activity-table) tbody tr:has(> .empty-cell, > .aic-empty):hover td {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+/* Subtle avatar micro-motion on row hover */
+.data-table tbody tr .entity-avatar,
+.data-table tbody tr .workspace-icon {
+    transition: transform var(--table-dur) var(--table-ease), box-shadow var(--table-dur) var(--table-ease);
+}
+
+.data-table tbody tr:hover .entity-avatar {
+    transform: translateY(-1px) scale(1.04);
+    box-shadow: 0 8px 18px -6px rgba(99, 102, 241, 0.42);
+}
+
+/* Smooth link transitions inside tables */
+:is(.data-table, .dashboard-activity-table, .aic-table, .ranking-data-table) td a:not(.table-action):not(.button) {
+    transition: color var(--table-dur-fast) ease;
+}
+
+/* --------------------------------------------------------------------------
+   5. Gentle Staggered Row Entrance Animation (triggered by table-ux.js)
+   -------------------------------------------------------------------------- */
+@keyframes edurepoTableRowIn {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.is-table-animated tbody tr {
+    animation: edurepoTableRowIn 280ms var(--table-ease) both;
+    animation-delay: calc(var(--row-idx, 0) * 22ms);
+}
+
+/* --------------------------------------------------------------------------
+   6. Tactile Table Actions, Status Pills & Pagination
+   -------------------------------------------------------------------------- */
+.workspace-content .table-action,
+.dashboard-activity-table td a.table-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.32rem;
+    min-height: 34px;
+    padding: 0.36rem 0.78rem;
+    border-radius: 10px;
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    background: rgba(99, 102, 241, 0.07);
+    color: #4338ca;
+    font-size: 0.84rem;
+    font-weight: 650;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color var(--table-dur-fast) var(--table-ease),
+        border-color var(--table-dur-fast) var(--table-ease),
+        color var(--table-dur-fast) var(--table-ease),
+        transform var(--table-dur-fast) var(--table-ease),
+        box-shadow var(--table-dur-fast) var(--table-ease);
+}
+
+.workspace-content .table-action:hover,
+.dashboard-activity-table td a.table-action:hover {
+    background: rgba(99, 102, 241, 0.14);
+    border-color: rgba(99, 102, 241, 0.38);
+    color: #312e81;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px -8px rgba(79, 70, 229, 0.45);
+    text-decoration: none;
+}
+
+.workspace-content .table-action:active,
+.dashboard-activity-table td a.table-action:active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: none;
+}
+
+.workspace-content .table-action:focus-visible,
+.dashboard-activity-table td a.table-action:focus-visible {
+    outline: 2.5px solid var(--table-accent);
+    outline-offset: 2px;
+}
+
+/* AI Cache & Admin Moderation inline row action links */
+.aic-row-actions {
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.aic-row-actions .btn-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 0.24rem 0.62rem;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: rgba(99, 102, 241, 0.07);
+    color: #4338ca;
+    transition:
+        background-color var(--table-dur-fast) var(--table-ease),
+        border-color var(--table-dur-fast) var(--table-ease),
+        transform var(--table-dur-fast) var(--table-ease);
+}
+
+.aic-row-actions .btn-link:hover {
+    background: rgba(99, 102, 241, 0.15);
+    border-color: rgba(99, 102, 241, 0.28);
+    transform: translateY(-1px);
+}
+
+.aic-row-actions .btn-link.text-warn {
+    background: rgba(245, 158, 11, 0.1);
+    color: #b45309;
+}
+
+.aic-row-actions .btn-link.text-warn:hover {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: rgba(245, 158, 11, 0.35);
+}
+
+.aic-row-actions .btn-link.text-danger {
+    background: rgba(239, 68, 68, 0.09);
+    color: #b91c1c;
+}
+
+.aic-row-actions .btn-link.text-danger:hover {
+    background: rgba(239, 68, 68, 0.17);
+    border-color: rgba(239, 68, 68, 0.34);
+}
+
+.aic-row-actions .btn-link:active {
+    transform: scale(0.97);
+}
+
+/* Status pills & badges polish */
+:is(.data-table, .dashboard-activity-table, .aic-table) :is(.status-pill, .aic-tag, .aic-scope, .aic-status, .audit-result, .audit-action) {
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+    transition: transform var(--table-dur-fast) var(--table-ease), box-shadow var(--table-dur-fast) var(--table-ease);
+}
+
+/* Smooth pagination controls */
+:is(.pagination, .audit-pagination, .aic-pagination) a,
+:is(.pagination, .audit-pagination, .aic-pagination) button {
+    transition:
+        background-color var(--table-dur-fast) var(--table-ease),
+        border-color var(--table-dur-fast) var(--table-ease),
+        color var(--table-dur-fast) var(--table-ease),
+        transform var(--table-dur-fast) var(--table-ease),
+        box-shadow var(--table-dur-fast) var(--table-ease);
+}
+
+:is(.pagination, .audit-pagination, .aic-pagination) a:hover,
+:is(.pagination, .audit-pagination, .aic-pagination) button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px -8px rgba(79, 70, 229, 0.36);
+}
+
+:is(.pagination, .audit-pagination, .aic-pagination) a:active,
+:is(.pagination, .audit-pagination, .aic-pagination) button:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+}
+
+/* Assistant markdown tables polish */
+.assistant-table-wrap {
+    margin: 0.75rem 0;
+    border: 1px solid var(--table-border);
+    border-radius: 12px;
+    background-color: #ffffff;
+}
+
+.assistant-table-wrap table {
+    width: 100%;
+    font-size: 0.88rem;
+}
+
+.assistant-table-wrap th,
+.assistant-table-wrap td {
+    padding: 0.62rem 0.85rem;
+    text-align: left;
+}
+
+/* --------------------------------------------------------------------------
+   7. Reduced Motion & Coarse Pointer Accessibility
+   -------------------------------------------------------------------------- */
+@media (hover: none), (pointer: coarse) {
+    :is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap).is-scrollable-x {
+        cursor: auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .is-table-animated tbody tr,
+    .workspace-content .data-panel[aria-busy="true"]::before {
+        animation: none !important;
+    }
+
+    :is(.table-scroll, .aic-table-wrap, .ranking-data-table-wrap, .assistant-table-wrap) {
+        scroll-behavior: auto;
+    }
+
+    :is(.data-table, .dashboard-activity-table, .aic-table, .ranking-data-table) tbody td,
+    :is(.data-table, .dashboard-activity-table, .aic-table, .ranking-data-table) tbody tr,
+    .workspace-content .table-action,
+    .dashboard-activity-table td a.table-action,
+    .aic-row-actions .btn-link,
+    .data-table tbody tr .entity-avatar {
+        transition: none !important;
+        transform: none !important;
+    }
+}

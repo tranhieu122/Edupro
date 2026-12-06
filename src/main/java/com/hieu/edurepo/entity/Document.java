@@ -89,6 +89,10 @@ public class Document {
     /** Đường dẫn lưu trữ file vật lý trên server (relative hoặc S3 key). */
     private String filePath;
 
+    /** Optional user-supplied cover, independent of the current PDF version. */
+    @Column(name = "manual_cover_key", length = 80)
+    private String manualCoverKey;
+
     /**
      * Loại MIME hoặc phần mở rộng file (vd: "application/pdf", "docx").
      * Dùng để xác định trình xử lý phù hợp khi trích xuất văn bản.
@@ -246,6 +250,9 @@ public class Document {
     public void setFilePath(String filePath) {
         this.filePath = filePath;
     }
+
+    public String getManualCoverKey() { return manualCoverKey; }
+    public void setManualCoverKey(String manualCoverKey) { this.manualCoverKey = manualCoverKey; }
 
     /** @return Loại MIME/phần mở rộng file. */
     public String getFileType() {

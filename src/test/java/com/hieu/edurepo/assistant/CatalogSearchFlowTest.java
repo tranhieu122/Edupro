@@ -1,6 +1,25 @@
 package com.hieu.edurepo.assistant;
 
-import com.hieu.edurepo.assistant.RoutingResult.CatalogSortType;
+import com.hieu.edurepo.assistant.service.AssistantQueryRouter;
+import com.hieu.edurepo.assistant.service.CatalogQueryService;
+import com.hieu.edurepo.assistant.service.ConversationService;
+import com.hieu.edurepo.assistant.service.GlobalChatService;
+import com.hieu.edurepo.assistant.service.SystemFaqService;
+import com.hieu.edurepo.assistant.mcp.AssistantResponseBuilder;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.CatalogSearchService;
+import com.hieu.edurepo.assistant.retrieval.CitationValidationService;
+import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingService;
+import com.hieu.edurepo.assistant.retrieval.ScopedRetrievalService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.provider.ChatGenerationProvider;
+import com.hieu.edurepo.assistant.exception.AssistantExceptionHandler;
+import com.hieu.edurepo.assistant.dto.AssistantData;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
+import com.hieu.edurepo.assistant.model.QueryIntent;
+import com.hieu.edurepo.assistant.model.RoutingResult;
+import com.hieu.edurepo.assistant.model.RoutingResult.CatalogSortType;
 import com.hieu.edurepo.assistant.dto.DocumentCardDto;
 import com.hieu.edurepo.assistant.dto.DocumentSearchRequest;
 import com.hieu.edurepo.assistant.dto.DocumentSearchResponse;
@@ -316,8 +335,8 @@ class CatalogSearchFlowTest {
         assertEquals(1, answer.total());
         assertFalse(answer.documents().isEmpty());
         verifyNoInteractions(llmProvider, embeddingService, retrievalService);
-        verify(conversationService).saveStandaloneCatalog(eq(42L), eq("catalog-request-123"),
-                anyString(), anyString(), eq(1L));
+        verify(conversationService).saveStandaloneGlobal(eq(42L), isNull(), eq("catalog-request-123"),
+                anyString(), anyString(), eq("CATALOG_RESULT"));
     }
 
     @Test
@@ -361,8 +380,8 @@ class CatalogSearchFlowTest {
         assertEquals(1, answer.total());
         assertTrue(answer.answer().contains("Tài liệu nổi bật EduRepo"));
         verifyNoInteractions(llmProvider, retrievalService);
-        verify(conversationService).saveStandaloneCatalog(eq(42L), eq("catalog-recommendation-123"),
-                anyString(), anyString(), eq(77L));
+        verify(conversationService).saveStandaloneGlobal(eq(42L), isNull(), eq("catalog-recommendation-123"),
+                anyString(), anyString(), eq("CATALOG_RESULT"));
     }
 
     @Test
@@ -437,6 +456,26 @@ class CatalogSearchFlowTest {
 
         assertEquals(List.of(81L), result.documents().stream().map(DocumentCardDto::id).toList());
         assertFalse(result.documents().stream().anyMatch(d -> d.title().contains("Tư duy khoa học")));
+    }
+
+    @Test
+    @DisplayName("Gợi ý một số tài liệu về Spring chỉ tìm theo chủ đề Spring")
+    void springRecommendationIgnoresRequestFillerWords() {
+        RoutingResult route = router.route("gợi ý một số tài liệu về spring", null);
+        assertEquals(CatalogSortType.BEST, route.params().sortType());
+        assertEquals("spring", route.params().keyword());
+
+        Document spring = createSampleDoc(91L, "spring-boot-reference", 20, 5);
+        Document grammar = createSampleDoc(92L, "Trò chơi ngôn ngữ lớp 6", 1000, 800);
+        grammar.setSummary("Một số tài liệu về luyện tập ngữ pháp");
+        when(documentRepository.searchPublishedByPattern(anyString(), any(Pageable.class)))
+                .thenReturn(List.of(grammar, spring));
+        when(reviewRepository.findVisibleRatingSummaries(anyCollection())).thenReturn(List.of());
+
+        DocumentSearchResponse result = searchService.search(
+                new DocumentSearchRequest(route.params().keyword(), route.params().sortType(), 5, null, null),
+                "CATALOG_BEST", "spring-recommendation-test");
+        assertEquals(List.of(91L), result.documents().stream().map(DocumentCardDto::id).toList());
     }
 
     @Test

@@ -1,0 +1,225 @@
+/* ==========================================================================
+   EduRepo Advanced Mathematical Rendering Engine 2.0 (Strictly Scoped)
+   Modern Academic AI Interface · Light Mode Only · Local KaTeX 0.19.1
+   ========================================================================== */
+
+/* Inline Math: natural typography without distracting boxes or line jumps */
+.assistant-math-inline {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: baseline;
+    line-height: 1.25;
+    color: var(--text-strong, #0f172a);
+}
+
+.assistant-math-inline .katex {
+    font-size: 1.03em;
+}
+
+.assistant-math-fallback,
+.assistant-math-pending {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    color: #334155;
+    background: #f1f5f9;
+    padding: 1px 5px;
+    border-radius: 5px;
+}
+
+/* Display / Block Formula Container */
+.assistant-math-block {
+    position: relative;
+    margin: 14px 0;
+    padding: 6px 0 4px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: transparent;
+    max-width: 100%;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.assistant-math-block:hover,
+.assistant-math-block:focus-within {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+.assistant-math-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 12px 16px;
+    text-align: center;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+}
+
+.assistant-math-display:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+    border-radius: 8px;
+}
+
+.assistant-math-display .katex-display {
+    margin: 0.2em 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 2px;
+}
+
+.assistant-math-display .katex {
+    font-size: 1.12em;
+    color: #0f172a;
+}
+
+/* Compact Hover/Focus Action Toolbar */
+.assistant-math-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    padding: 2px 10px 0;
+    opacity: 0;
+    transition: opacity 140ms ease;
+}
+
+.assistant-math-block:hover .assistant-math-toolbar,
+.assistant-math-block:focus-within .assistant-math-toolbar {
+    opacity: 1;
+}
+
+.assistant-math-btn {
+    padding: 3px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1.35;
+}
+
+.assistant-math-btn[hidden] {
+    display: none;
+}
+
+.assistant-math-btn:hover,
+.assistant-math-btn:focus-visible {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+    outline: none;
+}
+
+/* Raw LaTeX Source Viewer */
+.assistant-math-source {
+    margin: 8px 12px 10px;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.assistant-math-source[hidden],
+.assistant-math-display[hidden],
+.assistant-math-error-note[hidden] {
+    display: none;
+}
+
+.assistant-math-error-note {
+    margin: 2px 14px 8px;
+    font-size: 0.76rem;
+    color: #92400e;
+    font-style: italic;
+}
+
+/* Singleton Math Zoom Modal */
+.assistant-math-modal-dialog {
+    width: min(920px, 94vw);
+    max-height: 86vh;
+    background: #ffffff;
+    border-radius: 16px;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 28px 70px -18px rgba(15, 23, 42, 0.35);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.assistant-math-modal-body {
+    padding: 20px 22px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.assistant-math-modal-stage {
+    padding: 22px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+    overflow-x: auto;
+    text-align: center;
+    font-size: 1.35rem;
+}
+
+.assistant-math-modal-source {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.84rem;
+    color: #334155;
+    overflow-x: auto;
+    white-space: pre-wrap;
+}
+
+/* Table & Chart Math Polish */
+.assistant-smart-table .assistant-math-inline .katex {
+    font-size: 0.98em;
+}
+
+.assistant-chart-title .assistant-math-inline .katex {
+    font-size: 1em;
+}
+
+/* Mobile & Touch: keep toolbar visible & readable */
+@media (max-width: 640px) {
+    .assistant-math-toolbar {
+        opacity: 1;
+        padding: 2px 6px 0;
+    }
+    .assistant-math-display {
+        padding: 10px 8px;
+    }
+    .assistant-math-display .katex {
+        font-size: 1.02em;
+    }
+}
+
+@media print {
+    .assistant-math-toolbar {
+        display: none !important;
+    }
+    .assistant-math-block {
+        border: 0;
+        background: transparent;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .assistant-math-block,
+    .assistant-math-toolbar {
+        transition: none;
+    }
+}

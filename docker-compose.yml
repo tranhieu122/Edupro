@@ -1,0 +1,71 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-document_management}
+      MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in environment}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in environment}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in environment}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-ft-min-token-size=2
+    volumes:
+      - edurepo_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-document_management}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8&rewriteBatchedStatements=true
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in environment}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in environment}
+      UPLOAD_DIR: /app/uploads
+      OTP_HASH_PEPPER: ${OTP_HASH_PEPPER:?Set OTP_HASH_PEPPER (>=32 chars) in environment}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-nano}
+      WEB_SEARCH_MODEL: ${WEB_SEARCH_MODEL:-gpt-6-luna}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      SEED_SAMPLE_DATA: "false"
+      ANALYTICS_VIEW_COOLDOWN_SECONDS: ${ANALYTICS_VIEW_COOLDOWN_SECONDS:-300}
+      ANALYTICS_DOWNLOAD_COOLDOWN_SECONDS: ${ANALYTICS_DOWNLOAD_COOLDOWN_SECONDS:-60}
+    volumes:
+      - edurepo_uploads:/app/uploads
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./deploy/nginx/edurepo.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  edurepo_mysql_data:
+  edurepo_uploads:

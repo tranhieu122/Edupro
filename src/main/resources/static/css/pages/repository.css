@@ -195,7 +195,7 @@
 }
 
 .hero-search input::placeholder {
-    color: var(--ink-400);
+    color: var(--color-text-muted);
 }
 
 .hero-search input:focus {
@@ -861,14 +861,33 @@
     background: var(--white);
 }
 
-.sort-control>span {
+.sort-control>label {
     color: var(--ink-400);
     font-size: 0.68rem;
     font-weight: 750;
     text-transform: uppercase;
+    white-space: nowrap;
 }
 
+.sort-control .sort-submit {
+    align-self: stretch;
+    padding: 0 .7rem;
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0 9px 9px 0;
+    background: var(--primary-50);
+    color: var(--primary-700);
+    font-size: .75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.sort-control .sort-submit:hover { background: var(--primary-100); }
+.sort-control .sort-submit:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+
 .sort-control select {
+    flex: 1;
+    min-width: 0;
     height: 40px;
     padding: 0 2.1rem 0 0.15rem;
     border: 0;

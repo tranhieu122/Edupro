@@ -27,6 +27,9 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -50,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>Kiểm tra LazyInitializationException ngoài phạm vi transaction của test.</li>
  *   <li>Kiểm soát quyền sở hữu và phòng vệ IDOR (HTTP 403 Forbidden thay vì 400 Bad Request).</li>
  *   <li>Bảo vệ tài khoản quản trị (Self-Harm Prevention): Chặn Admin tự xóa hoặc tự vô hiệu hóa tài khoản của chính mình.</li>
- *   <li>Xác thực toàn vẹn dữ liệu: Bắt lỗi trùng lặp email, trùng lặp danh mục (không phân biệt chữ hoa/thường/khoảng trắng thừa) và chặn xóa người dùng có dữ liệu liên kết.</li>
+     *   <li>Xác thực toàn vẹn dữ liệu: Bắt lỗi trùng lặp email, trùng lặp danh mục và giữ liên kết tài liệu khi ẩn danh người dùng.</li>
  *   <li>Chuẩn hóa email khi đăng nhập (Case & Whitespace Normalization).</li>
  * </ul>
  */
@@ -282,28 +285,39 @@ class BackendRegressionTest {
     }
 
     /**
-     * Kiểm thử: Xóa người dùng đang có tài liệu liên kết trả về thông báo lỗi thân thiện.
+     * Kiểm thử: Admin xóa tài khoản đã có tài liệu bằng cách ẩn danh, vẫn giữ tài liệu.
      * <ul>
      *   <li><b>Given:</b> Tác giả đã có tài liệu lưu trữ trong hệ thống.</li>
      *   <li><b>When:</b> Admin thực hiện xóa tác giả này.</li>
-     *   <li><b>Then:</b> Redirect về danh sách kèm flash attribute lỗi: "Không thể xóa người dùng đã có tài liệu hoặc lịch sử kiểm duyệt".</li>
+     *   <li><b>Then:</b> Tài khoản bị vô hiệu hóa và ẩn danh, tài liệu vẫn liên kết với ID cũ.</li>
      * </ul>
      */
     // Test Case: ST12
     @Test
-    @DisplayName("Xóa người dùng đang có tài liệu liên kết trả về thông báo lỗi thân thiện")
-    void deletingReferencedUserReturnsFriendlyError() throws Exception {
+    @DisplayName("Admin xóa người dùng có tài liệu bằng cơ chế ẩn danh")
+    void deletingReferencedUserAnonymizesAccount() throws Exception {
         User admin = saveUser("deletion-admin@example.test", RoleName.ADMIN);
         User submitter = saveUser("referenced-submit@example.test", RoleName.SUBMITTER);
-        saveDocument("Tài liệu giữ liên kết người nộp", DocumentStatus.DRAFT, submitter);
+        Document document = saveDocument("Tài liệu giữ liên kết người nộp", DocumentStatus.DRAFT, submitter);
+
+        mockMvc.perform(get("/admin/users").with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-confirm-native-submit=\"true\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")));
 
         mockMvc.perform(post("/admin/users/{id}/delete", submitter.getId())
                         .with(user(CustomUserPrincipal.from(admin)))
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/users"))
-                .andExpect(flash().attribute("error",
-                        "Không thể xóa người dùng đã có tài liệu hoặc lịch sử kiểm duyệt"));
+                .andExpect(flash().attribute("success", "Đã xóa người dùng"));
+
+        User deleted = userRepository.findById(submitter.getId()).orElseThrow();
+        assertFalse(deleted.isEnabled());
+        assertNotNull(deleted.getDeletedAt());
+        assertEquals("Tài khoản đã xóa", deleted.getFullName());
+        assertTrue(deleted.getEmail().endsWith("@deleted.invalid"));
+        assertEquals(submitter.getId(), documentRepository.findById(document.getId()).orElseThrow().getCreatedBy().getId());
     }
 
     /**

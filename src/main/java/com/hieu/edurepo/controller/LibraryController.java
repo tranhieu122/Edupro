@@ -1,6 +1,8 @@
 package com.hieu.edurepo.controller;
 
 import com.hieu.edurepo.dto.CollectionForm;
+import com.hieu.edurepo.dto.LibraryCategorySlice;
+import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.LibraryService;
 import com.hieu.edurepo.service.UserService;
@@ -17,8 +19,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Bộ điều hướng Thư viện học tập cá nhân của sinh viên (Library Controller).
@@ -32,6 +36,12 @@ public class LibraryController {
     private final com.hieu.edurepo.service.DocumentService documentService;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
     private final com.hieu.edurepo.service.UserActivityService userActivityService;
+    private com.hieu.edurepo.assistant.service.SavedAnswerService savedAnswerService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSavedAnswerService(com.hieu.edurepo.assistant.service.SavedAnswerService savedAnswerService) {
+        this.savedAnswerService = savedAnswerService;
+    }
 
     /**
      * Khởi tạo LibraryController với các dịch vụ thư viện, tài khoản, tài liệu, kiểm toán và lịch sử hoạt động.
@@ -62,7 +72,9 @@ public class LibraryController {
      */
     @GetMapping("/recently-viewed")
     public String recentlyViewed(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
-        model.addAttribute("items", userActivityService.recentlyViewed(requirePrincipal(principal).getId()));
+        var items = userActivityService.recentlyViewed(requirePrincipal(principal).getId());
+        model.addAttribute("items", items);
+        addCategoryChart(model, items, item -> item.getDocument());
         model.addAttribute("activityType", "views");
         return "library/activity";
     }
@@ -76,7 +88,9 @@ public class LibraryController {
      */
     @GetMapping("/download-history")
     public String downloadHistory(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
-        model.addAttribute("items", userActivityService.downloadHistory(requirePrincipal(principal).getId()));
+        var items = userActivityService.downloadHistory(requirePrincipal(principal).getId());
+        model.addAttribute("items", items);
+        addCategoryChart(model, items, item -> item.getDocument());
         model.addAttribute("activityType", "downloads");
         return "library/activity";
     }
@@ -105,6 +119,7 @@ public class LibraryController {
     public String library(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
         Long userId = requirePrincipal(principal).getId();
         addLibraryModel(model, userId);
+        model.addAttribute("savedAnswers", savedAnswerService != null ? savedAnswerService.list(userId, "") : List.of());
         if (!model.containsAttribute("collectionForm")) model.addAttribute("collectionForm", new CollectionForm());
         return "library/index";
     }
@@ -275,9 +290,39 @@ public class LibraryController {
         Map<Long, Long> collectionSizes = new LinkedHashMap<>();
         collections.forEach(collection -> collectionSizes.put(collection.getId(),
                 libraryService.collectionSize(collection.getId())));
-        model.addAttribute("bookmarks", libraryService.bookmarks(userId));
+        var bookmarks = libraryService.bookmarks(userId);
+        model.addAttribute("bookmarks", bookmarks);
+        addCategoryChart(model, bookmarks, item -> item.getDocument());
         model.addAttribute("collections", collections);
         model.addAttribute("collectionSizes", collectionSizes);
+    }
+
+    private <T> void addCategoryChart(Model model, List<T> items, Function<T, Document> documentOf) {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (T item : items) {
+            Document document = documentOf.apply(item);
+            String category = document.getCategory() == null ? "Chưa phân loại" : document.getCategory().getName();
+            counts.merge(category, 1L, Long::sum);
+        }
+        var sorted = counts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .toList();
+        String[] colors = {"#3158c9", "#0d9488", "#f59e0b", "#8b5cf6", "#e46b70", "#64748b"};
+        List<LibraryCategorySlice> slices = new java.util.ArrayList<>();
+        double offset = 0;
+        for (int index = 0; index < Math.min(5, sorted.size()); index++) {
+            var entry = sorted.get(index);
+            double share = entry.getValue() * 100.0 / items.size();
+            slices.add(new LibraryCategorySlice(entry.getKey(), entry.getValue(), share, offset, colors[index]));
+            offset += share;
+        }
+        if (sorted.size() > 5) {
+            long otherCount = sorted.subList(5, sorted.size()).stream().mapToLong(Map.Entry::getValue).sum();
+            slices.add(new LibraryCategorySlice("Danh mục khác", otherCount,
+                    otherCount * 100.0 / items.size(), offset, colors[5]));
+        }
+        model.addAttribute("categorySlices", slices);
+        model.addAttribute("categoryChartTotal", items.size());
     }
 
     private CustomUserPrincipal requirePrincipal(CustomUserPrincipal principal) {

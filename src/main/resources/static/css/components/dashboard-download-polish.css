@@ -1,0 +1,392 @@
+/* Admin dashboard download chart and table: one visual language, two views. */
+.dashboard-v2 .ranking-analytics-shell .ranking-chart-card.theme-green {
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid #bce9dd;
+    border-top: 4px solid #0e9c7c;
+    border-radius: 24px;
+    background:
+        radial-gradient(circle at 94% 2%, rgba(49, 198, 158, .16), transparent 32%),
+        linear-gradient(145deg, #f1fcf8 0%, #fff 47%, #f7fbff 100%);
+    box-shadow: 0 24px 55px -38px rgba(8, 67, 64, .42), 0 8px 22px -20px rgba(8, 67, 64, .22);
+}
+
+.dashboard-v2 .ranking-analytics-shell .ranking-chart-card.theme-green:hover {
+    border-color: #8bd7c5;
+    box-shadow: 0 32px 60px -38px rgba(8, 67, 64, .46), 0 8px 22px -18px rgba(8, 67, 64, .25);
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-card-header {
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-color: rgba(13, 120, 96, .12);
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-card-title {
+    font-size: clamp(1.2rem, 1.8vw, 1.55rem);
+    letter-spacing: -.035em;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-card-subtitle {
+    font-size: .87rem;
+    line-height: 1.55;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-filter-bar {
+    gap: .7rem 1rem;
+    margin-bottom: 1rem;
+    padding: .75rem .9rem;
+    border: 1px solid #dce9e7;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, .86);
+    box-shadow: 0 8px 22px -20px rgba(15, 43, 58, .26);
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-filter-bar select,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-tool-button {
+    min-height: 44px;
+    border-radius: 10px;
+    border-color: #ccdade;
+    background-color: #fff;
+    color: #20334a;
+    font-weight: 750;
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease, transform .2s ease;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-filter-bar select:hover,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-tool-button:hover {
+    border-color: #3dae95;
+    background-color: #f3fffb;
+    box-shadow: 0 5px 15px -11px rgba(6, 106, 84, .6);
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-tool-button:hover {
+    transform: translateY(-1px);
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-filter-bar select:focus-visible,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-tool-button:focus-visible {
+    outline: 3px solid rgba(8, 153, 119, .35);
+    outline-offset: 2px;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .7rem;
+    margin: 0 0 .85rem;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-summary > span {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 74px;
+    padding: .75rem 1rem;
+    border: 1px solid #dce9e7;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, .88);
+    color: #243c51;
+    font-size: 1.12rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 8px 19px -20px rgba(20, 54, 75, .32);
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-summary strong {
+    display: block;
+    margin-bottom: .1rem;
+    color: #536780;
+    font-size: .72rem;
+    font-weight: 750;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-summary > span:last-child {
+    border-color: #b8e7d8;
+    background: linear-gradient(130deg, #e4f8f0, #f8fffc);
+    font-size: .9rem;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-legend {
+    gap: .45rem;
+    margin: .1rem 0 .8rem;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-legend span {
+    display: inline-flex;
+    align-items: center;
+    padding: .38rem .65rem;
+    border: 1px solid #e1e9ee;
+    border-radius: 999px;
+    background: #fff;
+    color: #34475c;
+    font-size: .78rem;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-legend span::before {
+    flex: 0 0 10px;
+    margin-right: .48rem;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-chart {
+    grid-template-columns: repeat(var(--group-count, 5), minmax(152px, 1fr));
+    gap: .7rem;
+    padding: 1.5rem .35rem .4rem;
+    border: 1px solid #e3eeec;
+    border-radius: 16px;
+    background:
+        repeating-linear-gradient(to top, transparent 0, transparent 59px, #e9f0f2 60px),
+        linear-gradient(180deg, #fff, #fafffd);
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: #83cbb9 #eef7f4;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-group {
+    position: relative;
+    grid-template-rows: 240px auto;
+    gap: .6rem;
+    padding: .25rem .45rem .6rem;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    scroll-snap-align: start;
+    transition: background-color .22s ease, border-color .22s ease, transform .22s ease, box-shadow .22s ease;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-group:hover,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-group:focus-visible {
+    border-color: #b8e6d7;
+    background: rgba(232, 250, 243, .72);
+    box-shadow: 0 10px 20px -18px rgba(14, 99, 79, .4);
+    transform: translateY(-2px);
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column {
+    border-radius: 11px 11px 3px 3px;
+    transition: filter .2s ease, box-shadow .2s ease;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column.is-previous {
+    background: linear-gradient(180deg, #b9c8da, #8da3c1);
+    box-shadow: 0 9px 17px -12px rgba(56, 74, 108, .4);
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column.is-current {
+    background: linear-gradient(180deg, #34c7a8, #0a9274);
+    box-shadow: 0 12px 20px -12px rgba(0, 122, 92, .7);
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-caption {
+    min-height: 6.4rem;
+    align-content: start;
+    gap: .32rem;
+    padding: .35rem .15rem 0;
+    color: #182b40;
+    font-size: .82rem;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-caption > span {
+    display: -webkit-box;
+    max-width: 100%;
+    min-height: 2.8em;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.4;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-caption b {
+    padding: .22rem .55rem;
+    border-radius: 999px;
+    background: #e6f3ef;
+    color: #08785f;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-caption em {
+    padding: .23rem .55rem;
+    border-radius: 999px;
+    background: #e8f7ef;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-caption em.is-down {
+    background: #fff0f1;
+}
+
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-axis {
+    padding: .45rem .3rem 0;
+    font-size: .78rem;
+    font-weight: 700;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] {
+    border: 1px solid #d8e5f4;
+    border-radius: 24px;
+    background:
+        radial-gradient(circle at 96% 0%, rgba(91, 152, 239, .12), transparent 31%),
+        linear-gradient(145deg, #f8fbff, #fff 42%);
+    box-shadow: 0 24px 55px -40px rgba(24, 53, 112, .4);
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-panel-heading {
+    align-items: center;
+    gap: 1rem;
+    padding-bottom: 1.05rem;
+    border-bottom: 1px solid #e2eaf3;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-panel-heading h2 {
+    font-size: clamp(1.2rem, 1.8vw, 1.55rem);
+    letter-spacing: -.035em;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .table-scroll {
+    overflow-x: auto;
+    border-radius: 15px;
+    scrollbar-width: thin;
+    scrollbar-color: #9dbbe1 #f1f6fc;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .table-scroll:focus-visible {
+    outline: 3px solid rgba(0, 86, 210, .4);
+    outline-offset: 3px;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table {
+    min-width: 800px;
+    border-collapse: separate;
+    border-spacing: 0 5px;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table th {
+    padding: .8rem .9rem;
+    border: 0;
+    color: #53647c;
+    background: #f0f5fb;
+    font-size: .72rem;
+    letter-spacing: .075em;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table th:first-child {
+    border-radius: 10px 0 0 10px;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table th:last-child {
+    border-radius: 0 10px 10px 0;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td {
+    padding: .95rem .9rem;
+    border-top: 1px solid #e8eef6;
+    border-bottom: 1px solid #e8eef6;
+    background: #fff;
+    color: #3a4a60;
+    transition: background-color .22s ease, border-color .22s ease;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td:first-child {
+    border-left: 1px solid #e8eef6;
+    border-radius: 12px 0 0 12px;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td:last-child {
+    border-right: 1px solid #e8eef6;
+    border-radius: 0 12px 12px 0;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table tbody tr:hover td,
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table tbody tr:focus-within td {
+    border-color: #c9dff9;
+    background: #f3f8ff;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td a {
+    display: inline-block;
+    max-width: 54ch;
+    color: #143a72;
+    line-height: 1.5;
+    font-weight: 750;
+    text-decoration: none;
+    text-underline-offset: 3px;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td a:hover,
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td a:focus-visible {
+    color: #0056d2;
+    text-decoration: underline;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td a:focus-visible,
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-heading-link:focus-visible {
+    outline: 3px solid rgba(0, 86, 210, .35);
+    outline-offset: 3px;
+    border-radius: 3px;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-rank-badge {
+    min-width: 42px;
+    min-height: 34px;
+    border-radius: 9px;
+    background: #eef3fa;
+    color: #425876;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-rank-badge.is-top {
+    background: #e3f0ff;
+    color: #0759bd;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] tbody tr:first-child .dashboard-rank-badge {
+    background: linear-gradient(135deg, #d8eaff, #e8f5ff);
+    color: #064aa3;
+    box-shadow: 0 5px 12px -9px #0759bd;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td.dashboard-metric-col strong {
+    color: #243b5b;
+    font-size: .94rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td.dashboard-metric-col:nth-child(5) strong {
+    color: #08775e;
+    font-size: 1.05rem;
+}
+
+@media (max-width: 760px) {
+    .dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-summary > span:last-child {
+        grid-column: 1 / -1;
+        min-height: 48px;
+    }
+
+    .dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-panel-heading {
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 520px) {
+    .dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-chart {
+        grid-template-columns: repeat(var(--group-count, 5), minmax(136px, 1fr));
+    }
+
+    .dashboard-v2 [data-dashboard-table="top-downloaded"] {
+        padding: 1rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-group,
+    .dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column,
+    .dashboard-v2 .ranking-chart-card.theme-green .ranking-tool-button,
+    .dashboard-v2 [data-dashboard-table="top-downloaded"] .dashboard-activity-table td {
+        animation: none;
+        transition: none;
+        transform: none;
+    }
+}

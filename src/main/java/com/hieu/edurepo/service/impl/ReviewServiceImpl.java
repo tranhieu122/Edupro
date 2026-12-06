@@ -21,7 +21,11 @@ import com.hieu.edurepo.service.RealtimeChangeTracker;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,16 +36,28 @@ import org.springframework.data.domain.Pageable;
 @Transactional
 public class ReviewServiceImpl implements ReviewService {
 
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.cache.AiResponseCacheService aiResponseCacheService;
+
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.memory.SemanticKnowledgeService semanticKnowledgeService;
+
     private final DocumentService documentService;
     private final DocumentRepository documentRepository;
     private final ApprovalHistoryRepository historyRepository;
     private final NotificationService notificationService;
     private final AuditLogService auditLogs;
     private final RealtimeChangeTracker realtimeChanges;
+    private TransactionOperations workflowTransaction = TransactionOperations.withoutTransaction();
     @Autowired(required = false)
-    private com.hieu.edurepo.assistant.AssistantIndexService assistantIndexes;
+    private com.hieu.edurepo.assistant.retrieval.AssistantIndexService assistantIndexes;
     @Autowired(required = false)
-    private com.hieu.edurepo.assistant.AssistantProperties assistantProperties;
+    private com.hieu.edurepo.assistant.config.AssistantProperties assistantProperties;
+
+    @Autowired
+    void configureWorkflowTransaction(PlatformTransactionManager transactionManager) {
+        workflowTransaction = new TransactionTemplate(transactionManager);
+    }
 
     public ReviewServiceImpl(DocumentService documentService,
                              DocumentRepository documentRepository,
@@ -65,14 +81,28 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.SUPPORTS)
     public Document review(Long documentId, ReviewAction action, String comment, User reviewer) {
         return review(documentId, action, comment, reviewer, null, null, null);
     }
 
     @Override
+    @Transactional(propagation = Propagation.SUPPORTS)
     public Document review(Long documentId, ReviewAction action, String comment, User reviewer,
                            Integer contentQualityScore, Integer teachingEffectivenessScore,
                            Integer easeOfUseScore) {
+        Document reviewed = workflowTransaction.execute(status -> reviewInTransaction(documentId, action, comment,
+                reviewer, contentQualityScore, teachingEffectivenessScore, easeOfUseScore));
+        if (reviewed.getStatus() == DocumentStatus.PUBLISHED && assistantIndexes != null
+                && assistantProperties != null && assistantProperties.isEnabled()) {
+            assistantIndexes.enqueuePublicationAfterCommit(reviewed.getId());
+        }
+        return reviewed;
+    }
+
+    private Document reviewInTransaction(Long documentId, ReviewAction action, String comment, User reviewer,
+                                         Integer contentQualityScore, Integer teachingEffectivenessScore,
+                                         Integer easeOfUseScore) {
         // Khóa bản ghi tài liệu trong transaction để hai reviewer không thể ghi hai quyết định trái ngược cùng lúc.
         Document document = documentRepository.findByIdForUpdate(documentId)
                 .orElseThrow(() -> new com.hieu.edurepo.exception.ResourceNotFoundException("Không tìm thấy tài liệu"));
@@ -84,12 +114,6 @@ public class ReviewServiceImpl implements ReviewService {
             document.setPublishedAt(LocalDateTime.now());
         }
         documentRepository.save(document);
-        if (nextStatus == DocumentStatus.PUBLISHED && assistantIndexes != null
-                && assistantProperties != null && assistantProperties.isEnabled()) {
-            documentRepository.flush();
-            assistantIndexes.invalidateReview(document.getId());
-            assistantIndexes.enqueue(document.getId(), false);
-        }
 
         // Lịch sử duyệt được ghi tách riêng để sau này xem lại ai duyệt, duyệt lúc nào và nhận xét gì.
         ApprovalHistory history = new ApprovalHistory();
@@ -112,6 +136,12 @@ public class ReviewServiceImpl implements ReviewService {
         if (notificationService != null && notificationType != null) {
             notificationService.reviewed(document, notificationType,
                     "workflow:" + documentId + ":" + action + ":" + history.getId());
+        }
+        if (aiResponseCacheService != null) {
+            aiResponseCacheService.invalidateByDocumentId(document.getId(), "DOCUMENT_STATUS_" + nextStatus.name());
+        }
+        if (semanticKnowledgeService != null) {
+            semanticKnowledgeService.invalidateByDocumentId(document.getId(), "DOCUMENT_STATUS_" + nextStatus.name());
         }
         if (realtimeChanges != null) realtimeChanges.documentChangedAfterCommit(
                 document.getCreatedBy() == null ? null : document.getCreatedBy().getId());
@@ -161,6 +191,9 @@ public class ReviewServiceImpl implements ReviewService {
         if (current == DocumentStatus.PUBLISHED && action == ReviewAction.ARCHIVED) {
             return DocumentStatus.ARCHIVED;
         }
+        if (current == DocumentStatus.PUBLISHED && action == ReviewAction.HIDDEN_FOR_REVIEW) {
+            return DocumentStatus.UNDER_REVIEW;
+        }
         throw new InvalidStatusException("Không thể thực hiện thao tác với trạng thái hiện tại");
     }
 
@@ -171,6 +204,7 @@ public class ReviewServiceImpl implements ReviewService {
             case REJECTED -> NotificationType.DOCUMENT_REJECTED;
             case REVISION_REQUESTED -> NotificationType.DOCUMENT_REVISION_REQUIRED;
             case PUBLISHED -> NotificationType.DOCUMENT_PUBLISHED;
+            case HIDDEN_FOR_REVIEW -> NotificationType.DOCUMENT_UNDER_REVIEW;
             case SUBMITTED, RESUBMITTED, ARCHIVED -> null;
         };
     }
@@ -182,6 +216,7 @@ public class ReviewServiceImpl implements ReviewService {
             case REJECTED -> AuditAction.DOCUMENT_REJECTED;
             case REVISION_REQUESTED -> AuditAction.DOCUMENT_REVISION_REQUESTED;
             case PUBLISHED -> AuditAction.DOCUMENT_PUBLISHED;
+            case HIDDEN_FOR_REVIEW -> AuditAction.DOCUMENT_HIDDEN_FOR_REVIEW;
             case ARCHIVED -> AuditAction.DOCUMENT_ARCHIVED;
             case SUBMITTED -> AuditAction.DOCUMENT_SUBMITTED;
             case RESUBMITTED -> AuditAction.DOCUMENT_RESUBMITTED;
@@ -192,8 +227,9 @@ public class ReviewServiceImpl implements ReviewService {
         if (action == null) throw new InvalidStatusException("Thao tác duyệt không hợp lệ");
         boolean reviewer = hasRole(actor, RoleName.REVIEWER);
         boolean admin = hasRole(actor, RoleName.ADMIN);
-        if (action == ReviewAction.PUBLISHED || action == ReviewAction.ARCHIVED) {
-            if (!admin) throw new AccessDeniedException("Chỉ quản trị viên được công bố hoặc lưu trữ tài liệu");
+        if (action == ReviewAction.PUBLISHED || action == ReviewAction.ARCHIVED
+                || action == ReviewAction.HIDDEN_FOR_REVIEW) {
+            if (!admin) throw new AccessDeniedException("Chỉ quản trị viên được thay đổi trạng thái công khai của tài liệu");
             return;
         }
         if (!reviewer && !admin) {

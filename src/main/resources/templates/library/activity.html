@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${activityType == 'views' ? 'Đã xem gần đây | EduRepo' : 'Lịch sử tải xuống | EduRepo'}">Hoạt động | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -19,6 +19,8 @@
             </div>
             <div class="workspace-actions"><a class="button button-secondary" th:href="@{/repository}">Khám phá kho</a></div>
         </header>
+
+        <div th:replace="~{fragments/library-category-chart :: categoryChart(${activityType == 'views' ? 'Tài liệu đã xem theo danh mục' : 'Tài liệu đã tải theo danh mục'}, ${activityType == 'views' ? 'Phân bố các tài liệu bạn đã xem gần đây.' : 'Phân bố các tài liệu bạn đã tải xuống.'})}"></div>
 
         <section class="data-panel activity-panel">
             <div class="data-panel-header">

@@ -7,6 +7,7 @@ import com.hieu.edurepo.enums.RoleName;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.UserService;
+import com.hieu.edurepo.service.ProfileService;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -30,9 +32,11 @@ import java.util.stream.Collectors;
  */
 @Controller
 @RequestMapping("/admin/users")
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
 public class UserManagementController {
 
     private final UserService userService;
+    private final ProfileService profileService;
     private final RoleRepository roleRepository;
     private final com.hieu.edurepo.service.AuditLogService auditLogs;
 
@@ -43,9 +47,10 @@ public class UserManagementController {
      * @param roleRepository kho dữ liệu vai trò phân quyền
      * @param auditLogs      dịch vụ ghi nhận nhật ký kiểm toán hệ thống
      */
-    public UserManagementController(UserService userService, RoleRepository roleRepository,
+    public UserManagementController(UserService userService, ProfileService profileService, RoleRepository roleRepository,
                                     com.hieu.edurepo.service.AuditLogService auditLogs) {
         this.userService = userService;
+        this.profileService = profileService;
         this.roleRepository = roleRepository;
         this.auditLogs = auditLogs;
     }
@@ -58,13 +63,32 @@ public class UserManagementController {
      */
     @GetMapping
     public String list(Model model) {
-        var users = userService.findAll();
+        var users = userService.findAll().stream()
+                .sorted(Comparator.comparingInt(UserManagementController::highestRoleRank)
+                        .thenComparing(user -> user.getFullName() == null ? "" : user.getFullName(),
+                                String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(user -> user.getEmail() == null ? "" : user.getEmail(),
+                                String.CASE_INSENSITIVE_ORDER))
+                .toList();
         model.addAttribute("users", users);
         model.addAttribute("resetRequests", users.stream().filter(user -> user.getPasswordResetRequestedAt() != null).toList());
         auditLogs.record(com.hieu.edurepo.enums.AuditAction.USER_MANAGEMENT_VIEWED,
                 com.hieu.edurepo.enums.AuditTargetType.PAGE, null, "Quản lý người dùng",
                 "Xem danh sách quản lý người dùng", com.hieu.edurepo.enums.AuditResult.SUCCESS);
         return "admin/users";
+    }
+
+    private static int highestRoleRank(User user) {
+        return user.getRoles() == null ? 4 : user.getRoles().stream()
+                .map(Role::getName)
+                .filter(java.util.Objects::nonNull)
+                .mapToInt(role -> switch (role) {
+                    case ADMIN -> 0;
+                    case REVIEWER -> 1;
+                    case SUBMITTER -> 2;
+                    case USER -> 3;
+                })
+                .min().orElse(4);
     }
 
     /**
@@ -186,10 +210,10 @@ public class UserManagementController {
     }
 
     /**
-     * Xóa một người dùng khỏi hệ thống.
+     * Ẩn danh và vô hiệu hóa tài khoản người dùng khỏi hệ thống.
      * <p>
-     * Ràng buộc an toàn: Không cho phép tự xóa tài khoản đang đăng nhập; chặn xóa người dùng
-     * đang có tài liệu hoặc có lịch sử kiểm duyệt trong hệ thống.
+     * Ràng buộc an toàn: Không cho phép tự xóa tài khoản đang đăng nhập; giữ nguyên
+     * liên kết tài liệu và lịch sử kiểm duyệt trong hệ thống.
      * </p>
      *
      * @param id                 mã định danh người dùng cần xóa
@@ -208,24 +232,15 @@ public class UserManagementController {
             return "redirect:/admin/users";
         }
         try {
-            userService.deleteById(id);
+            profileService.deleteAccountAsAdmin(id);
             audit(com.hieu.edurepo.enums.AuditAction.USER_DELETED, id,
-                    "Xóa người dùng: " + user.getEmail(), com.hieu.edurepo.enums.AuditResult.SUCCESS);
+                    "Xóa người dùng ID " + id, com.hieu.edurepo.enums.AuditResult.SUCCESS);
             redirectAttributes.addFlashAttribute("success", "Đã xóa người dùng");
-        } catch (IllegalStateException exception) {
-            if (!"USER_IN_USE".equals(exception.getMessage())) {
-                throw exception;
-            }
+        } catch (IllegalArgumentException | DataIntegrityViolationException exception) {
             redirectAttributes.addFlashAttribute("error",
-                    "Không thể xóa người dùng đã có tài liệu hoặc lịch sử kiểm duyệt");
+                    exception instanceof IllegalArgumentException ? exception.getMessage() : "Không thể xóa người dùng lúc này");
             audit(com.hieu.edurepo.enums.AuditAction.USER_DELETED, id,
-                    "Không thể xóa người dùng đang được tham chiếu: " + user.getEmail(),
-                    com.hieu.edurepo.enums.AuditResult.FAILURE);
-        } catch (DataIntegrityViolationException exception) {
-            redirectAttributes.addFlashAttribute("error",
-                    "Không thể xóa người dùng đã có tài liệu hoặc lịch sử kiểm duyệt");
-            audit(com.hieu.edurepo.enums.AuditAction.USER_DELETED, id,
-                    "Không thể xóa người dùng đang được tham chiếu: " + user.getEmail(),
+                    "Không thể xóa người dùng ID " + id,
                     com.hieu.edurepo.enums.AuditResult.FAILURE);
         }
         return "redirect:/admin/users";

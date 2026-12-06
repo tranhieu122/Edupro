@@ -30,7 +30,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,6 +47,12 @@ public class DocumentServiceImpl implements DocumentService {
             DocumentStatus.SUBMITTED, DocumentStatus.RESUBMITTED,
             DocumentStatus.UNDER_REVIEW, DocumentStatus.APPROVED);
 
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.cache.AiResponseCacheService aiResponseCacheService;
+
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.memory.SemanticKnowledgeService semanticKnowledgeService;
+
     private final DocumentRepository documentRepository;
     private final DocumentVersionRepository versionRepository;
     private final FileStorageService fileStorageService;
@@ -50,12 +60,18 @@ public class DocumentServiceImpl implements DocumentService {
     private final ApprovalHistoryRepository historyRepository;
     private final AuditLogService auditLogs;
     private final RealtimeChangeTracker realtimeChanges;
+    private TransactionOperations workflowTransaction = TransactionOperations.withoutTransaction();
     @Autowired(required = false)
-    private com.hieu.edurepo.assistant.AssistantIndexService assistantIndexes;
+    private com.hieu.edurepo.assistant.retrieval.AssistantIndexService assistantIndexes;
     @Autowired(required = false)
-    private com.hieu.edurepo.assistant.AssistantProperties assistantProperties;
+    private com.hieu.edurepo.assistant.config.AssistantProperties assistantProperties;
     @Autowired(required = false)
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    void configureWorkflowTransaction(PlatformTransactionManager transactionManager) {
+        workflowTransaction = new TransactionTemplate(transactionManager);
+    }
 
     public DocumentServiceImpl(DocumentRepository documentRepository) {
         this(documentRepository, null, null, null, null, null, null);
@@ -202,7 +218,14 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.SUPPORTS)
     public Document submitNew(Document document, User owner) {
+        Document submitted = workflowTransaction.execute(status -> submitNewInTransaction(document, owner));
+        enqueueReviewIndex(submitted);
+        return submitted;
+    }
+
+    private Document submitNewInTransaction(Document document, User owner) {
         DocumentMetadataNormalizer.normalize(document);
         document.setCreatedBy(owner);
         // Mọi tài liệu đều đi qua workflow; vai trò cao hơn không được bỏ qua bước kiểm duyệt.
@@ -212,7 +235,6 @@ public class DocumentServiceImpl implements DocumentService {
         recordVersion(saved, owner, "Phiên bản ban đầu");
         recordTransition(saved, owner, ReviewAction.SUBMITTED, DocumentStatus.DRAFT,
                 DocumentStatus.SUBMITTED, "Gửi tài liệu để kiểm duyệt");
-        enqueueReviewIndex(saved);
         auditWorkflow(owner, AuditAction.DOCUMENT_SUBMITTED, saved, "Gửi tài liệu để duyệt");
         if (notificationService != null) notificationService.submitted(saved);
         realtimeChanged(owner.getId());
@@ -253,17 +275,33 @@ public class DocumentServiceImpl implements DocumentService {
             document.setFileType(changes.getFileType());
             document.setFileSize(changes.getFileSize());
         }
+        if (changes.getManualCoverKey() != null) {
+            document.setManualCoverKey(changes.getManualCoverKey());
+        }
         Document saved = documentRepository.save(document);
         if (changes.getFilePath() != null) {
             recordVersion(saved, owner, normalizeNote(changeNote, "Thay tệp sau khi chỉnh sửa"));
             if (assistantIndexes != null) assistantIndexes.invalidateReview(saved.getId());
+        }
+        if (aiResponseCacheService != null) {
+            aiResponseCacheService.invalidateByDocumentId(saved.getId(), "DOCUMENT_UPDATED");
+        }
+        if (semanticKnowledgeService != null) {
+            semanticKnowledgeService.invalidateByDocumentId(saved.getId(), "DOCUMENT_UPDATED");
         }
         realtimeChanged(owner.getId());
         return saved;
     }
 
     @Override
+    @Transactional(propagation = Propagation.SUPPORTS)
     public Document submit(Long documentId, User owner) {
+        Document submitted = workflowTransaction.execute(status -> submitInTransaction(documentId, owner));
+        enqueueReviewIndex(submitted);
+        return submitted;
+    }
+
+    private Document submitInTransaction(Long documentId, User owner) {
         Document document = findOwnedDocument(documentId, owner);
         if (document.getStatus() != DocumentStatus.DRAFT
                 && document.getStatus() != DocumentStatus.REVISION_REQUIRED) {
@@ -280,7 +318,6 @@ public class DocumentServiceImpl implements DocumentService {
                 resubmission ? "Gửi lại tài liệu sau chỉnh sửa" : "Gửi tài liệu để kiểm duyệt");
         auditWorkflow(owner, resubmission ? AuditAction.DOCUMENT_RESUBMITTED : AuditAction.DOCUMENT_SUBMITTED,
                 saved, resubmission ? "Gửi lại tài liệu sau chỉnh sửa" : "Gửi tài liệu để duyệt");
-        enqueueReviewIndex(saved);
         if (notificationService != null) notificationService.submitted(saved);
         realtimeChanged(owner.getId());
         return saved;
@@ -308,6 +345,12 @@ public class DocumentServiceImpl implements DocumentService {
         }
 
         cleanupAssistantDocumentReferences(documentId);
+        if (aiResponseCacheService != null) {
+            aiResponseCacheService.invalidateByDocumentId(documentId, "DOCUMENT_DELETED");
+        }
+        if (semanticKnowledgeService != null) {
+            semanticKnowledgeService.invalidateByDocumentId(documentId, "DOCUMENT_DELETED");
+        }
         documentRepository.delete(document);
 
         // Xóa sạch file vật lý trên đĩa sau khi xóa bản nháp để tránh rò rỉ dung lượng ổ cứng.
@@ -415,9 +458,7 @@ public class DocumentServiceImpl implements DocumentService {
     private void enqueueReviewIndex(Document document) {
         if (assistantIndexes == null || assistantProperties == null || !assistantProperties.isEnabled()
                 || versionRepository == null || document.getFilePath() == null) return;
-        documentRepository.flush();
-        versionRepository.flush();
-        assistantIndexes.enqueueReview(document.getId());
+        assistantIndexes.enqueueReviewAfterCommit(document.getId());
     }
 
     private void recordTransition(Document document, User actor, ReviewAction action,

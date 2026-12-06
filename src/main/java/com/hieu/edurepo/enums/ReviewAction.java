@@ -25,6 +25,9 @@ public enum ReviewAction {
     /** Đưa tài liệu đã duyệt lên kho học liệu công khai */
     PUBLISHED,
 
+    /** Admin tạm ẩn tài liệu đã công bố và đưa lại vào hàng kiểm duyệt */
+    HIDDEN_FOR_REVIEW,
+
     /** Đưa tài liệu vào khu vực lưu trữ hết hạn */
     ARCHIVED
 }

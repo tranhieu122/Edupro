@@ -1,5 +1,8 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.controller.AssistantReindexConfirmationController;
+import com.hieu.edurepo.assistant.mcp.AssistantToolRegistry;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
 import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.entity.Role;
 import com.hieu.edurepo.entity.User;

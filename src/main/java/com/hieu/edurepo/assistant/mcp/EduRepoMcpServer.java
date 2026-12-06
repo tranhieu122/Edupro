@@ -1,6 +1,6 @@
 package com.hieu.edurepo.assistant.mcp;
 
-import com.hieu.edurepo.assistant.AssistantProperties;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.mcp.McpModels.McpToolDefinition;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -229,6 +229,11 @@ public class EduRepoMcpServer implements SmartLifecycle {
         String toolName = paramsNode.path("name").asString("");
         JsonNode arguments = paramsNode.get("arguments");
         var outcome = executor.execute(actorId, toolName, arguments);
+        if (com.hieu.edurepo.assistant.service.AdminUserQueryService.TOOLS.contains(toolName)
+                && ("ACCESS_DENIED".equals(outcome.errorCode()) || "SESSION_EXPIRED".equals(outcome.errorCode()))) {
+            writeJson(exchange, 403, jsonRpcError(rpcId, -32003, "FORBIDDEN"), null);
+            return;
+        }
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("content", List.of(Map.of("type", "text", "text", outcome.serializedJson())));

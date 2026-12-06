@@ -15,7 +15,9 @@ public enum AuditTargetType {
     NOTIFICATION("Thông báo"),
     LOGIN("Đăng nhập"),
     SYSTEM("Hệ thống"),
-    ASSISTANT_MESSAGE("Tin nhắn chatbot");
+    ASSISTANT_MESSAGE("Tin nhắn chatbot"),
+    AI_CACHE("Bộ nhớ AI"),
+    MODERATION("Kiểm duyệt nội dung");
 
     private final String label;
 

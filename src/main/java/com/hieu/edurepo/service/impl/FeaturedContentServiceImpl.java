@@ -29,7 +29,7 @@ public class FeaturedContentServiceImpl implements FeaturedContentService {
 
     @Override
     public List<FeaturedSlideDto> getFeaturedSlides() {
-        List<Document> documents = documentRepository.findTopPublishedByViews(PageRequest.of(0, 3));
+        List<Document> documents = documentRepository.findTopPublishedByViews(PageRequest.of(0, 5));
         Map<Long, DocumentRatingSummary> ratings = new HashMap<>();
         if (!documents.isEmpty()) {
             List<Long> ids = documents.stream().map(Document::getId).toList();
@@ -69,6 +69,7 @@ public class FeaturedContentServiceImpl implements FeaturedContentService {
             slide.setRatingAvg(average);
             slide.setRatingCount(summary != null ? summary.reviewCount() : 0L);
             slide.setTargetUrl("/repository/" + document.getId());
+            slide.setImageUrl("/repository/" + document.getId() + "/cover");
             slide.setFeaturedTag("TÀI LIỆU NỔI BẬT");
             slides.add(slide);
         }

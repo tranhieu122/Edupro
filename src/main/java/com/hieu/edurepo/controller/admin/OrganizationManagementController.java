@@ -24,6 +24,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  */
 @Controller
 @RequestMapping("/admin/organization")
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
 public class OrganizationManagementController {
 
     private final FacultyRepository facultyRepository;

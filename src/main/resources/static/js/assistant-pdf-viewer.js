@@ -106,6 +106,14 @@ export function renderNoticeText(el, text) {
     el.textContent = String(text ?? '');
 }
 
+export function syncHighlightIndicator(anchor, badge, status) {
+    if (!anchor || !badge) return;
+    const available = status === 'AVAILABLE';
+    anchor.classList.toggle('is-available', available);
+    anchor.classList.toggle('is-unavailable', !available);
+    badge.textContent = available ? 'Highlight đã xác thực' : 'HIGHLIGHT_UNAVAILABLE';
+}
+
 async function bootBrowserViewer() {
     if (typeof document === 'undefined') return;
     const root = document.getElementById('pdf-viewer-root');
@@ -122,8 +130,11 @@ async function bootBrowserViewer() {
     const zoomInBtn = document.getElementById('pdf-zoom-in');
     const jumpHighlightBtn = document.getElementById('pdf-jump-highlight');
     const highlightNoticeEl = document.getElementById('pdf-highlight-notice');
+    const highlightAnchorEl = document.querySelector('.pdf-citation-anchor');
+    const highlightBadgeEl = document.getElementById('pdf-highlight-badge');
 
     if (!payload) {
+        syncHighlightIndicator(highlightAnchorEl, highlightBadgeEl, 'HIGHLIGHT_UNAVAILABLE');
         renderNoticeText(statusEl, 'Không thể xác thực dữ liệu nguồn từ máy chủ (HIGHLIGHT_UNAVAILABLE).');
         return;
     }
@@ -153,6 +164,13 @@ async function bootBrowserViewer() {
             primary.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
             primary.focus({ preventScroll: true });
         }
+    }
+
+    function showRenderFailure() {
+        stageEl?.querySelectorAll('.pdf-highlight-layer').forEach(layer => layer.replaceChildren());
+        syncHighlightIndicator(highlightAnchorEl, highlightBadgeEl, 'HIGHLIGHT_UNAVAILABLE');
+        if (highlightNoticeEl) highlightNoticeEl.hidden = false;
+        renderNoticeText(statusEl, 'Không thể hiển thị PDF trực tiếp (HIGHLIGHT_UNAVAILABLE). Bạn vẫn có thể đối chiếu đoạn trích hoặc mở tệp gốc.');
     }
 
     async function renderPage(pageNum, pdfjsLib, autoScroll = false) {
@@ -222,6 +240,9 @@ async function bootBrowserViewer() {
         if (generation !== renderGeneration) return;
 
         const highlightResult = renderHighlightLayer(document, highlightLayerDiv, payload, currentPage, hasTextLayer);
+        if (currentPage === Number(payload.page)) {
+            syncHighlightIndicator(highlightAnchorEl, highlightBadgeEl, highlightResult.status);
+        }
         if (highlightResult.status === 'AVAILABLE' && highlightResult.boxes.length > 0) {
             renderNoticeText(statusEl, `Đã highlight đoạn trích tại trang ${currentPage}.`);
             if (highlightNoticeEl) highlightNoticeEl.hidden = true;
@@ -260,26 +281,26 @@ async function bootBrowserViewer() {
         const targetPage = Math.max(1, Math.min(pdfDoc.numPages, Number(payload.page) || 1));
         await renderPage(targetPage, pdfjsLib, true);
 
-        prevBtn?.addEventListener('click', () => renderPage(currentPage - 1, pdfjsLib, false));
-        nextBtn?.addEventListener('click', () => renderPage(currentPage + 1, pdfjsLib, false));
+        prevBtn?.addEventListener('click', () => renderPage(currentPage - 1, pdfjsLib, false).catch(showRenderFailure));
+        nextBtn?.addEventListener('click', () => renderPage(currentPage + 1, pdfjsLib, false).catch(showRenderFailure));
         zoomOutBtn?.addEventListener('click', () => {
             currentScale = Math.max(MIN_SCALE, Math.round((currentScale - 0.15) * 100) / 100);
-            renderPage(currentPage, pdfjsLib, false);
+            renderPage(currentPage, pdfjsLib, false).catch(showRenderFailure);
         });
         zoomInBtn?.addEventListener('click', () => {
             currentScale = Math.min(MAX_SCALE, Math.round((currentScale + 0.15) * 100) / 100);
-            renderPage(currentPage, pdfjsLib, false);
+            renderPage(currentPage, pdfjsLib, false).catch(showRenderFailure);
         });
         jumpHighlightBtn?.addEventListener('click', async () => {
             const citedPage = Math.max(1, Math.min(pdfDoc.numPages, Number(payload.page) || 1));
             if (currentPage !== citedPage) {
-                await renderPage(citedPage, pdfjsLib, true);
+                await renderPage(citedPage, pdfjsLib, true).catch(showRenderFailure);
             } else {
                 focusPrimaryHighlight();
             }
         });
     } catch {
-        renderNoticeText(statusEl, 'Không thể hiển thị PDF trực tiếp (HIGHLIGHT_UNAVAILABLE). Bạn vẫn có thể đối chiếu đoạn trích hoặc mở tệp gốc.');
+        showRenderFailure();
     }
 }
 

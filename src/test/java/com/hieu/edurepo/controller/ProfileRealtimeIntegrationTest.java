@@ -73,6 +73,7 @@ class ProfileRealtimeIntegrationTest {
     @Autowired ObjectMapper mapper;
     @Autowired FacultyRepository faculties;
     @Autowired DepartmentRepository departments;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @LocalServerPort int port;
 
     /**
@@ -207,7 +208,7 @@ class ProfileRealtimeIntegrationTest {
         }
         mvc.perform(post("/profile/password").session(first).with(csrf()).param("currentPassword", "Password123")
                 .param("newPassword", "NewPassword123").param("confirmPassword", "NewPassword123"))
-                .andExpect(redirectedUrl("/login?passwordChanged"));
+                .andExpect(redirectedUrl("/login"));
         assertTrue(first.isInvalid());
         mvc.perform(get("/profile").session(second)).andExpect(redirectedUrl("/login?expired"));
         assertTrue(second.isInvalid());
@@ -249,7 +250,7 @@ class ProfileRealtimeIntegrationTest {
         }
         mvc.perform(post("/profile/delete").session(session).with(csrf()).param("currentPassword", "Password123")
                 .param("confirmation", "XÓA TÀI KHOẢN").param("acknowledged", "true").param("id", other.getId().toString()))
-                .andExpect(redirectedUrl("/login?accountDeleted"));
+                .andExpect(redirectedUrl("/login"));
         var deleted = users.findById(owner.getId()).orElseThrow();
         assertFalse(deleted.isEnabled()); assertNotNull(deleted.getDeletedAt()); assertTrue(deleted.getRoles().isEmpty());
         assertEquals("Tài khoản đã xóa", deleted.getFullName()); assertNotEquals(owner.getEmail(), deleted.getEmail());
@@ -300,7 +301,7 @@ class ProfileRealtimeIntegrationTest {
     @DisplayName("Tài khoản khởi tạo hệ thống đã xóa không bị tái tạo lại khi ứng dụng khởi động lại")
     void deletedBootstrapLoginIsNotRecreatedAndStaleAdminEditPreservesProfile() throws Exception {
         User owner = account(RoleName.USER);
-        var initializer = new com.hieu.edurepo.config.DataInitializer(roles, users, faculties, departments, encoder,
+        var initializer = new com.hieu.edurepo.config.DataInitializer(roles, users, faculties, departments, encoder, transactions,
                 "", "", owner.getEmail(), "Password123");
         initializer.run();
         var staleAdminCopy = users.findById(owner.getId()).orElseThrow();

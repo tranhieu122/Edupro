@@ -14,6 +14,9 @@ import java.util.Optional;
 public interface BookmarkRepository extends JpaRepository<Bookmark, Long> {
     Optional<Bookmark> findByUserIdAndDocumentId(Long userId, Long documentId);
     boolean existsByUserIdAndDocumentId(Long userId, Long documentId);
+    long countByUserId(Long userId);
+    long countByUserIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            Long userId, java.time.LocalDateTime start, java.time.LocalDateTime end);
     @Query("select b from Bookmark b join fetch b.document d left join fetch d.category "
             + "where b.user.id = :userId order by b.createdAt desc")
     List<Bookmark> findDetailedByUserId(@Param("userId") Long userId);

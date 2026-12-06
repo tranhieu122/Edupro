@@ -1,18 +1,19 @@
 package com.hieu.edurepo.assistant.mcp;
 
-import com.hieu.edurepo.assistant.AssistantData.IndexCorpusSummary;
-import com.hieu.edurepo.assistant.AssistantData.IndexStatus;
-import com.hieu.edurepo.assistant.AssistantDataAuthorization;
-import com.hieu.edurepo.assistant.AssistantIndexService;
-import com.hieu.edurepo.assistant.AssistantProperties;
-import com.hieu.edurepo.assistant.AssistantStore;
-import com.hieu.edurepo.assistant.AssistantToolRegistry;
-import com.hieu.edurepo.assistant.CatalogSearchService;
-import com.hieu.edurepo.assistant.RoutingResult.CatalogSortType;
+import com.hieu.edurepo.assistant.dto.AssistantData.IndexCorpusSummary;
+import com.hieu.edurepo.assistant.dto.AssistantData.IndexStatus;
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.CatalogSearchService;
+import com.hieu.edurepo.assistant.model.RoutingResult.CatalogSortType;
 import com.hieu.edurepo.assistant.dto.DocumentCardDto;
 import com.hieu.edurepo.assistant.dto.DocumentSearchRequest;
 import com.hieu.edurepo.assistant.dto.DocumentSearchResponse;
 import com.hieu.edurepo.assistant.mcp.McpModels.McpToolDefinition;
+import com.hieu.edurepo.assistant.service.AdminUserQueryService;
+import com.hieu.edurepo.assistant.retrieval.AssistantMonitoringService;
+import com.hieu.edurepo.enums.RoleName;
 import com.hieu.edurepo.entity.ApprovalHistory;
 import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.entity.DocumentVersion;
@@ -41,10 +42,10 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /**
- * Bộ thực thi nghiệp vụ phía MCP Server cho đúng 6 công cụ chỉ đọc (read-only) của EduRepo.
+ * Bộ thực thi nghiệp vụ phía MCP Server cho các công cụ chỉ đọc của EduRepo.
  *
  * Bảo đảm an toàn:
- * - Allowlist cố định 6 công cụ chỉ đọc; tuyệt đối không có thao tác sửa/xóa/duyệt/xuất bản/đổi mật khẩu.
+ * - Allowlist chỉ gồm công cụ tra cứu, thống kê và đọc metadata.
  * - Danh tính người dùng luôn lấy từ actorId đã ký & xác thực bởi server; từ chối mọi tham số giả mạo
  *   ownerId, userId, role, reviewerId, actorId.
  * - Kiểm tra vai trò và quyền truy cập tài liệu trực tiếp trên DB trước và sau khi thực thi.
@@ -74,13 +75,15 @@ public class McpBusinessToolExecutor {
             TOOL_LIST_MY_DOCUMENTS,
             TOOL_GET_MY_DOCUMENT_REVIEW_STATUS,
             TOOL_LIST_ASSIGNED_REVIEW_DOCUMENTS,
-            TOOL_GET_ADMIN_INDEX_SUMMARY
+            TOOL_GET_ADMIN_INDEX_SUMMARY,
+            AdminUserQueryService.SUMMARY, AdminUserQueryService.ROLES,
+            AdminUserQueryService.SEARCH, AdminUserQueryService.ACCESS
     );
 
     public static final Set<String> FORBIDDEN_IDENTITY_PARAMS = Set.of(
             "userId", "ownerId", "user_id", "owner_id",
             "role", "roles", "reviewerId", "reviewer_id",
-            "actorId", "actor_id"
+            "actorId", "actor_id", "callerRole", "callerId", "authorities", "principal"
     );
 
     private static final List<DocumentStatus> REVIEW_QUEUE_STATUSES = List.of(
@@ -116,6 +119,7 @@ public class McpBusinessToolExecutor {
     private final AssistantProperties properties;
     private final ObjectMapper json;
     private final TransactionTemplate readOnlyTx;
+    private final AdminUserQueryService adminUsers;
 
     public McpBusinessToolExecutor(DocumentRepository documentRepository,
                                    DocumentReviewRepository reviewRepository,
@@ -127,7 +131,8 @@ public class McpBusinessToolExecutor {
                                    AssistantStore assistantStore,
                                    AssistantProperties properties,
                                    ObjectMapper json,
-                                   PlatformTransactionManager transactionManager) {
+                                   PlatformTransactionManager transactionManager,
+                                   AdminUserQueryService adminUsers) {
         this.documentRepository = documentRepository;
         this.reviewRepository = reviewRepository;
         this.versionRepository = versionRepository;
@@ -138,6 +143,7 @@ public class McpBusinessToolExecutor {
         this.assistantStore = assistantStore;
         this.properties = properties;
         this.json = json;
+        this.adminUsers = adminUsers;
         this.readOnlyTx = new TransactionTemplate(transactionManager);
         this.readOnlyTx.setReadOnly(true);
     }
@@ -211,6 +217,26 @@ public class McpBusinessToolExecutor {
                         "Chỉ Admin. Trả thống kê trạng thái chỉ mục RAG: sẵn sàng, chờ, đang xử lý, lỗi, cũ hoặc chưa lập chỉ mục.",
                         schema(Map.of(), List.of()),
                         READ_ONLY_ANNOTATIONS
+                ),
+                adminDefinition(AdminUserQueryService.SUMMARY, "Thống kê tài khoản và số thành viên theo vai trò.",
+                        Map.of()),
+                adminDefinition(AdminUserQueryService.ROLES, "Tra cứu vai trò và quyền theo chức năng.", Map.of()),
+                adminDefinition(AdminUserQueryService.SEARCH, "Tìm tài khoản theo username, họ tên hoặc bộ lọc.",
+                        Map.of("keyword", Map.of("type", "string", "maxLength", 100),
+                                "roleFilter", Map.of("type", "string", "enum",
+                                        Arrays.stream(RoleName.values()).map(RoleName::name).toList()),
+                                "enabled", Map.of("type", "boolean"), "locked", Map.of("type", "boolean"),
+                                "page", Map.of("type", "integer", "minimum", 0, "maximum", 10000),
+                                "limit", Map.of("type", "integer", "minimum", 1, "maximum", 20),
+                                "sort", Map.of("type", "string", "enum", List.of("username,asc", "username,desc", "id,desc")))),
+                new McpToolDefinition(AdminUserQueryService.ACCESS,
+                        "Chỉ Admin. Tra cứu đúng một tài khoản bằng username hoặc targetUserId. targetUserId là đối tượng tra cứu.",
+                        Map.of("type", "object", "additionalProperties", false,
+                                "properties", Map.of("username", Map.of("type", "string", "minLength", 1, "maxLength", 255),
+                                        "targetUserId", Map.of("type", "integer", "minimum", 1)),
+                                "oneOf", List.of(Map.of("required", List.of("username")),
+                                        Map.of("required", List.of("targetUserId")))),
+                        READ_ONLY_ANNOTATIONS
                 )
         );
     }
@@ -222,8 +248,7 @@ public class McpBusinessToolExecutor {
         long started = System.nanoTime();
         String safeName = toolName == null ? "" : toolName.strip();
         if (!ALLOWED_TOOLS.contains(safeName)) {
-            log.warn("MCP server rejected disallowed tool: requestId={} actorId={} tool={}",
-                    MDC.get("requestId"), actorId, safeName);
+            log.warn("MCP server rejected disallowed tool: actorId={}", actorId);
             return errorOutcome("TOOL_NOT_ALLOWED", "Công cụ không nằm trong danh sách chỉ đọc được phép.");
         }
         if (actorId <= 0) {
@@ -292,10 +317,15 @@ public class McpBusinessToolExecutor {
             boolean payloadError = payload.containsKey("error");
             String errorCode = payloadError ? String.valueOf(payload.get("error")) : null;
             String message = payload.containsKey("message") ? String.valueOf(payload.get("message")) : "";
-            Map<String, Object> boundedPayload = boundPayloadToMaxChars(payload, properties.getMaxToolOutputChars());
-            String serialized = clampJson(json.writeValueAsString(boundedPayload), properties.getMaxToolOutputChars());
-            log.info("MCP tool executed: requestId={} actorId={} tool={} isError={} outputChars={} durationMs={}",
-                    MDC.get("requestId"), actorId, safeName, payloadError, serialized.length(), elapsedMs(started));
+            boolean adminQuery = AdminUserQueryService.TOOLS.contains(safeName);
+            // This larger bound is for direct admin presentation only. The tools are excluded from model discovery.
+            int maxChars = adminQuery ? 32_000 : properties.getMaxToolOutputChars();
+            Map<String, Object> boundedPayload = boundPayloadToMaxChars(payload, maxChars);
+            String serialized = clampJson(json.writeValueAsString(boundedPayload), maxChars);
+            int resultCount = payload.get("items") instanceof List<?> items ? items.size() : payloadError ? 0 : 1;
+            log.info("MCP tool executed: requestId={} actorRef={} tool={} isError={} results={} outputChars={} durationMs={}",
+                    MDC.get("requestId"), AssistantMonitoringService.safeId(Long.toString(actorId)),
+                    safeName, payloadError, resultCount, serialized.length(), elapsedMs(started));
             return new ExecutionOutcome(payloadError, errorCode, message, boundedPayload, serialized);
         } catch (TimeoutException e) {
             log.warn("MCP tool timeout: requestId={} actorId={} tool={} timeoutSeconds={}",
@@ -319,6 +349,7 @@ public class McpBusinessToolExecutor {
     }
 
     private Map<String, Object> dispatch(long actorId, String toolName, JsonNode args) {
+        if (AdminUserQueryService.TOOLS.contains(toolName)) return adminUsers.execute(actorId, toolName, args);
         User currentUser = userRepository.findById(actorId).orElse(null);
         if (currentUser == null || !currentUser.isEnabled() || currentUser.getDeletedAt() != null) {
             return Map.of("error", "SESSION_EXPIRED", "message", "Tài khoản không còn hiệu lực.");
@@ -654,6 +685,11 @@ public class McpBusinessToolExecutor {
                 || history.getAction() == ReviewAction.PUBLISHED;
     }
 
+    private static McpToolDefinition adminDefinition(String name, String description, Map<String, Object> properties) {
+        return new McpToolDefinition(name, "Chỉ Admin. " + description, schema(properties, List.of()),
+                READ_ONLY_ANNOTATIONS);
+    }
+
     private static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("type", "object");
@@ -696,7 +732,6 @@ public class McpBusinessToolExecutor {
         return s.length() <= maxLen ? s : s.substring(0, maxLen) + "...";
     }
 
-    @SuppressWarnings("unchecked")
     private Map<String, Object> boundPayloadToMaxChars(Map<String, Object> payload, int maxChars) {
         int limit = Math.max(200, maxChars);
         String raw = json.writeValueAsString(payload);

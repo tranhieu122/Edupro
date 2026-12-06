@@ -14,6 +14,10 @@ class SafeElement {
         this.style = {};
         this.textContent = '';
         this.className = '';
+        this.classList = {
+            values: new Set(),
+            toggle: (name, enabled) => enabled ? this.classList.values.add(name) : this.classList.values.delete(name)
+        };
     }
     set innerHTML(_) {
         throw new Error('innerHTML is forbidden in assistant-pdf-viewer.js');
@@ -49,6 +53,30 @@ test('renders exact percentage highlight overlays for single-line, multi-line, a
     assert.equal(container.children[0].style.top, '20.0000%');
     assert.equal(container.children[0].style.width, '50.0000%');
     assert.equal(container.children[1].style.top, '90.0000%');
+});
+
+test('existing PDF annotations and PDF.js text selection never become EduRepo overlays', () => {
+    const page = new SafeElement('div');
+    const canvas = new SafeElement('canvas'); // PDF annotations are painted inside the canvas.
+    const textLayer = new SafeElement('div'); // Browser selection belongs to PDF.js text layer.
+    const overlayLayer = new SafeElement('div');
+    page.append(canvas, overlayLayer, textLayer);
+    const payload = { page: 2, highlightStatus: 'HIGHLIGHT_UNAVAILABLE', highlightBoxes: [] };
+    const result = mod.renderHighlightLayer(fakeDoc, overlayLayer, payload, 2, true);
+    assert.equal(result.status, 'HIGHLIGHT_UNAVAILABLE');
+    assert.equal(overlayLayer.children.length, 0);
+    assert.equal(page.children.length, 3);
+});
+
+test('runtime PDF.js failure updates the visible badge without inventing overlays', () => {
+    const anchor = new SafeElement('aside');
+    const badge = new SafeElement('span');
+    mod.syncHighlightIndicator(anchor, badge, 'HIGHLIGHT_UNAVAILABLE');
+    assert.equal(badge.textContent, 'HIGHLIGHT_UNAVAILABLE');
+    assert.equal(anchor.classList.values.has('is-unavailable'), true);
+    mod.syncHighlightIndicator(anchor, badge, 'AVAILABLE');
+    assert.equal(badge.textContent, 'Highlight đã xác thực');
+    assert.equal(anchor.classList.values.has('is-available'), true);
 });
 
 test('renders zero overlays and returns HIGHLIGHT_UNAVAILABLE when boxes missing, corrupted, status unavailable, or PDF has no text layer', () => {

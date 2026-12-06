@@ -1,5 +1,7 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,6 +45,44 @@ class RetrievalScoringTest {
         assertEquals(.752,DocumentRetrievalService.combineRetrievalScores(.95,.59,.45,.55),1e-9);
         assertEquals(.95,DocumentRetrievalService.combineRetrievalScores(.95,0,.45,.55),1e-9);
         assertEquals(.59,DocumentRetrievalService.combineRetrievalScores(0,.59,.45,.55),1e-9);
+    }
+
+    @Test void hybridFusionRejectsInvalidOrOutOfRangeSignals() {
+        assertEquals(.80,DocumentRetrievalService.combineRetrievalScores(Double.NaN,.80,.30,.70),1e-9);
+        assertEquals(1.0,DocumentRetrievalService.combineRetrievalScores(4.0,2.0,.30,.70),1e-9);
+        assertEquals(.80,DocumentRetrievalService.combineRetrievalScores(.40,.80,-1,0),1e-9);
+        assertEquals(.40,DocumentRetrievalService.calculateFinalScore(Double.POSITIVE_INFINITY,2.0,.50,-3),1e-9);
+    }
+
+    @Test void exactPhraseAndSectionHeadingImproveDeterministicRerank() {
+        assertEquals(.08,DocumentRetrievalService.exactPhraseBonus("spring security",
+                "Spring Security protects web applications."),1e-9);
+        assertEquals(.04,DocumentRetrievalService.exactPhraseBonus("spring security",
+                "Spring provides authentication and authorization. Security filters enforce the policy."),1e-9);
+        assertEquals(.08,DocumentRetrievalService.sectionHeadingBonus("spring security",
+                "3. Spring Security"),1e-9);
+        assertEquals(.08,DocumentRetrievalService.sectionHeadingBonus("tri tue nhan tao",
+                "Chương 1: Trí tuệ nhân tạo"),1e-9);
+        assertEquals(0,DocumentRetrievalService.sectionHeadingBonus("spring security",
+                "Java collections"),1e-9);
+    }
+
+    @Test void procedureAndComparisonQuestionsPreferMatchingEvidenceShape() {
+        assertEquals(.12,DocumentRetrievalService.taskIntentBonus(
+                "Làm thế nào để cấu hình Spring Security?",
+                "Bước 1 tạo SecurityFilterChain. Tiếp theo cấu hình quyền truy cập."),1e-9);
+        assertEquals(.12,DocumentRetrievalService.taskIntentBonus(
+                "So sánh authentication và authorization",
+                "Authentication xác minh danh tính, trong khi authorization kiểm tra quyền."),1e-9);
+        assertEquals(0,DocumentRetrievalService.taskIntentBonus(
+                "So sánh authentication và authorization",
+                "Tài liệu tham khảo Spring Security."),1e-9);
+    }
+
+    @Test void combinedRuleBasedBonusIsBounded() {
+        assertEquals(.24,DocumentRetrievalService.deterministicRerankBonus(
+                "Giải thích khái niệm Spring Boot","spring boot","Spring Boot",
+                "Spring Boot is a framework. Spring Boot helps create stand-alone applications."),1e-9);
     }
 
     @Test void defaultWeightsAre70PercentSemanticAnd30PercentKeyword() {

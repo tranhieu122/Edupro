@@ -41,17 +41,20 @@ public class EmailService {
     private final String password;
     private final boolean authenticationRequired;
     private final OperationalMetrics metrics;
+    private final int otpTtlMinutes;
 
     public EmailService(ObjectProvider<JavaMailSender> mailSender,
                         @Value("${spring.mail.username:}") String username,
                         @Value("${spring.mail.password:}") String password,
                         @Value("${spring.mail.properties.mail.smtp.auth:true}") boolean authenticationRequired,
-                        OperationalMetrics metrics) {
+                        OperationalMetrics metrics,
+                        @Value("${app.auth.otp.ttl-minutes:10}") int otpTtlMinutes) {
         this.mailSender = mailSender;
         this.username = username;
         this.password = password;
         this.authenticationRequired = authenticationRequired;
         this.metrics = metrics;
+        this.otpTtlMinutes = otpTtlMinutes;
     }
 
     /**
@@ -85,7 +88,8 @@ public class EmailService {
         message.setTo(email);
         message.setSubject("Mã OTP xác thực EduRepo");
         message.setText("Mã xác thực OTP " + purposeLabel(purpose) + " của bạn là: " + code
-                + "\nMã có hiệu lực trong 5 phút. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.");
+                + "\nMã có hiệu lực trong " + otpTtlMinutes
+                + " phút. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.");
 
         try {
             sender.send(message);

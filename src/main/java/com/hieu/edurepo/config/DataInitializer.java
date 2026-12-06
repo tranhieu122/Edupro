@@ -13,11 +13,20 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,11 +49,14 @@ import java.util.Set;
 @Order(1)
 public class DataInitializer implements CommandLineRunner {
 
+    private static final int MAX_SEED_ATTEMPTS = 3;
+
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;
     private final FacultyRepository facultyRepository;
     private final DepartmentRepository departmentRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TransactionTemplate seedTransaction;
     private final String adminEmail;
     private final String adminPassword;
     private final String userEmail;
@@ -68,6 +80,7 @@ public class DataInitializer implements CommandLineRunner {
                            FacultyRepository facultyRepository,
                            DepartmentRepository departmentRepository,
                            PasswordEncoder passwordEncoder,
+                           PlatformTransactionManager transactionManager,
                            @Value("${app.admin.email:}") String adminEmail,
                            @Value("${app.admin.password:}") String adminPassword,
                            @Value("${app.user.email:}") String userEmail,
@@ -77,6 +90,8 @@ public class DataInitializer implements CommandLineRunner {
         this.facultyRepository = facultyRepository;
         this.departmentRepository = departmentRepository;
         this.passwordEncoder = passwordEncoder;
+        this.seedTransaction = new TransactionTemplate(transactionManager);
+        this.seedTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
         this.userEmail = userEmail;
@@ -84,8 +99,20 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     @Override
-    @Transactional
     public void run(String... args) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                seedTransaction.executeWithoutResult(status -> seed());
+                return;
+            } catch (DataIntegrityViolationException | ConcurrencyFailureException conflict) {
+                // Another instance can insert the same seed data before this transaction commits.
+                // A fresh transaction sees the winning rows and reuses them.
+                if (attempt >= MAX_SEED_ATTEMPTS) throw conflict;
+            }
+        }
+    }
+
+    private void seed() {
         // Role là dữ liệu nền tảng cho Spring Security, nên luôn đảm bảo đủ enum RoleName trong database.
         Arrays.stream(RoleName.values()).forEach(roleName ->
                 roleRepository.findByName(roleName)
@@ -111,32 +138,23 @@ public class DataInitializer implements CommandLineRunner {
     private void seedOrganizationData() {
         Map<String, String[]> organization = new LinkedHashMap<>();
         organization.put("Khoa Công nghệ Thông tin", new String[]{
-                "Kỹ thuật Phần mềm", "Khoa học Máy tính", "Hệ thống Thông tin", "Mạng máy tính và Truyền thông"});
-        organization.put("Khoa Điện - Điện tử", new String[]{
-                "Kỹ thuật Điện", "Kỹ thuật Điện tử", "Tự động hoá"});
-        organization.put("Khoa Cơ khí", new String[]{
-                "Kỹ thuật Cơ khí", "Cơ điện tử", "Kỹ thuật Ô tô"});
-        organization.put("Khoa Kinh tế", new String[]{
-                "Quản trị Kinh doanh", "Kế toán", "Tài chính - Ngân hàng", "Marketing"});
+                "Công nghệ phần mềm", "Trí tuệ nhân tạo", "Khoa học máy tính"});
         organization.put("Khoa Ngoại ngữ", new String[]{
-                "Tiếng Anh", "Tiếng Trung Quốc", "Ngôn ngữ học ứng dụng"});
-        organization.put("Khoa Xây dựng", new String[]{
-                "Kỹ thuật Xây dựng", "Kiến trúc", "Kinh tế Xây dựng"});
-        organization.put("Khoa Khoa học Cơ bản", new String[]{
-                "Toán học", "Vật lý", "Hoá học"});
-        organization.put("Khoa Du lịch và Dịch vụ", new String[]{
-                "Quản trị Du lịch", "Quản trị Khách sạn", "Quản trị Nhà hàng"});
+                "Ngôn ngữ Anh"});
+
+        List<Faculty> existingFaculties = new ArrayList<>(facultyRepository.findAll());
+        List<Department> existingDepartments = new ArrayList<>(departmentRepository.findAll());
 
         organization.forEach((facultyName, departmentNames) -> {
-            Faculty faculty = findOrCreateFaculty(facultyName);
+            Faculty faculty = findOrCreateFaculty(existingFaculties, facultyName);
             for (String departmentName : departmentNames) {
-                findOrCreateDepartment(faculty, departmentName);
+                findOrCreateDepartment(existingDepartments, faculty, departmentName);
             }
         });
     }
 
-    private Faculty findOrCreateFaculty(String name) {
-        return facultyRepository.findAll().stream()
+    private Faculty findOrCreateFaculty(List<Faculty> existingFaculties, String name) {
+        return existingFaculties.stream()
                 .filter(item -> name.equalsIgnoreCase(item.getName().trim()))
                 .findFirst()
                 .orElseGet(() -> {
@@ -144,12 +162,14 @@ public class DataInitializer implements CommandLineRunner {
                     faculty.setName(name);
                     faculty.setDescription("Đơn vị đào tạo " + name.toLowerCase(Locale.ROOT));
                     faculty.setActive(true);
-                    return facultyRepository.save(faculty);
+                    Faculty saved = facultyRepository.save(faculty);
+                    existingFaculties.add(saved);
+                    return saved;
                 });
     }
 
-    private void findOrCreateDepartment(Faculty faculty, String name) {
-        boolean exists = departmentRepository.findAll().stream()
+    private void findOrCreateDepartment(List<Department> existingDepartments, Faculty faculty, String name) {
+        boolean exists = existingDepartments.stream()
                 .anyMatch(item -> name.equalsIgnoreCase(item.getName().trim())
                         && item.getFaculty() != null
                         && item.getFaculty().getId().equals(faculty.getId()));
@@ -161,7 +181,7 @@ public class DataInitializer implements CommandLineRunner {
         department.setDescription("Bộ môn thuộc " + faculty.getName());
         department.setFaculty(faculty);
         department.setActive(true);
-        departmentRepository.save(department);
+        existingDepartments.add(departmentRepository.save(department));
     }
 
     private void seedAccountIfAbsent(String email, String password, String fullName, Set<Role> roles) {
@@ -173,17 +193,13 @@ public class DataInitializer implements CommandLineRunner {
         // Nó giúp tránh tạo lại tài khoản demo nếu email/username cũ đã được admin chỉnh.
         String bootstrapKey;
         try {
-            bootstrapKey = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(normalizedEmail.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+            bootstrapKey = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(normalizedEmail.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
 
         // Tài khoản seed dùng email làm username. Database cũ có thể còn email/username khác hoa thường,
         // nên tìm bằng cả email, username và bootstrapKey trước khi quyết định tạo mới.
-        List<User> matchingUsers = userRepository.findAll().stream()
-                .filter(candidate -> normalizedEmail.equals(normalizeEmail(candidate.getEmail()))
-                        || normalizedEmail.equals(normalizeEmail(candidate.getUsername()))
-                        || bootstrapKey.equals(candidate.getBootstrapKey()))
-                .toList();
+        List<User> matchingUsers = userRepository.findBootstrapCandidates(normalizedEmail, bootstrapKey);
         // Tài khoản đã tồn tại thuộc quyền quản trị của admin sau lần khởi động đầu.
         // Không tự ghi đè mật khẩu, vai trò, hồ sơ hoặc trạng thái kích hoạt tại đây.
         if (!matchingUsers.isEmpty()) {

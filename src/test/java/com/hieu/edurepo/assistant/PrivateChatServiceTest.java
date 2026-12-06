@@ -1,5 +1,11 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.service.PrivateChatService;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.provider.ChatGenerationProvider;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.dto.AssistantData;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.hieu.edurepo.service.FileStorageService;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.*;
@@ -23,6 +29,8 @@ class PrivateChatServiceTest {
         var ds=new JdbcDataSource();ds.setURL("jdbc:h2:mem:private-"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1");
         jdbc=new JdbcTemplate(ds);manager=new DataSourceTransactionManager(ds);store=new AssistantStore(jdbc);
         jdbc.execute("create table users(id bigint primary key)");jdbc.update("insert into users(id) values (10),(20)");
+        jdbc.execute("create table documents(id bigint primary key,file_path varchar(255),status varchar(40))");
+        jdbc.execute("create table document_versions(id bigint primary key,document_id bigint,checksum varchar(64))");
         jdbc.execute("""
             create table private_chat_files(id varchar(64) primary key,owner_id bigint not null,storage_path varchar(255),
             original_file_name varchar(255),mime_type varchar(150),size_bytes bigint,content_hash varchar(64),
@@ -37,6 +45,22 @@ class PrivateChatServiceTest {
     PrivateChatService service(){return new PrivateChatService(storage,properties,provider,store,manager);}
     AssistantData.PrivateFileView upload(){return service().upload(10L,new MockMultipartFile("file","private.txt","text/plain",bytes()));}
     byte[] bytes(){try{return Files.readAllBytes(text);}catch(Exception e){throw new RuntimeException(e);}}
+
+    @Test void acceptsFiftyMegabytePrivateFileAndRejectsLargerFile() {
+        long limit = 50L * 1024 * 1024;
+        var atLimit = new MockMultipartFile("file", "private.txt", "text/plain", bytes()) {
+            @Override public long getSize() { return limit; }
+        };
+        service().upload(10L, atLimit);
+        assertEquals(limit, jdbc.queryForObject("select size_bytes from private_chat_files", Long.class));
+
+        var tooLarge = new MockMultipartFile("file", "private.txt", "text/plain", bytes()) {
+            @Override public long getSize() { return limit + 1; }
+        };
+        AssistantFailure rejected = assertThrows(AssistantFailure.class, () -> service().upload(20L, tooLarge));
+        assertEquals(413, rejected.status);
+        assertEquals("PRIVATE_FILE_TOO_LARGE", rejected.code);
+    }
 
     @Test void uploadSurvivesServiceRecreationAndIsOwnerScoped() {
         var uploaded=upload();
@@ -77,5 +101,21 @@ class PrivateChatServiceTest {
         assertFalse(PrivateChatService.isPublishCommand("Tài liệu này nói về gì?"));
         assertFalse(PrivateChatService.isPublishCommand("Làm sao để đăng tài liệu lên kho?"));
         assertFalse(PrivateChatService.isPublishCommand("Tóm tắt nội dung chính của tệp này"));
+    }
+
+    @Test void publicationQuestionChecksRepositoryInsteadOfDocumentText() {
+        writeUrlFixture();
+        var uploaded = upload();
+        var answer = service().ask(10L, uploaded.token(),
+                new AssistantData.Ask("Tài liệu này đã đăng tải hay chưa?", UUID.randomUUID().toString()));
+        assertEquals("ANSWER", answer.status());
+        assertTrue(answer.answer().contains("chưa tìm thấy bản xuất bản"));
+        assertFalse(answer.answer().contains("udlbook.com"));
+        verifyNoInteractions(provider);
+    }
+
+    private void writeUrlFixture() {
+        try { Files.writeString(text, "Bản mới nhất trên http://udlbook.com."); }
+        catch (Exception e) { throw new RuntimeException(e); }
     }
 }

@@ -78,13 +78,16 @@ public class ReviewController {
         DocumentStatus selectedStatus = QUEUE_STATUSES.contains(status) ? status : null;
         var documentPage = documentService.searchPendingReview(keyword, selectedStatus,
                 PageRequest.of(Math.max(0, page), 10));
-        long submittedCount = documentService.countPendingReview(DocumentStatus.SUBMITTED)
-                + documentService.countPendingReview(DocumentStatus.RESUBMITTED);
+        long submittedOnlyCount = documentService.countPendingReview(DocumentStatus.SUBMITTED);
+        long resubmittedCount = documentService.countPendingReview(DocumentStatus.RESUBMITTED);
+        long submittedCount = submittedOnlyCount + resubmittedCount;
         long underReviewCount = documentService.countPendingReview(DocumentStatus.UNDER_REVIEW);
         long approvedCount = documentService.countPendingReview(DocumentStatus.APPROVED);
         model.addAttribute("documents", documentPage.getContent());
         model.addAttribute("documentPage", documentPage);
         model.addAttribute("queueTotal", submittedCount + underReviewCount + approvedCount);
+        model.addAttribute("submittedOnlyCount", submittedOnlyCount);
+        model.addAttribute("resubmittedCount", resubmittedCount);
         model.addAttribute("submittedCount", submittedCount);
         model.addAttribute("underReviewCount", underReviewCount);
         model.addAttribute("approvedCount", approvedCount);
@@ -143,7 +146,7 @@ public class ReviewController {
         }
         reviewService.review(id, form.getAction(), form.getComment(),
                 userService.findById(requirePrincipal(principal).getId()), form.getContentQualityScore(),
-                form.getTeachingEffectivenessScore(), form.getEaseOfUseScore());
+                null, form.getEaseOfUseScore());
         redirectAttributes.addFlashAttribute("success", "Đã cập nhật kết quả duyệt");
         if (form.getAction() == com.hieu.edurepo.enums.ReviewAction.PUBLISHED) {
             return "redirect:/repository/" + id;

@@ -1,0 +1,845 @@
+/* ==========================================================================
+   EduRepo Premium Chatbot UX/UI & Graphics Overhaul 6.0
+   Unified Academic AI Design System · Light Mode Only · Zero Purple AI-Slop
+   Strictly scoped to Chatbot Workspace & Floating Widget (zero global impact)
+   ========================================================================== */
+
+:root {
+    --er-chat-bg: #ffffff;
+    --er-chat-canvas: #ffffff;
+    --er-chat-surface: #f8fafc;
+    --er-chat-surface-elevated: #ffffff;
+    --er-chat-surface-alt: #f1f5f9;
+    --er-chat-sidebar-bg: #f8fafc;
+    --er-chat-border: #e2e8f0;
+    --er-chat-border-strong: #cbd5e1;
+    --er-chat-divider: #eef2f6;
+    --er-chat-text: #0f172a;
+    --er-chat-text-secondary: #334155;
+    --er-chat-text-muted: #64748b;
+    --er-chat-accent: #2563eb;
+    --er-chat-accent-hover: #1d4ed8;
+    --er-chat-accent-soft: #eff6ff;
+    --er-chat-accent-border: #bfdbfe;
+    --er-chat-focus-ring: 0 0 0 3.5px rgba(37, 99, 235, 0.16);
+    --er-chat-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+    --er-chat-shadow-md: 0 8px 24px -10px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+    --er-chat-radius-sm: 8px;
+    --er-chat-radius-md: 12px;
+    --er-chat-radius-lg: 16px;
+    --er-chat-radius-composer: 22px;
+    --er-chat-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --er-chat-dur-fast: 130ms;
+    --er-chat-dur-med: 210ms;
+    --er-chat-z-topbar: 20;
+    --er-chat-z-fab: 25;
+}
+
+/* ==========================================================================
+   1. Layout & Collapsible Desktop Sidebar 2.0 (276px <-> 0px)
+   ========================================================================== */
+.assistant-layout.edurepo-assistant-layout {
+    grid-template-columns: 276px minmax(0, 1fr);
+    transition: grid-template-columns var(--er-chat-dur-med) var(--er-chat-ease);
+    background: var(--er-chat-bg);
+}
+
+.assistant-layout.edurepo-assistant-layout.is-sidebar-collapsed {
+    grid-template-columns: 0px minmax(0, 1fr);
+}
+
+.assistant-layout.edurepo-assistant-layout.is-sidebar-collapsed .assistant-history.edurepo-sidebar {
+    padding-left: 0;
+    padding-right: 0;
+    border-right-width: 0;
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.assistant-history.edurepo-sidebar {
+    background: var(--er-chat-sidebar-bg);
+    border-right: 1px solid var(--er-chat-border);
+    padding: 14px 12px;
+    transition: opacity var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-sidebar-heading-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 4px 10px;
+}
+
+.edurepo-sidebar-heading-row strong {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--er-chat-text);
+    letter-spacing: -0.01em;
+}
+
+/* Crisp Academic New Chat Button (replaces purple AI-slop gradient) */
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn {
+    background: var(--er-chat-surface-elevated);
+    color: var(--er-chat-text);
+    border: 1px solid var(--er-chat-border-strong);
+    border-radius: var(--er-chat-radius-md);
+    padding: 9px 14px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: var(--er-chat-shadow-sm);
+    transition: background-color var(--er-chat-dur-fast) ease, border-color var(--er-chat-dur-fast) ease, box-shadow var(--er-chat-dur-fast) ease, transform var(--er-chat-dur-fast) var(--er-chat-ease);
+}
+
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn svg {
+    color: var(--er-chat-accent);
+}
+
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn:hover {
+    background: var(--er-chat-accent-soft);
+    border-color: var(--er-chat-accent);
+    color: var(--er-chat-accent-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px -6px rgba(37, 99, 235, 0.25);
+}
+
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--er-chat-focus-ring);
+}
+
+/* Sidebar Search Input */
+.edurepo-history-search-wrap input {
+    border-radius: 10px;
+    border: 1px solid var(--er-chat-border);
+    background: var(--er-chat-surface-elevated);
+    font-size: 0.82rem;
+    padding: 8px 10px 8px 32px;
+    color: var(--er-chat-text);
+    transition: border-color var(--er-chat-dur-fast) ease, box-shadow var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-history-search-wrap input:focus {
+    border-color: var(--er-chat-accent);
+    box-shadow: var(--er-chat-focus-ring);
+}
+
+/* Sidebar Time Group Headings (Đã ghim / Hôm nay / Hôm qua / 7 ngày / 30 ngày / Cũ hơn) */
+.edurepo-session-group-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--er-chat-text-muted);
+    padding: 12px 10px 4px;
+    user-select: none;
+}
+
+.edurepo-session-group-label:first-child {
+    padding-top: 4px;
+}
+
+/* Clean Academic Session Rows */
+.edurepo-assistant-layout .edurepo-session-item {
+    border-radius: 10px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    transition: background-color var(--er-chat-dur-fast) ease, border-color var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-assistant-layout .edurepo-session-item:hover {
+    background: var(--er-chat-surface-alt);
+}
+
+.edurepo-assistant-layout .edurepo-session-item.is-active,
+.edurepo-assistant-layout .edurepo-session-item[aria-current="true"] {
+    background: var(--er-chat-accent-soft);
+    border-color: var(--er-chat-accent-border);
+    color: #1e3a8a;
+    font-weight: 600;
+}
+
+.edurepo-assistant-layout .edurepo-session-item:focus-visible {
+    outline: none;
+    box-shadow: var(--er-chat-focus-ring);
+}
+
+/* Sidebar Loading Skeleton */
+.edurepo-sidebar-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 4px;
+}
+
+.edurepo-sidebar-skeleton-line {
+    display: block;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+    background-size: 200% 100%;
+    animation: erChatShimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes erChatShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* ==========================================================================
+   2. Premium Compact Chatbot Topbar 6.0 (Height 50px, Zero Clutter)
+   ========================================================================== */
+.edurepo-chat-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 50px;
+    min-height: 50px;
+    padding: 0 18px;
+    background: var(--er-chat-bg);
+    border-bottom: 1px solid var(--er-chat-divider);
+    flex-shrink: 0;
+    z-index: var(--er-chat-z-topbar);
+}
+
+.edurepo-chat-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.edurepo-chat-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.edurepo-topbar-icon-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    border: 1px solid var(--er-chat-border);
+    background: var(--er-chat-bg);
+    color: var(--er-chat-text-secondary);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color var(--er-chat-dur-fast) ease, border-color var(--er-chat-dur-fast) ease, color var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-topbar-icon-btn svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    display: block;
+}
+
+.edurepo-topbar-icon-btn:hover {
+    background: var(--er-chat-surface);
+    border-color: var(--er-chat-border-strong);
+    color: var(--er-chat-text);
+}
+
+.edurepo-topbar-icon-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--er-chat-focus-ring);
+}
+
+.edurepo-chat-topbar-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.edurepo-chat-topbar-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--er-chat-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 440px;
+}
+
+.edurepo-chat-topbar-scope {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--er-chat-surface-alt);
+    border: 1px solid var(--er-chat-border);
+    color: var(--er-chat-text-secondary);
+    font-size: 0.74rem;
+    font-weight: 600;
+    white-space: nowrap;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.edurepo-topbar-new-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid var(--er-chat-border);
+    background: var(--er-chat-bg);
+    color: var(--er-chat-text-secondary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--er-chat-dur-fast) ease, border-color var(--er-chat-dur-fast) ease, color var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-topbar-new-btn:hover {
+    background: var(--er-chat-accent-soft);
+    border-color: var(--er-chat-accent-border);
+    color: var(--er-chat-accent-hover);
+}
+
+.edurepo-topbar-new-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--er-chat-focus-ring);
+}
+
+/* ==========================================================================
+   3. Welcome Hero Overhaul (Clean Academic Royal Blue — Zero Purple Slop)
+   ========================================================================== */
+.edurepo-assistant-layout .edurepo-brand-avatar-hero {
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    box-shadow: 0 12px 26px -10px rgba(37, 99, 235, 0.42), 0 0 0 6px rgba(37, 99, 235, 0.08);
+}
+
+.edurepo-assistant-layout .edurepo-hero-title {
+    font-size: clamp(1.55rem, 2.5vw, 2.05rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--er-chat-text);
+    background: none;
+    -webkit-text-fill-color: currentColor;
+}
+
+.edurepo-assistant-layout .edurepo-hero-sub {
+    font-size: 0.96rem;
+    color: var(--er-chat-text-muted);
+    max-width: 560px;
+    line-height: 1.6;
+}
+
+.edurepo-assistant-layout .edurepo-sugg-pill-btn {
+    border: 1px solid var(--er-chat-border);
+    background: var(--er-chat-surface-elevated);
+    color: var(--er-chat-text);
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: var(--er-chat-shadow-sm);
+    transition: transform var(--er-chat-dur-fast) var(--er-chat-ease), border-color var(--er-chat-dur-fast) ease, background-color var(--er-chat-dur-fast) ease, box-shadow var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-assistant-layout .edurepo-sugg-pill-btn .sugg-pill-icon {
+    color: var(--er-chat-accent);
+}
+
+.edurepo-assistant-layout .edurepo-sugg-pill-btn:hover {
+    border-color: var(--er-chat-accent);
+    background: var(--er-chat-accent-soft);
+    color: var(--er-chat-accent-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px -12px rgba(37, 99, 235, 0.28);
+}
+
+/* ==========================================================================
+   4. Generous Message Canvas, Typography Overhaul & Clean User/AI Distinction
+   ========================================================================== */
+.edurepo-assistant-layout .edurepo-chat-column {
+    max-width: min(100%, 940px);
+    width: 100%;
+    margin: 0 auto;
+}
+
+.edurepo-assistant-layout.is-sidebar-collapsed .edurepo-chat-column {
+    max-width: min(100%, 1080px);
+}
+
+.edurepo-assistant-layout .edurepo-messages-container {
+    padding: 20px 24px 28px;
+    scroll-behavior: auto;
+    overscroll-behavior: contain;
+}
+
+.edurepo-assistant-layout .assistant-message[data-role="USER"] {
+    margin-bottom: 18px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    max-width: 100%;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.edurepo-assistant-layout .assistant-message[data-role="USER"] > h3 {
+    display: none;
+}
+
+.edurepo-assistant-layout .assistant-message[data-role="USER"] .assistant-msg-body {
+    background: var(--er-chat-accent-soft);
+    border: 1px solid var(--er-chat-accent-border);
+    color: var(--er-chat-text);
+    border-radius: 18px 18px 4px 18px;
+    padding: 12px 17px;
+    max-width: min(78%, 640px);
+    width: auto;
+    box-shadow: var(--er-chat-shadow-sm);
+}
+
+.edurepo-assistant-layout .assistant-message[data-role="USER"] .assistant-msg-body p {
+    margin: 0;
+    font-size: 0.96875rem;
+    font-weight: 450;
+    line-height: 1.65;
+    color: var(--er-chat-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* AI Answer: Open Academic Canvas (15.5px, 1.72 line-height, clear headings & blockquote) */
+.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"],
+.edurepo-assistant-layout .assistant-message[data-role="MODEL"] {
+    margin-bottom: 26px;
+}
+
+.edurepo-assistant-layout .assistant-message:not([data-role="USER"]) .assistant-msg-bot-avatar {
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 4px 10px -3px rgba(37, 99, 235, 0.35);
+}
+
+.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"] .assistant-msg-body,
+.edurepo-assistant-layout .assistant-message[data-role="MODEL"] .assistant-msg-body {
+    font-size: 15.5px;
+    line-height: 1.72;
+    color: var(--er-chat-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.edurepo-assistant-layout .assistant-msg-body h1 {
+    font-size: 1.4rem;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    color: var(--er-chat-text);
+    margin: 1.25em 0 0.55em;
+}
+
+.edurepo-assistant-layout .assistant-msg-body h2 {
+    font-size: 1.22rem;
+    font-weight: 750;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--er-chat-text);
+    margin: 1.2em 0 0.5em;
+}
+
+.edurepo-assistant-layout .assistant-msg-body h3 {
+    font-size: 1.07rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--er-chat-text);
+    margin: 1.1em 0 0.45em;
+}
+
+.edurepo-assistant-layout .assistant-msg-body h4 {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--er-chat-text-secondary);
+    margin: 0.95em 0 0.4em;
+}
+
+.edurepo-assistant-layout .assistant-msg-body > :first-child {
+    margin-top: 0;
+}
+
+.edurepo-assistant-layout .assistant-msg-body p {
+    margin: 0 0 0.85em;
+}
+
+.edurepo-assistant-layout .assistant-msg-body ul,
+.edurepo-assistant-layout .assistant-msg-body ol {
+    margin: 0.4em 0 0.95em;
+    padding-left: 1.45em;
+}
+
+.edurepo-assistant-layout .assistant-msg-body li {
+    margin-bottom: 0.35em;
+}
+
+.edurepo-assistant-layout .assistant-msg-body blockquote {
+    margin: 0.9em 0;
+    padding: 11px 16px;
+    border-left: 3.5px solid var(--er-chat-accent);
+    background: var(--er-chat-surface);
+    border-radius: 0 10px 10px 0;
+    color: var(--er-chat-text-secondary);
+}
+
+.edurepo-assistant-layout .assistant-msg-body blockquote p:last-child {
+    margin-bottom: 0;
+}
+
+.edurepo-assistant-layout .assistant-msg-body :not(pre) > code {
+    font-family: var(--er-rich-font-mono, "JetBrains Mono", ui-monospace, monospace);
+    font-size: 0.86em;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--er-chat-surface-alt);
+    border: 1px solid var(--er-chat-border);
+    color: #0f172a;
+}
+
+/* Compact Interactive Citation Pill */
+.edurepo-assistant-layout .assistant-citation {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: baseline;
+    margin: 0 2px;
+    padding: 0 6px;
+    height: 20px;
+    border-radius: 6px;
+    border: 1px solid var(--er-chat-accent-border);
+    background: var(--er-chat-accent-soft);
+    color: var(--er-chat-accent-hover);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color var(--er-chat-dur-fast) ease, color var(--er-chat-dur-fast) ease, border-color var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-assistant-layout .assistant-citation:hover {
+    background: var(--er-chat-accent);
+    border-color: var(--er-chat-accent);
+    color: #ffffff;
+}
+
+/* ==========================================================================
+   5. Unified Message Action Toolbar (User & Assistant)
+   ========================================================================== */
+.edurepo-assistant-layout .assistant-message-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.edurepo-assistant-layout .assistant-message-actions.is-user-actions {
+    justify-content: flex-end;
+    margin-top: 6px;
+    opacity: 0.72;
+    transition: opacity var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-assistant-layout .assistant-message[data-role="USER"]:hover .assistant-message-actions.is-user-actions,
+.edurepo-assistant-layout .assistant-message[data-role="USER"]:focus-within .assistant-message-actions.is-user-actions {
+    opacity: 1;
+}
+
+.edurepo-assistant-layout .assistant-message-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--er-chat-border);
+    background: var(--er-chat-bg);
+    color: var(--er-chat-text-secondary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--er-chat-dur-fast) ease, border-color var(--er-chat-dur-fast) ease, color var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-assistant-layout .assistant-message-action:hover:not(:disabled) {
+    background: var(--er-chat-surface);
+    border-color: var(--er-chat-border-strong);
+    color: var(--er-chat-text);
+}
+
+.edurepo-assistant-layout .assistant-message-action.is-active {
+    background: var(--er-chat-accent-soft);
+    border-color: var(--er-chat-accent-border);
+    color: var(--er-chat-accent-hover);
+}
+
+.edurepo-assistant-layout .assistant-message-action:focus-visible {
+    outline: none;
+    box-shadow: var(--er-chat-focus-ring);
+}
+
+/* ==========================================================================
+   6. AI Thinking Indicator & Streaming Caret
+   ========================================================================== */
+.edurepo-ai-thinking {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    background: var(--er-chat-surface);
+    border: 1px solid var(--er-chat-border);
+}
+
+.edurepo-thinking-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.edurepo-thinking-dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--er-chat-accent);
+    animation: erThinkingPulse 1.15s ease-in-out infinite;
+}
+
+.edurepo-thinking-dots span:nth-child(2) { animation-delay: 160ms; }
+.edurepo-thinking-dots span:nth-child(3) { animation-delay: 320ms; }
+
+@keyframes erThinkingPulse {
+    0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
+    40% { opacity: 1; transform: scale(1); }
+}
+
+.edurepo-thinking-label {
+    margin: 0;
+    font-size: 0.87rem;
+    font-weight: 500;
+    color: var(--er-chat-text-secondary);
+}
+
+.assistant-message.is-streaming-active .assistant-msg-body > p:last-child::after {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 15px;
+    margin-left: 3px;
+    vertical-align: text-bottom;
+    border-radius: 2px;
+    background: var(--er-chat-accent);
+    animation: erCaretBlink 900ms steps(2, start) infinite;
+}
+
+@keyframes erCaretBlink {
+    to { opacity: 0; }
+}
+
+/* ==========================================================================
+   7. Advanced Input Composer 6.0 (Spacious, Smooth Auto-grow, Zero Thrashing)
+   ========================================================================== */
+.edurepo-assistant-layout .edurepo-composer-wrapper {
+    padding: 10px 24px 18px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #ffffff 28%);
+}
+
+.edurepo-assistant-layout .edurepo-capsule-input-box {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    min-height: 54px;
+    height: auto;
+    max-height: none;
+    padding: 8px 10px 8px 12px;
+    border-radius: var(--er-chat-radius-composer);
+    border: 1.5px solid var(--er-chat-border-strong);
+    background: var(--er-chat-surface-elevated);
+    box-shadow: var(--er-chat-shadow-md);
+    transition: border-color var(--er-chat-dur-fast) ease, box-shadow var(--er-chat-dur-med) ease;
+}
+
+.edurepo-assistant-layout .edurepo-capsule-input-box:focus-within {
+    border-color: var(--er-chat-accent);
+    box-shadow: var(--er-chat-focus-ring), var(--er-chat-shadow-md);
+}
+
+.edurepo-assistant-layout .edurepo-capsule-input-box textarea#question {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 24px;
+    max-height: 200px;
+    padding: 6px 4px;
+    font-size: 0.96rem;
+    line-height: 1.55;
+    color: var(--er-chat-text);
+    background: transparent;
+    border: 0;
+    resize: none;
+    outline: none;
+    overflow-y: auto;
+}
+
+.edurepo-assistant-layout .edurepo-capsule-input-box textarea#question::placeholder {
+    color: var(--er-chat-text-muted);
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled) {
+    background: var(--er-chat-accent);
+    color: #ffffff;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled):hover {
+    background: var(--er-chat-accent-hover);
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-stop {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+/* Floating Scroll-to-Bottom Pill */
+.edurepo-assistant-layout .edurepo-scroll-bottom-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 1px solid var(--er-chat-border-strong);
+    background: var(--er-chat-surface-elevated);
+    color: var(--er-chat-text);
+    box-shadow: var(--er-chat-shadow-md);
+    z-index: var(--er-chat-z-fab);
+    transition: transform var(--er-chat-dur-fast) var(--er-chat-ease), border-color var(--er-chat-dur-fast) ease, color var(--er-chat-dur-fast) ease;
+}
+
+.edurepo-assistant-layout .edurepo-scroll-bottom-btn:hover {
+    border-color: var(--er-chat-accent);
+    color: var(--er-chat-accent);
+    transform: translateY(-2px);
+}
+
+/* ==========================================================================
+   8. Future Rich Components Compatibility Surface (Phase 6-15 Ready)
+   ========================================================================== */
+.er-rich-surface-card {
+    margin: 14px 0;
+    border: 1px solid var(--er-chat-border);
+    border-radius: var(--er-chat-radius-lg);
+    background: var(--er-chat-surface-elevated);
+    box-shadow: var(--er-chat-shadow-sm);
+    font-family: var(--er-rich-font-sans, "Be Vietnam Pro", system-ui, sans-serif);
+}
+
+/* Floating Widget Harmony (scoped strictly to .chatgpt-popover) */
+.chatgpt-popover .chatgpt-input-box:focus-within {
+    border-color: var(--er-chat-accent);
+    box-shadow: var(--er-chat-focus-ring);
+}
+
+/* ==========================================================================
+   9. Responsive Rules (1920, 1366, 768, 390, 320px) & Reduced Motion
+   ========================================================================== */
+.edurepo-chat-topbar .mobile-only {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .edurepo-chat-topbar {
+        padding: 0 12px;
+        height: 48px;
+        min-height: 48px;
+    }
+
+    .edurepo-chat-topbar .desktop-only {
+        display: none;
+    }
+
+    .edurepo-chat-topbar .mobile-only {
+        display: inline-flex;
+    }
+
+    .edurepo-chat-topbar-scope {
+        display: none;
+    }
+
+    .edurepo-chat-topbar-title {
+        max-width: 190px;
+        font-size: 0.88rem;
+    }
+
+    .edurepo-assistant-layout .edurepo-messages-container {
+        padding: 14px 12px 22px;
+    }
+
+    .edurepo-assistant-layout .assistant-message[data-role="USER"] .assistant-msg-body {
+        max-width: 90%;
+        padding: 10px 14px;
+    }
+
+    .edurepo-assistant-layout .edurepo-composer-wrapper {
+        padding: 8px 10px 12px;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .edurepo-assistant-layout .edurepo-capsule-composer {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .edurepo-assistant-layout .edurepo-capsule-input-box {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 6px 8px 6px 10px;
+        gap: 6px;
+        min-height: 48px;
+        border-radius: 20px;
+    }
+
+    .edurepo-assistant-layout .edurepo-capsule-input-box textarea#question {
+        font-size: 0.92rem;
+    }
+}
+
+@media (max-width: 390px) {
+    .edurepo-topbar-new-btn span {
+        display: none;
+    }
+
+    .edurepo-topbar-new-btn {
+        width: 34px;
+        padding: 0;
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .assistant-layout.edurepo-assistant-layout,
+    .assistant-history.edurepo-sidebar,
+    .edurepo-sidebar-skeleton-line,
+    .edurepo-thinking-dots span,
+    .assistant-message.is-streaming-active .assistant-msg-body > p:last-child::after {
+        animation: none;
+        transition: none;
+    }
+}

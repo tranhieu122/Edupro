@@ -1,5 +1,7 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.model.TextLanguage;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 

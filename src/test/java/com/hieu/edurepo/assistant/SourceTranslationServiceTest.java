@@ -1,9 +1,13 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.provider.SourceTranslationService;
+import com.hieu.edurepo.assistant.provider.TranslationProvider;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import static com.hieu.edurepo.assistant.AssistantData.Source;
+import static com.hieu.edurepo.assistant.dto.AssistantData.Source;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;

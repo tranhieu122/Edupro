@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="categoryChart(heading, caption)" class="library-category-chart" aria-labelledby="library-category-chart-title">
+    <div class="library-category-chart-heading">
+        <span class="library-section-kicker">Góc nhìn học liệu</span>
+        <h2 id="library-category-chart-title" th:text="${heading}">Danh mục tài liệu</h2>
+        <p th:text="${caption}">Phân bố theo danh mục.</p>
+    </div>
+    <div class="library-category-chart-content" th:if="${categoryChartTotal > 0}" data-library-category-chart th:attr="data-chart-total=${categoryChartTotal}">
+        <div class="library-category-chart-visual">
+            <svg viewBox="0 0 240 240" role="img" th:attr="aria-label=|Biểu đồ tròn ${heading}: ${categoryChartTotal} tài liệu|">
+                <circle class="library-category-chart-base" cx="120" cy="120" r="76" pathLength="100" />
+                <circle th:each="slice, iter : ${categorySlices}" class="library-category-chart-slice"
+                        cx="120" cy="120" r="76" pathLength="100" fill="none" tabindex="0"
+                        th:attr="stroke=${slice.color},stroke-dasharray=|${slice.share} ${100.0 - slice.share}|,stroke-dashoffset=${-slice.offset},data-slice-index=${iter.index},data-slice-label=${slice.label},data-slice-count=${slice.count},data-slice-share=${#numbers.formatDecimal(slice.share, 1, 1)},data-slice-color=${slice.color},aria-label=|${slice.label}: ${slice.count} tài liệu (${#numbers.formatDecimal(slice.share, 1, 1)}%)|" />
+                <text x="120" y="114" class="library-category-chart-total" text-anchor="middle" data-chart-total-value th:text="${categoryChartTotal}">0</text>
+                <text x="120" y="136" class="library-category-chart-total-label" text-anchor="middle" data-chart-total-label>tài liệu</text>
+                <text x="120" y="153" class="library-category-chart-total-sub" text-anchor="middle" data-chart-total-sub></text>
+            </svg>
+        </div>
+        <ul class="library-category-chart-legend" aria-label="Số tài liệu theo danh mục">
+            <li th:each="slice, iter : ${categorySlices}" tabindex="0"
+                th:attr="data-slice-index=${iter.index},data-slice-label=${slice.label},data-slice-count=${slice.count},data-slice-share=${#numbers.formatDecimal(slice.share, 1, 1)},data-slice-color=${slice.color}">
+                <span class="library-category-chart-key" th:style="|--slice-color:${slice.color}|" aria-hidden="true"></span>
+                <span class="library-category-chart-name" th:text="${slice.label}">Danh mục</span>
+                <strong th:text="${slice.count}">0</strong>
+                <small th:text="|${#numbers.formatDecimal(slice.share, 1, 1)}%|">0%</small>
+            </li>
+        </ul>
+    </div>
+    <p class="library-category-chart-empty" th:if="${categoryChartTotal == 0}">Chưa có tài liệu để thống kê theo danh mục.</p>
+</section>
+</body>
+</html>

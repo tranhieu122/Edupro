@@ -1,11 +1,10 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hồ sơ cá nhân | EduRepo</title><link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hồ sơ cá nhân | EduRepo</title><link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}"></head>
 <body><div th:replace="~{fragments/header :: header}"></div>
 <main id="main-content" class="profile-page" data-profile-page>
 <header><p class="eyebrow">Không gian cá nhân</p><h1>Hồ sơ của tôi</h1><p>Quản lý thông tin cá nhân và bảo mật tài khoản.</p></header>
-<div class="alert success" th:if="${success}" th:text="${success}" role="status"></div>
-<div class="alert error" th:if="${error}" th:text="${error}" role="alert"></div>
+<div th:replace="~{fragments/ui :: flashMessages}"></div>
 <p class="alert" data-profile-remote hidden role="status">Hồ sơ đã thay đổi ở phiên khác. <a th:href="@{/profile}">Tải lại để xem thông tin mới</a>. Nội dung đang nhập vẫn được giữ.</p>
 <div class="profile-grid">
 <section class="profile-card"><h2>Ảnh đại diện</h2>
@@ -29,6 +28,17 @@
 <label for="new-password">Mật khẩu mới</label><input id="new-password" type="password" name="newPassword" autocomplete="new-password" required minlength="8" maxlength="72" aria-describedby="new-password-help"><small id="new-password-help">Ít nhất 8 ký tự, tối đa 72 byte UTF-8.</small>
 <label for="confirm-password">Xác nhận mật khẩu mới</label><input id="confirm-password" type="password" name="confirmPassword" autocomplete="new-password" required minlength="8" maxlength="72">
 <button type="submit">Đổi mật khẩu</button></form></section>
+<section class="profile-card"><h2>Phiên đăng nhập đang hoạt động</h2>
+<p>Số phiên hoạt động được ghi nhận: <strong th:text="${activeSessionCount != null ? activeSessionCount : 1}">1</strong>. Bạn có thể đăng xuất khỏi tất cả các trình duyệt hoặc thiết bị khác mà không ảnh hưởng tới phiên hiện tại.</p>
+<form th:action="@{/profile/sessions/logout-others}" method="post">
+<button type="submit" class="button-secondary" data-confirm-label="Đăng xuất thiết bị khác" data-confirm-message="Kết thúc tất cả các phiên đăng nhập khác trên thiết bị khác?">Đăng xuất các thiết bị khác</button>
+</form></section>
+<section class="profile-card"><h2>Quyền riêng tư &amp; Dữ liệu cá nhân</h2>
+<p>Bạn có thể tải xuống bản sao dữ liệu cá nhân (hồ sơ đã che thông tin nhạy cảm, dấu trang, bộ nhớ AI và lộ trình học tập) ở định dạng JSON. EduRepo không dùng dữ liệu riêng tư để huấn luyện mô hình bên ngoài.</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+<a class="button button-secondary" th:href="@{/api/privacy/export}" download="edurepo-my-data.json">Tải dữ liệu cá nhân (JSON)</a>
+<a class="button button-secondary" th:href="@{/assistant}">Quản lý bộ nhớ AI 4.0</a>
+</div></section>
 <section class="profile-card profile-danger"><h2>Xóa tài khoản</h2><p>Thao tác không thể hoàn tác. Thông tin cá nhân, ảnh, dấu trang và bộ sưu tập riêng sẽ bị xóa. Tài liệu đã nộp và lịch sử nghiệp vụ được giữ dưới tên “Tài khoản đã xóa”.</p>
 <details><summary>Tôi muốn xóa tài khoản</summary><form th:action="@{/profile/delete}" method="post">
 <label for="delete-password">Nhập lại mật khẩu hiện tại</label><input id="delete-password" type="password" name="currentPassword" autocomplete="current-password" required maxlength="72">

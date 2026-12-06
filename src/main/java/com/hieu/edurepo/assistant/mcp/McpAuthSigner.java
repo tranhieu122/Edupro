@@ -1,6 +1,6 @@
 package com.hieu.edurepo.assistant.mcp;
 
-import com.hieu.edurepo.assistant.AssistantProperties;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;

@@ -163,6 +163,23 @@ class ReviewServiceTest {
         assertEquals(DocumentStatus.ARCHIVED, archive.document.getStatus());
     }
 
+    @Test
+    @DisplayName("Admin ẩn tài liệu công khai để kiểm duyệt lại, reviewer không được tự ẩn")
+    void adminCanHidePublishedDocumentForReview() {
+        Fixture fixture = fixture(DocumentStatus.PUBLISHED);
+        assertThrows(AccessDeniedException.class,
+                () -> fixture.service.review(2L, ReviewAction.HIDDEN_FOR_REVIEW, "Cần kiểm tra", reviewer()));
+
+        fixture.service.review(2L, ReviewAction.HIDDEN_FOR_REVIEW, "Cần kiểm tra", admin());
+
+        assertEquals(DocumentStatus.UNDER_REVIEW, fixture.document.getStatus());
+        ArgumentCaptor<ApprovalHistory> captor = ArgumentCaptor.forClass(ApprovalHistory.class);
+        verify(fixture.histories).save(captor.capture());
+        assertEquals(ReviewAction.HIDDEN_FOR_REVIEW, captor.getValue().getAction());
+        assertEquals(DocumentStatus.PUBLISHED, captor.getValue().getOldStatus());
+        assertEquals(DocumentStatus.UNDER_REVIEW, captor.getValue().getNewStatus());
+    }
+
     /**
      * Kiểm thử ngăn chặn người dùng thông thường (USER) thực hiện thẩm định học liệu:
      * <ul>

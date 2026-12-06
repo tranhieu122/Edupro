@@ -1,5 +1,10 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.mcp.AssistantDataAuthorization;
+import com.hieu.edurepo.assistant.mcp.AssistantToolRegistry;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.CatalogSearchService;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.entity.Role;
 import com.hieu.edurepo.entity.User;
@@ -118,7 +123,7 @@ class AssistantRoleAuthorizationTest {
 
         Document queued = document(user(7, RoleName.SUBMITTER), DocumentStatus.SUBMITTED);
         Document removedFromQueue = document(user(7, RoleName.SUBMITTER), DocumentStatus.REVISION_REQUIRED);
-        when(documents.findById(42L)).thenReturn(Optional.of(queued), Optional.of(removedFromQueue));
+        when(documents.findById(42L)).thenReturn(Optional.of(queued)).thenReturn(Optional.of(removedFromQueue));
         var changed = registry.executeTool(5, AssistantToolRegistry.TOOL_GET_REVIEW_DOCUMENT,
                 "{\"documentId\":42}");
         assertTrue(changed.jsonOutput().contains("\"found\":false"));

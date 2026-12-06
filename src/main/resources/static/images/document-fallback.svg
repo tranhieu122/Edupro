@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#f1f5f9"/>
+  <rect x="65" y="64" width="270" height="472" rx="12" fill="#fff" stroke="#cbd5e1" stroke-width="3"/>
+  <path d="M260 64v74h75" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="3"/>
+  <text x="200" y="330" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#3356a8">TỆP</text>
+</svg>

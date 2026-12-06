@@ -1,6 +1,5 @@
 package com.hieu.edurepo.assistant.mcp;
 
-import com.hieu.edurepo.assistant.AssistantResponseBuilder;
 import com.hieu.edurepo.assistant.dto.DocumentCardDto;
 import com.hieu.edurepo.assistant.mcp.McpModels.McpCallResult;
 import com.hieu.edurepo.assistant.mcp.McpModels.McpException;
@@ -19,6 +18,94 @@ public final class McpAnswerFormatter {
     public record SearchPresentation(String heading, String markdown, List<DocumentCardDto> cards, boolean empty) {}
 
     private McpAnswerFormatter() {}
+
+    public static String formatAdminUsers(com.hieu.edurepo.assistant.service.AdminUserQuestion query, JsonNode data) {
+        return switch (query.tool()) {
+            case "get_admin_user_summary" -> formatUserSummary(query, data);
+            case "get_role_catalog" -> {
+                var result = new StringBuilder();
+                for (JsonNode role : data.path("roles")) {
+                    var code = com.hieu.edurepo.enums.RoleName.valueOf(role.path("code").asString());
+                    if (!query.roles().isEmpty() && !query.roles().contains(code)) continue;
+                    result.append("**").append(role.path("displayName").asString()).append(" (")
+                            .append(code).append(")**\n");
+                    for (JsonNode capability : role.path("capabilities")) {
+                        result.append("- ").append(capability.asString()).append('\n');
+                    }
+                    result.append('\n');
+                }
+                yield result.toString().strip();
+            }
+            case "search_users" -> {
+                long total = count(data, "totalElements");
+                if (query.countOnly()) {
+                    String role = query.roles().isEmpty() ? "" : " " + query.roles().iterator().next().name();
+                    String filter = Boolean.TRUE.equals(query.arguments().get("locked")) ? " còn thời hạn khóa đăng nhập" : "";
+                    if (Boolean.FALSE.equals(query.arguments().get("locked"))) filter += " không bị khóa đăng nhập";
+                    if (Boolean.TRUE.equals(query.arguments().get("enabled"))) filter += " được bật";
+                    if (Boolean.FALSE.equals(query.arguments().get("enabled"))) filter += " bị vô hiệu hóa";
+                    yield "Có **" + total + "** tài khoản" + role + filter + ".";
+                }
+                if (!data.path("items").isArray()) throw new IllegalArgumentException("Missing account list");
+                if (total == 0) yield "Không tìm thấy tài khoản phù hợp.";
+                if (data.path("items").isEmpty()) yield "Trang này không có kết quả. Hãy thử một số trang nhỏ hơn.";
+                var result = new StringBuilder("Tìm thấy ").append(total).append(" tài khoản phù hợp.\n\n");
+                for (JsonNode account : data.path("items")) {
+                    result.append("- ").append(formatAccount(account)).append('\n');
+                }
+                result.append("\nTrang ").append(count(data, "page") + 1).append('/').append(count(data, "totalPages"));
+                if (total > 1 && query.arguments().containsKey("keyword"))
+                    result.append(". Dùng username hoặc ID để tra cứu đúng tài khoản.");
+                yield result.toString();
+            }
+            case "get_user_access_status" -> formatAccount(data.path("account"));
+            default -> throw new IllegalArgumentException("Unsupported admin tool");
+        };
+    }
+
+    private static String formatUserSummary(com.hieu.edurepo.assistant.service.AdminUserQuestion query, JsonNode data) {
+        var result = new StringBuilder("Hệ thống có **").append(count(data, "totalUsers"))
+                .append(" tài khoản** chưa xóa.\n\n- Có thể đăng nhập theo trạng thái tài khoản: ")
+                .append(count(data, "activeUsers")).append("\n- Được bật: ").append(count(data, "enabledUsers"))
+                .append("\n- Bị vô hiệu hóa: ").append(count(data, "disabledUsers"))
+                .append("\n- Còn thời hạn khóa đăng nhập: ").append(count(data, "lockedUsers"))
+                .append("\n- Có nhiều vai trò: ").append(count(data, "usersWithMultipleRoles")).append("\n\n")
+                .append(query.activeOnly() ? "Số tài khoản đang hoạt động theo vai trò:\n" : "Phân bố theo vai trò:\n");
+        if (!data.path("roleDistribution").isArray() || data.path("roleDistribution").isEmpty())
+            throw new IllegalArgumentException("Missing role distribution");
+        for (JsonNode role : data.path("roleDistribution")) {
+            var code = com.hieu.edurepo.enums.RoleName.valueOf(role.path("role").asString());
+            if (!query.roles().isEmpty() && !query.roles().contains(code)) continue;
+            result.append("- ").append(code).append(": ")
+                    .append(count(role, query.activeOnly() ? "activeCount" : "userCount")).append('\n');
+        }
+        return result.append("\nMột tài khoản có thể được tính ở nhiều vai trò.").toString();
+    }
+
+    private static String formatAccount(JsonNode account) {
+        var roles = new java.util.StringJoiner(", ");
+        account.path("roles").forEach(role -> roles.add(com.hieu.edurepo.enums.RoleName.valueOf(role.asString()).name()));
+        boolean locked = account.path("locked").asBoolean(false);
+        String status = account.path("enabled").asBoolean(false)
+                ? (locked ? "Bị khóa đăng nhập tạm thời" : "Đang hoạt động") : "Bị vô hiệu hóa";
+        return safeLabel(account.path("username").asString()) + " (ID " + count(account, "id") + ")"
+                + " — " + safeLabel(account.path("fullName").asString("")) + " — " + status
+                + (locked ? " · khóa đến " + java.time.LocalDateTime.parse(account.path("lockedUntil").asString())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + " UTC" : "")
+                + " — " + (roles.length() == 0 ? "Chưa có vai trò" : roles.toString());
+    }
+
+    private static long count(JsonNode data, String field) {
+        var value = data.path(field);
+        if (!value.isIntegralNumber() || !value.canConvertToLong() || value.asLong() < 0)
+            throw new IllegalArgumentException("Invalid admin result field");
+        return value.asLong();
+    }
+
+    private static String safeLabel(String value) {
+        return value.replaceAll("[\\p{Cc}\\p{Cf}]", " ").replaceAll("[^\\p{L}\\p{N} ._@*-]", " ")
+                .replace("_", "\\_").replace("*", "\\*");
+    }
 
     public static String formatMcpFailure(McpException ex) {
         if (ex == null) {

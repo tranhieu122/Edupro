@@ -1,0 +1,359 @@
+/* ==========================================================================
+   EduRepo Unified Rich Response Design System 3.0 (Strictly Scoped)
+   Modern Academic AI Interface · Light Mode Only · Table / Chart / Math / Code
+   ========================================================================== */
+
+:root {
+    --er-rich-bg: var(--surface, #ffffff);
+    --er-rich-surface: #f8fafc;
+    --er-rich-surface-alt: #f1f5f9;
+    --er-rich-border: #e2e8f0;
+    --er-rich-border-strong: #cbd5e1;
+    --er-rich-text: #1e293b;
+    --er-rich-text-strong: #0f172a;
+    --er-rich-text-muted: #475569;
+    --er-rich-accent: #2563eb;
+    --er-rich-accent-hover: #1d4ed8;
+    --er-rich-accent-soft: #eff6ff;
+    --er-rich-success: #059669;
+    --er-rich-success-soft: #dcfce7;
+    --er-rich-warning: #d97706;
+    --er-rich-warning-soft: #fef3c7;
+    --er-rich-danger: #dc2626;
+    --er-rich-danger-soft: #fee2e2;
+    --er-rich-radius: 15px;
+    --er-rich-radius-sm: 8px;
+    --er-rich-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --er-rich-shadow-modal: 0 28px 72px -18px rgba(15, 23, 42, 0.32);
+    --er-rich-font-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --er-rich-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --er-rich-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --er-z-sticky-col: 2;
+    --er-z-sticky-head: 3;
+    --er-z-sticky-corner: 5;
+    --er-z-dropdown: 40;
+    --er-z-modal: 1400;
+}
+
+/* Unified Card Elevation, Radius & Overflow-Safe Dropdowns across all 4 Rich Renderers */
+.assistant-table-card,
+.assistant-chart-card,
+.assistant-code-block,
+.assistant-multifile-viewer {
+    border: 1px solid var(--er-rich-border);
+    border-radius: var(--er-rich-radius);
+    background: var(--er-rich-bg);
+    box-shadow: var(--er-rich-shadow);
+    font-family: var(--er-rich-font-sans);
+    overflow: visible;
+    animation: erRichFadeIn 180ms var(--er-rich-ease) both;
+}
+
+/* Inner corner rounding so overflow:visible cards stay crisp while dropdown menus never clip */
+.assistant-table-toolbar,
+.assistant-chart-header,
+.assistant-code-header,
+.assistant-multifile-tabs {
+    border-top-left-radius: calc(var(--er-rich-radius) - 1px);
+    border-top-right-radius: calc(var(--er-rich-radius) - 1px);
+    cursor: default;
+}
+
+.assistant-table-card > :last-child,
+.assistant-chart-card > :last-child,
+.assistant-code-block > :last-child,
+.assistant-multifile-viewer > :last-child {
+    border-bottom-left-radius: calc(var(--er-rich-radius) - 1px);
+    border-bottom-right-radius: calc(var(--er-rich-radius) - 1px);
+}
+
+.assistant-table-menu {
+    z-index: var(--er-z-dropdown);
+}
+
+.assistant-table-modal-backdrop {
+    z-index: var(--er-z-modal);
+}
+
+/* Strict Cursor Hygiene across all 4 Renderers */
+.assistant-smart-table tbody td,
+.assistant-code-pre,
+.assistant-math-source {
+    cursor: text;
+}
+
+.assistant-chart-stage,
+.assistant-chart-kpi-row,
+.assistant-code-gutter {
+    cursor: default;
+}
+
+.assistant-table-btn:disabled,
+.assistant-code-btn:disabled,
+.assistant-math-btn:disabled {
+    cursor: not-allowed;
+}
+
+@keyframes erRichFadeIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Unified Crisp 15px Vector Icon + Compact Pill Button */
+.er-rich-icon {
+    flex-shrink: 0;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.assistant-table-btn,
+.assistant-code-btn,
+.assistant-math-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--er-rich-border-strong);
+    border-radius: var(--er-rich-radius-sm);
+    background: var(--er-rich-bg);
+    color: #334155;
+    font-family: var(--er-rich-font-sans);
+    font-size: 0.76rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease, transform 120ms ease;
+}
+
+.assistant-math-btn {
+    height: 27px;
+    padding: 0 8px;
+    font-size: 0.73rem;
+}
+
+.assistant-table-btn:hover,
+.assistant-table-btn:focus-visible,
+.assistant-code-btn:hover,
+.assistant-code-btn:focus-visible,
+.assistant-math-btn:hover,
+.assistant-math-btn:focus-visible {
+    background: var(--er-rich-accent-soft);
+    border-color: var(--er-rich-accent);
+    color: var(--er-rich-accent-hover);
+    outline: none;
+}
+
+.assistant-table-btn:active,
+.assistant-code-btn:active,
+.assistant-math-btn:active {
+    transform: scale(0.98);
+}
+
+/* Copy Success Micro-Interaction (icon morphs to green Check) */
+.assistant-table-btn.is-copied-feedback,
+.assistant-code-btn.is-copied-feedback,
+.assistant-math-btn.is-copied-feedback {
+    background: var(--er-rich-success-soft);
+    border-color: #34d399;
+    color: #065f46;
+}
+
+/* Unified Compact Select Controls (overrides bulky global form-select padding) */
+.assistant-table-col-select,
+.assistant-table-filter-select,
+.assistant-chart-type-select {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--er-rich-border-strong);
+    border-radius: var(--er-rich-radius-sm);
+    background: var(--er-rich-bg);
+    color: var(--er-rich-text-strong);
+    font-family: var(--er-rich-font-sans);
+    font-size: 0.76rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.assistant-table-col-select:focus,
+.assistant-table-filter-select:focus,
+.assistant-chart-type-select:focus {
+    border-color: var(--er-rich-accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    outline: none;
+}
+
+/* Unified Monospace Typography */
+.assistant-code-pre,
+.assistant-code-gutter,
+.assistant-code-filename,
+.assistant-math-source,
+.assistant-code-fallback-textarea,
+.assistant-code-diff {
+    font-family: var(--er-rich-font-mono);
+}
+
+/* Chart Header Single-Row Alignment & KPI Sparkline Polish */
+.assistant-chart-header {
+    align-items: center;
+    padding: 11px 15px;
+    gap: 10px;
+}
+
+.assistant-chart-title-wrap {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.assistant-chart-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    max-width: 100%;
+    flex-shrink: 0;
+}
+
+.assistant-chart-type-select {
+    max-width: 148px;
+}
+
+.assistant-chart-kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.assistant-chart-kpi-val.is-trend-up { color: #047857; }
+.assistant-chart-kpi-val.is-trend-down { color: #b91c1c; }
+
+.er-kpi-sparkline {
+    display: block;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+/* Code Header Language Accent Pill */
+.assistant-code-lang-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--er-rich-text-strong);
+}
+
+.assistant-code-lang-pill .er-rich-icon {
+    color: var(--er-rich-accent);
+}
+
+/* VS Code-Style Structured Monaco Status Bar */
+.assistant-code-modal-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 6px 14px;
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: #334155;
+    background: #f1f5f9;
+    border-top: 1px solid #cbd5e1;
+    font-variant-numeric: tabular-nums;
+}
+
+.assistant-code-status-left,
+.assistant-code-status-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.assistant-code-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #475569;
+}
+
+/* Refined Thin Custom Scrollbars for Rich Components */
+.assistant-table-wrap::-webkit-scrollbar,
+.assistant-code-body::-webkit-scrollbar,
+.assistant-math-display::-webkit-scrollbar,
+.assistant-multifile-tabs::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+.assistant-table-wrap::-webkit-scrollbar-track,
+.assistant-code-body::-webkit-scrollbar-track,
+.assistant-math-display::-webkit-scrollbar-track {
+    background: #f8fafc;
+}
+
+.assistant-table-wrap::-webkit-scrollbar-thumb,
+.assistant-code-body::-webkit-scrollbar-thumb,
+.assistant-math-display::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+}
+
+.assistant-table-wrap::-webkit-scrollbar-thumb:hover,
+.assistant-code-body::-webkit-scrollbar-thumb:hover,
+.assistant-math-display::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+/* Unified Modal Backdrop Entrance */
+.assistant-table-modal-backdrop {
+    animation: erRichFadeIn 150ms var(--er-rich-ease) both;
+}
+
+/* Mobile 390px Strict Zero-Overflow Protection */
+@media (max-width: 640px) {
+    .assistant-table-toolbar,
+    .assistant-chart-header,
+    .assistant-code-header {
+        gap: 8px;
+    }
+    .assistant-table-search-wrap {
+        max-width: 100%;
+        flex: 1 1 100%;
+    }
+    .assistant-table-search {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+    }
+    .assistant-math-toolbar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        justify-content: flex-start;
+        padding: 4px 8px 2px;
+    }
+    .assistant-code-modal-status {
+        font-size: 0.7rem;
+        gap: 6px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .assistant-table-card,
+    .assistant-chart-card,
+    .assistant-code-block,
+    .assistant-multifile-viewer,
+    .assistant-table-modal-backdrop {
+        animation: none;
+    }
+    .assistant-table-btn,
+    .assistant-code-btn,
+    .assistant-math-btn {
+        transition: none;
+    }
+}

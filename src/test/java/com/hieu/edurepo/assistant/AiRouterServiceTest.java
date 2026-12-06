@@ -1,5 +1,8 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.provider.AiRouterService;
+import com.hieu.edurepo.assistant.provider.QuestionClassificationService;
+import com.hieu.edurepo.assistant.model.QuestionDifficulty;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 

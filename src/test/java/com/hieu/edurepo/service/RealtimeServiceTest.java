@@ -10,7 +10,12 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.hieu.edurepo.observability.OperationalMetrics;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
@@ -28,6 +33,42 @@ import static org.mockito.Mockito.when;
  * </ul>
  */
 class RealtimeServiceTest {
+
+    @Test
+    void aSlowSnapshotDoesNotBlockOtherUsersFromConnecting() throws Exception {
+        var snapshots = mock(RealtimeSnapshotService.class);
+        var changes = new RealtimeChangeTracker();
+        var slow = mock(CustomUserPrincipal.class);
+        var fast = mock(CustomUserPrincipal.class);
+        when(slow.getId()).thenReturn(101L);
+        when(fast.getId()).thenReturn(102L);
+        var profile = new ProfileView("Fast", "fast@example.test", null, null, null, "default");
+        var snapshot = new RealtimeSnapshotService.Snapshot(profile, List.of(), List.of(), false,
+                changes.current(fast.getId(), false));
+        var slowStarted = new CountDownLatch(1);
+        var releaseSlow = new CountDownLatch(1);
+        when(snapshots.snapshot(slow)).thenAnswer(call -> {
+            slowStarted.countDown();
+            assertTrue(releaseSlow.await(10, TimeUnit.SECONDS));
+            return snapshot;
+        });
+        when(snapshots.snapshot(fast)).thenReturn(snapshot);
+        var service = new RealtimeService(snapshots, changes, 1000, 60_000);
+        try (var callers = Executors.newFixedThreadPool(2)) {
+            try {
+                var pending = callers.submit(() -> service.connect(slow, mock(HttpSession.class)));
+                assertTrue(slowStarted.await(3, TimeUnit.SECONDS));
+                var unrelated = callers.submit(() -> service.connect(fast, mock(HttpSession.class)));
+                assertNotNull(unrelated.get(3, TimeUnit.SECONDS));
+                releaseSlow.countDown();
+                assertNotNull(pending.get(3, TimeUnit.SECONDS));
+            } finally {
+                releaseSlow.countDown();
+            }
+        } finally {
+            service.shutdown();
+        }
+    }
 
     /**
      * Kiểm thử kết nối tĩnh không truy vấn lặp lại DB nhưng khi có thay đổi sẽ lập tức kích hoạt làm mới:

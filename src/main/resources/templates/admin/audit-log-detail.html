@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Chi tiết nhật ký | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body class="audit-log-page">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -19,7 +19,7 @@
             <strong th:text="|Bản ghi #${log.id}|" style="color: #0f172a;">Chi tiết</strong>
         </nav>
 
-        <article class="audit-detail-card">
+        <article class="audit-detail-card" th:attr="data-audit-event-id=${log.id}">
             <header>
                 <div>
                     <span class="workspace-kicker">Thông tin truy vết</span>

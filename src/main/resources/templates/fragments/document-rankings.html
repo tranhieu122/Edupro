@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="documentRankings(embedded)"
+         class="ranking-analytics-section"
+         th:classappend="${embedded} ? ' is-embedded' : ' home-section'"
+         id="document-rankings"
+         aria-labelledby="document-rankings-heading"
+         data-document-rankings
+         th:attr="data-api-url=@{/api/rankings/documents},data-detail-base-url=@{/repository},data-default-min-reviews=${rankingDefaultMinReviews != null ? rankingDefaultMinReviews : 10}">
+    <div th:class="${embedded} ? 'ranking-analytics-shell' : 'page-container ranking-analytics-shell'">
+        <header class="ranking-section-header">
+            <div>
+                <span class="section-kicker">Thống kê &amp; Xếp hạng</span>
+                <h2 id="document-rankings-heading" class="section-main-title">Bảng xếp hạng học liệu</h2>
+                <p class="ranking-section-description">So sánh tài liệu theo lượt xem, lượt tải và điểm đánh giá đã ghi nhận.</p>
+            </div>
+            <label class="ranking-global-filter">Khoảng thời gian chung
+                <select data-ranking-global-period aria-label="Khoảng thời gian chung cho các biểu đồ">
+                    <option value="LAST_1_HOUR">1 giờ gần nhất</option>
+                    <option value="LAST_3_HOURS">3 giờ gần nhất</option>
+                    <option value="LAST_6_HOURS">6 giờ gần nhất</option>
+                    <option value="TODAY_MORNING">Sáng nay (06:00–12:00)</option>
+                    <option value="TODAY_AFTERNOON">Chiều nay (12:00–18:00)</option>
+                    <option value="TODAY_EVENING">Tối nay (18:00–24:00)</option>
+                    <option value="DAY">Hôm nay</option>
+                    <option value="LAST_7_DAYS">7 ngày gần nhất</option>
+                    <option value="LAST_30_DAYS">30 ngày gần nhất</option>
+                    <option value="MONTH">Tháng này</option>
+                    <option value="QUARTER">Quý này</option>
+                    <option value="YEAR">Năm nay</option>
+                    <option value="CUSTOM">Chọn ngày &amp; giờ</option>
+                    <option value="ALL" selected>Toàn bộ thời gian</option>
+                </select>
+            </label>
+            <div class="ranking-date-range" data-ranking-global-dates hidden>
+                <label>Từ ngày <input type="date" data-ranking-global-from aria-label="Từ ngày cho tất cả biểu đồ"></label>
+                <label>Từ giờ <input type="time" data-ranking-global-from-time aria-label="Từ giờ cho tất cả biểu đồ"></label>
+                <label>Đến ngày <input type="date" data-ranking-global-to aria-label="Đến ngày cho tất cả biểu đồ"></label>
+                <label>Đến giờ <input type="time" data-ranking-global-to-time aria-label="Đến giờ cho tất cả biểu đồ"></label>
+            </div>
+        </header>
+
+        <div class="ranking-charts-grid">
+            <!-- Biểu đồ 1: Tài liệu được tải nhiều nhất (Xanh lá) -->
+            <article class="ranking-chart-card theme-green"
+                     data-ranking-card
+                     data-ranking-type="DOWNLOADS"
+                     aria-labelledby="ranking-title-downloads">
+                <header class="ranking-card-header">
+                    <div>
+                        <h3 id="ranking-title-downloads" class="ranking-card-title">Tài liệu được tải nhiều nhất</h3>
+                        <p class="ranking-card-subtitle">Xếp hạng theo lượt tải trong kỳ đã chọn.</p>
+                    </div>
+                </header>
+
+                <details class="ranking-filter-disclosure" open>
+                <summary>Bộ lọc biểu đồ lượt tải</summary>
+                <div class="ranking-filter-bar" aria-label="Bộ lọc biểu đồ lượt tải">
+                    <label class="ranking-period-label">Thời gian
+                        <select data-ranking-period-select aria-label="Thời gian biểu đồ lượt tải">
+                            <option value="GLOBAL" selected>Theo bộ lọc chung</option>
+                            <option value="LAST_1_HOUR">1 giờ gần nhất</option>
+                            <option value="LAST_3_HOURS">3 giờ gần nhất</option>
+                            <option value="LAST_6_HOURS">6 giờ gần nhất</option>
+                            <option value="TODAY_MORNING">Sáng nay (06:00–12:00)</option>
+                            <option value="TODAY_AFTERNOON">Chiều nay (12:00–18:00)</option>
+                            <option value="TODAY_EVENING">Tối nay (18:00–24:00)</option>
+                            <option value="DAY">Hôm nay</option>
+                            <option value="LAST_7_DAYS">7 ngày gần nhất</option>
+                            <option value="LAST_30_DAYS">30 ngày gần nhất</option>
+                            <option value="MONTH">Tháng này</option>
+                            <option value="QUARTER">Quý này</option>
+                            <option value="YEAR">Năm nay</option>
+                            <option value="CUSTOM">Chọn ngày &amp; giờ</option>
+                            <option value="ALL">Toàn bộ thời gian</option>
+                        </select>
+                    </label>
+                    <div class="ranking-date-range" data-ranking-local-dates hidden>
+                        <label>Từ ngày <input type="date" data-ranking-local-from aria-label="Từ ngày lượt tải"></label>
+                        <label>Từ giờ <input type="time" data-ranking-local-from-time aria-label="Từ giờ lượt tải"></label>
+                        <label>Đến ngày <input type="date" data-ranking-local-to aria-label="Đến ngày lượt tải"></label>
+                        <label>Đến giờ <input type="time" data-ranking-local-to-time aria-label="Đến giờ lượt tải"></label>
+                    </div>
+                    <div class="ranking-options-row">
+                        <label class="ranking-select-label">
+                            <span>Hiển thị</span>
+                            <select class="ranking-limit-select" data-ranking-limit aria-label="Số lượng xếp hạng lượt tải">
+                                <option value="5" selected>Top 5</option>
+                                <option value="10">Top 10</option>
+                                <option value="15">Top 15</option>
+                                <option value="20">Top 20</option>
+                            </select>
+                        </label>
+                    </div>
+                    <span class="ranking-filter-scope" data-ranking-filter-scope>Theo bộ lọc chung</span>
+                    <div class="ranking-card-tools">
+                    <button type="button" class="ranking-tool-button" data-ranking-view-toggle aria-pressed="false">Bảng dữ liệu</button>
+                    <button type="button" class="ranking-tool-button" data-ranking-refresh>↻ <span>Làm mới</span></button>
+                    <button type="button" class="ranking-tool-button" data-ranking-expand>Mở rộng</button>
+                    </div>
+                </div>
+                </details>
+
+                <div class="ranking-card-body" data-ranking-body aria-live="polite" aria-busy="true">
+                    <div class="ranking-pie-skeleton" data-ranking-skeleton>
+                        <div class="ranking-pie-skeleton-ring"></div>
+                        <div class="ranking-skeleton-list">
+                            <div class="ranking-skeleton-row"><span class="sk-dot"></span><span class="sk-bar w-90"></span></div>
+                            <div class="ranking-skeleton-row"><span class="sk-dot"></span><span class="sk-bar w-75"></span></div>
+                            <div class="ranking-skeleton-row"><span class="sk-dot"></span><span class="sk-bar w-60"></span></div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Biểu đồ 2: Tài liệu được xem nhiều nhất (Xanh dương) -->
+            <article class="ranking-chart-card theme-blue"
+                     data-ranking-card
+                     data-ranking-type="VIEWS"
+                     aria-labelledby="ranking-title-views">
+                <header class="ranking-card-header">
+                    <div>
+                        <h3 id="ranking-title-views" class="ranking-card-title">Tài liệu được xem nhiều nhất</h3>
+                        <p class="ranking-card-subtitle">Xếp hạng theo lượt xem trong kỳ đã chọn.</p>
+                    </div>
+                </header>
+
+                <details class="ranking-filter-disclosure" open>
+                <summary>Bộ lọc biểu đồ lượt xem</summary>
+                <div class="ranking-filter-bar" aria-label="Bộ lọc biểu đồ lượt xem">
+                    <label class="ranking-period-label">Thời gian
+                        <select data-ranking-period-select aria-label="Thời gian biểu đồ lượt xem">
+                            <option value="GLOBAL" selected>Theo bộ lọc chung</option>
+                            <option value="LAST_1_HOUR">1 giờ gần nhất</option>
+                            <option value="LAST_3_HOURS">3 giờ gần nhất</option>
+                            <option value="LAST_6_HOURS">6 giờ gần nhất</option>
+                            <option value="TODAY_MORNING">Sáng nay (06:00–12:00)</option>
+                            <option value="TODAY_AFTERNOON">Chiều nay (12:00–18:00)</option>
+                            <option value="TODAY_EVENING">Tối nay (18:00–24:00)</option>
+                            <option value="DAY">Hôm nay</option>
+                            <option value="LAST_7_DAYS">7 ngày gần nhất</option>
+                            <option value="LAST_30_DAYS">30 ngày gần nhất</option>
+                            <option value="MONTH">Tháng này</option>
+                            <option value="QUARTER">Quý này</option>
+                            <option value="YEAR">Năm nay</option>
+                            <option value="CUSTOM">Chọn ngày &amp; giờ</option>
+                            <option value="ALL">Toàn bộ thời gian</option>
+                        </select>
+                    </label>
+                    <div class="ranking-date-range" data-ranking-local-dates hidden>
+                        <label>Từ ngày <input type="date" data-ranking-local-from aria-label="Từ ngày lượt xem"></label>
+                        <label>Từ giờ <input type="time" data-ranking-local-from-time aria-label="Từ giờ lượt xem"></label>
+                        <label>Đến ngày <input type="date" data-ranking-local-to aria-label="Đến ngày lượt xem"></label>
+                        <label>Đến giờ <input type="time" data-ranking-local-to-time aria-label="Đến giờ lượt xem"></label>
+                    </div>
+                    <div class="ranking-options-row">
+                        <label class="ranking-select-label">
+                            <span>Hiển thị</span>
+                            <select class="ranking-limit-select" data-ranking-limit aria-label="Số lượng xếp hạng lượt xem">
+                                <option value="5" selected>Top 5</option>
+                                <option value="10">Top 10</option>
+                                <option value="15">Top 15</option>
+                                <option value="20">Top 20</option>
+                            </select>
+                        </label>
+                    </div>
+                    <span class="ranking-filter-scope" data-ranking-filter-scope>Theo bộ lọc chung</span>
+                    <div class="ranking-card-tools">
+                    <button type="button" class="ranking-tool-button" data-ranking-view-toggle aria-pressed="false">Bảng dữ liệu</button>
+                    <button type="button" class="ranking-tool-button" data-ranking-refresh>↻ <span>Làm mới</span></button>
+                    <button type="button" class="ranking-tool-button" data-ranking-expand>Mở rộng</button>
+                    </div>
+                </div>
+                </details>
+
+                <div class="ranking-card-body" data-ranking-body aria-live="polite" aria-busy="true">
+                    <div class="ranking-pie-skeleton" data-ranking-skeleton>
+                        <div class="ranking-pie-skeleton-ring"></div>
+                        <div class="ranking-skeleton-list">
+                            <div class="ranking-skeleton-row"><span class="sk-dot"></span><span class="sk-bar w-90"></span></div>
+                            <div class="ranking-skeleton-row"><span class="sk-dot"></span><span class="sk-bar w-75"></span></div>
+                            <div class="ranking-skeleton-row"><span class="sk-dot"></span><span class="sk-bar w-60"></span></div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Biểu đồ 3: Tài liệu được đánh giá cao nhất (Vàng cam) -->
+            <article class="ranking-chart-card theme-amber"
+                     data-ranking-card
+                     data-ranking-type="RATINGS"
+                     aria-labelledby="ranking-title-ratings">
+                <header class="ranking-card-header">
+                    <div>
+                        <h3 id="ranking-title-ratings" class="ranking-card-title">Tài liệu được đánh giá cao nhất</h3>
+                        <p class="ranking-card-subtitle">Điểm trung bình trên thang 5 sao và số lượt đánh giá.</p>
+                    </div>
+                </header>
+
+                <details class="ranking-filter-disclosure" open>
+                <summary>Bộ lọc biểu đồ đánh giá</summary>
+                <div class="ranking-filter-bar" aria-label="Bộ lọc biểu đồ đánh giá">
+                    <label class="ranking-period-label">Thời gian
+                        <select data-ranking-period-select aria-label="Thời gian biểu đồ đánh giá">
+                            <option value="GLOBAL" selected>Theo bộ lọc chung</option>
+                            <option value="LAST_1_HOUR">1 giờ gần nhất</option>
+                            <option value="LAST_3_HOURS">3 giờ gần nhất</option>
+                            <option value="LAST_6_HOURS">6 giờ gần nhất</option>
+                            <option value="TODAY_MORNING">Sáng nay (06:00–12:00)</option>
+                            <option value="TODAY_AFTERNOON">Chiều nay (12:00–18:00)</option>
+                            <option value="TODAY_EVENING">Tối nay (18:00–24:00)</option>
+                            <option value="DAY">Hôm nay</option>
+                            <option value="LAST_7_DAYS">7 ngày gần nhất</option>
+                            <option value="LAST_30_DAYS">30 ngày gần nhất</option>
+                            <option value="MONTH">Tháng này</option>
+                            <option value="QUARTER">Quý này</option>
+                            <option value="YEAR">Năm nay</option>
+                            <option value="CUSTOM">Chọn ngày &amp; giờ</option>
+                            <option value="ALL">Toàn bộ thời gian</option>
+                        </select>
+                    </label>
+                    <div class="ranking-date-range" data-ranking-local-dates hidden>
+                        <label>Từ ngày <input type="date" data-ranking-local-from aria-label="Từ ngày đánh giá"></label>
+                        <label>Từ giờ <input type="time" data-ranking-local-from-time aria-label="Từ giờ đánh giá"></label>
+                        <label>Đến ngày <input type="date" data-ranking-local-to aria-label="Đến ngày đánh giá"></label>
+                        <label>Đến giờ <input type="time" data-ranking-local-to-time aria-label="Đến giờ đánh giá"></label>
+                    </div>
+                    <div class="ranking-options-row">
+                        <label class="ranking-select-label">
+                            <span>Hiển thị</span>
+                            <select class="ranking-limit-select" data-ranking-limit aria-label="Số lượng xếp hạng đánh giá">
+                                <option value="5" selected>Top 5</option>
+                                <option value="10">Top 10</option>
+                                <option value="15">Top 15</option>
+                                <option value="20">Top 20</option>
+                            </select>
+                        </label>
+                    </div>
+                    <span class="ranking-filter-scope" data-ranking-filter-scope>Theo bộ lọc chung</span>
+                    <div class="ranking-card-tools">
+                    <button type="button" class="ranking-tool-button" data-ranking-view-toggle aria-pressed="false">Bảng dữ liệu</button>
+                    <button type="button" class="ranking-tool-button" data-ranking-refresh>↻ <span>Làm mới</span></button>
+                    <button type="button" class="ranking-tool-button" data-ranking-expand>Mở rộng</button>
+                    </div>
+                </div>
+                </details>
+
+                <div class="ranking-card-body" data-ranking-body aria-live="polite" aria-busy="true">
+                    <div class="ranking-pie-skeleton" data-ranking-skeleton>
+                        <div class="ranking-pie-skeleton-ring"></div>
+                        <div class="ranking-skeleton-list">
+                            <div class="ranking-skeleton-row"><span class="sk-dot"></span><span class="sk-bar w-90"></span></div>
+                            <div class="ranking-skeleton-row"><span class="sk-dot"></span><span class="sk-bar w-75"></span></div>
+                            <div class="ranking-skeleton-row"><span class="sk-dot"></span><span class="sk-bar w-60"></span></div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+        </div>
+
+        <dialog class="ranking-detail-dialog" data-ranking-dialog aria-labelledby="ranking-dialog-title">
+            <div class="ranking-dialog-header">
+                <div><span class="section-kicker">Phân tích chi tiết</span><h2 id="ranking-dialog-title" data-ranking-dialog-title>Bảng xếp hạng</h2></div>
+                <button type="button" class="ranking-tool-button" data-ranking-dialog-close aria-label="Đóng phân tích chi tiết">Đóng ×</button>
+            </div>
+            <div data-ranking-dialog-content></div>
+        </dialog>
+        <div class="ranking-chart-tooltip" data-ranking-tooltip role="tooltip" hidden></div>
+    </div>
+</section>
+</body>
+</html>

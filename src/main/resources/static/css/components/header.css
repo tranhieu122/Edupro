@@ -524,7 +524,7 @@
 .live-panel .live-refresh { margin-bottom: 9px; }
 .live-panel .live-queue-link { margin-top: 10px; padding-top: 0; }
 .live-panel [hidden] { display: none; }
-.notification-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #ef4444; color: #fff; font: 700 .65rem/18px system-ui, sans-serif; text-align: center; }
+.notification-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #ef4444; color: #fff; font: 700 .65rem/18px var(--font-sans); text-align: center; }
 .notification-read-all { border: 0; padding: 0; background: transparent; color: #2563eb; font-size: .7rem; font-weight: 700; cursor: pointer; }
 .notification-list { display: grid; list-style: none; margin: 0 0 10px; padding: 0; border-top: 1px solid #e2e8f0; }
 .notification-list li { border-bottom: 1px solid #e2e8f0; }
@@ -972,6 +972,7 @@
    🌐 globe, 🔔 bell, (T) avatar
    ================================================================ */
 .site-header.coursera-header {
+    font-family: var(--font-sans);
     background: #ffffff;
     border-bottom: 1px solid #e2e8f0;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
@@ -1018,7 +1019,7 @@
     font-weight: 850;
     letter-spacing: -0.04em;
     color: #0056d2;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-display);
     text-transform: lowercase;
     line-height: 1;
     display: inline-block;
@@ -1472,5 +1473,37 @@
     }
 }
 
+.coursera-topnav > .coursera-compact-link {
+    display: none;
+}
 
+@media (max-width: 600px) {
+    .coursera-header .coursera-topbar,
+    .coursera-header .coursera-header-actions,
+    .coursera-header .coursera-auth-actions {
+        gap: 4px;
+    }
 
+    .coursera-header .coursera-topbar {
+        padding-inline: 8px;
+    }
+
+    .coursera-header :is(.coursera-assistant-btn, .coursera-globe-btn) {
+        display: none !important;
+    }
+
+    .coursera-header .coursera-topnav > .coursera-compact-link {
+        display: flex;
+    }
+
+    .coursera-header :is(.coursera-login-link, .coursera-join-btn) {
+        padding-inline: 7px;
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 380px) {
+    .coursera-header .coursera-logo-text {
+        font-size: 1.35rem;
+    }
+}

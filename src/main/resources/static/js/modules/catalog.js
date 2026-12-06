@@ -6,6 +6,94 @@
 import { normalizeText, safeStorage } from "./core.js";
 import { splitDocumentTitle } from "../assistant-markdown.js";
 
+let repositoryNavigationReady = false;
+let repositoryRequest = null;
+let failedRepositoryUrl = null;
+let searchShortcutReady = false;
+
+const isRepositoryUrl = (url) => url.origin === window.location.origin
+    && /\/repository\/?$/.test(url.pathname);
+
+const refreshRepository = async (url, { updateHistory = true, showResults = false } = {}) => {
+    const currentMain = document.querySelector(".repository-page main#main-content");
+    if (!currentMain) return;
+    repositoryRequest?.abort();
+    const request = new AbortController();
+    repositoryRequest = request;
+    currentMain.setAttribute("aria-busy", "true");
+    currentMain.querySelector("[data-repository-error]")?.setAttribute("hidden", "");
+    const status = currentMain.querySelector("[data-filter-status]");
+    if (status) status.textContent = "Đang cập nhật tài liệu…";
+
+    try {
+        const response = await fetch(url, {
+            headers: { Accept: "text/html" },
+            credentials: "same-origin",
+            signal: request.signal
+        });
+        if (!response.ok) throw new Error("Không tải được kết quả tìm kiếm");
+        const page = new DOMParser().parseFromString(await response.text(), "text/html");
+        const nextMain = page.querySelector(".repository-page main#main-content");
+        if (!nextMain || !nextMain.querySelector("#latest-documents")) {
+            throw new Error("Phản hồi trang kho không hợp lệ");
+        }
+        if (request !== repositoryRequest) return;
+        currentMain.replaceWith(nextMain);
+        failedRepositoryUrl = null;
+        if (updateHistory) window.history.pushState({ repository: true }, "", url);
+        initCatalog();
+        if (showResults) nextMain.querySelector("#latest-documents")?.scrollIntoView({ block: "start" });
+    } catch (error) {
+        if (error.name !== "AbortError" && request === repositoryRequest) {
+            failedRepositoryUrl = url;
+            const errorBanner = currentMain.querySelector("[data-repository-error]");
+            if (errorBanner) {
+                errorBanner.removeAttribute("hidden");
+                errorBanner.querySelector("[data-repository-retry]")?.focus();
+            }
+            if (status) status.textContent = "Không thể cập nhật danh sách tài liệu";
+        }
+    } finally {
+        currentMain.removeAttribute("aria-busy");
+        if (request === repositoryRequest) repositoryRequest = null;
+    }
+};
+
+const setupRepositoryNavigation = () => {
+    if (repositoryNavigationReady || !document.body.classList.contains("repository-page")) return;
+    repositoryNavigationReady = true;
+
+    document.addEventListener("submit", event => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.closest(".repository-page main#main-content")) return;
+        const url = new URL(form.action, window.location.href);
+        if (!isRepositoryUrl(url)) return;
+        event.preventDefault();
+        url.search = new URLSearchParams(new FormData(form)).toString();
+        void refreshRepository(url, { showResults: !form.classList.contains("sort-control") });
+    });
+
+    document.addEventListener("click", event => {
+        if (event.target.closest?.("[data-repository-retry]")) {
+            if (failedRepositoryUrl) void refreshRepository(failedRepositoryUrl, { showResults: true });
+            return;
+        }
+        const link = event.target.closest?.(".repository-page main#main-content a[href]");
+        if (!link || event.defaultPrevented || event.button !== 0
+                || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+                || link.target === "_blank" || link.hasAttribute("download")) return;
+        const url = new URL(link.href, window.location.href);
+        if (!isRepositoryUrl(url)) return;
+        event.preventDefault();
+        void refreshRepository(url, { showResults: true });
+    });
+
+    window.addEventListener("popstate", () => {
+        const url = new URL(window.location.href);
+        if (isRepositoryUrl(url)) void refreshRepository(url, { updateHistory: false });
+    });
+};
+
 const setupDocumentTitles = () => {
     document.querySelectorAll('[data-document-title]').forEach(link => {
         const original = link.textContent;
@@ -104,39 +192,17 @@ const setupCategoryFilters = () => {
 
 const setupDocumentSorting = () => {
     const select = document.querySelector("[data-document-sort]");
-    const grid = document.querySelector("[data-document-grid]");
-    if (!select || !grid) return;
-
-    const cards = Array.from(grid.querySelectorAll("[data-document-card]"));
-    cards.forEach((card, index) => {
-        card.dataset.originalOrder = String(index);
-    });
-
-    const compareTitle = (first, second) => first.dataset.title.localeCompare(
-        second.dataset.title,
-        "vi",
-        { sensitivity: "base" }
-    );
+    if (!select) return;
 
     select.addEventListener("change", () => {
-        const sorted = [...cards];
-
-        if (select.value === "title-asc") sorted.sort(compareTitle);
-        if (select.value === "title-desc") {
-            sorted.sort((first, second) => compareTitle(second, first));
+        if (select.form) {
+            select.form.requestSubmit();
+            return;
         }
-        if (select.value === "newest") {
-            sorted.sort((first, second) => {
-                const firstTime = Date.parse(first.dataset.date || "") || 0;
-                const secondTime = Date.parse(second.dataset.date || "") || 0;
-                const dateDifference = secondTime - firstTime;
-
-                return dateDifference
-                    || Number(first.dataset.originalOrder) - Number(second.dataset.originalOrder);
-            });
-        }
-
-        sorted.forEach((card) => grid.appendChild(card));
+        const url = new URL(window.location.href);
+        url.searchParams.set("sort", select.value);
+        url.searchParams.delete("page");
+        void refreshRepository(url);
     });
 };
 
@@ -167,7 +233,8 @@ const setupViewSwitcher = () => {
 
 const setupSearchShortcut = () => {
     const input = document.querySelector("[data-search-input]");
-    if (!input) return;
+    if (!input || searchShortcutReady) return;
+    searchShortcutReady = true;
 
     document.addEventListener("keydown", (event) => {
         const target = event.target;
@@ -181,11 +248,12 @@ const setupSearchShortcut = () => {
         }
 
         event.preventDefault();
-        input.focus();
+        document.querySelector("[data-search-input]")?.focus();
     });
 };
 
 export const initCatalog = () => {
+    setupRepositoryNavigation();
     setupDocumentTitles();
     setupCategoryFilters();
     setupDocumentSorting();

@@ -102,7 +102,7 @@
 }
 
 .repository-page .repository-intro-search input::placeholder {
-    color: #94a3b8;
+    color: var(--color-text-muted, #475569);
 }
 
 .repository-page .repository-intro-search button {

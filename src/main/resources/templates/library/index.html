@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Thư viện của tôi | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -73,6 +73,8 @@
             </a>
         </nav>
 
+        <div th:replace="~{fragments/library-category-chart :: categoryChart('Tài liệu đã lưu theo danh mục', 'Tỷ trọng các danh mục trong kệ học liệu của bạn.')}"></div>
+
         <div class="library-main-grid">
             <section class="library-saved-panel" aria-labelledby="saved-documents-title">
                 <header class="library-section-heading">
@@ -86,6 +88,9 @@
 
                 <div class="library-document-grid" th:if="${!#lists.isEmpty(bookmarks)}">
                     <article class="library-document-card" th:each="bookmark : ${bookmarks}">
+                        <a class="library-card-cover" th:href="@{/repository/{id}(id=${bookmark.document.id})}" tabindex="-1" aria-hidden="true">
+                            <img class="document-cover-image" th:src="@{/repository/{id}/cover(id=${bookmark.document.id})}" alt="" loading="lazy" decoding="async">
+                        </a>
                         <div class="library-document-topline">
                             <span class="library-category-chip"
                                   th:text="${bookmark.document.category != null ? bookmark.document.category.name : 'Học liệu'}">Danh mục</span>
@@ -100,6 +105,7 @@
                         <p class="library-document-summary"
                            th:text="${bookmark.document.summary ?: bookmark.document.description ?: 'Tài liệu chưa có mô tả ngắn.'}">Mô tả</p>
                         <div class="library-document-meta">
+                            <span th:if="${bookmark.document.department != null}" th:text="${bookmark.document.department.name}">Khoa/bộ môn</span>
                             <span>
                                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>
                                 <span th:text="${#strings.isEmpty(bookmark.document.authorName) ? 'Tác giả EduRepo' : bookmark.document.authorName}">Tác giả</span>
@@ -194,8 +200,111 @@
                 <a href="#create-collection-title">Tạo ngay <span aria-hidden="true">↑</span></a>
             </div>
         </section>
+
+        <section class="library-saved-answers" id="saved-answers-section" aria-labelledby="saved-answers-title"
+                 th:attr="data-csrf-token=${_csrf != null ? _csrf.token : ''},data-csrf-header=${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
+            <header class="library-section-heading">
+                <div>
+                    <span class="library-section-kicker">Trợ lý AI EduRepo</span>
+                    <h2 id="saved-answers-title">Câu trả lời AI đã lưu</h2>
+                    <p>Lưu giữ các giải thích hữu ích từ chatbot để ôn tập nhanh và mở lại hội thoại gốc.</p>
+                </div>
+                <div class="library-saved-answers-tools">
+                    <input type="search" id="saved-answers-search" class="library-saved-answers-search"
+                           placeholder="Tìm câu trả lời đã lưu…" aria-label="Tìm câu trả lời đã lưu">
+                    <span class="library-count-badge" id="saved-answers-count"
+                          th:text="|${savedAnswers != null ? #lists.size(savedAnswers) : 0} câu trả lời|">0 câu trả lời</span>
+                </div>
+            </header>
+
+            <div class="library-saved-answers-grid" id="saved-answers-list"
+                 th:if="${savedAnswers != null and !#lists.isEmpty(savedAnswers)}">
+                <article class="library-saved-answer-card" th:each="item : ${savedAnswers}"
+                         th:attr="data-saved-id=${item.id},data-search-text=${#strings.toLowerCase((item.title ?: '') + ' ' + (item.question ?: '') + ' ' + (item.answer ?: ''))}">
+                    <div class="library-saved-answer-head">
+                        <h3 th:text="${item.title}">Tiêu đề câu trả lời</h3>
+                        <button type="button" class="library-saved-answer-remove"
+                                th:attr="data-remove-saved=${item.id}" title="Bỏ lưu câu trả lời này">Bỏ lưu</button>
+                    </div>
+                    <p class="library-saved-answer-question" th:if="${item.question != null and !#strings.isEmpty(item.question)}"
+                       th:text="|Câu hỏi: ${item.question}|"></p>
+                    <p class="library-saved-answer-body"
+                       th:text="${#strings.abbreviate(item.answer, 320)}"></p>
+                    <div class="library-saved-answer-sources" th:if="${item.sources != null and !#lists.isEmpty(item.sources)}">
+                        <a class="library-category-chip" th:each="src : ${item.sources}"
+                           th:if="${src.url != null and #strings.startsWith(src.url, '/')}"
+                           th:href="${src.url}" target="_blank" rel="noopener"
+                           th:text="${src.documentTitle ?: 'Nguồn học liệu'}">Nguồn</a>
+                    </div>
+                    <div class="library-saved-answer-foot">
+                        <time th:if="${item.createdAt != null}" th:text="${#temporals.format(item.createdAt, 'dd/MM/yyyy HH:mm')}"></time>
+                        <a class="library-open-document"
+                           th:href="${item.sessionId != null ? '/assistant?session=' + item.sessionId : '/assistant'}">
+                            Mở lại hội thoại →
+                        </a>
+                    </div>
+                </article>
+            </div>
+
+            <div class="library-empty-state" id="saved-answers-empty"
+                 th:if="${savedAnswers == null or #lists.isEmpty(savedAnswers)}">
+                <h3>Chưa có câu trả lời AI nào được lưu</h3>
+                <p>Nhấn nút ★ Lưu yêu thích bên dưới câu trả lời trong Chatbot học liệu để lưu vào đây.</p>
+                <a class="button" th:href="@{/assistant}">Mở Trợ lý AI</a>
+            </div>
+        </section>
     </main>
 </div>
+<script>
+(() => {
+    const section = document.getElementById('saved-answers-section');
+    if (!section) return;
+    const searchInput = document.getElementById('saved-answers-search');
+    const countBadge = document.getElementById('saved-answers-count');
+    const list = document.getElementById('saved-answers-list');
+
+    function updateCount() {
+        if (!list || !countBadge) return;
+        const visible = [...list.querySelectorAll('.library-saved-answer-card')].filter(c => !c.hidden).length;
+        countBadge.textContent = `${visible} câu trả lời`;
+    }
+
+    searchInput?.addEventListener('input', () => {
+        if (!list) return;
+        const q = searchInput.value.trim().toLowerCase();
+        list.querySelectorAll('.library-saved-answer-card').forEach(card => {
+            const hay = card.dataset.searchText || '';
+            card.hidden = Boolean(q) && !hay.includes(q);
+        });
+        updateCount();
+    });
+
+    section.addEventListener('click', async (event) => {
+        const btn = event.target.closest('[data-remove-saved]');
+        if (!btn) return;
+        const id = btn.dataset.removeSaved;
+        if (!id || !window.confirm('Bỏ lưu câu trả lời này khỏi Thư viện của tôi?')) return;
+        btn.disabled = true;
+        try {
+            const headers = {};
+            const csrfToken = section.dataset.csrfToken;
+            const csrfHeader = section.dataset.csrfHeader || 'X-CSRF-TOKEN';
+            if (csrfToken) headers[csrfHeader] = csrfToken;
+            const res = await fetch(`/api/assistant/saved-answers/${encodeURIComponent(id)}`, {
+                method: 'DELETE',
+                headers,
+                credentials: 'same-origin'
+            });
+            if (!res.ok) throw new Error('Không thể bỏ lưu');
+            btn.closest('.library-saved-answer-card')?.remove();
+            updateCount();
+        } catch {
+            btn.disabled = false;
+            alert('Không thể bỏ lưu câu trả lời lúc này. Vui lòng thử lại.');
+        }
+    });
+})();
+</script>
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

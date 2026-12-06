@@ -358,6 +358,9 @@
 
 .data-panel {
     overflow: hidden;
+    border-color: rgba(15, 23, 42, 0.08);
+    box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
 }
 
 .data-panel-header {
@@ -365,8 +368,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 1rem 1.15rem;
-    border-bottom: 1px solid var(--line);
+    padding: 1.05rem 1.25rem;
+    background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .data-panel-header strong {
@@ -385,8 +389,32 @@
     font-weight: 850;
 }
 
-.table-scroll {
+.table-scroll,
+.table-wrap {
     overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.table-scroll::-webkit-scrollbar,
+.table-wrap::-webkit-scrollbar {
+    height: 7px;
+}
+
+.table-scroll::-webkit-scrollbar-track,
+.table-wrap::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.table-scroll::-webkit-scrollbar-thumb,
+.table-wrap::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.42);
+    border-radius: 999px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb:hover,
+.table-wrap::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.65);
 }
 
 .data-table {
@@ -403,32 +431,45 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    padding: 0.8rem 1rem;
-    color: var(--ink-500);
-    background: var(--surface-sunken);
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
+    padding: 0.85rem 1.05rem;
+    color: var(--ink-600);
+    background: #f4f7fc;
+    font-family: var(--font-display);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
     text-transform: uppercase;
-    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.09);
 }
 
 .data-table td {
-    padding: 0.9rem 1rem;
+    padding: 0.92rem 1.05rem;
     vertical-align: middle;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid rgba(226, 232, 240, 0.78);
     font-variant-numeric: tabular-nums;
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .data-table tbody tr:last-child td {
     border-bottom: 0;
 }
 
-.data-table tbody tr {
-    transition: background-color var(--transition-fast);
+.data-table tbody tr:nth-child(even) td {
+    background: rgba(248, 250, 252, 0.65);
 }
 
-.data-table tbody tr:hover {
-    background: var(--primary-50);
+.data-table tbody tr {
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.data-table tbody tr:hover td {
+    background: #eff6ff;
+}
+
+.data-table tbody tr:hover td:first-child {
+    box-shadow: inset 3px 0 0 var(--primary-600, #0056d2);
 }
 
 .entity-cell {
@@ -949,4 +990,33 @@
         animation: none !important;
         transform: none !important;
     }
+}
+
+/* Sidebar PJAX (không tải lại trang) */
+.pjax-progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 3px;
+    z-index: 1000000;
+    background: linear-gradient(90deg, #2563eb 0%, #0ea5e9 60%, #6366f1 100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: width 260ms ease, opacity 180ms ease;
+}
+
+.pjax-progress-bar.is-loading {
+    opacity: 1;
+    width: 78%;
+}
+
+.pjax-progress-bar.is-done {
+    opacity: 0;
+    width: 100%;
+}
+
+.workspace-content.is-pjax-loading {
+    opacity: 0.6;
+    transition: opacity 140ms ease;
 }

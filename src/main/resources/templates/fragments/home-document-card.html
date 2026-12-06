@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<article th:fragment="card(doc, ratingSummaries, bookmarkedDocIds, reasonText)"
+         class="h2-doc-card"
+         th:with="rawType=${doc.fileType != null ? doc.fileType.toLowerCase() : ''},
+                  formatLabel=${#strings.contains(rawType, 'pdf') ? 'PDF' : (#strings.contains(rawType, 'docx') or #strings.contains(rawType, 'word') ? 'DOCX' : (#strings.contains(rawType, 'txt') or #strings.contains(rawType, 'text/plain') ? 'TXT' : 'DOC'))},
+                  formatClass=${formatLabel == 'PDF' ? 'is-pdf' : (formatLabel == 'DOCX' ? 'is-docx' : 'is-txt')},
+                  isSaved=${bookmarkedDocIds != null and bookmarkedDocIds.contains(doc.id)},
+                  rating=${ratingSummaries != null ? ratingSummaries[doc.id] : null}">
+
+    <!-- Cover Media -->
+    <div class="h2-doc-cover-wrap">
+        <a th:href="@{/repository/{id}(id=${doc.id})}" class="h2-doc-cover-link" tabindex="-1" aria-hidden="true">
+            <img class="h2-doc-cover-img document-cover-image"
+                 th:src="@{/repository/{id}/cover(id=${doc.id})}"
+                 th:alt="|Ảnh bìa ${doc.title}|"
+                 width="320" height="200"
+                 loading="lazy" decoding="async">
+        </a>
+
+        <span class="h2-doc-format-badge" th:classappend="${' ' + formatClass}" th:text="${formatLabel}">PDF</span>
+
+        <!-- Save / Bookmark Button (Authenticated users) -->
+        <form sec:authorize="isAuthenticated()"
+              th:action="@{/bookmarks/{id}(id=${doc.id})}"
+              method="post"
+              class="h2-doc-save-form">
+            <button type="submit"
+                    class="h2-doc-save-btn"
+                    th:classappend="${isSaved ? ' is-saved' : ''}"
+                    th:attr="aria-label=${isSaved ? 'Bỏ lưu tài liệu khỏi thư viện' : 'Lưu tài liệu vào thư viện'},title=${isSaved ? 'Đã lưu trong thư viện' : 'Lưu tài liệu'}"
+                    th:aria-pressed="${isSaved}">
+                <svg viewBox="0 0 24 24" width="16" height="16"
+                     th:attr="fill=${isSaved ? 'currentColor' : 'none'}"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+                </svg>
+            </button>
+        </form>
+    </div>
+
+    <!-- Card Content -->
+    <div class="h2-doc-body">
+        <!-- Optional Personalized Reason Pill -->
+        <div class="h2-doc-reason" th:if="${reasonText != null and !#strings.isEmpty(reasonText)}">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+            </svg>
+            <span th:text="${reasonText}">Phù hợp với chủ đề bạn quan tâm</span>
+        </div>
+
+        <!-- Category & Publish Date -->
+        <div class="h2-doc-meta-top">
+            <span class="h2-doc-category"
+                  th:text="${doc.category != null ? doc.category.name : 'Học liệu'}">Khoa học máy tính</span>
+            <time class="h2-doc-date"
+                  th:if="${doc.publishedAt != null}"
+                  th:datetime="${#temporals.format(doc.publishedAt, 'yyyy-MM-dd')}"
+                  th:text="${#temporals.format(doc.publishedAt, 'dd/MM/yyyy')}">01/01/2026</time>
+        </div>
+
+        <!-- Document Title (clamped to 2 lines) -->
+        <h3 class="h2-doc-title">
+            <a th:href="@{/repository/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu học thuật</a>
+        </h3>
+
+        <!-- Author / Department -->
+        <p class="h2-doc-author">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span th:text="${doc.authorName != null and !doc.authorName.isBlank() ? doc.authorName : (doc.department != null ? doc.department.name : 'Học viện EduRepo')}">Tác giả</span>
+        </p>
+
+        <!-- Compact Academic Metrics: 👁 1.250 · ↓ 320 · ★ 4.8 (42) -->
+        <div class="h2-doc-metrics" aria-label="Thống kê tài liệu">
+            <span class="h2-metric-item" title="Lượt xem">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <span th:text="${#numbers.formatInteger(doc.viewCount, 1, 'POINT')}">0</span>
+            </span>
+            <span class="h2-metric-sep" aria-hidden="true">·</span>
+            <span class="h2-metric-item" title="Lượt tải">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span th:text="${#numbers.formatInteger(doc.downloadCount, 1, 'POINT')}">0</span>
+            </span>
+            <th:block th:if="${rating != null and rating.reviewCount() > 0}">
+                <span class="h2-metric-sep" aria-hidden="true">·</span>
+                <span class="h2-metric-item is-rating" title="Đánh giá trung bình">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                    <span th:text="|${#numbers.formatDecimal(rating.averageRating(), 1, 1)} (${rating.reviewCount()})|">4.8 (12)</span>
+                </span>
+            </th:block>
+        </div>
+
+        <!-- Footer CTA -->
+        <div class="h2-doc-footer">
+            <a th:href="@{/repository/{id}(id=${doc.id})}" class="h2-doc-detail-link">
+                <span>Xem chi tiết</span>
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M1 8a.75.75 0 0 1 .75-.75h11.793l-3.471-3.472a.75.75 0 1 1 1.06-1.06l4.75 4.75a.75.75 0 0 1 0 1.06l-4.75 4.75a.75.75 0 0 1-1.06-1.06l3.471-3.472H1.75A.75.75 0 0 1 1 8z" clip-rule="evenodd"/>
+                </svg>
+            </a>
+        </div>
+    </div>
+</article>
+</body>
+</html>

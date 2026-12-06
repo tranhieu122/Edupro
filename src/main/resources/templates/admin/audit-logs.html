@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Nhật ký hoạt động và truy vết hệ thống học liệu số EduRepo.">
     <title>Nhật ký hệ thống | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body class="audit-log-page">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -14,21 +14,48 @@
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
     <main id="main-content" class="content workspace-content">
-        <header class="workspace-heading">
+        <header class="workspace-heading audit-dashboard-heading">
             <div>
                 <span class="workspace-kicker">Quản trị &amp; truy vết</span>
                 <h1>Nhật ký hệ thống</h1>
-                <p class="subtitle">Theo dõi lịch sử thao tác, hoạt động bảo mật và các biến động dữ liệu quan trọng trên EduRepo theo thời gian thực.</p>
+                <p class="subtitle">Phân tích hoạt động đã ghi nhận và truy vết từng sự kiện.</p>
+            </div>
+            <div class="audit-heading-tools">
+                <span data-audit-updated>Đã cập nhật khi mở trang</span>
+                <button type="button" class="button button-secondary" data-audit-refresh>Làm mới</button>
+                <a class="button button-secondary" data-audit-export th:href="@{/admin/audit-logs/export.csv}">Xuất CSV (tối đa 10.000 dòng)</a>
+                <label class="audit-live-control"><input type="checkbox" data-audit-live> Tự động kiểm tra bản ghi mới</label>
+                <span data-audit-live-status role="status"></span>
             </div>
         </header>
 
         <!-- Advanced Filter Panel -->
-        <form class="audit-filter-panel" method="get" th:action="@{/admin/audit-logs}" th:object="${filter}">
+        <form class="audit-filter-panel" data-audit-filters method="get" th:action="@{/admin/audit-logs}" th:object="${filter}">
+            <input type="hidden" th:field="*{weekday}">
+            <input type="hidden" th:field="*{hour}">
+            <div class="audit-quick-ranges" role="group" aria-label="Chọn nhanh khoảng thời gian">
+                <button type="button" data-audit-range="today">Hôm nay</button>
+                <button type="button" data-audit-range="yesterday">Hôm qua</button>
+                <button type="button" data-audit-range="7d">7 ngày</button>
+                <button type="button" data-audit-range="30d">30 ngày</button>
+                <button type="button" data-audit-range="90d">90 ngày</button>
+                <button type="button" data-audit-range="month">Tháng này</button>
+                <button type="button" data-audit-range="year">Năm nay</button>
+                <button type="button" data-audit-range="all">Toàn bộ</button>
+            </div>
             <label>
                 <span>Hành động</span>
                 <select th:field="*{action}">
                     <option value="">Tất cả hành động</option>
                     <option th:each="item : ${actions}" th:value="${item}" th:text="${item.label}">Hành động</option>
+                </select>
+            </label>
+
+            <label>
+                <span>Nhóm chức năng</span>
+                <select th:field="*{group}">
+                    <option value="">Tất cả nhóm</option>
+                    <option th:each="item : ${groups}" th:value="${item}" th:text="${item.label}">Nhóm</option>
                 </select>
             </label>
 
@@ -77,31 +104,155 @@
                 <input type="date" th:field="*{toDate}">
             </label>
 
-            <label class="audit-keyword">
-                <span>Tìm kiếm nội dung</span>
-                <input type="search" th:field="*{keyword}" maxlength="200" placeholder="Nhập từ khóa mô tả (ví dụ: công bố tài liệu, đổi mật khẩu...)">
-            </label>
+            <label><span>Sắp xếp theo</span><select name="sortBy">
+                <option value="occurredAt" th:selected="${sortBy == 'occurredAt'}">Thời gian</option>
+                <option value="id" th:selected="${sortBy == 'id'}">Event ID</option>
+                <option value="action" th:selected="${sortBy == 'action'}">Hành động</option>
+                <option value="result" th:selected="${sortBy == 'result'}">Kết quả</option>
+                <option value="actorName" th:selected="${sortBy == 'actorName'}">Người thực hiện</option>
+            </select></label>
+            <label><span>Thứ tự</span><select name="sortDir"><option value="desc" th:selected="${sortDir == 'desc'}">Giảm dần</option><option value="asc" th:selected="${sortDir == 'asc'}">Tăng dần</option></select></label>
 
             <div class="audit-filter-actions">
                 <button class="button" type="submit">Lọc nhật ký</button>
-                <a class="button button-secondary" th:href="@{/admin/audit-logs}">Đặt lại bộ lọc</a>
+                <a class="button button-secondary" data-audit-reset th:href="@{/admin/audit-logs}">Đặt lại bộ lọc</a>
             </div>
         </form>
+        <div class="audit-active-filters" data-audit-active-filters aria-live="polite"></div>
+
+        <div data-audit-dashboard>
+            <section class="audit-kpis" aria-label="Chỉ số tổng quan nhật ký">
+                <article><span>Tổng sự kiện</span><strong th:text="${#numbers.formatInteger(dashboard.total, 1, 'POINT')}">0</strong><small>Bản ghi khớp bộ lọc</small></article>
+                <article><span>Thành công</span><strong th:text="${#numbers.formatInteger(dashboard.success, 1, 'POINT')}">0</strong><small>Sự kiện</small></article>
+                <article><span>Thất bại</span><strong th:text="${#numbers.formatInteger(dashboard.failure, 1, 'POINT')}">0</strong><small>Sự kiện</small></article>
+                <article><span>Tỷ lệ thành công</span><strong th:text="|${#numbers.formatDecimal(dashboard.successPercentage, 1, 2)}%|">0%</strong><small>Thành công / tổng sự kiện</small></article>
+                <article><span>Người có hoạt động</span><strong th:text="${#numbers.formatInteger(dashboard.activeActors, 1, 'POINT')}">0</strong><small>Actor ID khác nhau</small></article>
+                <article><span>Đăng nhập thất bại</span><strong th:text="${#numbers.formatInteger(dashboard.loginFailures, 1, 'POINT')}">0</strong><small>Hành động đã ghi nhận</small></article>
+                <article><span>Sự kiện bảo mật</span><strong th:text="${#numbers.formatInteger(dashboard.securityEvents, 1, 'POINT')}">0</strong><small>Nhóm bảo mật và đăng nhập thất bại</small></article>
+            </section>
+
+            <section class="audit-panel audit-trend-panel" aria-labelledby="audit-trend-title">
+                <div class="audit-panel-heading"><div><p class="eyebrow">XU HƯỚNG HOẠT ĐỘNG</p><h2 id="audit-trend-title">Sự kiện theo thời gian</h2><p>Theo bộ lọc hiện tại · từ <time th:text="${#temporals.format(dashboard.from, 'dd/MM/yyyy')}">01/01/2026</time> đến <time th:text="${#temporals.format(dashboard.to, 'dd/MM/yyyy')}">31/12/2026</time></p></div>
+                    <label>Gộp theo <select data-audit-trend-resolution><option value="day">Ngày</option><option value="week">Tuần</option><option value="month">Tháng</option><option value="year">Năm</option></select></label></div>
+                <div class="audit-trend-overview" aria-label="Tổng quan biểu đồ">
+                    <div class="audit-trend-stat is-total"><span>Tổng sự kiện</span><strong th:text="${#numbers.formatInteger(dashboard.total, 1, 'POINT')}">0</strong></div>
+                    <div class="audit-trend-stat is-success"><span>Thành công</span><strong th:text="${#numbers.formatInteger(dashboard.success, 1, 'POINT')}">0</strong></div>
+                    <div class="audit-trend-stat is-failure"><span>Thất bại</span><strong th:text="${#numbers.formatInteger(dashboard.failure, 1, 'POINT')}">0</strong></div>
+                    <div class="audit-trend-stat is-rate"><span>Tỷ lệ thành công</span><strong th:text="|${#numbers.formatDecimal(dashboard.successPercentage, 1, 1)}%|">0%</strong></div>
+                    <p class="audit-trend-hint">Di chuột lên biểu đồ để xem số liệu từng mốc.</p>
+                </div>
+                <div class="audit-chart-placeholder" th:if="${#lists.isEmpty(dashboard.timeline)}">Chưa có sự kiện trong khoảng thời gian này.</div>
+                <div class="audit-trend-stage" th:unless="${#lists.isEmpty(dashboard.timeline)}">
+                    <div class="audit-echarts-trend" data-audit-trend role="img" aria-label="Xu hướng tổng sự kiện, thành công và thất bại theo thời gian"></div>
+                    <div class="audit-trend-insights" data-audit-trend-insights hidden></div>
+                    <div hidden aria-hidden="true"><span data-audit-trend-point th:each="point : ${dashboard.timeline}"
+                        th:attr="data-date=${point.date},data-success=${point.success},data-failure=${point.failure}"></span></div>
+                </div>
+            </section>
+
+        <section class="audit-chart-card" data-audit-chart aria-labelledby="audit-chart-title"
+                 th:attr="data-audit-log-url=@{/admin/audit-logs}" th:fragment="actionChart">
+            <header class="audit-chart-header">
+                <div>
+                    <span class="audit-chart-eyebrow">NHẬT KÝ HỆ THỐNG</span>
+                    <h2 id="audit-chart-title">Hành động được ghi nhận nhiều nhất</h2>
+                    <p>Phân bố sự kiện theo loại hành động trong bộ lọc hiện tại.</p>
+                </div>
+                <span class="audit-chart-total"><strong th:text="${#numbers.formatInteger(auditChartTotal, 1, 'POINT')}">0</strong><span>bản ghi</span></span>
+            </header>
+            <div class="audit-chart-layout" th:unless="${#lists.isEmpty(actionCounts)}">
+                <div class="audit-chart-main">
+                    <div class="audit-chart-main-heading">
+                        <strong>Phân bố theo hành động</strong>
+                        <span>Dữ liệu toàn bộ kết quả lọc</span>
+                    </div>
+                    <div class="audit-chart-controls">
+                        <label>Hiển thị <select data-audit-top><option value="5">Top 5</option><option value="10" selected>Top 10</option><option value="20">Top 20</option><option value="all">Tất cả</option></select></label>
+                        <label>Thứ tự <select data-audit-order><option value="desc">Từ nhiều lượt đến ít lượt</option><option value="asc">Từ ít lượt đến nhiều lượt</option></select></label>
+                        <label>Đơn vị <select data-audit-unit><option value="count">Số lượt</option><option value="percent">Tỷ lệ %</option></select></label>
+                        <label class="audit-other-toggle"><input type="checkbox" data-audit-other checked> Gộp phần còn lại</label>
+                    </div>
+                    <div hidden aria-hidden="true"><span data-audit-action-source th:each="item : ${dashboard.actions}"
+                        th:attr="data-action=${item.action},data-label=${item.label},data-count=${item.count}"></span></div>
+                    <div class="audit-echarts-host" data-audit-echarts th:attr="data-total=${dashboard.total}" role="img" aria-label="Biểu đồ số sự kiện theo hành động" hidden></div>
+                    <div class="audit-other-list" data-audit-other-list hidden></div>
+                    <details class="audit-chart-data" data-audit-chart-data open>
+                        <summary>Xem số liệu dạng danh sách</summary>
+                    <div class="audit-chart-body" role="list" aria-label="Số sự kiện theo hành động">
+                        <div class="audit-chart-row" role="listitem" th:each="item, loop : ${actionCounts}"
+                             th:classappend="${item.label == topAuditAction.label ? ' is-leading' : ''}"
+                             th:attr="data-count=${item.count},data-label=${item.label},data-aggregate=${item.aggregate}">
+                            <span class="audit-chart-rank" th:text="${loop.count}">1</span>
+                            <span class="audit-chart-name" th:text="${item.label}" th:title="${item.label}">Hành động</span>
+                            <div class="audit-chart-track" aria-hidden="true">
+                                <span class="audit-chart-bar" th:classappend="${item.aggregate ? ' is-other' : ''}"
+                                      th:style="|--bar-width:${item.percentage}%|"></span>
+                            </div>
+                            <strong class="audit-chart-value" th:text="${#numbers.formatInteger(item.count, 1, 'POINT')}">0</strong>
+                        </div>
+                    </div>
+                    </details>
+                </div>
+                <aside class="audit-chart-insights" aria-label="Điểm nổi bật của nhật ký">
+                    <div class="audit-chart-highlight">
+                        <span class="audit-insight-kicker">NỔI BẬT</span>
+                        <h3>Hành động nhiều nhất</h3>
+                        <strong class="audit-insight-name" th:text="${topAuditAction.label}">Xem tài liệu</strong>
+                        <div class="audit-insight-value"><strong th:text="${#numbers.formatInteger(topAuditAction.count, 1, 'POINT')}">0</strong><span>lượt ghi nhận</span></div>
+                    </div>
+                    <div class="audit-chart-outcomes">
+                        <h3>Kết quả thực thi</h3>
+                        <div class="audit-echarts-donut" data-audit-donut
+                             th:attr="data-success=${dashboard.success},data-failure=${dashboard.failure}"
+                             role="img" aria-label="Phân bố kết quả thành công và thất bại"></div>
+                        <div class="audit-outcome-track" role="img" th:attr="aria-label=|Thành công ${auditOutcome.successCount} sự kiện, thất bại ${auditOutcome.failureCount} sự kiện|">
+                            <span th:style="|width:${auditOutcome.successPercentage()}%|"></span>
+                        </div>
+                        <div class="audit-outcome-row"><span><i class="is-success" aria-hidden="true"></i>Thành công</span><strong th:text="${#numbers.formatInteger(auditOutcome.successCount, 1, 'POINT')}">0</strong></div>
+                        <div class="audit-outcome-row"><span><i class="is-failure" aria-hidden="true"></i>Thất bại</span><strong th:text="${#numbers.formatInteger(auditOutcome.failureCount, 1, 'POINT')}">0</strong></div>
+                    </div>
+                </aside>
+            </div>
+            <p class="audit-chart-empty" th:if="${#lists.isEmpty(actionCounts)}">Chưa có sự kiện nào khớp bộ lọc hiện tại.</p>
+        </section>
+
+        <div class="audit-risk-grid">
+            <section class="audit-panel" aria-labelledby="audit-failure-title">
+                <div class="audit-panel-heading"><div><p class="eyebrow">FAILURE ANALYTICS</p><h2 id="audit-failure-title">Sự kiện thất bại</h2><p>Thất bại có thể là lỗi nghiệp vụ, xác thực hoặc hệ thống.</p></div></div>
+                <strong th:text="${#numbers.formatInteger(dashboard.failure, 1, 'POINT')}">0</strong>
+                <span th:text="|${#numbers.formatDecimal(dashboard.failurePercentage, 1, 2)}% tổng sự kiện|"></span>
+                <button type="button" data-audit-apply-result="FAILURE" th:disabled="${dashboard.failure == 0}">Xem nhật ký thất bại</button>
+            </section>
+            <section class="audit-panel" aria-labelledby="audit-security-title">
+                <div class="audit-panel-heading"><div><p class="eyebrow">SECURITY EVENTS</p><h2 id="audit-security-title">Sự kiện bảo mật đã ghi nhận</h2><p>Khóa tài khoản, đặt lại mật khẩu, báo cáo tài liệu và đăng nhập thất bại.</p></div></div>
+                <strong th:text="${#numbers.formatInteger(dashboard.securityEvents, 1, 'POINT')}">0</strong>
+                <span>Không suy diễn các sự kiện này là tấn công đã xác nhận.</span>
+                <button type="button" data-audit-apply-action="LOGIN_FAILURE" th:disabled="${dashboard.loginFailures == 0}">Xem đăng nhập thất bại</button>
+            </section>
+        </div>
+        </div>
+
+        <div class="audit-table-feedback">
+            <span data-audit-status role="status"></span>
+            <button class="button button-secondary" type="button" data-audit-retry hidden>Thử tải lại</button>
+        </div>
 
         <!-- Audit Table Panel -->
-        <section class="data-panel audit-table-panel" aria-labelledby="audit-table-title">
+        <section class="data-panel audit-table-panel" data-audit-results aria-labelledby="audit-table-title">
             <header class="data-panel-header">
-                <strong id="audit-table-title">Lịch sử thao tác</strong>
+                <strong id="audit-table-title" tabindex="-1">Lịch sử thao tác</strong>
                 <span class="record-count" th:text="|${logs.totalElements} bản ghi|">0 bản ghi</span>
             </header>
 
-            <div class="table-scroll">
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Bảng nhật ký hệ thống">
                 <table class="data-table audit-table">
                     <thead>
                     <tr>
+                        <th>Event ID</th>
                         <th>Thời gian</th>
                         <th>Người thực hiện</th>
                         <th>Hành động</th>
+                        <th>Nhóm</th>
                         <th>Đối tượng</th>
                         <th>Mô tả chi tiết</th>
                         <th>Kết quả</th>
@@ -109,7 +260,8 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="log : ${logs.content}">
+                    <tr th:each="log : ${logs.content}" th:attr="data-audit-log-id=${log.id}">
+                        <td th:text="|#${log.id}|">#1</td>
                         <td>
                             <time th:text="${#temporals.format(log.occurredAt, 'dd/MM/yyyy HH:mm:ss')}">01/01/2026</time>
                         </td>
@@ -120,6 +272,7 @@
                         <td>
                             <span class="audit-action" th:text="${log.action.label}">Hành động</span>
                         </td>
+                        <td th:text="${T(com.hieu.edurepo.enums.AuditActionGroup).of(log.action).label}">Nhóm</td>
                         <td>
                             <span th:text="${log.targetType.label}">Đối tượng</span>
                             <small th:if="${!#strings.isEmpty(log.targetName)}" th:text="${log.targetName}">Tên</small>
@@ -134,11 +287,11 @@
                                   th:text="${log.result.label}">Thành công</span>
                         </td>
                         <td style="text-align: right;">
-                            <a class="table-action" th:href="@{/admin/audit-logs/{id}(id=${log.id})}">Chi tiết</a>
+                            <a class="table-action" data-audit-detail th:href="@{/admin/audit-logs/{id}(id=${log.id})}">Chi tiết</a>
                         </td>
                     </tr>
                     <tr th:if="${logs.empty}">
-                        <td colspan="7" class="empty-cell">Không có bản ghi nhật ký nào phù hợp với bộ lọc hiện tại.</td>
+                        <td colspan="9" class="empty-cell">Không có bản ghi nhật ký nào phù hợp với bộ lọc hiện tại.</td>
                     </tr>
                     </tbody>
                 </table>
@@ -147,7 +300,7 @@
             <!-- Pagination -->
             <nav class="audit-pagination" th:if="${logs.totalPages > 1}" aria-label="Phân trang nhật ký">
                 <a th:if="${logs.hasPrevious()}"
-                   th:href="@{/admin/audit-logs(page=${logs.number - 1},action=${filter.action},actorId=${filter.actorId},actorRole=${filter.actorRole},targetType=${filter.targetType},result=${filter.result},fromDate=${filter.fromDate},toDate=${filter.toDate},keyword=${filter.keyword})}">
+                   th:href="@{/admin/audit-logs(page=${logs.number - 1},size=${pageSize},sortBy=${sortBy},sortDir=${sortDir},action=${filter.action},group=${filter.group},actorId=${filter.actorId},actorRole=${filter.actorRole},targetType=${filter.targetType},result=${filter.result},fromDate=${filter.fromDate},toDate=${filter.toDate},weekday=${filter.weekday},hour=${filter.hour})}">
                     Trang trước
                 </a>
                 <span th:unless="${logs.hasPrevious()}"></span>
@@ -155,7 +308,7 @@
                 <span th:text="|Trang ${logs.number + 1} / ${logs.totalPages}|">Trang 1 / 1</span>
 
                 <a th:if="${logs.hasNext()}"
-                   th:href="@{/admin/audit-logs(page=${logs.number + 1},action=${filter.action},actorId=${filter.actorId},actorRole=${filter.actorRole},targetType=${filter.targetType},result=${filter.result},fromDate=${filter.fromDate},toDate=${filter.toDate},keyword=${filter.keyword})}">
+                   th:href="@{/admin/audit-logs(page=${logs.number + 1},size=${pageSize},sortBy=${sortBy},sortDir=${sortDir},action=${filter.action},group=${filter.group},actorId=${filter.actorId},actorRole=${filter.actorRole},targetType=${filter.targetType},result=${filter.result},fromDate=${filter.fromDate},toDate=${filter.toDate},weekday=${filter.weekday},hour=${filter.hour})}">
                     Trang sau
                 </a>
                 <span th:unless="${logs.hasNext()}"></span>
@@ -164,7 +317,11 @@
     </main>
 </div>
 
+<dialog class="audit-detail-drawer" data-audit-drawer aria-label="Chi tiết sự kiện nhật ký">
+    <div class="audit-drawer-toolbar"><strong>Chi tiết sự kiện</strong><button type="button" data-audit-drawer-close aria-label="Đóng chi tiết">Đóng ×</button></div>
+    <div data-audit-drawer-content></div>
+</dialog>
+
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script type="module" th:src="@{/js/main.js}"></script>
 </body>
 </html>

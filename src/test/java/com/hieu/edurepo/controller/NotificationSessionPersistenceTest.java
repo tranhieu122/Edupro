@@ -106,7 +106,7 @@ class NotificationSessionPersistenceTest {
 
         mvc.perform(post("/logout").session(adminSession).with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login?logout"));
+                .andExpect(redirectedUrl("/login"));
 
         MockHttpSession receiverSession = login(receiver.getEmail());
         mvc.perform(get("/notifications").session(receiverSession))

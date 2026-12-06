@@ -3,6 +3,10 @@
  * Cung cấp các hàm dùng chung: hiển thị thông báo Toast, hộp thoại xác nhận Modal, định dạng tiền tệ/ngày tháng và escape HTML an toàn chống XSS.
  */
 
+import { Toast, consumeFlashToasts } from "./toast.js?v=1.1";
+
+export { Toast };
+
 export const ready = (callback) => {
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", callback, { once: true });
@@ -44,31 +48,128 @@ export const debounce = (callback, delay = 180) => {
     };
 };
 
-export const showToast = (message, type = "success") => {
-    const region = document.querySelector("[data-toast-region]");
-    if (!region) return;
+export const showToast = (message, type = "success", options = {}) => {
+    const normalizedType = type === "error" || type === "warning" || type === "info" || type === "loading"
+        ? type
+        : "success";
+    return Toast[normalizedType](message, undefined, options);
+};
 
-    const toast = document.createElement("div");
-    toast.className = `toast toast-${type}`;
-    toast.setAttribute("role", type === "error" ? "alert" : "status");
-    toast.setAttribute("aria-atomic", "true");
+const DOWNLOAD_PATH_PATTERNS = [
+    /^\/download\/\d+$/,
+    /^\/reviews\/\d+\/download$/,
+    /^\/reviews\/\d+\/versions\/\d+\/download$/,
+    /^\/documents\/\d+\/versions\/\d+\/download$/
+];
 
-    const icon = document.createElement("span");
-    icon.className = "toast-icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = type === "success" ? "✓" : "!";
+const isManagedDownloadUrl = (url) => {
+    if (!url || url.origin !== window.location.origin) return false;
+    const path = url.pathname.replace(/\/$/, "");
+    return DOWNLOAD_PATH_PATTERNS.some((pattern) => pattern.test(path));
+};
 
-    const copy = document.createElement("span");
-    copy.textContent = message;
+const isPlainLeftClick = (event) =>
+    event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
 
-    toast.append(icon, copy);
-    region.appendChild(toast);
-    window.requestAnimationFrame(() => toast.classList.add("is-visible"));
+let downloadListenerBound = false;
 
-    window.setTimeout(() => {
-        toast.classList.remove("is-visible");
-        window.setTimeout(() => toast.remove(), 220);
-    }, type === "error" ? 6000 : 4000);
+const setupDownloadToasts = () => {
+    if (downloadListenerBound) return;
+    downloadListenerBound = true;
+
+    document.addEventListener("click", async (event) => {
+        if (!isPlainLeftClick(event) || event.defaultPrevented) return;
+        const link = event.target?.closest?.("a[href]");
+        if (!link || link.target === "_blank" || link.hasAttribute("data-no-download-toast")) return;
+
+        let url;
+        try {
+            url = new URL(link.href, window.location.href);
+        } catch (_) {
+            return;
+        }
+        if (!isManagedDownloadUrl(url)) return;
+
+        event.preventDefault();
+        if (link.dataset.downloading === "true") return;
+        link.dataset.downloading = "true";
+
+        const checkUrl = new URL(url.href);
+        checkUrl.pathname = `${checkUrl.pathname.replace(/\/$/, "")}/check`;
+
+        let loadingToastId = null;
+        const loadingTimer = window.setTimeout(() => {
+            loadingToastId = Toast.loading(
+                "Đang chuẩn bị tài liệu",
+                "EduRepo đang xử lý yêu cầu tải xuống của bạn.",
+                { dedupeKey: `download-loading::${url.pathname}` }
+            );
+        }, 250);
+
+        const finishWith = (type, title, message, extra = {}) => {
+            window.clearTimeout(loadingTimer);
+            if (loadingToastId) {
+                Toast.update(loadingToastId, { type, title, message, ...extra });
+            } else {
+                Toast[type](title, message, extra);
+            }
+        };
+
+        try {
+            const response = await fetch(checkUrl.href, {
+                method: "GET",
+                credentials: "same-origin",
+                headers: {
+                    Accept: "application/json",
+                    "X-Requested-With": "XMLHttpRequest"
+                }
+            });
+
+            if (response.redirected || response.status === 401) {
+                finishWith("error", "Không thể tải tài liệu", "Vui lòng đăng nhập để tải tài liệu.");
+                return;
+            }
+            if (response.status === 403) {
+                finishWith("error", "Không thể tải tài liệu", "Bạn không có quyền tải tài liệu này.");
+                return;
+            }
+            if (response.status === 404) {
+                finishWith("error", "Không thể tải tài liệu", "Tài liệu không tồn tại hoặc không còn khả dụng.");
+                return;
+            }
+            if (response.status === 429) {
+                finishWith("warning", "Quá nhiều yêu cầu", "Bạn đang gửi quá nhiều yêu cầu. Vui lòng thử lại sau.");
+                return;
+            }
+            if (!response.ok) {
+                finishWith("error", "Không thể tải tài liệu", "Không thể tải tài liệu lúc này. Vui lòng thử lại.");
+                return;
+            }
+
+            const payload = await response.json().catch(() => null);
+            if (!payload || payload.ok !== true) {
+                finishWith("error", "Không thể tải tài liệu",
+                    payload?.message || "Không thể tải tài liệu lúc này. Vui lòng thử lại.");
+                return;
+            }
+
+            finishWith("info", "Tài liệu sẵn sàng", "Trình duyệt sẽ bắt đầu tải xuống.", {
+                icon: "download",
+                detail: payload.title || "",
+                dedupeKey: `download-ready::${url.pathname}`
+            });
+
+            // Trigger native browser download (preserves Content-Disposition, filename, streaming).
+            window.location.assign(url.href);
+        } catch (_) {
+            finishWith("error", "Lỗi kết nối", "Kết nối mạng bị gián đoạn.");
+        } finally {
+            window.clearTimeout(loadingTimer);
+            window.setTimeout(() => {
+                delete link.dataset.downloading;
+            }, 900);
+        }
+    });
 };
 
 const setCurrentYear = () => {
@@ -257,6 +358,12 @@ const setupConfirmations = () => {
 
         const { form, submitter } = pendingSubmission;
         closeDialog(false);
+
+        // Submit simple confirmation actions without changing the submit button state.
+        if (form.dataset.confirmNativeSubmit === "true") {
+            if (form.reportValidity()) HTMLFormElement.prototype.submit.call(form);
+            return;
+        }
         confirmedForms.add(form);
 
         if (typeof form.requestSubmit === "function") {
@@ -373,6 +480,8 @@ export const setupCardReveal = () => {
 };
 
 export const initCoreUi = () => {
+    window.EduRepo = window.EduRepo || {};
+    window.EduRepo.Toast = Toast;
     setCurrentYear();
     ensureMainTarget();
     enhanceFileTypes();
@@ -382,4 +491,6 @@ export const initCoreUi = () => {
     setupConfirmations();
     setupAutoResizeTextareas();
     enhanceStaticAccessibility();
+    consumeFlashToasts();
+    setupDownloadToasts();
 };

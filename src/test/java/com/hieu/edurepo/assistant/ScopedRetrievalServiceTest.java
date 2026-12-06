@@ -1,5 +1,12 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
+import com.hieu.edurepo.assistant.retrieval.ScopedRetrievalService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.dto.AssistantData;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.repository.DocumentRepository;
@@ -13,7 +20,6 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;

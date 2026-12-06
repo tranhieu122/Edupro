@@ -53,11 +53,27 @@ public class GlobalExceptionHandler {
      * @param model Đối tượng dữ liệu view
      * @return Tên view giao diện lỗi 400
      */
-    @ExceptionHandler({InvalidStatusException.class, FileStorageException.class})
+    @ExceptionHandler({InvalidStatusException.class, FileStorageException.class, IllegalArgumentException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public String badRequest(RuntimeException exception, Model model) {
         model.addAttribute("message", exception.getMessage());
         return "error/400";
+    }
+
+    @ExceptionHandler(com.hieu.edurepo.moderation.ModerationRejectedException.class)
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> moderationRejected(
+            com.hieu.edurepo.moderation.ModerationRejectedException ex) {
+        var builder = org.springframework.http.ResponseEntity.status(ex.getHttpStatus());
+        if (ex.getRetryAfterSeconds() > 0) {
+            builder.header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()));
+        }
+        return builder.body(java.util.Map.of(
+                "ok", false,
+                "decision", ex.getDecision(),
+                "reasonCode", ex.getReasonCode(),
+                "message", ex.getMessage(),
+                "retryAfterSeconds", ex.getRetryAfterSeconds()
+        ));
     }
 
     /**

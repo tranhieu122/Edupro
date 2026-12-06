@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Tạo tài khoản học liệu số EduRepo.">
     <title>Đăng ký tài khoản | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body class="auth-page">
 <a class="skip-link" href="#register-form">Đi tới biểu mẫu đăng ký</a>
@@ -40,7 +40,7 @@
 
         <div class="auth-trust-row">
             <span>Đăng ký miễn phí</span>
-            <span>Kích hoạt ngay lập tức</span>
+            <span>Xác thực qua email</span>
             <span>Mã hóa chuẩn BCrypt</span>
         </div>
     </section>
@@ -57,7 +57,7 @@
             <div class="auth-card-heading">
                 <p class="eyebrow">Khởi đầu mới</p>
                 <h1 id="register-title">Tạo tài khoản mới</h1>
-                <p>Điền thông tin bên dưới để bắt đầu sử dụng kho học liệu.</p>
+                <p>Điền thông tin bên dưới. Chúng tôi sẽ gửi mã OTP tới email của bạn.</p>
             </div>
 
             <div class="alert error auth-alert" th:if="${errorMessage}" role="alert" aria-live="assertive">
@@ -118,7 +118,7 @@
                 </div>
 
                 <button class="login-submit" type="submit" data-submit-button>
-                    <span class="button-label">Tạo tài khoản</span>
+                    <span class="button-label">Gửi mã xác thực</span>
                     <span class="button-spinner" aria-hidden="true"></span>
                 </button>
             </form>
@@ -135,6 +135,6 @@
 </main>
 
 <div th:replace="~{fragments/ui :: toastRegion}"></div>
-<script type="module" th:src="@{/js/main.js}"></script>
+<script type="module" th:src="@{/js/main.js(v='11.0')}"></script>
 </body>
 </html>

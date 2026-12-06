@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ảnh bìa tài liệu | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+</head>
+<body>
+<div th:replace="~{fragments/header :: header}"></div>
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main id="main-content" class="content workspace-content">
+        <header class="workspace-heading">
+            <div><span class="workspace-kicker">Quản trị học liệu</span><h1>Ảnh bìa tài liệu</h1>
+                <p class="subtitle">Tạo ảnh trang đầu cho PDF cũ theo từng đợt 20 tài liệu.</p></div>
+        </header>
+        <section class="review-card" aria-labelledby="cover-status-title">
+            <h2 id="cover-status-title">Trạng thái từ khi ứng dụng khởi động</h2>
+            <p><strong th:text="${coverStatistics.generated}">0</strong> ảnh đã tạo ·
+                <strong th:text="${coverStatistics.failed}">0</strong> lỗi ·
+                <strong th:text="${coverStatistics.pending}">0</strong> đang chờ</p>
+            <p th:if="${coverQueued != null}" role="status"
+               th:text="|Đợt ${coverPage}: đã đưa ${coverQueued} PDF thiếu bìa vào hàng đợi.|">Đã xếp hàng</p>
+            <form th:action="@{/admin/document-covers/backfill}" method="post">
+                <label for="cover-page">Đợt cần xử lý (bắt đầu từ 0)</label>
+                <input id="cover-page" type="number" name="page" min="0" step="1"
+                       th:value="${coverNextPage != null ? coverNextPage : 0}">
+                <button class="button" type="submit">Tạo ảnh bìa còn thiếu</button>
+            </form>
+            <p th:if="${coverNextPage != null}" th:text="|Còn dữ liệu: tiếp tục với đợt ${coverNextPage}.|">Còn đợt tiếp</p>
+            <p>Ảnh có sẵn và ảnh do người dùng cung cấp được giữ nguyên. PDF hỏng sẽ dùng hình dự phòng.</p>
+        </section>
+    </main>
+</div>
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

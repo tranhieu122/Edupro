@@ -567,6 +567,33 @@
     padding: 1.5rem;
 }
 
+.category-layout .data-table {
+    min-width: 620px;
+}
+
+.category-layout .data-table :is(th, td):last-child {
+    min-width: 210px;
+}
+
+.category-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    white-space: nowrap;
+}
+
+.category-layout .category-row-actions :is(.table-action, .button-sm) {
+    min-height: 34px;
+    padding: 0.35rem 0.6rem;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
 .form-grid {
     display: grid;
     gap: 1.15rem;
@@ -737,6 +764,12 @@
 /* --------------------------------------------------------------------------
    Responsive Layout
    -------------------------------------------------------------------------- */
+@media (max-width: 1280px) {
+    .category-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (max-width: 960px) {
     .form-layout,
     .category-layout {

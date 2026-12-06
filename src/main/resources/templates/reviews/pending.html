@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hàng chờ kiểm duyệt | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body class="review-queue-page">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -12,74 +12,206 @@
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
     <main id="main-content" class="content workspace-content review-workspace">
+        <!-- 1. Editorial Command Header (Compact, High-Signal, Above-the-Fold Friendly) -->
         <section class="review-hero" aria-labelledby="review-page-title">
             <div class="review-hero-copy">
-                <span class="review-eyebrow"><i aria-hidden="true"></i> Không gian reviewer</span>
+                <div class="review-hero-badges">
+                    <span class="review-eyebrow"><i aria-hidden="true"></i> Không gian kiểm duyệt</span>
+                    <span class="review-sync-pill" title="Tự động đồng bộ theo thời gian thực qua SSE">
+                        <span class="review-sync-dot" aria-hidden="true"></span>
+                        Đồng bộ thời gian thực
+                    </span>
+                </div>
                 <h1 id="review-page-title">Hàng chờ kiểm duyệt</h1>
-                <p>Đọc, đối chiếu và đưa ra phản hồi nhất quán cho từng học liệu trước khi công bố.</p>
-                <div class="review-hero-actions">
-                    <a class="button review-primary-action" href="#review-queue">Bắt đầu xử lý</a>
-                    <a class="review-text-link" th:href="@{/repository}">Xem kho công khai <span aria-hidden="true">↗</span></a>
-                </div>
+                <p>Thẩm định chất lượng học thuật theo Rubric, đối chiếu bằng chứng AI và phê duyệt xuất bản học liệu nhất quán.</p>
             </div>
-            <div class="review-hero-visual" aria-hidden="true">
-                <div class="review-orbit review-orbit-one"></div>
-                <div class="review-orbit review-orbit-two"></div>
-                <div class="review-hero-document">
-                    <span class="review-document-fold"></span>
-                    <i></i><i></i><i></i>
-                    <strong>✓</strong>
-                </div>
+
+            <div class="review-hero-actions">
+                <a class="button review-primary-action"
+                   th:if="${!#lists.isEmpty(documents)}"
+                   th:href="@{/reviews/{id}(id=${documents[0].id})}">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10h11m-4.5-4.5L15.5 10 11 14.5"/>
+                    </svg>
+                    <span>Xử lý hồ sơ đầu tiên</span>
+                </a>
+                <a class="button review-primary-action"
+                   th:if="${#lists.isEmpty(documents)}"
+                   href="#review-queue">
+                    <span>Xem danh sách</span>
+                </a>
+                <a class="review-secondary-link" th:href="@{/repository}">
+                    <span>Kho công khai</span>
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" width="15" height="15" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 13L13 7m0 0H8.5m4.5 0v4.5"/>
+                    </svg>
+                </a>
             </div>
         </section>
 
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
+        <!-- 2. Interactive KPI Metric Cards (Clickable Quick Filters) -->
         <section class="review-metrics" aria-label="Tổng quan hàng chờ">
-            <article class="review-metric review-metric-total">
-                <span class="review-metric-icon" aria-hidden="true">▤</span>
-                <div><strong data-live-queue-total th:text="${queueTotal}">0</strong><small>Tổng hồ sơ đang chờ</small></div>
-                <span class="review-metric-trend">Cần xử lý</span>
-            </article>
-            <article class="review-metric review-metric-new">
-                <span class="review-metric-icon" aria-hidden="true">◷</span>
-                <div><strong data-live-queue-submitted th:text="${submittedCount}">0</strong><small>Mới gửi để đánh giá</small></div>
-                <span class="review-metric-trend">MỚI GỬI</span>
-            </article>
-            <article class="review-metric review-metric-ready">
-                <span class="review-metric-icon" aria-hidden="true">◉</span>
-                <div><strong th:text="${underReviewCount}">0</strong><small>Đang kiểm duyệt</small></div>
+            <a class="review-metric review-metric-total"
+               th:classappend="${selectedStatus == null} ? ' is-selected'"
+               th:href="@{/reviews/pending(keyword=${keyword})}">
+                <span class="review-metric-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                        <rect x="3" y="4" width="18" height="16" rx="3"/>
+                        <path d="M3 10h18M9 10v10"/>
+                    </svg>
+                </span>
+                <div class="review-metric-body">
+                    <strong data-live-queue-total th:text="${queueTotal}">0</strong>
+                    <small>Tổng hồ sơ đang chờ</small>
+                </div>
+                <span class="review-metric-trend">TẤT CẢ</span>
+            </a>
+
+            <a class="review-metric review-metric-new"
+               th:classappend="${selectedStatus != null and (selectedStatus.name() == 'SUBMITTED' or selectedStatus.name() == 'RESUBMITTED')} ? ' is-selected'"
+               th:href="@{/reviews/pending(status='SUBMITTED',keyword=${keyword})}">
+                <span class="review-metric-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M12 7v5l3 2"/>
+                    </svg>
+                </span>
+                <div class="review-metric-body">
+                    <strong data-live-queue-submitted th:text="${submittedCount}">0</strong>
+                    <small>Mới gửi &amp; gửi lại</small>
+                </div>
+                <span class="review-metric-trend">CHỜ TIẾP NHẬN</span>
+            </a>
+
+            <a class="review-metric review-metric-progress"
+               th:classappend="${selectedStatus != null and selectedStatus.name() == 'UNDER_REVIEW'} ? ' is-selected'"
+               th:href="@{/reviews/pending(status='UNDER_REVIEW',keyword=${keyword})}">
+                <span class="review-metric-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="8" y1="13" x2="16" y2="13"/>
+                        <line x1="8" y1="17" x2="13" y2="17"/>
+                    </svg>
+                </span>
+                <div class="review-metric-body">
+                    <strong th:text="${underReviewCount}">0</strong>
+                    <small>Đang thẩm định</small>
+                </div>
                 <span class="review-metric-trend">ĐANG XỬ LÝ</span>
-            </article>
-            <article class="review-metric review-metric-ready">
-                <span class="review-metric-icon" aria-hidden="true">✓</span>
-                <div><strong data-live-queue-approved th:text="${approvedCount}">0</strong><small>Sẵn sàng công bố</small></div>
+            </a>
+
+            <a class="review-metric review-metric-ready"
+               th:classappend="${selectedStatus != null and selectedStatus.name() == 'APPROVED'} ? ' is-selected'"
+               th:href="@{/reviews/pending(status='APPROVED',keyword=${keyword})}">
+                <span class="review-metric-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                        <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                </span>
+                <div class="review-metric-body">
+                    <strong data-live-queue-approved th:text="${approvedCount}">0</strong>
+                    <small>Sẵn sàng công bố</small>
+                </div>
                 <span class="review-metric-trend">ĐÃ DUYỆT</span>
-            </article>
+            </a>
         </section>
 
+        <!-- Queue Stage Distribution Bar -->
+        <div class="review-distribution-bar" th:if="${queueTotal > 0}" aria-label="Phân bổ trạng thái hàng chờ">
+            <div class="review-dist-track" role="img"
+                 th:attr="aria-label=|Mới gửi ${submittedCount}, Đang thẩm định ${underReviewCount}, Đã duyệt ${approvedCount} trên tổng ${queueTotal} hồ sơ|">
+                <span class="review-dist-seg is-submitted"
+                      th:if="${submittedCount > 0}"
+                      th:style="|width: ${submittedCount * 100.0 / queueTotal}%|"
+                      th:title="|Chờ tiếp nhận: ${submittedCount}|"></span>
+                <span class="review-dist-seg is-progress"
+                      th:if="${underReviewCount > 0}"
+                      th:style="|width: ${underReviewCount * 100.0 / queueTotal}%|"
+                      th:title="|Đang thẩm định: ${underReviewCount}|"></span>
+                <span class="review-dist-seg is-approved"
+                      th:if="${approvedCount > 0}"
+                      th:style="|width: ${approvedCount * 100.0 / queueTotal}%|"
+                      th:title="|Sẵn sàng công bố: ${approvedCount}|"></span>
+            </div>
+            <div class="review-dist-legend">
+                <span><i class="dot-submitted" aria-hidden="true"></i>Chờ tiếp nhận: <b th:text="${submittedCount}">0</b></span>
+                <span><i class="dot-progress" aria-hidden="true"></i>Đang thẩm định: <b th:text="${underReviewCount}">0</b></span>
+                <span><i class="dot-approved" aria-hidden="true"></i>Sẵn sàng công bố: <b th:text="${approvedCount}">0</b></span>
+            </div>
+        </div>
+
+        <!-- 3. Main Live Queue Workspace -->
         <div data-live-region="review-queue" data-live-source="reviewQueue">
         <section id="review-queue" class="review-queue-panel" th:if="${queueTotal > 0}"
                  aria-labelledby="review-queue-title">
             <header class="review-queue-header">
-                <div>
+                <div class="review-queue-heading-copy">
                     <span class="review-section-kicker">Danh sách công việc</span>
                     <h2 id="review-queue-title">Hồ sơ cần phản hồi</h2>
                 </div>
-                <span class="review-live-count" data-review-count role="status" aria-live="polite"
-                      th:text="|${documentPage.totalElements} kết quả|">0 kết quả</span>
+                <div class="review-header-controls">
+                    <span class="review-live-count" data-review-count role="status" aria-live="polite"
+                          th:text="|${documentPage.totalElements} kết quả|">0 kết quả</span>
+                    <div class="review-density-toggle" role="group" aria-label="Mật độ hiển thị danh sách" data-review-density-group>
+                        <button type="button" class="review-density-btn is-active" data-review-density="comfortable"
+                                aria-pressed="true" title="Hiển thị đầy đủ mô tả">Thoải mái</button>
+                        <button type="button" class="review-density-btn" data-review-density="compact"
+                                aria-pressed="false" title="Hiển thị gọn để quét nhanh">Thu gọn</button>
+                    </div>
+                </div>
             </header>
 
+            <!-- Instant 1-Click Status Filter Tabs -->
+            <nav class="review-status-tabs" aria-label="Lọc nhanh theo trạng thái">
+                <a class="review-tab" th:classappend="${selectedStatus == null} ? ' is-active'"
+                   th:href="@{/reviews/pending(keyword=${keyword})}">
+                    <span>Tất cả</span>
+                    <span class="review-tab-badge" th:text="${queueTotal}">0</span>
+                </a>
+                <a class="review-tab" th:classappend="${selectedStatus != null and selectedStatus.name() == 'SUBMITTED'} ? ' is-active'"
+                   th:href="@{/reviews/pending(status='SUBMITTED',keyword=${keyword})}">
+                    <span>Mới gửi</span>
+                    <span class="review-tab-badge" th:text="${submittedOnlyCount != null ? submittedOnlyCount : submittedCount}">0</span>
+                </a>
+                <a class="review-tab" th:classappend="${selectedStatus != null and selectedStatus.name() == 'RESUBMITTED'} ? ' is-active'"
+                   th:href="@{/reviews/pending(status='RESUBMITTED',keyword=${keyword})}">
+                    <span>Gửi lại</span>
+                    <span class="review-tab-badge" th:text="${resubmittedCount != null ? resubmittedCount : 0}">0</span>
+                </a>
+                <a class="review-tab" th:classappend="${selectedStatus != null and selectedStatus.name() == 'UNDER_REVIEW'} ? ' is-active'"
+                   th:href="@{/reviews/pending(status='UNDER_REVIEW',keyword=${keyword})}">
+                    <span>Đang kiểm duyệt</span>
+                    <span class="review-tab-badge" th:text="${underReviewCount}">0</span>
+                </a>
+                <a class="review-tab" th:classappend="${selectedStatus != null and selectedStatus.name() == 'APPROVED'} ? ' is-active'"
+                   th:href="@{/reviews/pending(status='APPROVED',keyword=${keyword})}">
+                    <span>Đã duyệt</span>
+                    <span class="review-tab-badge" th:text="${approvedCount}">0</span>
+                </a>
+            </nav>
+
+            <!-- Search & Filter Toolbar -->
             <form class="review-toolbar" method="get" th:action="@{/reviews/pending}" data-review-server-filter>
                 <label class="review-search">
-                    <span aria-hidden="true">⌕</span>
+                    <span class="review-search-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                            <circle cx="11" cy="11" r="7"/>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                    </span>
                     <span class="sr-only">Tìm tài liệu hoặc người nộp</span>
-                    <input type="search" name="keyword" th:value="${keyword}"
-                           placeholder="Tên tài liệu, tác giả hoặc người nộp..." autocomplete="off">
+                    <input type="search" name="keyword" th:value="${keyword}" data-review-keyword-input
+                           placeholder="Tìm tên tài liệu, tác giả hoặc người nộp…" autocomplete="off">
+                    <kbd class="review-kbd-hint" aria-hidden="true" title="Nhấn phím / để tìm nhanh">/</kbd>
                 </label>
+
                 <label class="review-filter">
                     <span class="sr-only">Lọc theo trạng thái</span>
-                    <select name="status">
+                    <select name="status" data-review-status-select>
                         <option value="">Tất cả trạng thái</option>
                         <option value="SUBMITTED" th:selected="${selectedStatus != null and selectedStatus.name() == 'SUBMITTED'}">Mới gửi</option>
                         <option value="RESUBMITTED" th:selected="${selectedStatus != null and selectedStatus.name() == 'RESUBMITTED'}">Gửi lại</option>
@@ -87,78 +219,162 @@
                         <option value="APPROVED" th:selected="${selectedStatus != null and selectedStatus.name() == 'APPROVED'}">Đã duyệt</option>
                     </select>
                 </label>
+
                 <button class="button review-filter-submit" type="submit">Lọc hồ sơ</button>
                 <a class="review-clear-filter" th:if="${!#strings.isEmpty(keyword) or selectedStatus != null}"
                    th:href="@{/reviews/pending}">Xóa bộ lọc</a>
             </form>
 
+            <!-- Queue Item Cards -->
             <div class="review-card-list" data-review-list>
-                <article class="queue-card" th:each="doc, loop : ${documents}"
-                         th:attr="data-review-item='',data-title=${doc.title},data-owner=${doc.createdBy != null ? doc.createdBy.fullName : ''},data-status=${doc.status}">
+                <article class="queue-card"
+                         th:each="doc, loop : ${documents}"
+                         th:classappend="| queue-card-${#strings.toLowerCase(doc.status.name())}|"
+                         th:attr="data-review-item='',data-doc-id=${doc.id},data-title=${doc.title},data-owner=${doc.createdBy != null ? doc.createdBy.fullName : ''},data-status=${doc.status},data-submitted-at=${doc.submittedAt != null ? doc.submittedAt : ''}"
+                         tabindex="0">
                     <div class="queue-order" th:text="${#numbers.formatInteger(documentPage.number * documentPage.size + loop.index + 1, 2)}">01</div>
-                    <div class="queue-file-icon" aria-hidden="true">
-                        <span th:text="${doc.fileName != null && doc.fileName.contains('.') ? #strings.toUpperCase(#strings.substringAfter(doc.fileName, '.')) : 'FILE'}">PDF</span>
-                    </div>
+
+                    <a class="queue-document-cover" th:href="@{/reviews/{id}(id=${doc.id})}" tabindex="-1" aria-hidden="true">
+                        <img class="document-cover-image" th:src="@{/reviews/{id}/cover(id=${doc.id})}" alt="" loading="lazy" decoding="async">
+                        <span class="queue-file-badge"
+                              th:text="${doc.fileType != null and #strings.containsIgnoreCase(doc.fileType, 'pdf') ? 'PDF' : (doc.fileType != null and (#strings.containsIgnoreCase(doc.fileType, 'word') or #strings.containsIgnoreCase(doc.fileType, 'doc')) ? 'DOCX' : (doc.fileType != null and (#strings.containsIgnoreCase(doc.fileType, 'text') or #strings.containsIgnoreCase(doc.fileType, 'txt')) ? 'TXT' : 'FILE'))}">PDF</span>
+                    </a>
 
                     <div class="queue-card-main">
                         <div class="queue-card-topline">
-                            <span class="queue-status"
-                                  th:classappend="| queue-status-${#strings.toLowerCase(doc.status.name())}|">
-                                <i aria-hidden="true"></i>
-                                <span th:switch="${doc.status.name()}">
-                                    <span th:case="'APPROVED'" th:text="|${doc.status.label} · chờ công bố|">Đã phê duyệt · chờ công bố</span>
-                                    <span th:case="*" th:text="${doc.status.label}">Trạng thái</span>
+                            <div class="queue-status-group">
+                                <span class="queue-status"
+                                      th:classappend="| queue-status-${#strings.toLowerCase(doc.status.name())}|">
+                                    <i aria-hidden="true"></i>
+                                    <span th:switch="${doc.status.name()}">
+                                        <span th:case="'APPROVED'" th:text="|${doc.status.label} · chờ công bố|">Đã phê duyệt · chờ công bố</span>
+                                        <span th:case="*" th:text="${doc.status.label}">Trạng thái</span>
+                                    </span>
                                 </span>
-                            </span>
-                            <time th:datetime="${doc.submittedAt}"
-                                  th:text="${doc.submittedAt != null ? #temporals.format(doc.submittedAt, 'dd/MM/yyyy · HH:mm') : 'Chưa ghi nhận thời gian'}">20/08/2026</time>
+                                <span class="queue-wait-badge" data-queue-wait-badge hidden></span>
+                            </div>
+
+                            <div class="queue-time-group">
+                                <time th:datetime="${doc.submittedAt}"
+                                      th:text="${doc.submittedAt != null ? #temporals.format(doc.submittedAt, 'dd/MM/yyyy · HH:mm') : 'Chưa ghi nhận thời gian'}">20/08/2026</time>
+                                <span class="queue-size-pill js-file-size"
+                                      th:if="${doc.fileSize != null and doc.fileSize > 0}"
+                                      th:attr="data-bytes=${doc.fileSize}"
+                                      th:text="${doc.fileSize >= 1048576 ? #numbers.formatDecimal(doc.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(doc.fileSize / 1024.0, 1, 0) + ' KB'}">1.2 MB</span>
+                            </div>
                         </div>
 
-                        <h3 th:text="${doc.title}">Tên tài liệu</h3>
-                        <p th:text="${doc.description != null && !doc.description.isBlank() ? doc.description : 'Tài liệu chưa có mô tả. Reviewer cần kiểm tra nội dung trong tệp đính kèm.'}">Mô tả</p>
+                        <h3 class="queue-card-title">
+                            <a th:href="@{/reviews/{id}(id=${doc.id})}" th:text="${doc.title}">Tên tài liệu</a>
+                        </h3>
+
+                        <p class="queue-card-desc"
+                           th:text="${doc.description != null && !doc.description.isBlank() ? doc.description : 'Tài liệu chưa có mô tả. Reviewer cần kiểm tra nội dung trực tiếp trong tệp đính kèm.'}">Mô tả</p>
 
                         <div class="queue-meta">
-                            <span><b aria-hidden="true">◎</b><span th:text="${doc.createdBy != null ? doc.createdBy.fullName : 'Không xác định'}">Người nộp</span></span>
-                            <span><b aria-hidden="true">◇</b><span th:text="${doc.category != null ? doc.category.name : 'Chưa phân loại'}">Danh mục</span></span>
-                            <span th:if="${doc.department != null}"><b aria-hidden="true">⌂</b><span th:text="${doc.department.name}">Bộ môn</span></span>
+                            <span class="queue-meta-chip">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" aria-hidden="true">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                    <circle cx="12" cy="7" r="4"/>
+                                </svg>
+                                <span th:text="${doc.createdBy != null ? doc.createdBy.fullName : 'Không xác định'}">Người nộp</span>
+                            </span>
+                            <span class="queue-meta-chip">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" aria-hidden="true">
+                                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                                </svg>
+                                <span th:text="${doc.category != null ? doc.category.name : 'Chưa phân loại'}">Danh mục</span>
+                            </span>
+                            <span class="queue-meta-chip" th:if="${doc.department != null}">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" aria-hidden="true">
+                                    <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/>
+                                </svg>
+                                <span th:text="${doc.department.name}">Bộ môn</span>
+                            </span>
+                            <span class="queue-meta-chip"
+                                  th:if="${doc.authorName != null and !doc.authorName.isBlank() and (doc.createdBy == null or !#strings.equalsIgnoreCase(doc.authorName, doc.createdBy.fullName))}">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13" aria-hidden="true">
+                                    <path d="M12 20h9"/>
+                                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                                </svg>
+                                <span th:text="|Tác giả: ${doc.authorName}|">Tác giả</span>
+                            </span>
                         </div>
                     </div>
 
                     <div class="queue-card-actions">
-                        <a class="queue-download" th:href="@{/reviews/{id}/download(id=${doc.id})}"
-                           title="Tải bản gốc"><span aria-hidden="true">↓</span><span>Tải tệp</span></a>
-                        <a class="queue-ai-assist-btn"
-                           th:if="${doc.status.name() == 'SUBMITTED' or doc.status.name() == 'RESUBMITTED' or doc.status.name() == 'UNDER_REVIEW'}"
-                           th:href="@{/reviews/{id}(id=${doc.id},openAiAssist=1)} + '#review-ai-assist-panel'">
-                            AI hỗ trợ kiểm duyệt
-                        </a>
                         <a class="button queue-review-button" th:href="@{/reviews/{id}(id=${doc.id})}">
-                            Mở hồ sơ <span aria-hidden="true">→</span>
+                            <span>Mở hồ sơ</span>
+                            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10h11m-4.5-4.5L15.5 10 11 14.5"/>
+                            </svg>
                         </a>
+                        <div class="queue-secondary-actions">
+                            <a class="queue-ai-assist-btn"
+                               th:if="${doc.status.name() == 'SUBMITTED' or doc.status.name() == 'RESUBMITTED' or doc.status.name() == 'UNDER_REVIEW'}"
+                               th:href="@{/reviews/{id}(id=${doc.id},openAiAssist=1)} + '#review-ai-assist-panel'">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true">
+                                    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+                                </svg>
+                                <span>AI hỗ trợ</span>
+                            </a>
+                            <a class="queue-download" th:href="@{/reviews/{id}/download(id=${doc.id})}"
+                               title="Tải bản gốc để đối chiếu">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="7 10 12 15 17 10"/>
+                                    <line x1="12" y1="15" x2="12" y2="3"/>
+                                </svg>
+                                <span>Tải tệp</span>
+                            </a>
+                        </div>
                     </div>
                 </article>
             </div>
 
+            <!-- Filtered Empty State -->
             <div class="review-filter-empty" th:if="${#lists.isEmpty(documents)}">
-                <span aria-hidden="true">⌕</span>
+                <div class="review-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="28" height="28">
+                        <circle cx="11" cy="11" r="7"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                </div>
                 <h3>Không tìm thấy hồ sơ phù hợp</h3>
-                <p>Thử từ khóa khác hoặc chọn lại tất cả trạng thái.</p>
-                <a class="button button-secondary" th:href="@{/reviews/pending}">Xóa bộ lọc</a>
+                <p>Thử đổi từ khóa tìm kiếm hoặc chọn lại tab <strong>Tất cả</strong> để xem toàn bộ hàng chờ.</p>
+                <a class="button button-secondary" th:href="@{/reviews/pending}">Đặt lại bộ lọc</a>
             </div>
-            <nav class="review-pagination" th:if="${documentPage.totalPages > 1}" aria-label="Phân trang hàng chờ kiểm duyệt">
-                <a th:if="${documentPage.hasPrevious()}"
-                   th:href="@{/reviews/pending(page=${documentPage.number - 1},keyword=${keyword},status=${selectedStatus})}">← Trang trước</a>
-                <span aria-current="page" th:text="|Trang ${documentPage.number + 1}/${documentPage.totalPages}|">Trang 1/1</span>
-                <a th:if="${documentPage.hasNext()}"
-                   th:href="@{/reviews/pending(page=${documentPage.number + 1},keyword=${keyword},status=${selectedStatus})}">Trang sau →</a>
-            </nav>
+
+            <!-- Enhanced Footer Bar: Keyboard Hint + Numbered Pagination -->
+            <footer class="review-queue-footer" th:if="${!#lists.isEmpty(documents)}">
+                <div class="review-footer-meta">
+                    <span th:text="|Hiển thị ${documentPage.number * documentPage.size + 1}–${documentPage.number * documentPage.size + #lists.size(documents)} trên ${documentPage.totalElements} hồ sơ|">Hiển thị 1–10</span>
+                    <span class="review-shortcut-legend" aria-hidden="true">
+                        <kbd>/</kbd> Tìm · <kbd>J</kbd>/<kbd>K</kbd> Di chuyển · <kbd>Enter</kbd> Mở hồ sơ
+                    </span>
+                </div>
+
+                <nav class="review-pagination" th:if="${documentPage.totalPages > 1}" aria-label="Phân trang hàng chờ kiểm duyệt">
+                    <a class="review-page-btn" th:if="${documentPage.hasPrevious()}"
+                       th:href="@{/reviews/pending(page=${documentPage.number - 1},keyword=${keyword},status=${selectedStatus})}">← Trang trước</a>
+                    <span class="review-page-indicator" aria-current="page"
+                          th:text="|Trang ${documentPage.number + 1} / ${documentPage.totalPages}|">Trang 1 / 1</span>
+                    <a class="review-page-btn" th:if="${documentPage.hasNext()}"
+                       th:href="@{/reviews/pending(page=${documentPage.number + 1},keyword=${keyword},status=${selectedStatus})}">Trang sau →</a>
+                </nav>
+            </footer>
         </section>
 
+        <!-- Zero-Queue Celebration State -->
         <section class="review-empty-state" th:if="${queueTotal == 0}">
-            <div class="review-empty-check" aria-hidden="true">✓</div>
-            <span class="review-section-kicker">Tuyệt vời</span>
-            <h2>Hàng chờ đã được xử lý</h2>
-            <p>Hiện không có tài liệu nào cần kiểm duyệt. Hồ sơ mới sẽ tự động xuất hiện tại đây.</p>
+            <div class="review-empty-check" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="32" height="32">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 6L9 17l-5-5"/>
+                </svg>
+            </div>
+            <span class="review-section-kicker">Hoàn tất hàng chờ</span>
+            <h2>Tất cả hồ sơ đã được xử lý</h2>
+            <p>Hiện không còn tài liệu nào đang chờ thẩm định. Mọi hồ sơ mới nộp sẽ tự động đồng bộ vào danh sách này theo thời gian thực.</p>
             <a class="button review-primary-action" th:href="@{/repository}">Khám phá kho học liệu</a>
         </section>
         </div>

@@ -1,12 +1,15 @@
 package com.hieu.edurepo.controller;
 
 import com.hieu.edurepo.entity.Document;
+import com.hieu.edurepo.entity.DocumentReview;
 import com.hieu.edurepo.entity.DocumentViewHistory;
 import com.hieu.edurepo.entity.Role;
 import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.enums.DocumentStatus;
+import com.hieu.edurepo.enums.LearningResourceType;
 import com.hieu.edurepo.enums.RoleName;
 import com.hieu.edurepo.repository.DocumentRepository;
+import com.hieu.edurepo.repository.DocumentReviewRepository;
 import com.hieu.edurepo.repository.DocumentViewHistoryRepository;
 import com.hieu.edurepo.repository.RoleRepository;
 import com.hieu.edurepo.repository.UserRepository;
@@ -17,7 +20,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.data.domain.Page;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -30,6 +35,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -57,11 +64,179 @@ class PublicPagesRenderingTest {
         mockMvc.perform(get("/api/courses")).andExpect(status().isNotFound());
     }
 
+    @Test
+    void repositoryAcceptsLegacyLinksAndKeepsFiltersOnOutOfRangePages() throws Exception {
+        String[][] types = {
+                {"EXAM_QUESTION", "EXERCISE"},
+                {"THESIS", "RESEARCH_PAPER"},
+                {"REFERENCE_BOOK", "GUIDE"}
+        };
+        for (String[] type : types) {
+            mockMvc.perform(get("/repository")
+                            .param("resourceType", type[0])
+                            .param("languageCode", "vi")
+                            .param("page", "9999"))
+                    .andExpect(status().isOk())
+                    .andExpect(model().attribute("selectedResourceType", LearningResourceType.valueOf(type[1])))
+                    .andExpect(model().attribute("selectedLanguageCode", "vi"))
+                    .andExpect(result -> {
+                        Page<?> page = (Page<?>) result.getModelAndView().getModel().get("documents");
+                        assertEquals(Math.max(0, page.getTotalPages() - 1), page.getNumber());
+                    });
+        }
+
+        mockMvc.perform(get("/repository").param("resourceType", "unknown"))
+                .andExpect(status().isBadRequest())
+                .andExpect(view().name("error/400"));
+        mockMvc.perform(get("/repository").param("sort", "unknown"))
+                .andExpect(status().isBadRequest())
+                .andExpect(view().name("error/400"));
+    }
+
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private DocumentRepository documentRepository;
+
+    @Autowired
+    private DocumentReviewRepository documentReviewRepository;
+
+    @Test
+    @Transactional
+    void coverRouteDoesNotExposeUnpublishedDocument() throws Exception {
+        Document draft = new Document();
+        draft.setTitle("Private cover fixture");
+        draft.setStatus(DocumentStatus.DRAFT);
+        draft = documentRepository.saveAndFlush(draft);
+        mockMvc.perform(get("/repository/{id}/cover", draft.getId()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/documents/{id}/cover", draft.getId()))
+                .andExpect(status().is3xxRedirection());
+        mockMvc.perform(get("/reviews/{id}/cover", draft.getId()))
+                .andExpect(status().is3xxRedirection());
+
+        draft.setStatus(DocumentStatus.PUBLISHED);
+        documentRepository.saveAndFlush(draft);
+        mockMvc.perform(get("/repository/{id}/cover", draft.getId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Document-Cover-State", "unavailable"))
+                .andExpect(content().contentTypeCompatibleWith("image/svg+xml"))
+                .andExpect(content().string(containsString("TỆP")));
+        draft.setFileName("legacy.docx");
+        documentRepository.saveAndFlush(draft);
+        mockMvc.perform(get("/repository/{id}/cover", draft.getId()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("DOCX")));
+        draft.setFileName("legacy.txt");
+        documentRepository.saveAndFlush(draft);
+        mockMvc.perform(get("/repository/{id}/cover", draft.getId()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("TXT")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void coverBackfillKeepsCsrfProtection() throws Exception {
+        mockMvc.perform(post("/admin/document-covers/backfill").param("page", "0"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/document-covers/backfill").param("page", "0").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/document-covers"));
+    }
+
+    @Test
+    @Transactional
+    void repositoryNameSortIgnoresLetterCaseInBothDirections() throws Exception {
+        String marker = "name-sort-" + System.nanoTime();
+        for (String title : new String[]{"alpha " + marker, "Beta " + marker, "charlie " + marker}) {
+            Document document = new Document();
+            document.setTitle(title);
+            document.setStatus(DocumentStatus.PUBLISHED);
+            documentRepository.saveAndFlush(document);
+        }
+
+        mockMvc.perform(get("/repository").param("keyword", marker).param("sort", "title-asc"))
+                .andExpect(status().isOk())
+                .andExpect(result -> {
+                    Page<?> page = (Page<?>) result.getModelAndView().getModel().get("documents");
+                    assertEquals("alpha " + marker, ((Document) page.getContent().get(0)).getTitle());
+                    assertEquals("Beta " + marker, ((Document) page.getContent().get(1)).getTitle());
+                });
+        mockMvc.perform(get("/repository").param("keyword", marker).param("sort", "title-desc"))
+                .andExpect(status().isOk())
+                .andExpect(result -> {
+                    Page<?> page = (Page<?>) result.getModelAndView().getModel().get("documents");
+                    assertEquals("charlie " + marker, ((Document) page.getContent().get(0)).getTitle());
+                    assertEquals("Beta " + marker, ((Document) page.getContent().get(1)).getTitle());
+                });
+    }
+
+    @Test
+    @Transactional
+    void repositorySortsAllFilteredDocumentsByViewsAndVisibleRating() throws Exception {
+        String marker = "sort-fixture-" + System.nanoTime();
+        User reviewer = new User();
+        reviewer.setUsername(marker);
+        reviewer.setEmail(marker + "@example.test");
+        reviewer.setPassword("encoded-pass");
+        reviewer.setFullName("Người đánh giá");
+        reviewer = userRepository.saveAndFlush(reviewer);
+
+        Document popular = new Document();
+        popular.setTitle(marker + " xem nhiều");
+        popular.setStatus(DocumentStatus.PUBLISHED);
+        popular.setViewCount(90);
+        popular.setDownloadCount(2);
+        popular = documentRepository.saveAndFlush(popular);
+
+        Document highlyRated = new Document();
+        highlyRated.setTitle(marker + " điểm cao");
+        highlyRated.setStatus(DocumentStatus.PUBLISHED);
+        highlyRated.setViewCount(3);
+        highlyRated.setDownloadCount(50);
+        highlyRated = documentRepository.saveAndFlush(highlyRated);
+
+        DocumentReview lowRating = new DocumentReview();
+        lowRating.setDocument(popular);
+        lowRating.setUser(reviewer);
+        lowRating.setRating(2);
+        documentReviewRepository.saveAndFlush(lowRating);
+        DocumentReview highRating = new DocumentReview();
+        highRating.setDocument(highlyRated);
+        highRating.setUser(reviewer);
+        highRating.setRating(5);
+        documentReviewRepository.saveAndFlush(highRating);
+
+        Long popularId = popular.getId();
+        Long highlyRatedId = highlyRated.getId();
+        mockMvc.perform(get("/repository").param("keyword", marker).param("sort", "most-viewed"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("selectedSort", "most-viewed"))
+                .andExpect(content().string(containsString("Tìm học liệu cho điều bạn muốn học")))
+                .andExpect(content().string(containsString("name=\"sort\" data-document-sort")))
+                .andExpect(content().string(containsString("<option value=\"most-viewed\" selected")))
+                .andExpect(result -> {
+                    Page<?> page = (Page<?>) result.getModelAndView().getModel().get("documents");
+                    assertEquals(popularId, ((Document) page.getContent().get(0)).getId());
+                });
+        mockMvc.perform(get("/repository").param("keyword", marker).param("sort", "top-rated").param("page", "9999"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("selectedSort", "top-rated"))
+                .andExpect(content().string(containsString("<option value=\"top-rated\" selected")))
+                .andExpect(result -> {
+                    Page<?> page = (Page<?>) result.getModelAndView().getModel().get("documents");
+                    assertEquals(0, page.getNumber());
+                    assertEquals(highlyRatedId, ((Document) page.getContent().get(0)).getId());
+                });
+        mockMvc.perform(get("/repository").param("keyword", marker).param("sort", "most-downloaded"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<option value=\"most-downloaded\" selected")))
+                .andExpect(result -> {
+                    Page<?> page = (Page<?>) result.getModelAndView().getModel().get("documents");
+                    assertEquals(highlyRatedId, ((Document) page.getContent().get(0)).getId());
+                });
+    }
 
     @Autowired
     private DocumentViewHistoryRepository viewHistoryRepository;
@@ -179,9 +354,11 @@ class PublicPagesRenderingTest {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("public/home"))
-                .andExpect(content().string(containsString("Tìm đúng học liệu")))
+                .andExpect(content().string(containsString("Học liệu đáng tin cậy")))
                 .andExpect(content().string(containsString("name=\"keyword\"")))
                 .andExpect(content().string(containsString("Tài liệu công khai")))
+                .andExpect(content().string(not(containsString("data-document-rankings"))))
+                .andExpect(content().string(containsString("/repository/" + savedDocument.getId() + "/cover")))
                 .andExpect(content().string(containsString("Giáo trình kiểm thử giao diện")));
 
         mockMvc.perform(get("/login"))
@@ -301,6 +478,7 @@ class PublicPagesRenderingTest {
                 {"/admin/users", "admin/users"},
                 {"/admin/users/new", "admin/user-form"},
                 {"/admin/categories", "admin/categories"},
+                {"/admin/document-covers", "admin/document-covers"},
                 {"/admin/organization", "admin/organization"},
                 {"/documents/new", "documents/form"},
                 {"/reviews/pending", "reviews/pending"}
@@ -395,6 +573,50 @@ class PublicPagesRenderingTest {
                 .andExpect(redirectedUrl("/repository/" + savedSubmittedDocument.getId()));
         assertEquals(DocumentStatus.PUBLISHED,
                 documentRepository.findById(savedSubmittedDocument.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCanHidePublishedDocumentAndReturnItToReviewQueue() throws Exception {
+        Role adminRole = roleRepository.findByName(RoleName.ADMIN).orElseThrow();
+        String suffix = Long.toString(System.nanoTime());
+        User admin = new User();
+        admin.setUsername("hide-admin-" + suffix);
+        admin.setEmail("hide-admin-" + suffix + "@example.test");
+        admin.setPassword("encoded-test-password");
+        admin.setFullName("Quản trị kiểm duyệt");
+        admin.setRoles(Set.of(adminRole));
+        admin = userRepository.save(admin);
+
+        Document document = new Document();
+        document.setTitle("Tài liệu cần tạm ẩn " + suffix);
+        document.setFileName("review-again.pdf");
+        document.setFileType("application/pdf");
+        document.setStatus(DocumentStatus.PUBLISHED);
+        document.setCreatedBy(admin);
+        document = documentRepository.save(document);
+
+        mockMvc.perform(post("/documents/{id}/hide-for-review", document.getId())
+                        .with(user("reviewer").roles("REVIEWER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/repository/{id}", document.getId())
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/hide-for-review")));
+        mockMvc.perform(get("/documents/{id}", document.getId())
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(content().string(containsString("Ẩn để xem xét")));
+        mockMvc.perform(post("/documents/{id}/hide-for-review", document.getId())
+                        .with(user(CustomUserPrincipal.from(admin))).with(csrf()))
+                .andExpect(redirectedUrl("/reviews/" + document.getId()));
+
+        assertEquals(DocumentStatus.UNDER_REVIEW,
+                documentRepository.findById(document.getId()).orElseThrow().getStatus());
+        mockMvc.perform(get("/repository/{id}", document.getId()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/reviews/{id}", document.getId()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ẩn để xem xét lại")));
     }
 
 }

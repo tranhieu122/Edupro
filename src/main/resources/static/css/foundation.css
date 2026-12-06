@@ -31,13 +31,13 @@
     --navy-850: #182234;
     --navy-800: #1f293d;
 
-    --ink-950: #090d16;
-    --ink-900: #0f172a;
-    --ink-800: #1e293b;
-    --ink-700: #334155;
-    --ink-600: #475569;
-    --ink-500: #64748b;
-    --ink-400: #94a3b8;
+    --ink-950: #060911;
+    --ink-900: #0b1220;
+    --ink-800: #111b2e;
+    --ink-700: #162033;
+    --ink-600: #1e293b;
+    --ink-500: #334155;
+    --ink-400: #475569;
     --ink-300: #cbd5e1;
 
     /* -------------------------------------------------------------
@@ -116,9 +116,9 @@
     --color-primary-light: var(--primary-50);
     --color-secondary: var(--cyan-500);
 
-    --color-text-primary: var(--ink-900);
-    --color-text-secondary: var(--ink-600);
-    --color-text-muted: var(--ink-400);
+    --color-text-primary: var(--ink-950);
+    --color-text-secondary: var(--ink-700);
+    --color-text-muted: var(--ink-500);
 
     --color-border: var(--line);
     --color-border-strong: var(--line-strong);
@@ -142,8 +142,8 @@
     /* -------------------------------------------------------------
        9. TYPOGRAPHY TOKENS (Coursera / Modern Academic Grade)
        ------------------------------------------------------------- */
-    --font-sans: "Source Sans 3", "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-display: "Source Sans 3", "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-sans: "Noto Sans", "Segoe UI", Arial, sans-serif;
+    --font-display: "Be Vietnam Pro", "Noto Sans", "Segoe UI", Arial, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
     --space-1: 0.25rem;
@@ -178,7 +178,6 @@
 }
 
 html {
-    min-width: 320px;
     overflow-x: clip;
     scroll-behavior: smooth;
     scroll-padding-top: calc(var(--header-height) + 24px);
@@ -190,12 +189,12 @@ body {
     color: var(--color-text-primary);
     background: var(--color-background);
     font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 1.55;
-    letter-spacing: -0.011em;
+    font-size: 16px;
+    line-height: 1.6;
+    letter-spacing: 0;
     text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
 }
 
 body.nav-open {
@@ -319,28 +318,28 @@ h1 {
     margin-bottom: 0.65rem;
     font-size: clamp(1.85rem, 3.2vw, 2.75rem);
     line-height: 1.2;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.018em;
 }
 
 h2 {
     margin-bottom: 0.6rem;
     font-size: clamp(1.4rem, 2.2vw, 1.85rem);
     line-height: 1.25;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.015em;
 }
 
 h3 {
     margin-bottom: 0.5rem;
     font-size: 1.15rem;
     line-height: 1.35;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
 }
 
 h4 {
     margin-bottom: 0.4rem;
     font-size: 1rem;
     line-height: 1.4;
-    letter-spacing: -0.015em;
+    letter-spacing: 0;
 }
 
 .eyebrow {

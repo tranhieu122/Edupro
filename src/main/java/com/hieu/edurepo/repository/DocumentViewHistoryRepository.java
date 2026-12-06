@@ -14,4 +14,7 @@ public interface DocumentViewHistoryRepository extends JpaRepository<DocumentVie
     Optional<DocumentViewHistory> findByUserIdAndDocumentId(Long userId, Long documentId);
     @EntityGraph(attributePaths = {"document", "document.category"})
     List<DocumentViewHistory> findByUserIdOrderByViewedAtDesc(Long userId);
+    @EntityGraph(attributePaths = {"document", "document.category"})
+    List<DocumentViewHistory> findTop5ByUserIdOrderByViewedAtDesc(Long userId);
+    long countByUserId(Long userId);
 }

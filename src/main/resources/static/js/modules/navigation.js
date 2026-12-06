@@ -5,7 +5,12 @@
 
 const markBestRouteMatch = (selector) => {
     const currentPath = window.location.pathname.replace(/\/$/, "") || "/";
-    const candidates = Array.from(document.querySelectorAll(selector))
+    const links = Array.from(document.querySelectorAll(selector));
+    links.forEach((link) => {
+        link.classList.remove("active");
+        link.removeAttribute("aria-current");
+    });
+    const candidates = links
         .map((link) => {
             const path = new URL(link.href, window.location.origin)
                 .pathname
@@ -23,7 +28,7 @@ const markBestRouteMatch = (selector) => {
     candidates[0].link.setAttribute("aria-current", "page");
 };
 
-const markActiveNavigation = () => {
+export const markActiveNavigation = () => {
     markBestRouteMatch("[data-sidebar-link]");
     markBestRouteMatch("[data-nav-link]");
 };
@@ -34,11 +39,13 @@ const setupMobileNavigation = () => {
     const backdrop = document.querySelector("[data-nav-backdrop]");
 
     if (!toggle || !navigation || !backdrop) return;
+    if (toggle.dataset.navToggleBound === "true") return;
+    toggle.dataset.navToggleBound = "true";
 
     let previousFocus = null;
     const focusableElements = () => Array.from(navigation.querySelectorAll(
         'a[href]:not([hidden]), button:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])'
-    ));
+    )).filter(element => element.getClientRects().length > 0);
 
     const setOpen = (open, restoreFocus = true) => {
         if (open) previousFocus = document.activeElement;
@@ -93,8 +100,8 @@ const setupMobileNavigation = () => {
         }
     });
 
-    window.addEventListener("resize", () => {
-        if (window.innerWidth > 900) setOpen(false, false);
+    window.matchMedia("(max-width: 1060px)").addEventListener("change", (event) => {
+        if (!event.matches) setOpen(false, false);
     });
 };
 
@@ -103,6 +110,8 @@ const setupAccountMenu = () => {
     const toggle = menu?.querySelector("[data-account-toggle]");
     const panel = menu?.querySelector("[data-account-panel]");
     if (!menu || !toggle || !panel) return;
+    if (menu.dataset.accountMenuBound === "true") return;
+    menu.dataset.accountMenuBound = "true";
     const close = (restoreFocus = false) => {
         panel.hidden = true;
         toggle.setAttribute("aria-expanded", "false");

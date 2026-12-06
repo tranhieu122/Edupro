@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Chi tiết tài liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -23,6 +23,11 @@
                     <button class="button" type="submit" data-confirm-message="Bạn có chắc muốn công bố tài liệu này?">Công bố</button>
                 </form>
                 <form sec:authorize="hasRole('ADMIN')" th:if="${document.status.name() == 'PUBLISHED'}"
+                      th:action="@{/documents/{id}/hide-for-review(id=${document.id})}" method="post">
+                    <button class="button button-secondary" type="submit"
+                            data-confirm-message="Ẩn tài liệu khỏi kho công khai và chuyển lại hàng kiểm duyệt?">Ẩn để xem xét</button>
+                </form>
+                <form sec:authorize="hasRole('ADMIN')" th:if="${document.status.name() == 'PUBLISHED'}"
                       th:action="@{/documents/{id}/archive(id=${document.id})}" method="post">
                     <button class="button button-secondary" type="submit" data-confirm-message="Bạn có chắc muốn lưu trữ tài liệu này?">Lưu trữ</button>
                 </form>
@@ -37,6 +42,8 @@
                     <div><strong>Tài liệu cần chỉnh sửa</strong><span>Xem góp ý bên dưới, cập nhật hồ sơ hoặc thay tệp rồi gửi lại để kiểm duyệt.</span></div>
                 </div>
                 <article class="review-card">
+                <img class="workspace-document-cover document-cover-image" th:src="@{/documents/{id}/cover(id=${document.id})}"
+                     th:alt="|Ảnh bìa tài liệu ${document.title}|" decoding="async">
                 <div class="document-title-block">
                     <div><h2 th:text="${document.title}">Tên tài liệu</h2><span class="field-hint" th:text="${document.authorName ?: 'Chưa khai báo tác giả'}">Tác giả</span></div>
                     <span class="status-pill" th:attr="data-live-document-status=${document.id}" th:classappend="| status-${#strings.toLowerCase(document.status.name())}|" th:text="${document.status.label}">Bản nháp</span>
@@ -74,6 +81,7 @@
                                 <span th:case="'REVISION_REQUESTED'">Yêu cầu chỉnh sửa</span>
                                 <span th:case="'REJECTED'">Đã từ chối</span>
                                 <span th:case="'PUBLISHED'">Đã công bố</span>
+                                <span th:case="'HIDDEN_FOR_REVIEW'">Đã ẩn để xem xét lại</span>
                                 <span th:case="'ARCHIVED'">Đã lưu trữ</span>
                                 <span th:case="*" th:text="${item.action}">Quyết định</span>
                             </strong>
@@ -81,7 +89,8 @@
                             <span class="field-hint" th:if="${item.oldStatus != null and item.newStatus != null}"
                                   th:text="|${item.oldStatus.label} → ${item.newStatus.label}|">Bản nháp → Đã gửi duyệt</span>
                             <span th:text="${item.comment ?: 'Reviewer không để lại ghi chú.'}">Nội dung phản hồi</span>
-                            <span class="rubric-summary" th:if="${item.hasRubricScores()}" th:text="|Nội dung ${item.contentQualityScore}/5 · Hiệu quả ${item.teachingEffectivenessScore}/5 · Dễ sử dụng ${item.easeOfUseScore}/5|">Rubric</span>
+                            <span class="rubric-summary" th:if="${item.contentQualityScore != null or item.easeOfUseScore != null}"
+                                  th:text="|Nội dung ${item.contentQualityScore != null ? item.contentQualityScore + '/5' : '—'} · Dễ sử dụng ${item.easeOfUseScore != null ? item.easeOfUseScore + '/5' : '—'}|">Rubric</span>
                             <small class="field-hint" th:text="|${#temporals.format(item.createdAt, 'dd/MM/yyyy HH:mm')} · ${item.reviewer.fullName}|">Reviewer · thời gian</small>
                         </li>
                     </ol>

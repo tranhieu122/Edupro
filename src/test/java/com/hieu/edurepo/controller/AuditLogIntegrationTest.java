@@ -302,6 +302,132 @@ class AuditLogIntegrationTest {
                 "Expected the audit-log request to render a model").getModel().get("logs");
         assertEquals(1, page.getTotalElements());
         assertEquals(AuditAction.DOCUMENT_CREATED, page.getContent().get(0).getAction());
+        @SuppressWarnings("unchecked")
+        var chart = (java.util.List<com.hieu.edurepo.dto.AuditActionCount>) result.getModelAndView()
+                .getModel().get("actionCounts");
+        assertEquals(1, chart.size());
+        assertEquals("Tạo tài liệu", chart.get(0).label());
+        assertEquals(1, chart.get(0).count());
+    }
+
+    @Test
+    @DisplayName("Biểu đồ đếm toàn bộ kết quả dù bảng chỉ hiển thị 25 bản ghi mỗi trang")
+    void actionChartCountsBeyondCurrentPage() throws Exception {
+        User admin = saveUser("audit-chart-admin@example.test", RoleName.ADMIN);
+        for (int i = 0; i < 30; i++) {
+            saveLog(admin, AuditAction.DOCUMENT_CREATED, "Biểu đồ " + i, LocalDateTime.now());
+        }
+
+        var result = mockMvc.perform(get("/admin/audit-logs")
+                        .param("action", "DOCUMENT_CREATED")
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk())
+                .andReturn();
+        var model = result.getModelAndView().getModel();
+        @SuppressWarnings("unchecked")
+        Page<AuditLog> page = (Page<AuditLog>) model.get("logs");
+        @SuppressWarnings("unchecked")
+        var chart = (java.util.List<com.hieu.edurepo.dto.AuditActionCount>) model.get("actionCounts");
+        assertEquals(25, page.getContent().size());
+        assertEquals(30, page.getTotalElements());
+        assertEquals(30, chart.get(0).count());
+        assertTrue(result.getResponse().getContentAsString().contains("Hành động được ghi nhận nhiều nhất"));
+        assertTrue(result.getResponse().getContentAsString().contains("data-audit-echarts"));
+        assertTrue(result.getResponse().getContentAsString().contains("data-count=\"30\""));
+    }
+
+    @Test
+    @DisplayName("Thẻ kết quả của biểu đồ dùng cùng bộ lọc với nhật ký")
+    void actionChartOutcomeSummaryFollowsFilter() throws Exception {
+        User admin = saveUser("audit-outcome-admin@example.test", RoleName.ADMIN);
+        saveLog(admin, AuditAction.DOCUMENT_CREATED, "Thao tác thành công", LocalDateTime.now());
+        AuditLog failure = saveLog(admin, AuditAction.DOCUMENT_CREATED, "Thao tác thất bại", LocalDateTime.now());
+        failure.setResult(AuditResult.FAILURE);
+        auditLogs.saveAndFlush(failure);
+
+        var result = mockMvc.perform(get("/admin/audit-logs")
+                        .param("actorId", admin.getId().toString())
+                        .param("result", "FAILURE")
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk())
+                .andReturn();
+        var summary = (com.hieu.edurepo.dto.AuditOutcomeSummary) result.getModelAndView()
+                .getModel().get("auditOutcome");
+        assertEquals(0, summary.successCount());
+        assertEquals(1, summary.failureCount());
+        assertTrue(result.getResponse().getContentAsString().contains("Kết quả thực thi"));
+    }
+
+    @Test
+    @DisplayName("Thanh ngang xếp số lượt từ ít đến nhiều nhưng vẫn chỉ đúng hành động nổi bật")
+    void actionChartSortsAscendingAndKeepsTopInsight() throws Exception {
+        User admin = saveUser("audit-ascending-admin@example.test", RoleName.ADMIN);
+        saveLog(admin, AuditAction.DOCUMENT_CREATED, "Một lượt", LocalDateTime.now());
+        for (int i = 0; i < 2; i++) saveLog(admin, AuditAction.USER_UPDATED, "Hai lượt " + i, LocalDateTime.now());
+        for (int i = 0; i < 3; i++) saveLog(admin, AuditAction.HOME_VIEWED, "Ba lượt " + i, LocalDateTime.now());
+
+        var result = mockMvc.perform(get("/admin/audit-logs")
+                        .param("actorId", admin.getId().toString())
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk())
+                .andReturn();
+        var model = result.getModelAndView().getModel();
+        @SuppressWarnings("unchecked")
+        var rows = (java.util.List<com.hieu.edurepo.dto.AuditActionCount>) model.get("actionCounts");
+        assertEquals(java.util.List.of(1L, 2L, 3L), rows.stream().map(com.hieu.edurepo.dto.AuditActionCount::count).toList());
+        var top = (com.hieu.edurepo.dto.AuditActionCount) model.get("topAuditAction");
+        assertEquals(AuditAction.HOME_VIEWED.getLabel(), top.label());
+    }
+
+    @Test
+    @DisplayName("Analytics, latest và CSV chỉ Admin truy cập; CSV vô hiệu hóa công thức")
+    void auditDashboardEndpointsAreAdminOnlyAndCsvIsSafe() throws Exception {
+        User admin = saveUser("audit-export-admin@example.test", RoleName.ADMIN);
+        User ordinary = saveUser("audit-export-user@example.test", RoleName.USER);
+        AuditLog log = saveLog(admin, AuditAction.DOCUMENT_CREATED, "Kiểm tra xuất báo cáo", LocalDateTime.now());
+        log.setActorName("=2+2");
+        auditLogs.saveAndFlush(log);
+
+        for (String path : java.util.List.of("/admin/audit-logs/analytics", "/admin/audit-logs/latest", "/admin/audit-logs/export.csv")) {
+            mockMvc.perform(get(path).with(user(CustomUserPrincipal.from(ordinary))))
+                    .andExpect(status().isForbidden());
+        }
+        var analytics = mockMvc.perform(get("/admin/audit-logs/analytics")
+                        .param("action", "DOCUMENT_CREATED").with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(analytics.contains("\"total\":1"));
+        assertTrue(analytics.contains("\"count\":1"));
+        var csv = mockMvc.perform(get("/admin/audit-logs/export.csv")
+                        .param("action", "DOCUMENT_CREATED").with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(csv.contains("\"'=2+2\""));
+        mockMvc.perform(get("/admin/audit-logs").param("size", "999")
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("KPI, chuỗi thời gian, heatmap và nhóm chức năng cùng đếm một tập sự kiện")
+    void dashboardAggregatesMatchFilteredAuditRows() throws Exception {
+        User admin = saveUser("audit-metrics-admin@example.test", RoleName.ADMIN);
+        saveLog(admin, AuditAction.DOCUMENT_CREATED, "Tạo tài liệu", LocalDateTime.now());
+        AuditLog failure = saveLog(admin, AuditAction.DOCUMENT_UPDATED, "Cập nhật lỗi", LocalDateTime.now());
+        failure.setResult(AuditResult.FAILURE);
+        auditLogs.saveAndFlush(failure);
+        saveLog(admin, AuditAction.LOGIN_FAILURE, "Đăng nhập lỗi", LocalDateTime.now());
+
+        var result = mockMvc.perform(get("/admin/audit-logs")
+                        .param("actorId", admin.getId().toString())
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk()).andReturn();
+        var snapshot = (com.hieu.edurepo.dto.AuditDashboardSnapshot) result.getModelAndView()
+                .getModel().get("dashboard");
+        assertEquals(3, snapshot.total());
+        assertEquals(3, snapshot.actions().stream().mapToLong(com.hieu.edurepo.dto.AuditActionMetric::count).sum());
+        assertEquals(3, snapshot.groups().stream().mapToLong(com.hieu.edurepo.dto.AuditGroupMetric::count).sum());
+        assertEquals(3, snapshot.timeline().stream().mapToLong(com.hieu.edurepo.dto.AuditTimelinePoint::total).sum());
+        assertEquals(3, snapshot.heatmap().stream().mapToLong(com.hieu.edurepo.dto.AuditHeatmapCell::count).sum());
+        assertEquals(1, snapshot.loginFailures());
     }
 
     private void review(Document document, User reviewer, String action) throws Exception {

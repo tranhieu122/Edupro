@@ -3,6 +3,7 @@ package com.hieu.edurepo.repository;
 import com.hieu.edurepo.entity.DocumentReport;
 import com.hieu.edurepo.enums.DocumentReportReason;
 import com.hieu.edurepo.enums.DocumentReportStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +16,7 @@ import java.util.List;
  */
 public interface DocumentReportRepository extends JpaRepository<DocumentReport, Long> {
     boolean existsByDocumentIdAndReporterIdAndReason(Long documentId, Long reporterId, DocumentReportReason reason);
+    @EntityGraph(attributePaths = {"document", "reporter"})
     List<DocumentReport> findAllByOrderByCreatedAtDesc();
 
     @Query("select r.document.id from DocumentReport r where r.reason in :reasons and r.status in :statuses "

@@ -1,7 +1,9 @@
 package com.hieu.edurepo.assistant;
 
-import com.hieu.edurepo.assistant.AssistantData.Chunk;
-import com.hieu.edurepo.assistant.AssistantData.Index;
+import com.hieu.edurepo.assistant.rubric.RubricChunkSelector;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.dto.AssistantData.Chunk;
+import com.hieu.edurepo.assistant.dto.AssistantData.Index;
 import com.hieu.edurepo.assistant.dto.RubricReviewDtos.SampledChunk;
 import org.junit.jupiter.api.Test;
 
@@ -13,6 +15,25 @@ import static org.junit.jupiter.api.Assertions.*;
 class RubricChunkSelectorTest {
 
     private final RubricChunkSelector selector = new RubricChunkSelector();
+
+    @Test
+    void defaultRubricSampleCoversFifteenDistinctUsableChunks() {
+        AssistantProperties props = new AssistantProperties();
+        Index index = new Index("idx-15", 101L, 11L, "fp-15", "doc.pdf", "doc.pdf", 1,
+                "READY", 1, null, null, 18, false, "READY", "text-embedding-3-small", null, "algo");
+        List<Chunk> chunks = new ArrayList<>();
+        for (int i = 0; i < 18; i++) {
+            chunks.add(chunk("sample-" + i, "idx-15", i, i + 1, "Chương " + i,
+                    "Nội dung học thuật phần " + i + " giải thích chi tiết các khái niệm, ví dụ thực hành và "
+                            + "phương pháp kiểm chứng riêng cho chương này trong tài liệu học tập."));
+        }
+
+        var result = selector.select(index, chunks, props);
+
+        assertEquals(15, props.getRubricMaxChunks());
+        assertEquals(15, result.chunks().size());
+        assertTrue(result.coverage().sampledChars() <= props.getRubricMaxTotalContextChars());
+    }
 
     @Test
     void selectsChunksSpreadAcrossDocumentAndFiltersNoiseAndDuplicates() {

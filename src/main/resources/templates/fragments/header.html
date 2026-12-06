@@ -49,6 +49,7 @@
                 <a sec:authorize="hasAnyRole('SUBMITTER','REVIEWER','ADMIN')" th:href="@{/dashboard}" data-nav-link>
                     Bảng điều khiển
                 </a>
+                <a th:href="@{/assistant}" class="coursera-compact-link" data-nav-link>Trợ lý AI</a>
             </nav>
 
             <!-- Coursera Pill Search: "Bạn muốn học gì?" with blue circular button -->
@@ -66,30 +67,8 @@
                 </form>
             </div>
 
-            <!-- Right side actions: [🌐 Danh mục] [🔔 Thông báo] [Avatar / Đăng nhập] -->
+            <!-- Thông báo và tài khoản -->
             <div class="header-actions coursera-header-actions">
-                <!-- Chatbot học liệu: biểu tượng trợ lý EduRepo AI -->
-                <a th:href="@{/assistant}" class="coursera-action-btn coursera-assistant-btn"
-                    title="Chatbot học liệu (Workspace)" aria-label="Mở Không gian Chatbot học liệu">
-                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M12 2.75l1.45 5.8L19.25 10l-5.8 1.45L12 17.25l-1.45-5.8L4.75 10l5.8-1.45L12 2.75Z" />
-                        <path d="M19.25 15.25l.72 2.78 2.78.72-2.78.72-.72 2.78-.72-2.78-2.78-.72 2.78-.72.72-2.78Z" />
-                        <path d="M5.1 14.7l.48 1.82 1.82.48-1.82.48-.48 1.82-.48-1.82-1.82-.48 1.82-.48.48-1.82Z" />
-                    </svg>
-                </a>
-                <!-- 🌐 Danh mục / Lĩnh vực -->
-                <a th:href="@{/repository#categories}" class="coursera-action-btn coursera-globe-btn"
-                    title="Khám phá theo lĩnh vực" aria-label="Khám phá theo lĩnh vực">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-                        stroke-linejoin="round" width="20" height="20" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="2" y1="12" x2="22" y2="12"></line>
-                        <path
-                            d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-                        </path>
-                    </svg>
-                </a>
-
                 <!-- 🔔 Notification Bell (Live updates) -->
                 <details class="live-updates coursera-notifications" sec:authorize="isAuthenticated()" data-realtime
                     th:attr="data-stream-url=@{/events/stream},data-snapshot-url=@{/events/snapshot},data-avatar-url=@{/profile/avatar},data-login-url=@{/login(expired)},data-documents-url=@{/documents},data-review-url=@{/reviews/pending},data-review-detail-url=@{/reviews},data-notifications-url=@{/notifications},data-csrf-token=${_csrf.token},data-csrf-header=${_csrf.headerName}">
@@ -138,7 +117,7 @@
                 <!-- Khách: Đăng nhập & Tham gia miễn phí (Coursera Style) -->
                 <div class="coursera-auth-actions" sec:authorize="isAnonymous()">
                     <a class="coursera-login-link" th:href="@{/login}">Đăng nhập</a>
-                    <a class="coursera-join-btn" th:href="@{/register}">Tham gia miễn phí</a>
+                    <a class="coursera-join-btn" th:href="@{/register}">Đăng ký</a>
                 </div>
 
                 <!-- Người dùng đã đăng nhập: avatar chữ cái và menu tài khoản -->
@@ -160,7 +139,8 @@
                                 <span th:text="${currentAccount != null ? currentAccount.email : ''}">theshup990@gmail.com</span>
                             </span>
                         </div>
-                        <a sec:authorize="hasAnyRole('SUBMITTER','REVIEWER','ADMIN')" th:href="@{/dashboard}">Bảng điều khiển <span>→</span></a>
+                        <a th:href="@{/user/dashboard}">Bảng điều khiển cá nhân <span>→</span></a>
+                        <a sec:authorize="hasAnyRole('SUBMITTER','REVIEWER','ADMIN')" th:href="@{/dashboard}">Khu vực công việc <span>→</span></a>
                         <a th:href="@{/profile}">Hồ sơ cá nhân <span>→</span></a>
                         <a th:href="@{/library}">Thư viện của tôi <span>→</span></a>
                         <a th:href="@{/notifications}">Thông báo <span>→</span></a>
@@ -186,10 +166,10 @@
                         </div>
                     </div>
 
-                    <!-- Nút mở rộng & nút đóng -->
+                    <!-- Nút đóng gọn; nhãn trợ năng và tooltip vẫn mô tả thao tác -->
                     <div class="chatgpt-header-actions">
                         <button type="button" class="chatgpt-header-action-btn chatgpt-close-btn" data-assistant-close
-                            aria-label="Đóng khung chatbot" title="Đóng (Esc)">
+                            aria-label="Đóng chatbot" title="Đóng chatbot (Esc)">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -207,8 +187,8 @@
                     <div class="chatgpt-chat-view" data-assistant-chat-view>
                         <!-- Hero Welcome y hệt screenshot ChatGPT -->
                         <div class="chatgpt-hero-section" data-assistant-hero-view>
-                            <h2 class="chatgpt-hero-title">Ready when you are.</h2>
-                            <p class="chatgpt-hero-sub">Bắt đầu đặt câu hỏi hoặc trò chuyện bất kỳ điều gì với AI.</p>
+                            <h2 class="chatgpt-hero-title">Bạn muốn tìm hiểu điều gì?</h2>
+                            <p class="chatgpt-hero-sub">Hỏi về học liệu trong kho và xem câu trả lời kèm nguồn kiểm chứng.</p>
                         </div>
 
                         <!-- Vùng hiển thị tin nhắn chat -->
@@ -283,10 +263,10 @@
                 <!-- Footer Composer: Thanh nhập dạng viên nang (Capsule Input) chuẩn ChatGPT -->
                 <div class="chatgpt-footer-container">
                     <form class="chatgpt-capsule-composer" data-assistant-widget-form>
+                        <label class="sr-only" for="assistant-widget-question">Nhập câu hỏi</label>
                         <div class="chatgpt-capsule-box">
-                            <label class="sr-only" for="assistant-widget-question">Câu hỏi</label>
                             <textarea id="assistant-widget-question" rows="1" maxlength="2000"
-                                placeholder="Đặt câu hỏi cho EduRepo AI…" required aria-label="Câu hỏi của bạn"></textarea>
+                                placeholder="Đặt câu hỏi cho EduRepo AI…" required aria-label="Nhập câu hỏi"></textarea>
 
                             <div class="chatgpt-capsule-controls">
                                 <button type="submit" class="chatgpt-circle-send-btn mode-voice" data-assistant-send-btn
@@ -301,6 +281,9 @@
                                         <line x1="12" y1="19" x2="12" y2="5"></line>
                                         <polyline points="5 12 12 5 19 12"></polyline>
                                     </svg>
+                                    <svg class="icon-stop" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                        <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                                    </svg>
                                 </button>
                             </div>
                         </div>
@@ -311,22 +294,24 @@
 
             </section>
 
-            <!-- Launcher chatbot EduRepo ở góc dưới bên phải chuẩn Ảnh 2 (Floating Capsule Pill) -->
+            <!-- Nút mở trợ lý, chỉ hiển thị khi khung chat đang đóng -->
             <button type="button" class="assistant-floating-launcher chatgpt-floating-pill" id="assistant-floating-launcher" data-assistant-trigger
-                aria-label="Mở khung chatbot học liệu nổi" title="Chatbot học liệu EduRepo" aria-expanded="false" aria-controls="assistant-chat-popover">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" class="launcher-sparkle-icon" aria-hidden="true">
-                    <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
-                </svg>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="#1060fe" class="launcher-droplet-icon" aria-hidden="true">
-                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
-                </svg>
+                aria-label="Mở trợ lý EduRepo AI" title="Mở trợ lý EduRepo AI" aria-expanded="false" aria-controls="assistant-chat-popover">
+                <span class="assistant-launcher-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 11.5a8 8 0 0 1-8 8 8.8 8.8 0 0 1-3.3-.7L4 20l1.2-4.6A8 8 0 1 1 20 11.5Z"/>
+                        <path d="m12.8 7.7.6 1.8 1.8.6-1.8.6-.6 1.8-.6-1.8-1.8-.6 1.8-.6.6-1.8Z"/>
+                    </svg>
+                </span>
+                <span class="assistant-launcher-label">EduRepo AI<span>Hỏi đáp học liệu</span></span>
             </button>
         </div>
         <div class="header-accent" aria-hidden="true"></div>
 
         <button class="nav-backdrop" type="button" aria-label="Đóng menu" data-nav-backdrop></button>
-        <script type="module" th:src="@{/js/main.js}"></script>
-        <script type="module" th:src="@{/js/assistant-widget.js}"></script>
+        <script type="module" th:src="@{/js/main.js(v='11.1')}"></script>
+<script type="module" th:src="@{/js/assistant-widget.js(v='6.0')}"></script>
     </header>
 </body>
 

@@ -1,5 +1,6 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.controller.AssistantPageController;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Set;

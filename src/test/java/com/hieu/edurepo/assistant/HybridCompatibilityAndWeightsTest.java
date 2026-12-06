@@ -1,5 +1,15 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
+import com.hieu.edurepo.assistant.retrieval.DocumentTextExtractor;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingProvider;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingService;
+import com.hieu.edurepo.assistant.retrieval.ScopedRetrievalService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.entity.*;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.RoleName;
@@ -18,7 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 
-import static com.hieu.edurepo.assistant.AssistantData.*;
+import static com.hieu.edurepo.assistant.dto.AssistantData.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;

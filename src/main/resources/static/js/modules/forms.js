@@ -31,7 +31,7 @@ const createUploadPreview = (input) => {
 };
 
 const setupFilePreviews = () => {
-    document.querySelectorAll('input[type="file"]:not([data-avatar-input])').forEach((input) => {
+    document.querySelectorAll('input[type="file"]:not([data-avatar-input]):not([data-no-file-preview]):not(#local-file-input):not(.assistant-private-file-input)').forEach((input) => {
         const acceptedExtensions = getAcceptedExtensions(input);
         const preview = createUploadPreview(input);
 
@@ -90,29 +90,40 @@ const setupDirtyFormWarning = () => {
 };
 
 const setupSubmitState = () => {
-    document.addEventListener("submit", (event) => {
-        if (event.defaultPrevented) return;
+    const pending = new Map();
+    const reset = () => {
+        for (const [form, entry] of pending) {
+            form.removeAttribute("aria-busy");
+            form.classList.remove("is-submitting");
+            if (entry.submitter) {
+                delete entry.submitter.dataset.submitting;
+            }
+        }
+        pending.clear();
+    };
+    window.addEventListener("pageshow", reset);
 
+    document.addEventListener("submit", event => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement)) return;
-        if (form.matches("[data-login-form]")) return;
-
+        if (event.defaultPrevented || !(form instanceof HTMLFormElement)
+            || form.method.toLowerCase() !== "post" || form.matches("[data-login-form]")) return;
+        if (pending.has(form)) {
+            event.preventDefault();
+            return;
+        }
         if (!form.checkValidity()) {
-            const invalidField = form.querySelector(":invalid");
-            if (invalidField) invalidField.focus({ preventScroll: false });
-            showToast("Vui lòng kiểm tra lại các trường bắt buộc.", "error");
+            event.preventDefault();
+            form.reportValidity();
             return;
         }
 
         const submitter = event.submitter;
+        const entry = {submitter};
+        pending.set(form, entry);
         form.setAttribute("aria-busy", "true");
         form.classList.add("is-submitting");
-
-        if (submitter instanceof HTMLButtonElement) {
-            submitter.dataset.originalText = submitter.textContent;
-            // Preserve named submit-button values while the browser builds the request.
-            window.setTimeout(() => { submitter.disabled = true; }, 0);
-            submitter.textContent = "Đang xử lý...";
+        if (submitter) {
+            submitter.dataset.submitting = "true";
         }
     });
 };

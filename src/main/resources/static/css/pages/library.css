@@ -1269,3 +1269,113 @@
         transition: none;
     }
 }
+
+.library-activity-tables {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin: 1.5rem 0 2rem;
+}
+
+.library-activity-table-card {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--surface-raised);
+    box-shadow: 0 5px 20px rgba(15, 23, 42, .05);
+}
+
+.library-activity-table-card .library-section-heading {
+    align-items: center;
+    padding: 1.1rem 1.25rem;
+    margin: 0;
+}
+
+.library-activity-table-card .library-section-heading h2 {
+    font-size: 1.05rem;
+}
+
+.library-activity-table-card .library-section-heading .library-text-link {
+    flex: 0 0 auto;
+}
+
+.library-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    border-top: 1px solid var(--color-border);
+}
+
+.library-activity-table {
+    width: 100%;
+    min-width: 620px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.library-activity-table th,
+.library-activity-table td {
+    padding: .8rem 1rem;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: middle;
+}
+
+.library-activity-table th {
+    color: var(--color-text-muted, #64748b);
+    background: var(--surface-subtle, #f8fafc);
+    font-size: .75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.library-activity-table td {
+    color: var(--color-text, #334155);
+    font-size: .84rem;
+}
+
+.library-activity-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.library-activity-table td:first-child {
+    min-width: 150px;
+    font-weight: 650;
+}
+
+.library-activity-table td:first-child a {
+    color: var(--color-text-strong, #0f172a);
+    text-decoration: none;
+}
+
+.library-activity-table td:first-child a:hover,
+.library-table-action:hover {
+    color: var(--color-primary, #0056d2);
+    text-decoration: underline;
+}
+
+.library-activity-table time {
+    white-space: nowrap;
+}
+
+.library-table-action {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    color: var(--color-primary, #0056d2);
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.library-activity-empty {
+    margin: 0;
+    padding: 1.25rem;
+    color: var(--color-text-muted, #64748b);
+    font-size: .9rem;
+}
+
+@media (max-width: 900px) {
+    .library-activity-tables {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,22 +1,24 @@
+import { Marked } from './vendor/marked.esm.js';
+import { detectStructuredTable, prepareStreamingMarkdown, registerTableChartBridge, registerTableDiagramBridge, renderEnhancedTable } from './assistant-table.js';
+import { analyzeTableForChart, createTableToChartPanel, disposeAllAssistantCharts, parseChartJsonBlock, renderChartCard } from './assistant-chart.js';
+import { createMathMarkedExtensions, renderMathBlockNode, renderMathInlineNode, splitIncompleteTrailingMath } from './assistant-math.js';
+import { createCodeBlockElement, createMultiFileCodeViewer, detectUnclosedTrailingCodeFence, disposeAllAssistantEditors, parseFenceMeta } from './assistant-code.js';
+import { analyzeTableForDiagram, buildMermaidFromTable, disposeAllAssistantDiagrams, disposeDiagramCard, jsonToMermaid, renderDiagramCard, renderMermaidDiagrams } from './assistant-mermaid.js';
+import { closeActiveRichModal } from './assistant-modal-manager.js';
+
+const mathMarked = new Marked({ gfm: true, breaks: false });
+mathMarked.use({ extensions: createMathMarkedExtensions() });
+
+registerTableChartBridge({ analyzeTableForChart, createTableToChartPanel });
+registerTableDiagramBridge({ analyzeTableForDiagram, buildMermaidFromTable, renderDiagramCard, disposeDiagramCard });
+export { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, renderMermaidDiagrams };
+
 // Markdown renderer nhỏ, không dùng innerHTML. Mọi nội dung không tin cậy được
 // dựng bằng text node; chỉ liên kết http(s), anchor và đường dẫn nội bộ được phép.
-const MARKDOWN_ESCAPE = /\\([\\`*_[\]{}()#+\-.!|>])/g;
-
-function appendPlain(document, parent, value) {
-    if (!value) return;
-    parent.append(document.createTextNode(value.replace(MARKDOWN_ESCAPE, '$1')));
-}
-
-function isEscaped(value, index) {
-    let slashes = 0;
-    for (let i = index - 1; i >= 0 && value[i] === '\\'; i--) slashes++;
-    return slashes % 2 === 1;
-}
-
 function safeHref(value) {
     const href = String(value || '').trim();
     if (!href || /[\u0000-\u001f\u007f]/.test(href)) return null;
-    if (href.startsWith('/') && !href.startsWith('//')) return href;
+    if (href.startsWith('/') && !href.startsWith('//') && !href.includes('\\')) return href;
     if (href.startsWith('#')) return href;
     try {
         const url = new URL(href);
@@ -24,78 +26,6 @@ function safeHref(value) {
     } catch {
         return null;
     }
-}
-
-function appendInline(document, parent, value, sourceNumbers, onSource) {
-    const tokens = /(!?\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\))|\[(\d+)\]|\*\*([^*\n]+)\*\*|__([^_\n]+)__|(?<!\*)\*([^*\n]+)\*(?!\*)|(?<!_)_([^_\n]+)_(?!_)|`([^`\n]+)`/g;
-    let last = 0;
-    let match;
-    while ((match = tokens.exec(value))) {
-        const escaped = isEscaped(value, match.index);
-        appendPlain(document, parent, value.slice(last, escaped ? match.index - 1 : match.index));
-        if (escaped) {
-            appendPlain(document, parent, match[0]);
-            last = tokens.lastIndex;
-            continue;
-        }
-        if (match[1]) {
-            const isImage = match[1].startsWith('!');
-            const href = safeHref(match[3]);
-            if (isImage || !href) {
-                appendPlain(document, parent, match[0]);
-            } else {
-                const link = document.createElement('a');
-                link.textContent = match[2];
-                link.setAttribute('href', href);
-                if (/^https?:/i.test(href)) {
-                    link.setAttribute('target', '_blank');
-                    link.setAttribute('rel', 'noopener noreferrer');
-                }
-                parent.append(link);
-            }
-        } else if (match[4]) {
-            const number = Number(match[4]);
-            if (sourceNumbers.has(number)) {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'citation assistant-citation';
-                button.textContent = match[0];
-                button.setAttribute('aria-label', 'Mở nguồn ' + number);
-                button.setAttribute('data-source-number', String(number));
-                button.addEventListener('click', () => onSource(number));
-                parent.append(button);
-            } else {
-                appendPlain(document, parent, match[0]);
-            }
-        } else if (match[5] || match[6]) {
-            const strong = document.createElement('strong');
-            appendInline(document, strong, match[5] || match[6], sourceNumbers, onSource);
-            parent.append(strong);
-        } else if (match[7] || match[8]) {
-            const emphasis = document.createElement('em');
-            appendInline(document, emphasis, match[7] || match[8], sourceNumbers, onSource);
-            parent.append(emphasis);
-        } else {
-            const code = document.createElement('code');
-            code.textContent = match[9];
-            parent.append(code);
-        }
-        last = tokens.lastIndex;
-    }
-    appendPlain(document, parent, value.slice(last));
-}
-
-function listMarker(line) {
-    const match = /^(\s*)([-+*]|\d+[.)])\s+(.*)$/.exec(line);
-    if (!match) return null;
-    const token = match[2];
-    const ordered = /^\d/.test(token);
-    return {
-        indent: match[1].length,
-        ordered,
-        start: ordered ? Number.parseInt(token, 10) : null,
-        text: match[3]
-    };
 }
 
 /** Recover only the exact catalog format saved by AssistantResponseBuilder.
@@ -137,100 +67,517 @@ export function parseCatalogMarkdown(value) {
     return {documents, message: heading[1]};
 }
 
-/** Keep one list across nested bullets and the blank line between catalog items.
- * A fresh <ol> for every numbered title restarts the browser counter at 1. */
-function appendList(document, container, lines, index, sourceNumbers, onSource) {
-    const first = listMarker(lines[index]);
-    const list = document.createElement(first.ordered ? 'ol' : 'ul');
-    if (first.ordered && first.start > 1) list.setAttribute('start', String(first.start));
-    let i = index;
-    while (i < lines.length) {
-        const marker = listMarker(lines[i]);
-        if (!marker || marker.indent !== first.indent || marker.ordered !== first.ordered) break;
-        const li = document.createElement('li');
-        appendInline(document, li, marker.text, sourceNumbers, onSource);
-        i++;
-        const nested = [];
-        while (i < lines.length) {
-            if (!lines[i].trim()) {
-                let nextIndex = i + 1;
-                while (nextIndex < lines.length && !lines[nextIndex].trim()) nextIndex++;
-                const next = nextIndex < lines.length ? listMarker(lines[nextIndex]) : null;
-                if (next && next.indent === first.indent && next.ordered === first.ordered) {
-                    i = nextIndex;
+// Code block rendering & interactive Monaco workspace delegated to ./assistant-code.js (zero duplication).
+
+function appendMarkedText(document, parent, value, sourceNumbers, onSource, escaped = false) {
+    const text = String(value || '');
+    if (escaped) { parent.append(document.createTextNode(text)); return; }
+    const citation = /\[(\d+)\]/g;
+    let start = 0;
+    for (const match of text.matchAll(citation)) {
+        if (match.index > start) parent.append(document.createTextNode(text.slice(start, match.index)));
+        const number = Number(match[1]);
+        if (sourceNumbers.has(number)) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'citation assistant-citation';
+            button.textContent = match[0];
+            button.setAttribute('aria-label', 'Mở nguồn ' + number);
+            button.setAttribute('data-source-number', String(number));
+            button.addEventListener('click', () => onSource(number));
+            parent.append(button);
+        } else parent.append(document.createTextNode(match[0]));
+        start = match.index + match[0].length;
+    }
+    if (start < text.length) parent.append(document.createTextNode(text.slice(start)));
+}
+
+function renderMarkedInline(document, parent, tokens, sourceNumbers, onSource, mathCounter = null) {
+    for (const token of tokens || []) {
+        if (token.type === 'mathInline') {
+            parent.append(renderMathInlineNode(document, token.latex, mathCounter));
+        } else if (token.type === 'text' || token.type === 'escape') {
+            const cleanedText = token.type === 'text'
+                ? String(token.text || '').replace(/\*{2,}/g, '')
+                : token.text;
+            appendMarkedText(document, parent, cleanedText, sourceNumbers, onSource, token.escaped);
+        } else if (token.type === 'strong' || token.type === 'em' || token.type === 'del') {
+            const node = document.createElement(token.type === 'strong' ? 'strong' : token.type === 'del' ? 'del' : 'em');
+            renderMarkedInline(document, node, token.tokens, sourceNumbers, onSource, mathCounter);
+            parent.append(node);
+        } else if (token.type === 'codespan') {
+            const code = document.createElement('code');
+            code.textContent = token.text;
+            parent.append(code);
+        } else if (token.type === 'link') {
+            const href = safeHref(token.href);
+            if (!href) {
+                appendMarkedText(document, parent, /^[WD][1-9]\d*$/.test(token.text)
+                    ? 'Nguồn không khả dụng' : token.raw, sourceNumbers, onSource, true);
+                continue;
+            }
+            const link = document.createElement('a');
+            const referenceId = /^[WD][1-9]\d*$/.test(token.text) ? token.text : null;
+            if (referenceId) {
+                link.className = 'assistant-resource-citation';
+                link.setAttribute('data-research-source-id', referenceId);
+                const sourceHost = href.startsWith('/') || href.startsWith('#')
+                    ? 'EduRepo' : new URL(href).hostname.replace(/^www\./, '');
+                link.textContent = `Nguồn: ${sourceHost}`;
+            } else renderMarkedInline(document, link, token.tokens, sourceNumbers, onSource, mathCounter);
+            link.setAttribute('href', href);
+            if (/^https?:/i.test(href)) {
+                link.setAttribute('target', '_blank');
+                link.setAttribute('rel', 'noopener noreferrer');
+            }
+            parent.append(link);
+        } else if (token.type === 'br') {
+            parent.append(document.createElement('br'));
+        } else {
+            // Raw HTML and Markdown images remain inert text, including their attributes.
+            appendMarkedText(document, parent, token.raw || token.text, sourceNumbers, onSource, true);
+        }
+    }
+}
+
+function renderMarkedBlocks(document, container, tokens, sourceNumbers, onSource, mathCounter = { count: 0 }, renderOpts = {}) {
+    const tokenList = tokens || [];
+    for (let idx = 0; idx < tokenList.length; idx++) {
+        const token = tokenList[idx];
+        if (token.type === 'space' || token.type === 'def') continue;
+        if (token.type === 'mathBlock') {
+            container.append(renderMathBlockNode(document, token.latex, mathCounter));
+        } else if (token.type === 'paragraph' || token.type === 'heading') {
+            const node = document.createElement(token.type === 'heading' ? `h${Math.min(6, token.depth)}` : 'p');
+            renderMarkedInline(document, node, token.tokens, sourceNumbers, onSource, mathCounter);
+            container.append(node);
+        } else if (token.type === 'text') {
+            renderMarkedInline(document, container, token.tokens || mathMarked.Lexer.lexInline(token.text), sourceNumbers, onSource, mathCounter);
+        } else if (token.type === 'code') {
+            const langKey = String(token.lang || '').trim().toLowerCase();
+            if (langKey === 'chart' || langKey === 'echarts') {
+                try {
+                    const chartSpec = parseChartJsonBlock(token.text);
+                    if (chartSpec) {
+                        const chartCard = renderChartCard(document, chartSpec, {
+                            renderTableFallback: renderEnhancedTable,
+                        });
+                        if (chartCard) {
+                            container.append(chartCard);
+                            continue;
+                        }
+                    }
+                } catch {
+                    // Fallback safely to code block if chart JSON invalid
+                }
+            }
+            if (!renderOpts.isStreaming && (langKey === 'diagram' || langKey === 'diagram-json')) {
+                try {
+                    const mermaidSrc = jsonToMermaid(token.text);
+                    if (mermaidSrc) {
+                        let parsedTitle = '';
+                        try { parsedTitle = String(JSON.parse(token.text)?.title || ''); } catch {}
+                        const diagramCard = renderDiagramCard(document, mermaidSrc, {
+                            title: parsedTitle,
+                        });
+                        if (diagramCard) {
+                            container.append(diagramCard);
+                            continue;
+                        }
+                    }
+                } catch {
+                    // Fallback safely to code block if diagram JSON invalid
+                }
+            }
+            if (langKey === 'csv' || langKey === 'tsv' || langKey === 'table') {
+                try {
+                    const detected = detectStructuredTable(token.text);
+                    if (detected) {
+                        container.append(renderEnhancedTable(document, {
+                            headers: detected.headers,
+                            rows: detected.rows,
+                            schema: detected.schema || null,
+                        }));
+                        continue;
+                    }
+                } catch {
+                    // Fallback to safe code block if table parsing fails
+                }
+            }
+            // Multi-file Tabbed Code Viewer when >= 2 consecutive code blocks have explicit filenames
+            const firstMeta = parseFenceMeta(token.lang);
+            if (!renderOpts.isStreaming && firstMeta.filename && firstMeta.lang !== 'mermaid') {
+                const fileGroup = [{ filename: firstMeta.filename, langInfo: token.lang, lines: token.text.replace(/\n$/, '').split('\n') }];
+                let look = idx + 1;
+                while (look < tokenList.length) {
+                    if (tokenList[look].type === 'space') { look++; continue; }
+                    if (tokenList[look].type === 'code') {
+                        const nextMeta = parseFenceMeta(tokenList[look].lang);
+                        if (nextMeta.filename && !['chart', 'echarts', 'csv', 'tsv', 'table', 'mermaid', 'diagram', 'diagram-json'].includes(nextMeta.lang)) {
+                            fileGroup.push({
+                                filename: nextMeta.filename,
+                                langInfo: tokenList[look].lang,
+                                lines: tokenList[look].text.replace(/\n$/, '').split('\n'),
+                            });
+                            idx = look;
+                            look++;
+                            continue;
+                        }
+                    }
                     break;
                 }
-                if (next && next.indent > first.indent) {
-                    i++;
+                if (fileGroup.length >= 2) {
+                    container.append(createMultiFileCodeViewer(document, fileGroup));
                     continue;
                 }
-                break;
             }
-            const next = listMarker(lines[i]);
-            if (next && next.indent <= first.indent) break;
-            nested.push(lines[i]);
-            i++;
+            container.append(createCodeBlockElement(
+                document,
+                token.lang,
+                token.text.replace(/\n$/, '').split('\n'),
+                { isStreaming: Boolean(renderOpts.isStreaming && idx === tokenList.length - 1) }
+            ));
+        } else if (token.type === 'hr') {
+            container.append(document.createElement('hr'));
+        } else if (token.type === 'blockquote') {
+            const quote = document.createElement('blockquote');
+            renderMarkedBlocks(document, quote, token.tokens, sourceNumbers, onSource, mathCounter);
+            container.append(quote);
+        } else if (token.type === 'list') {
+            const list = document.createElement(token.ordered ? 'ol' : 'ul');
+            if (token.ordered && Number(token.start) > 1) list.setAttribute('start', String(token.start));
+            const tasks = [];
+            for (const item of token.items || []) {
+                const li = document.createElement('li');
+                if (item.task) {
+                    li.className = 'assistant-checklist-item';
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.checked = !!item.checked;
+                    checkbox.setAttribute('aria-label', item.text.replace(/^\[[ xX]\]\s*/, '').slice(0, 180));
+                    li.append(checkbox);
+                    tasks.push(checkbox);
+                }
+                renderMarkedBlocks(document, li, item.tokens, sourceNumbers, onSource, mathCounter);
+                list.append(li);
+            }
+            if (tasks.length) {
+                list.className = 'assistant-checklist';
+                const summary = document.createElement('div');
+                summary.className = 'assistant-checklist-progress';
+                const label = document.createElement('span');
+                const progress = document.createElement('progress');
+                progress.max = tasks.length;
+                const update = () => {
+                    const done = tasks.filter(checkbox => checkbox.checked).length;
+                    label.textContent = `${done}/${tasks.length} bước đã hoàn thành (${Math.round(done * 100 / tasks.length)}%)`;
+                    progress.value = done;
+                };
+                update();
+                summary.append(label, progress);
+                list.addEventListener('change', update);
+                container.append(summary);
+            }
+            container.append(list);
+        } else if (token.type === 'table') {
+            try {
+                container.append(renderEnhancedTable(document, {
+                    headers: token.header || [],
+                    rows: token.rows || [],
+                    aligns: token.align || [],
+                    renderCellContent: (node, cell) => renderMarkedInline(document, node, cell.tokens, sourceNumbers, onSource, mathCounter),
+                }));
+            } catch {
+                const fallback = document.createElement('pre');
+                fallback.textContent = token.raw || '';
+                container.append(fallback);
+            }
+        } else {
+            const text = document.createElement('p');
+            text.textContent = token.raw || token.text || '';
+            container.append(text);
         }
-        if (nested.length) renderLines(document, li, nested, sourceNumbers, onSource);
-        list.append(li);
     }
-    container.append(list);
-    return i;
 }
 
-function renderLines(document, container, lines, sourceNumbers, onSource) {
-    for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (/^\s*(~~~|```)/.test(line)) {
-            const fence = line.trim().slice(0, 3);
-            const language = line.trim().slice(3).trim();
-            const body = [];
-            while (++i < lines.length && !lines[i].trim().startsWith(fence)) body.push(lines[i]);
-            const pre = document.createElement('pre');
-            const code = document.createElement('code');
-            if (language) code.className = 'language-' + language.replace(/[^a-z0-9_-]/gi, '');
-            code.textContent = body.join('\n');
-            pre.append(code);
-            container.append(pre);
-        } else if (line.includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) {
-            const wrap = document.createElement('div');
-            const table = document.createElement('table');
-            wrap.className = 'assistant-table-wrap';
-            const row = (value, head) => {
-                const tr = document.createElement('tr');
-                value.replace(/^\s*\||\|\s*$/g, '').split('|').forEach(cell => {
-                    const element = document.createElement(head ? 'th' : 'td');
-                    appendInline(document, element, cell.trim(), sourceNumbers, onSource);
-                    tr.append(element);
-                });
-                table.append(tr);
-            };
-            row(line, true);
-            i++;
-            while (i + 1 < lines.length && lines[i + 1].includes('|')) row(lines[++i], false);
-            wrap.append(table);
-            container.append(wrap);
-        } else if (listMarker(line)) {
-            i = appendList(document, container, lines, i, sourceNumbers, onSource) - 1;
-        } else if (/^#{1,4}\s+/.test(line)) {
-            const level = line.match(/^#+/)[0].length;
-            const heading = document.createElement('h' + level);
-            appendInline(document, heading, line.replace(/^#{1,4}\s+/, ''), sourceNumbers, onSource);
-            container.append(heading);
-        } else if (line.trim()) {
-            const paragraph = document.createElement('p');
-            appendInline(document, paragraph, line, sourceNumbers, onSource);
-            container.append(paragraph);
-        }
+function cleanProseSegment(segment) {
+    let s = segment;
+    // 1. Chuyển chuỗi "\n" bị thoát nhầm từ phản hồi AI thành xuống dòng thực tế
+    s = s.replace(/\\n(?=\s*(?:[-*•]|\d+\.|#{1,6}\s|[A-ZÀ-Ỹ]))/g, '\n');
+    // 2. Xóa hoàn toàn các chuỗi ký tự đánh dấu rỗng hoặc rác (****, ** **, ____, __ __)
+    s = s.replace(/\*{4,}/g, '');
+    s = s.replace(/_{4,}/g, '');
+    s = s.replace(/\*\*\s*\*\*/g, '');
+    s = s.replace(/__\s*__/g, '');
+    // Chỉ trim khoảng trắng bên trong từng cặp **...** cân bằng (không nhảy qua chữ thường giữa 2 cụm in đậm)
+    s = s.replace(/\*\*([^*\n]+?)\*\*/g, (_, inner) => {
+        const t = inner.trim();
+        return t ? `**${t}**` : '';
+    });
+    // 3. Thay "--" đứng giữa câu bằng dấu gạch ngang đẹp "—" (không đụng cờ CLI như --help)
+    s = s.replace(/(\s)--(\s)/g, '$1—$2');
+    // 5. Loại bỏ các ký tự ** hoặc __ bị lẻ (không có cặp đóng/mở) trên từng dòng
+    const stars = s.match(/\*\*/g);
+    if (stars && stars.length % 2 === 1) {
+        s = s.replace(/\*\*(?!.*\*\*)/, '');
     }
+    const underscores = s.match(/(?:^|\s)__(?=\S)|(?<=\S)__(?=\s|$|[.,;:!?])/g);
+    if (underscores && underscores.length % 2 === 1) {
+        s = s.replace(/__(?!.*__)/, '');
+    }
+    return s;
 }
 
-/** Render Markdown đúng một lần vào container đã cho. */
-export function renderMarkdown(document, container, text, sourceNumbers = new Set(), onSource = () => {}) {
+function normalizeMarkdownForDisplay(rawText) {
+    const lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n');
+    let inFence = false;
+    let inMathBlock = false;
+    const out = [];
+    for (let rawLine of lines) {
+        if (/^\s*(?:```|~~~)/.test(rawLine)) {
+            inFence = !inFence;
+            out.push(rawLine);
+            continue;
+        }
+        if (inFence) {
+            out.push(rawLine);
+            continue;
+        }
+        // Bảo toàn nguyên văn các khối công thức toán học nhiều dòng ($$...$$, \[...\], \begin{...})
+        const trimmedRaw = rawLine.trim();
+        if (!inMathBlock && (trimmedRaw === '$$' || trimmedRaw === '\\[' || /^\\begin\{(?:equation|align|aligned|gather|gathered|matrix|pmatrix|bmatrix|vmatrix|cases|array|split)/.test(trimmedRaw))) {
+            inMathBlock = true;
+            out.push(rawLine);
+            continue;
+        }
+        if (inMathBlock) {
+            out.push(rawLine);
+            if (trimmedRaw === '$$' || trimmedRaw === '\\]' || /^\\end\{/.test(trimmedRaw) || trimmedRaw.endsWith('$$') || trimmedRaw.endsWith('\\]')) {
+                inMathBlock = false;
+            }
+            continue;
+        }
+        // Bỏ qua dòng trang trí rác kiểu "----" hoặc "====" hoặc "____" đứng lẻ không phải bảng
+        // (vẫn giữ nguyên "---" chuẩn Markdown làm đường phân cách đẹp <hr>)
+        if (/^\s*(?:--|\*{4,}|_{4,}|={4,}|~{4,})\s*$/.test(rawLine)) {
+            continue;
+        }
+        // Giữ nguyên inline `code` và biểu thức LaTeX ($...$, $$...$$, \(...\), \[...\]) khi làm sạch văn bản thường
+        const parts = rawLine.split(/(`[^`]*`|\$\$[^$\n]+\$\$|\\\([^)\n]+\\\)|\\\[[^\]\n]+\\\]|(?<!\\)\$[^$\n]+(?<!\\)\$)/g);
+        let cleaned = parts.map((part, idx) => (idx % 2 === 1 ? part : cleanProseSegment(part))).join('');
+
+        // Làm đẹp bài học Mentor: tiêu đề Tuần/Phần, mục bài học, link nội bộ (/view/ID#page=N), và lựa chọn trắc nghiệm
+        const trimmedLine = cleaned.trim();
+        if (/^Tuần\s+\d+\s*\|\s*Phần\s+\d+\/\d+\s*:/i.test(trimmedLine)) {
+            out.push(`### ${trimmedLine}`);
+            continue;
+        }
+        if (/^(?:Mục tiêu bài học|Giải thích lý thuyết[^:]*|Ví dụ thực tế|Đoạn mã minh họa[^:]*|Bài tập thực hành[^:]*|Câu hỏi kiểm tra nhanh|Nguồn tham khảo và ghi chú)\s*:$/i.test(trimmedLine)) {
+            out.push(`#### ${trimmedLine.replace(/:$/, '')}`);
+            continue;
+        }
+        // Tách "Lưu ý:" bị dính cuối dòng nguồn tham khảo sang blockquote gọn đẹp
+        let trailingNote = null;
+        const noteIdx = cleaned.indexOf(' Lưu ý:');
+        if (noteIdx > 15 && /\/(?:view|repository)\/\d+/.test(cleaned.slice(0, noteIdx))) {
+            trailingNote = cleaned.slice(noteIdx + 1).trim();
+            cleaned = cleaned.slice(0, noteIdx).trimEnd();
+        }
+        // Biến "Tên tài liệu (/view/300#page=25)" thành link Markdown bấm được kèm nhãn trang
+        cleaned = cleaned.replace(
+            /^(\s*(?:[-*]\s+)?)([^[\n()]{4,180}?)\s*\((\/(?:view|repository)\/\d+(?:#page=(\d+))?)\)\s*$/,
+            (_, prefix, label, url, page) => {
+                const pageTag = page ? ` · Trang ${page}` : '';
+                return `${prefix}[${label.trim()}${pageTag}](${url})`;
+            }
+        );
+        // Biến các đường dẫn (/view/300#page=25) còn sót trong câu thành link bấm được
+        cleaned = cleaned.replace(
+            /(?<!\])\((\/(?:view|repository)\/\d+(?:#page=(\d+))?)\)/g,
+            (_, url, page) => `([Xem tài liệu${page ? ` · Trang ${page}` : ''}](${url}))`
+        );
+        // Tách đáp án trắc nghiệm bị dính chung 1 dòng: "a) ... b) ... c) ... d) ..."
+        if (/\ba\)\s+\S+/.test(cleaned) && /\bb\)\s+\S+/.test(cleaned)) {
+            cleaned = cleaned.replace(/\s+([a-d]\))\s+/gi, '\n  - **$1** ');
+        }
+        // Làm nổi bật dòng Đáp án
+        if (/^\s*[-*]\s*Đáp án\s*:/i.test(cleaned)) {
+            cleaned = cleaned.replace(/^(\s*[-*]\s*)(Đáp án\s*:)\s*(.+)$/i, '\n> **$2** `$3`');
+        }
+        // Làm gọn dấu phẩy lặp ",,"
+        cleaned = cleaned.replace(/,{2,}/g, ',');
+
+        out.push(cleaned);
+        if (trailingNote) {
+            out.push('');
+            out.push(`> **Lưu ý:** ${trailingNote.replace(/^Lưu ý:\s*/i, '')}`);
+        }
+    }
+    return out.join('\n');
+}
+
+/**
+ * Nhận diện phản hồi xuất bản tài liệu từ chatbot (PrivateChatService) để hiển thị Document Upload Card
+ * với ảnh bìa lớn, chuyên ngành, trạng thái, tóm tắt và nút Xem chi tiết / Chỉnh sửa (lưu bền cả khi tải lại lịch sử).
+ */
+function tryRenderUploadCard(document, container, rawText) {
+    const text = String(rawText || '').replace(/\r\n?/g, '\n').trim();
+    const linkMatch = text.match(/\[Mở trang chi tiết tài liệu #(\d+) trên kho học liệu[^\]]*\]\((\/repository\/\d+)\)/);
+    if (!linkMatch) return false;
+    const docId = Number(linkMatch[1]);
+    const viewUrl = safeHref(linkMatch[2]);
+    if (!Number.isSafeInteger(docId) || docId <= 0 || !viewUrl) return false;
+
+    const titleMatch = text.match(/\*\*([^\n*]{2,200})\*\*\s*\(`#\d+`\)/);
+    const majorMatch = text.match(/\|\s*Chuyên ngành\s*\|\s*([^|\n]+)\s*\|/);
+    const catMatch = text.match(/\|\s*Danh mục\s*\|\s*([^|\n]+)\s*\|/);
+    const authorMatch = text.match(/\|\s*Tác giả\s*\|\s*([^|\n]+)\s*\|/);
+    const classifMatch = text.match(/\|\s*Phân loại\s*\|\s*([^|\n]+)\s*\|/);
+    const ragMatch = text.match(/\|\s*Chỉ mục RAG\s*\|\s*([^|\n]+)\s*\|/);
+    const summaryMatch = text.match(/^>\s*\*\*Tóm tắt:\*\*\s*(.+)$/m);
+    const kwMatch = text.match(/^\*\*Từ khóa:\*\*\s*(.+)$/m);
+
+    const card = document.createElement('section');
+    card.className = 'assistant-upload-card';
+    card.setAttribute('aria-label', 'Thẻ tài liệu đã tải lên');
+
+    const top = document.createElement('div');
+    top.className = 'assistant-upload-card-top';
+
+    const cover = document.createElement('img');
+    cover.className = 'assistant-upload-card-cover';
+    cover.src = `/repository/${docId}/cover`;
+    cover.alt = `Ảnh bìa tài liệu #${docId}`;
+    cover.loading = 'lazy';
+    top.append(cover);
+
+    const info = document.createElement('div');
+    info.className = 'assistant-upload-card-info';
+
+    const badges = document.createElement('div');
+    badges.className = 'assistant-upload-card-badges';
+    const statusBadge = document.createElement('span');
+    statusBadge.className = 'assistant-upload-badge is-published';
+    statusBadge.textContent = `Đã xuất bản · #${docId}`;
+    badges.append(statusBadge);
+    if (majorMatch) {
+        const mBadge = document.createElement('span');
+        mBadge.className = 'assistant-upload-badge is-major';
+        mBadge.textContent = majorMatch[1].trim();
+        badges.append(mBadge);
+    }
+    info.append(badges);
+
+    const titleEl = document.createElement('h4');
+    titleEl.className = 'assistant-upload-card-title';
+    titleEl.textContent = titleMatch ? titleMatch[1].trim() : `Tài liệu #${docId}`;
+    info.append(titleEl);
+
+    const metaParts = [];
+    if (authorMatch) metaParts.push(`Tác giả: ${authorMatch[1].trim()}`);
+    if (catMatch) metaParts.push(`Danh mục: ${catMatch[1].trim()}`);
+    if (classifMatch) metaParts.push(classifMatch[1].replace(/`/g, '').trim());
+    if (metaParts.length > 0) {
+        const metaEl = document.createElement('p');
+        metaEl.className = 'assistant-upload-card-meta';
+        metaEl.textContent = metaParts.join(' · ');
+        info.append(metaEl);
+    }
+    if (ragMatch) {
+        const ragEl = document.createElement('p');
+        ragEl.className = 'assistant-upload-card-rag';
+        ragEl.textContent = `Chỉ mục RAG: ${ragMatch[1].replace(/`/g, '').trim()}`;
+        info.append(ragEl);
+    }
+
+    top.append(info);
+    card.append(top);
+
+    if (summaryMatch) {
+        const sumEl = document.createElement('p');
+        sumEl.className = 'assistant-upload-card-summary';
+        sumEl.textContent = summaryMatch[1].trim();
+        card.append(sumEl);
+    }
+    if (kwMatch) {
+        const kwEl = document.createElement('p');
+        kwEl.className = 'assistant-upload-card-keywords';
+        kwEl.textContent = `Từ khóa: ${kwMatch[1].trim()}`;
+        card.append(kwEl);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'assistant-upload-card-actions';
+    const viewBtn = document.createElement('a');
+    viewBtn.className = 'assistant-upload-action is-primary';
+    viewBtn.href = viewUrl;
+    viewBtn.textContent = 'Xem chi tiết tài liệu ↗';
+    const editBtn = document.createElement('a');
+    editBtn.className = 'assistant-upload-action';
+    editBtn.href = `/documents/${docId}/edit`;
+    editBtn.textContent = 'Chỉnh sửa metadata';
+    actions.append(viewBtn, editBtn);
+    card.append(actions);
+
+    container.append(card);
+    return true;
+}
+
+/** Render Markdown once from complete text; supports streaming-safe mode when options.streaming is true. */
+export function renderMarkdown(document, container, text, sourceNumbers = new Set(), onSource = () => {}, options = {}) {
+    if (options && options.streaming) {
+        return renderStreamingMarkdown(document, container, text, sourceNumbers, onSource, options);
+    }
+    if (tryRenderUploadCard(document, container, text)) return;
     const catalog = parseCatalogMarkdown(text);
     if (catalog && renderDocumentCards(document, container, catalog.documents, catalog.message)) return;
-    const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
-    renderLines(document, container, lines, sourceNumbers, onSource);
+    const normalized = normalizeMarkdownForDisplay(text);
+    renderMarkedBlocks(document, container, mathMarked.lexer(normalized), sourceNumbers, onSource, { count: 0 }, { isStreaming: Boolean(options?._innerStreaming) });
+}
+
+export { prepareStreamingMarkdown };
+
+/**
+ * Streaming-safe Markdown renderer: renders all complete blocks/tables/charts/formulas/code cleanly
+ * without flashing broken pipe syntax, incomplete chart JSON, broken red LaTeX, or premature Monaco init.
+ */
+export function renderStreamingMarkdown(document, container, text, sourceNumbers = new Set(), onSource = () => {}, options = {}) {
+    const { safeMarkdown: afterStruct, hasIncompleteTable, hasIncompleteChart } = prepareStreamingMarkdown(text);
+    const { safeMarkdown, hasIncompleteMath, trailingFragment } = splitIncompleteTrailingMath(afterStruct);
+    const { hasUnclosedFence } = detectUnclosedTrailingCodeFence(safeMarkdown);
+
+    if (safeMarkdown.trim()) {
+        renderMarkdown(document, container, safeMarkdown, sourceNumbers, onSource, { _innerStreaming: hasUnclosedFence });
+    }
+    if (hasIncompleteMath && options.stopped && trailingFragment.trim()) {
+        const rawKeep = document.createElement('pre');
+        rawKeep.className = 'assistant-math-source';
+        const code = document.createElement('code');
+        code.textContent = trailingFragment.trim();
+        rawKeep.append(code);
+        container.append(rawKeep);
+    }
+    if (hasIncompleteTable || hasIncompleteChart || hasIncompleteMath || (hasUnclosedFence && options.stopped)) {
+        const notice = document.createElement('p');
+        notice.className = 'assistant-table-streaming-hint';
+        notice.setAttribute('role', 'status');
+        if (hasIncompleteMath) {
+            notice.textContent = options.stopped
+                ? 'Công thức chưa hoàn thành do đã dừng tạo câu trả lời.'
+                : 'Đang nhận công thức toán học…';
+        } else if (hasIncompleteChart) {
+            notice.textContent = options.stopped
+                ? 'Dữ liệu biểu đồ chưa hoàn thành do đã dừng tạo câu trả lời.'
+                : 'Đang nhận dữ liệu biểu đồ…';
+        } else if (hasUnclosedFence && options.stopped) {
+            notice.textContent = 'Đoạn mã chưa hoàn thành do đã dừng tạo câu trả lời.';
+        } else {
+            notice.textContent = options.stopped
+                ? 'Bảng dữ liệu chưa hoàn thành do đã dừng tạo câu trả lời.'
+                : 'Đang nhận thêm hàng dữ liệu bảng…';
+        }
+        container.append(notice);
+    }
 }
 
 const DOCUMENT_ICONS = {
@@ -274,8 +621,9 @@ function createStat(document, icon, label, value) {
     if (value === null || value === undefined || String(value).trim() === '') return null;
     const item = document.createElement('span');
     item.className = 'assistant-document-stat assistant-document-stat-' + icon;
-    item.setAttribute('aria-label', `${value} ${label}`);
-    item.setAttribute('title', `${value} ${label}`);
+    const accessibleText = String(value).includes(label) ? String(value) : `${value} ${label}`;
+    item.setAttribute('aria-label', accessibleText);
+    item.setAttribute('title', accessibleText);
     item.append(createDocumentIcon(document, icon));
     const text = document.createElement('span');
     text.textContent = String(value);
@@ -333,10 +681,21 @@ export function renderDocumentCards(document, container, documents, message = ''
 
         const header = document.createElement('div');
         header.className = 'assistant-document-header';
-        const iconWrap = document.createElement('span');
-        iconWrap.className = 'assistant-document-file-icon';
-        iconWrap.append(createDocumentIcon(document, 'file'));
-        header.append(iconWrap);
+        if (Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0
+                && typeof item.viewUrl === 'string' && /^\/(?:repository|view)\/\d+\/?$/.test(item.viewUrl)) {
+            const cover = document.createElement('img');
+            cover.className = 'assistant-document-cover document-cover-image';
+            cover.src = `/repository/${Number(item.id)}/cover`;
+            cover.alt = '';
+            cover.loading = 'lazy';
+            cover.decoding = 'async';
+            header.append(cover);
+        } else {
+            const iconWrap = document.createElement('span');
+            iconWrap.className = 'assistant-document-file-icon';
+            iconWrap.append(createDocumentIcon(document, 'file'));
+            header.append(iconWrap);
+        }
 
         const identity = document.createElement('div');
         identity.className = 'assistant-document-identity';
@@ -380,15 +739,21 @@ export function renderDocumentCards(document, container, documents, message = ''
         metadata.className = 'assistant-document-metadata';
         const stats = document.createElement('div');
         stats.className = 'assistant-document-stats';
-        const views = createStat(document, 'views', 'lượt xem', item.viewCount);
-        const downloads = createStat(document, 'downloads', 'lượt tải', item.downloadCount);
+        const displayCount = value => Number(value).toLocaleString('vi-VN');
+        const internalDocument = typeof item.viewUrl === 'string' && /^\/(?:view|repository)\/[1-9]\d*\/?$/.test(item.viewUrl);
+        const views = createStat(document, 'views', 'lượt đọc', !internalDocument || item.viewCount == null ? null : `${displayCount(item.viewCount)} lượt đọc`);
+        const downloads = createStat(document, 'downloads', 'lượt tải', !internalDocument || item.downloadCount == null ? null : `${displayCount(item.downloadCount)} lượt tải`);
         if (views) stats.append(views);
         if (downloads) stats.append(downloads);
-        if (item.averageRating !== null && item.averageRating !== undefined) {
-            const rating = Number(item.averageRating).toLocaleString('vi-VN', {maximumFractionDigits: 1});
-            const count = item.ratingCount === null || item.ratingCount === undefined ? '' : ` (${item.ratingCount})`;
-            const ratingStat = createStat(document, 'rating', 'đánh giá trên 5', rating + count);
+        if (internalDocument && Number(item.ratingCount) > 0 && Number.isFinite(Number(item.averageRating))) {
+            const rating = Number(item.averageRating).toLocaleString('vi-VN', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+            const ratingStat = createStat(document, 'rating', 'điểm sao trung bình', `${rating}/5 (${displayCount(item.ratingCount)} đánh giá)`);
             if (ratingStat) stats.append(ratingStat);
+        } else if (internalDocument) {
+            const unrated = document.createElement('span');
+            unrated.className = 'assistant-document-stat';
+            unrated.textContent = 'Chưa có đánh giá';
+            stats.append(unrated);
         }
         if (stats.children.length) metadata.append(stats);
         if (item.publishedAt !== null && item.publishedAt !== undefined && String(item.publishedAt).trim() !== '') {

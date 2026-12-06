@@ -1,0 +1,131 @@
+/* The image slot has stable dimensions before the browser requests the cover. */
+.document-cover-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #f4f6f9;
+}
+
+.compact-card-thumb,
+.compact-card-thumb.pdf-card-thumb {
+    width: 64px;
+    height: 88px;
+    padding: 0;
+    align-items: stretch;
+    background: #f4f6f9;
+    border: 1px solid #e1e6ee;
+}
+.compact-card-thumb .document-cover-image { position: relative; z-index: 2; }
+
+.edurepo-doc-card .doc-card-cover,
+.coursera-doc-card .doc-card-cover,
+.pdf-document-card .doc-card-cover {
+    height: 230px;
+    background: #f4f6f9;
+}
+.edurepo-doc-card .cover-visual,
+.coursera-doc-card .cover-visual {
+    display: block;
+    padding: 0;
+    height: 100%;
+}
+
+.repository-page .assistant-document-result-card {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr);
+    column-gap: 18px;
+    align-items: start;
+}
+.repository-card-cover {
+    display: block;
+    grid-row: 1 / span 4;
+    width: 108px;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border: 1px solid #e1e6ee;
+    border-radius: 8px;
+    background: #f4f6f9;
+}
+.repository-page .assistant-document-header,
+.repository-page .assistant-document-badges,
+.repository-page .assistant-document-metadata,
+.repository-page .assistant-document-actions { grid-column: 2; }
+.repository-page .assistant-document-header { min-height: 0; }
+
+.assistant-document-cover {
+    flex: 0 0 54px;
+    width: 54px;
+    height: 78px;
+    border: 1px solid #e1e6ee;
+    border-radius: 5px;
+}
+.detail-document-cover {
+    flex: 0 0 100px;
+    width: 100px;
+    height: 148px;
+    overflow: hidden;
+    border: 1px solid #e1e6ee;
+    border-radius: 8px;
+    background: #f4f6f9;
+}
+.library-card-cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 220px;
+    margin-bottom: 14px;
+    padding: 10px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%);
+}
+.library-card-cover .document-cover-image {
+    width: auto;
+    max-width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+    background: #ffffff;
+    box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.2), 0 1px 3px rgba(15, 23, 42, 0.08);
+    transition: transform 200ms ease;
+}
+.library-document-card:hover .library-card-cover .document-cover-image {
+    transform: scale(1.03);
+}
+.workspace-document-cover {
+    width: 104px;
+    height: 150px;
+    margin: 0 0 16px;
+    border: 1px solid #e1e6ee;
+    border-radius: 7px;
+}
+.queue-document-cover {
+    width: 46px;
+    height: 64px;
+    flex: 0 0 46px;
+    overflow: hidden;
+    border: 1px solid #e1e6ee;
+    border-radius: 5px;
+}
+.related-document-cover {
+    width: 72px;
+    height: 104px;
+    margin-bottom: 10px;
+    border: 1px solid #e1e6ee;
+    border-radius: 6px;
+}
+
+@media (max-width: 480px) {
+    .repository-page .assistant-document-result-card {
+        grid-template-columns: 78px minmax(0, 1fr);
+        column-gap: 12px;
+    }
+    .repository-card-cover { width: 78px; }
+    .edurepo-doc-card .doc-card-cover,
+    .coursera-doc-card .doc-card-cover { height: 205px; }
+    .detail-document-cover { flex-basis: 75px; width: 75px; height: 112px; }
+    .library-card-cover { height: 190px; }
+}

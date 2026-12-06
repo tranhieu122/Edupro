@@ -1,6 +1,6 @@
 package com.hieu.edurepo.assistant.mcp;
 
-import com.hieu.edurepo.assistant.AssistantProperties;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.mcp.McpModels.McpCallResult;
 import com.hieu.edurepo.assistant.mcp.McpModels.McpException;
 import com.hieu.edurepo.assistant.mcp.McpModels.McpToolDefinition;
@@ -104,6 +104,7 @@ public class EduRepoMcpClient {
         List<McpToolDefinition> tools = listTools(actorId);
         List<Map<String, Object>> openAiDefs = new ArrayList<>(tools.size());
         for (McpToolDefinition def : tools) {
+            if (com.hieu.edurepo.assistant.service.AdminUserQueryService.TOOLS.contains(def.name())) continue;
             openAiDefs.add(Map.of(
                     "type", "function",
                     "function", Map.of(
@@ -160,11 +161,12 @@ public class EduRepoMcpClient {
         String message = dataNode != null && dataNode.has("message")
                 ? dataNode.path("message").asString("") : "";
         String rawJson = (textJson != null && !textJson.isBlank())
-                ? textJson : (dataNode != null ? json.writeValueAsString(dataNode) : "{}");
+                ? textJson : dataNode != null ? json.writeValueAsString(dataNode) : "{}";
 
         long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
-        log.info("MCP client tools/call completed: requestId={} actorId={} tool={} isError={} errorCode={} durationMs={}",
-                MDC.get("requestId"), actorId, safeName, isError, errorCode, durationMs);
+        log.info("MCP client tools/call completed: requestId={} actorRef={} tool={} isError={} errorCode={} durationMs={}",
+                MDC.get("requestId"), com.hieu.edurepo.assistant.retrieval.AssistantMonitoringService.safeId(Long.toString(actorId)),
+                safeName, isError, errorCode, durationMs);
         return new McpCallResult(safeName, !isError, isError, errorCode, message, dataNode, rawJson, durationMs);
     }
 

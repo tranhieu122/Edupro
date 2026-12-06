@@ -1,5 +1,9 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.retrieval.DocumentTextExtractor;
+import com.hieu.edurepo.assistant.retrieval.IsolatedDocumentExtractor;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import java.nio.file.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -12,7 +16,7 @@ import org.springframework.core.io.FileSystemResource;
 import com.hieu.edurepo.service.FileStorageService;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static com.hieu.edurepo.assistant.AssistantData.*;
+import static com.hieu.edurepo.assistant.dto.AssistantData.*;
 
 class DocumentTextExtractorTest {
     @TempDir Path directory;

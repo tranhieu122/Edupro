@@ -46,6 +46,10 @@ public class DocumentViewHistory {
     @Column(nullable = false)
     private LocalDateTime viewedAt;
 
+    /** Số lượt người dùng này đã mở xem tài liệu (mặc định là 1). */
+    @Column(nullable = false)
+    private long viewCount = 1;
+
     /** Callback JPA tự động gán thời điểm xem nếu chưa có. */
     @PrePersist
     void onCreate() {
@@ -66,4 +70,8 @@ public class DocumentViewHistory {
     /** @return Thời điểm xem gần nhất. */
     public LocalDateTime getViewedAt() { return viewedAt; }
     public void setViewedAt(LocalDateTime viewedAt) { this.viewedAt = viewedAt; }
+
+    /** @return Tổng số lượt xem của người dùng với tài liệu này. */
+    public long getViewCount() { return viewCount; }
+    public void setViewCount(long viewCount) { this.viewCount = viewCount; }
 }

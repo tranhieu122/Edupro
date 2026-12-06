@@ -1,5 +1,15 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.service.ConversationService;
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
+import com.hieu.edurepo.assistant.retrieval.DocumentTextExtractor;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.hieu.edurepo.entity.*;
 import com.hieu.edurepo.enums.*;
 import com.hieu.edurepo.repository.*;
@@ -25,11 +35,10 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
-import static com.hieu.edurepo.assistant.AssistantData.*;
+import static com.hieu.edurepo.assistant.dto.AssistantData.*;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -50,6 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.assistant.embedding-enabled=true",
         "app.assistant.embedding-model=text-embedding-3-small",
         "app.assistant.embedding-dimensions=3",
+        "app.assistant.embedding-query-cache-enabled=false",
         "app.assistant.retry-backoff-millis=10"
 })
 @AutoConfigureMockMvc

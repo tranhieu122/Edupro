@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Duyệt tài liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
     <meta name="csrf-token" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <meta name="csrf-header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
 </head>
@@ -24,6 +24,8 @@
         <div class="review-layout">
             <div>
                 <article class="review-card">
+                    <img class="workspace-document-cover document-cover-image" th:src="@{/reviews/{id}/cover(id=${document.id})}"
+                         th:alt="|Ảnh bìa tài liệu ${document.title}|" decoding="async">
                     <div class="panel-heading"><div><h2>Hồ sơ tài liệu</h2><p>Thông tin do tác giả cung cấp.</p></div><span class="status-pill" th:attr="data-live-document-status=${document.id}" th:classappend="| status-${#strings.toLowerCase(document.status.name())}|" th:text="${document.status.label}">Trạng thái</span></div>
                     <p th:text="${document.description ?: 'Tác giả chưa cung cấp mô tả cho tài liệu này.'}">Mô tả</p>
                     <dl class="metadata-grid">
@@ -38,6 +40,21 @@
                     <div class="form-submit-row"><a class="button button-secondary" th:href="@{/reviews/{id}/download(id=${document.id})}">Tải tệp để kiểm tra</a></div>
                 </article>
 
+                <article id="review-smart-ingestion-panel"
+                         class="review-card review-card-spaced smart-review-ingestion-card"
+                         data-review-ingestion-report
+                         th:attr="data-document-id=${document.id}"
+                         hidden>
+                    <div class="panel-heading">
+                        <div>
+                            <span class="review-ai-draft-badge">Báo cáo AI Smart Upload V3</span>
+                            <h2>Phân tích &amp; Kiểm chứng Metadata lúc tải lên</h2>
+                            <p>Dữ liệu kiểm chứng nguồn, chuyên ngành AI đề xuất và kiểm tra trùng lặp đa tầng (Reviewer/Admin giữ quyền quyết định cuối cùng).</p>
+                        </div>
+                    </div>
+                    <div data-review-ingestion-body class="smart-review-ingestion-body"></div>
+                </article>
+
                 <article id="review-ai-assist-panel"
                          class="review-card review-card-spaced review-ai-panel"
                          th:if="${document.status.name() == 'SUBMITTED' or document.status.name() == 'RESUBMITTED' or document.status.name() == 'UNDER_REVIEW'}"
@@ -47,7 +64,7 @@
                         <div>
                             <span class="review-ai-draft-badge">Nhận xét sơ bộ</span>
                             <h2 id="review-ai-panel-title">Trợ lý AI hỗ trợ kiểm duyệt</h2>
-                            <p>Tóm tắt nội dung, nhận xét sơ bộ theo 3 tiêu chí rubric và trích dẫn bằng chứng từ chỉ mục kiểm duyệt riêng (REVIEW_PRIVATE).</p>
+                            <p>Tóm tắt nội dung, nhận xét sơ bộ theo 2 tiêu chí rubric và trích dẫn bằng chứng từ chỉ mục kiểm duyệt riêng (REVIEW_PRIVATE).</p>
                         </div>
                         <button type="button" id="review-ai-load-preflight-btn" class="button button-secondary">
                             AI hỗ trợ kiểm duyệt
@@ -81,6 +98,7 @@
                                     <span th:case="'REVISION_REQUESTED'">Yêu cầu chỉnh sửa</span>
                                     <span th:case="'REJECTED'">Từ chối tài liệu</span>
                                     <span th:case="'PUBLISHED'">Công bố tài liệu</span>
+                                    <span th:case="'HIDDEN_FOR_REVIEW'">Ẩn để xem xét lại</span>
                                     <span th:case="'ARCHIVED'">Lưu trữ tài liệu</span>
                                     <span th:case="*" th:text="${item.action}">Hành động</span>
                                 </strong>
@@ -91,7 +109,8 @@
                             </div>
                             <p class="review-comment" th:text="${item.comment ?: 'Không có ghi chú.'}">Nội dung</p>
                             <small class="review-actor" th:text="|Thực hiện bởi ${item.reviewer != null ? item.reviewer.fullName : 'Không xác định'}|">Người thực hiện</small>
-                            <small class="rubric-summary" th:if="${item.hasRubricScores()}" th:text="|Nội dung ${item.contentQualityScore}/5 · Hiệu quả ${item.teachingEffectivenessScore}/5 · Dễ sử dụng ${item.easeOfUseScore}/5|">Rubric</small>
+                            <small class="rubric-summary" th:if="${item.contentQualityScore != null or item.easeOfUseScore != null}"
+                                   th:text="|Nội dung ${item.contentQualityScore != null ? item.contentQualityScore + '/5' : '—'} · Dễ sử dụng ${item.easeOfUseScore != null ? item.easeOfUseScore + '/5' : '—'}|">Rubric</small>
                         </li>
                     </ol>
                     <nav class="pagination" th:if="${historyPage.totalPages > 1}" aria-label="Phân trang lịch sử xét duyệt"><a th:if="${historyPage.hasPrevious()}" th:href="@{/reviews/{id}(id=${document.id},historyPage=${historyPage.number - 1},versionPage=${versionPage.number})}">← Trước</a><span th:text="|Trang ${historyPage.number + 1}/${historyPage.totalPages}|">Trang</span><a th:if="${historyPage.hasNext()}" th:href="@{/reviews/{id}(id=${document.id},historyPage=${historyPage.number + 1},versionPage=${versionPage.number})}">Sau →</a></nav>
@@ -128,11 +147,6 @@
                                 <small class="field-error" th:errors="*{contentQualityScore}"></small>
                             </label>
                             <label>
-                                <span>Hiệu quả giảng dạy</span>
-                                <input type="number" min="1" max="5" step="1" th:field="*{teachingEffectivenessScore}" placeholder="1–5">
-                                <small class="field-error" th:errors="*{teachingEffectivenessScore}"></small>
-                            </label>
-                            <label>
                                 <span>Mức độ dễ sử dụng</span>
                                 <input type="number" min="1" max="5" step="1" th:field="*{easeOfUseScore}" placeholder="1–5">
                                 <small class="field-error" th:errors="*{easeOfUseScore}"></small>
@@ -160,6 +174,7 @@
     </main>
 </div>
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script type="module" th:src="@{/js/review-ai-assist.js(v='1.0')}"></script>
+<script type="module" th:src="@{/js/review-ai-assist.js(v='1.4')}"></script>
+<script type="module" th:src="@{/js/modules/smart-upload-v3.js(v='1.0')}"></script>
 </body>
 </html>

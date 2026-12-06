@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tài liệu của tôi | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body>
 <span hidden th:if="${clearSubmissionDraft}" data-clear-submission-draft th:attr="data-draft-owner=${#authentication.name}"></span>
@@ -21,8 +21,7 @@
             <input type="search" name="keyword" th:value="${keyword}" placeholder="Tìm theo tiêu đề">
             <select name="status"><option value="">Mọi trạng thái</option><option th:each="item : ${statuses}" th:value="${item}" th:text="${item}" th:selected="${selectedStatus == item}"></option></select>
             <select name="categoryId"><option value="">Mọi danh mục</option><option th:each="item : ${categories}" th:value="${item.id}" th:text="${item.name}" th:selected="${selectedCategoryId == item.id}"></option></select>
-            <select name="facultyId" data-faculty-select><option value="">Mọi khoa</option><option th:each="item : ${faculties}" th:value="${item.id}" th:text="${item.name}" th:selected="${selectedFacultyId == item.id}"></option></select>
-            <select name="departmentId" data-department-select><option value="">Mọi bộ môn</option><option th:each="item : ${departments}" th:value="${item.id}" th:data-faculty-id="${item.faculty != null ? item.faculty.id : ''}" th:text="${item.name}" th:selected="${selectedDepartmentId == item.id}"></option></select>
+            <select name="departmentId" data-major-select><option value="">Mọi chuyên ngành</option><option th:each="item : ${departments}" th:value="${item.id}" th:text="${item.name}" th:selected="${selectedDepartmentId == item.id}"></option></select>
             <button type="submit" class="button">Lọc tài liệu</button><a th:href="@{/documents}" class="table-action">Xóa bộ lọc</a>
         </form>
         <div data-live-region="documents" data-live-source="documents">

@@ -1,5 +1,20 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.service.ConversationService;
+import com.hieu.edurepo.assistant.service.GlobalChatService;
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
+import com.hieu.edurepo.assistant.retrieval.DocumentTextExtractor;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingProvider;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.provider.ChatGenerationProvider;
+import com.hieu.edurepo.assistant.provider.SourceTranslationService;
+import com.hieu.edurepo.assistant.provider.TranslationProvider;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import java.util.*;
 import java.util.concurrent.*;
 import com.hieu.edurepo.entity.*;
@@ -16,7 +31,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.core.io.ByteArrayResource;
 import tools.jackson.databind.ObjectMapper;
-import static com.hieu.edurepo.assistant.AssistantData.*;
+import static com.hieu.edurepo.assistant.dto.AssistantData.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -33,7 +48,8 @@ import static org.hamcrest.Matchers.containsString;
                 "/db/migration/V29__assistant_source_locations_and_private_files.sql",
                 "/db/migration/V30__assistant_pdf_highlight_boxes.sql",
                 "/db/migration/V32__assistant_nullable_session_document.sql",
-                "/db/migration/V34__assistant_review_private_scope.sql" }, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+                "/db/migration/V34__assistant_review_private_scope.sql",
+                "/assistant-message-versions-test.sql" }, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class AssistantIntegrationTest {
         @Autowired
         MockMvc mvc;
@@ -199,6 +215,27 @@ class AssistantIntegrationTest {
                 assertEquals(chunks.getFirst().id(), sources.getFirst().chunkId());
                 assertEquals(chunks.getFirst().section(), sources.getFirst().section());
                 assertEquals(chunks.getFirst().content(), sources.getFirst().quote());
+        }
+
+        @Test
+        void globalHistoryIsOwnerScopedAndAppendsInSequence() {
+                var index = ready(document);
+                var chunks = store.query("select * from assistant_chunks where index_id=? order by ordinal",
+                                AssistantStore.CHUNK, index.id());
+                String first = UUID.randomUUID().toString();
+                String id = conversations.saveGlobalEvidence(owner.getId(), null, first,
+                                "Spring Boot là gì?", "Spring Boot [1]", chunks, true);
+                String second = UUID.randomUUID().toString();
+                assertEquals(id, conversations.saveGlobalEvidence(owner.getId(), id, second,
+                                "Nó giúp gì?", "Giúp chạy ứng dụng [1]", chunks, true));
+                assertEquals(List.of("Nó giúp gì?", "Spring Boot là gì?"),
+                                conversations.globalQuestions(owner.getId(), id, UUID.randomUUID().toString()));
+                assertEquals(1, conversations.standaloneSources(owner.getId(), first).size());
+                assertEquals(1, conversations.standaloneSources(owner.getId(), second).size());
+                assertThrows(AssistantFailure.class,
+                                () -> conversations.globalQuestions(userAccount().getId(), id, second));
+                assertThrows(AssistantFailure.class,
+                                () -> conversations.globalQuestions(owner.getId(), session(), second));
         }
 
         @Test
@@ -369,6 +406,27 @@ class AssistantIntegrationTest {
                                 .andExpect(jsonPath("$.embeddingModel").value(properties.getEmbeddingModel()))
                                 .andExpect(jsonPath("$.embeddingDimensions").value(properties.getEmbeddingDimensions()))
                                 .andExpect(jsonPath("$.embeddingStatus").exists());
+        }
+
+        @Test
+        void scopedKeywordLookupPreservesTheExcerptContainingTheRequestedIdentifier() {
+                var subject = document("Maintenance notes");
+                var queued = indexes.enqueue(subject.getId(), false);
+                store.update("update assistant_indexes set next_attempt_at=? where id=?",
+                                java.time.LocalDateTime.now().minusSeconds(1), queued.id());
+                var job = indexes.claim();
+                assertNotNull(job);
+                String overlap = "QX72 inspection pressure";
+                String lead = "Inspection pressure calibration valve schedule audit repair record. "
+                                + "Routine maintenance. ".repeat(68) + overlap;
+                var extracted = new DocumentTextExtractor.Extracted(List.of(
+                                new DocumentTextExtractor.Block(4, "Page 4", lead),
+                                new DocumentTextExtractor.Block(4, "Page 4", overlap + " stabilizes at 87 kPa.")), false);
+                indexes.complete(job, chunker.chunks(job.id(), extracted), false);
+
+                var context = retrieval.retrieve(indexes.ready(subject.getId()),
+                                "QX72 inspection pressure calibration valve schedule audit repair record", "");
+                assertTrue(context.text().contains(overlap + " stabilizes at 87 kPa."));
         }
 
         @Test
@@ -590,6 +648,78 @@ class AssistantIntegrationTest {
         }
 
         @Test
+        void typoRecoversScopedAndGlobalEvidenceAndKeepsTheOriginalQuestion() throws Exception {
+                var subject = document("Kubernetes");
+                var index = readyWithText(subject, "Kubernetes điều phối container và tự phục hồi ứng dụng.");
+                String question = "Kubernetse là gì?";
+                assertEquals(index.id(), retrieval.retrieve(index, question, "").chunks().getFirst().indexId());
+                assertTrue(retrieval.retrieve(ready(document), question, "").chunks().isEmpty());
+
+                when(provider.generate(eq(question), anyString(), anyString()))
+                                .thenReturn(new ProviderAnswer("Kubernetes điều phối container [S1].", "ANSWER"));
+                mvc.perform(post("/api/assistant/chat").with(user(CustomUserPrincipal.from(owner))).with(csrf())
+                                .contentType("application/json").content(json.writeValueAsString(ask(question))))
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ANSWER"))
+                                .andExpect(jsonPath("$.sources[0].documentId").value(subject.getId().intValue()));
+                verify(provider).generate(eq(question), anyString(), contains("Kubernetes"));
+                clearInvocations(provider);
+                when(provider.rewriteQuery("qzxvklpj là gì?")).thenReturn(
+                                "{\"decision\":\"STOP\",\"rewrittenQuery\":null,\"clarificationQuestion\":null}");
+                mvc.perform(post("/api/assistant/chat").with(user(CustomUserPrincipal.from(owner))).with(csrf())
+                                .contentType("application/json").content(json.writeValueAsString(ask("qzxvklpj là gì?"))))
+                                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("NO_EVIDENCE"));
+                verify(provider).rewriteQuery("qzxvklpj là gì?");
+                verifyNoMoreInteractions(provider);
+        }
+
+        @Test
+        void commonParaphraseFindsCanonicalTermWithoutEmbedding() {
+                var subject = document("Đệ quy");
+                var index = readyWithText(subject, "Đệ quy làm giảm bài toán về trường hợp cơ sở.");
+
+                var context = retrieval.retrieve(index, "Hàm tự gọi chính nó là gì?", "");
+
+                assertEquals("KEYWORD_FALLBACK", context.retrievalMode());
+                assertEquals(index.id(), context.chunks().getFirst().indexId());
+        }
+
+        @Test
+        void ambiguousTypoDoesNotPickAnArbitraryIndexedWord() {
+                var index = readyWithText(document("Từ điển"), "Trace and track are different words.");
+
+                assertTrue(retrieval.retrieve(index, "Tracc", "").chunks().isEmpty());
+        }
+
+        @Test
+        void partialTitleOverlapDoesNotHideSemanticEvidence() {
+                properties.setEmbeddingEnabled(true);
+                when(embeddingProvider.configured()).thenReturn(true);
+                when(embeddingProvider.embedDocuments(anyList())).thenReturn(List.of(new float[]{1, 0}));
+                String question = "Giao tiếp với đồng nghiệp như thế nào?";
+                when(embeddingProvider.embedQuery(question)).thenReturn(new float[]{0.40f, 0.9165151f});
+                var index = readyWithText(document("Giao tiếp"), "Lắng nghe kỹ và chia sẻ rõ ràng giúp phối hợp hiệu quả.");
+
+                var context = retrieval.retrieve(index, question, "");
+
+                assertEquals("HYBRID", context.retrievalMode());
+                assertEquals(index.id(), context.chunks().getFirst().indexId());
+                verify(embeddingProvider).embedQuery(question);
+        }
+
+        private Index readyWithText(Document subject, String text) {
+                var queued = indexes.enqueue(subject.getId(), false);
+                store.update("update assistant_indexes set next_attempt_at=? where id=?",
+                                java.time.LocalDateTime.now().minusSeconds(1), queued.id());
+                var job = indexes.claim();
+                assertEquals(queued.id(), job.id());
+                var extracted = new DocumentTextExtractor.Extracted(
+                                List.of(new DocumentTextExtractor.Block(1, "Trang 1", text)), false);
+                var chunks = chunker.chunks(job.id(), extracted);
+                indexes.complete(job, chunks, false, embeddingService.documents(chunks));
+                return indexes.ready(subject.getId());
+        }
+
+        @Test
         void embeddingFailureFallsBackToKeywordWithoutBreakingReadyIndex() {
                 properties.setEmbeddingEnabled(true);
                 when(embeddingProvider.configured()).thenReturn(true);
@@ -624,11 +754,14 @@ class AssistantIntegrationTest {
                                 .andExpect(jsonPath("$.sources[0].url")
                                                 .value(containsString("/api/assistant/messages/")));
                 clearInvocations(provider);
+                when(provider.rewriteQuery("Ai là tổng thống Hoa Kỳ?")).thenReturn(
+                                "{\"decision\":\"STOP\",\"rewrittenQuery\":null,\"clarificationQuestion\":null}");
                 mvc.perform(post("/api/assistant/chat").with(user(CustomUserPrincipal.from(owner))).with(csrf())
                                 .contentType("application/json")
                                 .content(json.writeValueAsString(ask("Ai là tổng thống Hoa Kỳ?"))))
                                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("NO_EVIDENCE"));
-                verifyNoInteractions(provider);
+                verify(provider).rewriteQuery("Ai là tổng thống Hoa Kỳ?");
+                verifyNoMoreInteractions(provider);
         }
 
         @Test

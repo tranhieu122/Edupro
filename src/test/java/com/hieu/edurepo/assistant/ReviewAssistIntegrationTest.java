@@ -1,5 +1,10 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.provider.RubricAiProvider;
+import com.hieu.edurepo.assistant.provider.SourceTranslationService;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.entity.*;
 import com.hieu.edurepo.enums.AuditAction;
 import com.hieu.edurepo.enums.DocumentStatus;
@@ -29,6 +34,7 @@ import java.util.*;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -71,6 +77,7 @@ class ReviewAssistIntegrationTest {
 
     @MockitoBean RubricAiProvider aiProvider;
     @MockitoBean FileStorageService storage;
+    @MockitoBean SourceTranslationService translations;
 
     private Role roleUser;
     private Role roleSubmitter;
@@ -130,9 +137,9 @@ class ReviewAssistIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode pf = json.readTree(pfMvc.getResponse().getContentAsString());
-        assertEquals("READY", pf.path("preflightStatus").asText());
+        assertEquals("READY", pf.path("preflightStatus").asString());
         assertTrue(pf.path("canAnalyze").asBoolean());
-        assertEquals("REVIEW_PRIVATE", pf.path("indexScope").asText());
+        assertEquals("REVIEW_PRIVATE", pf.path("indexScope").asString());
         assertTrue(pf.path("plannedSampleChunkCount").asInt() >= 6);
         verifyNoInteractions(aiProvider);
 
@@ -150,11 +157,11 @@ class ReviewAssistIntegrationTest {
                 .andReturn();
         JsonNode report = json.readTree(resMvc.getResponse().getContentAsString());
 
-        assertEquals("AI_DRAFT", report.path("status").asText());
-        assertEquals("REVIEW_PRIVATE", report.path("indexScope").asText());
+        assertEquals("AI_DRAFT", report.path("status").asString());
+        assertEquals("REVIEW_PRIVATE", report.path("indexScope").asString());
         assertEquals("AI chỉ hỗ trợ nhận xét; điểm và quyết định chính thức do người kiểm duyệt xác nhận.",
-                report.path("disclaimer").asText());
-        assertEquals(3, report.path("criteria").size());
+                report.path("disclaimer").asString());
+        assertEquals(2, report.path("criteria").size());
         assertFalse(report.path("reviewerChecklist").isEmpty());
         assertEquals(1560, report.path("usage").path("actualInputTokens").asInt());
         assertEquals(420, report.path("usage").path("actualOutputTokens").asInt());
@@ -164,10 +171,19 @@ class ReviewAssistIntegrationTest {
         verify(aiProvider, times(1)).evaluate(anyString(), anyString());
 
         // Mở bằng chứng trích dẫn -> 200 OK
-        String viewerUrl = report.path("criteria").get(0).path("evidence").get(0).path("viewerUrl").asText();
+        String viewerUrl = report.path("criteria").get(0).path("evidence").get(0).path("viewerUrl").asString();
         assertTrue(viewerUrl.startsWith("/api/reviews/ai/drafts/"));
         mvc.perform(get(viewerUrl).with(user(CustomUserPrincipal.from(adminUser))))
                 .andExpect(status().isOk());
+
+        when(translations.translate(any())).thenReturn("Bản dịch thử nghiệm");
+        String translationUrl = viewerUrl.replace("/viewer", "/translation");
+        mvc.perform(post(translationUrl).with(user(CustomUserPrincipal.from(adminUser))).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.translation").value("Bản dịch thử nghiệm"));
+        mvc.perform(post(translationUrl).with(user(CustomUserPrincipal.from(submitterUser))).with(csrf()))
+                .andExpect(status().isForbidden());
+        verify(translations, times(1)).translate(any());
 
         // Kiểm tra AuditLog ghi nhận AI tạo phiếu sơ bộ
         assertTrue(auditLogs.findAll().stream().anyMatch(a -> a.getAction() == AuditAction.REVIEW_AI_DRAFT_GENERATED));
@@ -202,7 +218,7 @@ class ReviewAssistIntegrationTest {
                         .content("{\"forceRefresh\":false}"))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertEquals("AI_DRAFT", json.readTree(resMvc.getResponse().getContentAsString()).path("status").asText());
+        assertEquals("AI_DRAFT", json.readTree(resMvc.getResponse().getContentAsString()).path("status").asString());
         assertEquals(DocumentStatus.UNDER_REVIEW, documents.findById(seeded.doc().getId()).orElseThrow().getStatus());
         assertEquals(0, approvalHistory.count());
 
@@ -212,7 +228,6 @@ class ReviewAssistIntegrationTest {
                         .with(csrf())
                         .param("action", "APPROVED")
                         .param("contentQualityScore", "4")
-                        .param("teachingEffectivenessScore", "4")
                         .param("easeOfUseScore", "5")
                         .param("comment", "Giảng viên tự thẩm định và phê duyệt."))
                 .andExpect(status().is3xxRedirection())
@@ -224,7 +239,13 @@ class ReviewAssistIntegrationTest {
         assertEquals(1, hist.size());
         assertEquals(ReviewAction.APPROVED, hist.getFirst().getAction());
         assertEquals(4, hist.getFirst().getContentQualityScore());
+        assertNull(hist.getFirst().getTeachingEffectivenessScore());
         assertEquals(5, hist.getFirst().getEaseOfUseScore());
+        mvc.perform(get("/reviews/" + seeded.doc().getId())
+                        .with(user(CustomUserPrincipal.from(reviewerUser))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Dễ sử dụng 5/5")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Hiệu quả giảng dạy"))));
         assertTrue(auditLogs.findAll().stream().anyMatch(a -> a.getAction() == AuditAction.DOCUMENT_APPROVED));
     }
 
@@ -318,7 +339,7 @@ class ReviewAssistIntegrationTest {
         assertEquals(1, cmp.path("addressedItems").size());
         assertEquals(1, cmp.path("addressedItems").get(0).path("evidence").size());
         assertEquals(1, cmp.path("unverifiedOrMissingItems").size());
-        assertTrue(cmp.path("comparisonDisclaimer").asText().contains("không khẳng định chắc chắn"));
+        assertTrue(cmp.path("comparisonDisclaimer").asString().contains("không khẳng định chắc chắn"));
     }
 
     @Test
@@ -356,8 +377,8 @@ class ReviewAssistIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode created = json.readTree(createdMvc.getResponse().getContentAsString());
-        String draftId = created.path("draftId").asText();
-        String viewerUrl = created.path("criteria").get(0).path("evidence").get(0).path("viewerUrl").asText();
+        String draftId = created.path("draftId").asString();
+        String viewerUrl = created.path("criteria").get(0).path("evidence").get(0).path("viewerUrl").asString();
 
         // Thu hồi quyền REVIEWER trực tiếp trong DB nhưng vẫn giữ CustomUserPrincipal cũ để mô phỏng phiên cũ
         CustomUserPrincipal stalePrincipal = CustomUserPrincipal.from(reviewerUser);
@@ -420,10 +441,9 @@ class ReviewAssistIntegrationTest {
                 .andReturn();
         JsonNode first = json.readTree(firstMvc.getResponse().getContentAsString());
         assertTrue(first.path("criteria").get(0).path("suggestedScore").isNull());
-        assertFalse(first.path("criteria").get(1).path("sufficientEvidence").asBoolean());
-        assertEquals(0, first.path("criteria").get(1).path("evidence").size());
-        assertEquals(1, first.path("criteria").get(2).path("evidence").size());
-        assertEquals(2, first.path("droppedInvalidCitations").asInt());
+        assertEquals(2, first.path("criteria").size());
+        assertEquals(1, first.path("criteria").get(1).path("evidence").size());
+        assertEquals(1, first.path("droppedInvalidCitations").asInt());
 
         // 2. Mở lại (forceRefresh=false) -> dùng cache, 0 lượt gọi OpenAI mới + ghi audit VIEWED
         MvcResult cachedMvc = mvc.perform(post("/api/reviews/ai/" + seeded.doc().getId() + "/analyze")
@@ -482,9 +502,9 @@ class ReviewAssistIntegrationTest {
         JsonNode hist = json.readTree(histMvc.getResponse().getContentAsString());
         assertTrue(hist.size() >= 1);
         assertTrue(hist.get(0).path("staleVersion").asBoolean());
-        assertTrue(hist.get(0).path("versionBadgeLabel").asText().contains("Thuộc phiên bản cũ"));
+        assertTrue(hist.get(0).path("versionBadgeLabel").asString().contains("Thuộc phiên bản cũ"));
 
-        String oldViewerUrl = first.path("criteria").get(2).path("evidence").get(0).path("viewerUrl").asText();
+        String oldViewerUrl = first.path("criteria").get(1).path("evidence").get(0).path("viewerUrl").asString();
         mvc.perform(get(oldViewerUrl).with(user(CustomUserPrincipal.from(reviewerUser))))
                 .andExpect(status().isConflict());
     }
@@ -497,7 +517,7 @@ class ReviewAssistIntegrationTest {
                         .content("{\"forceRefresh\":false}"))
                 .andExpect(status().isConflict())
                 .andReturn();
-        assertEquals(expectedCode, json.readTree(result.getResponse().getContentAsString()).path("code").asText());
+        assertEquals(expectedCode, json.readTree(result.getResponse().getContentAsString()).path("code").asString());
     }
 
     private String validAssistJson(String c1, String c2, String c3) {

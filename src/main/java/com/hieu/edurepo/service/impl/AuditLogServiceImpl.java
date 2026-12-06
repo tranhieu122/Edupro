@@ -2,9 +2,17 @@ package com.hieu.edurepo.service.impl;
 
 import com.hieu.edurepo.dto.AdminRecentAuditRow;
 import com.hieu.edurepo.dto.AuditLogFilter;
+import com.hieu.edurepo.dto.AuditActionCount;
+import com.hieu.edurepo.dto.AuditOutcomeSummary;
+import com.hieu.edurepo.dto.AuditActionMetric;
+import com.hieu.edurepo.dto.AuditDashboardSnapshot;
+import com.hieu.edurepo.dto.AuditGroupMetric;
+import com.hieu.edurepo.dto.AuditTimelinePoint;
+import com.hieu.edurepo.dto.AuditHeatmapCell;
 import com.hieu.edurepo.entity.AuditLog;
 import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.enums.AuditAction;
+import com.hieu.edurepo.enums.AuditActionGroup;
 import com.hieu.edurepo.enums.AuditResult;
 import com.hieu.edurepo.enums.AuditTargetType;
 import com.hieu.edurepo.exception.ResourceNotFoundException;
@@ -12,6 +20,9 @@ import com.hieu.edurepo.repository.AuditLogRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.AuditLogService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Tuple;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -30,7 +41,12 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -61,6 +77,8 @@ public class AuditLogServiceImpl implements AuditLogService {
     );
 
     private final AuditLogRepository repository;
+    @PersistenceContext
+    private EntityManager entityManager;
     private final ObjectProvider<HttpServletRequest> requestProvider;
     private final TransactionTemplate requiresNew;
 
@@ -145,6 +163,176 @@ public class AuditLogServiceImpl implements AuditLogService {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public Page<AuditLog> search(AuditLogFilter filter, Pageable pageable) {
+        return repository.findAll(buildSearchSpecification(filter), pageable);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public List<AuditActionCount> countByAction(AuditLogFilter filter) {
+        var cb = entityManager.getCriteriaBuilder();
+        var query = cb.createTupleQuery();
+        var root = query.from(AuditLog.class);
+        var action = root.get("action");
+        var count = cb.count(root);
+        query.select(cb.tuple(action.alias("action"), count.alias("total")));
+        var predicate = buildSearchSpecification(filter).toPredicate(root, query, cb);
+        if (predicate != null) query.where(predicate);
+        query.groupBy(action);
+        query.orderBy(cb.desc(count), cb.asc(action));
+        List<Tuple> rows = entityManager.createQuery(query).getResultList();
+        List<AuditActionCount> result = new java.util.ArrayList<>();
+        long other = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            long value = rows.get(i).get("total", Long.class);
+            if (i < 8) {
+                AuditAction item = rows.get(i).get("action", AuditAction.class);
+                result.add(new AuditActionCount(item.getLabel(), value, 0));
+            } else {
+                other += value;
+            }
+        }
+        if (other > 0) result.add(new AuditActionCount("Các hành động khác", other, 0, true));
+        long max = result.stream().mapToLong(AuditActionCount::count).max().orElse(1);
+        return result.stream()
+                .map(item -> new AuditActionCount(item.label(), item.count(), item.count() * 100.0 / max, item.aggregate()))
+                .sorted(java.util.Comparator.comparingLong(AuditActionCount::count)
+                        .thenComparing(AuditActionCount::label))
+                .toList();
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public AuditOutcomeSummary summarizeOutcomes(AuditLogFilter filter) {
+        var cb = entityManager.getCriteriaBuilder();
+        var query = cb.createTupleQuery();
+        var root = query.from(AuditLog.class);
+        var result = root.get("result");
+        query.select(cb.tuple(result.alias("result"), cb.count(root).alias("total")));
+        var predicate = buildSearchSpecification(filter).toPredicate(root, query, cb);
+        if (predicate != null) query.where(predicate);
+        query.groupBy(result);
+        long success = 0;
+        long failure = 0;
+        for (Tuple row : entityManager.createQuery(query).getResultList()) {
+            long count = row.get("total", Long.class);
+            if (row.get("result", AuditResult.class) == AuditResult.SUCCESS) success = count;
+            else failure = count;
+        }
+        return new AuditOutcomeSummary(success, failure);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public AuditDashboardSnapshot dashboardSnapshot(AuditLogFilter filter) {
+        var outcomes = summarizeOutcomes(filter);
+        var actions = allActionCounts(filter);
+        var cb = entityManager.getCriteriaBuilder();
+        var actorQuery = cb.createQuery(Long.class);
+        var actorRoot = actorQuery.from(AuditLog.class);
+        actorQuery.select(cb.countDistinct(actorRoot.get("actorId")));
+        var actorPredicate = buildSearchSpecification(filter).toPredicate(actorRoot, actorQuery, cb);
+        if (actorPredicate != null) actorQuery.where(actorPredicate);
+        long activeActors = entityManager.createQuery(actorQuery).getSingleResult();
+
+        var groupCounts = new EnumMap<AuditActionGroup, Long>(AuditActionGroup.class);
+        for (var item : actions) groupCounts.merge(AuditActionGroup.of(item.action()), item.count(), Long::sum);
+        var groups = groupCounts.entrySet().stream()
+                .map(entry -> new AuditGroupMetric(entry.getKey(), entry.getValue()))
+                .sorted(java.util.Comparator.comparingLong(AuditGroupMetric::count).reversed())
+                .toList();
+        long loginFailures = actions.stream().filter(item -> item.action() == AuditAction.LOGIN_FAILURE)
+                .mapToLong(AuditActionMetric::count).sum();
+        long securityEvents = actions.stream()
+                .filter(item -> AuditActionGroup.of(item.action()) == AuditActionGroup.SECURITY
+                        || item.action() == AuditAction.LOGIN_FAILURE)
+                .mapToLong(AuditActionMetric::count).sum();
+        var timeline = dailyTimeline(filter);
+        var heatmap = activityHeatmap(filter);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        LocalDate from = filter.getFromDate() != null ? filter.getFromDate()
+                : timeline.isEmpty() ? today : timeline.getFirst().date();
+        LocalDate to = filter.getToDate() != null ? filter.getToDate()
+                : timeline.isEmpty() ? today : timeline.getLast().date();
+        return new AuditDashboardSnapshot(outcomes.total(), outcomes.successCount(), outcomes.failureCount(),
+                activeActors, loginFailures, securityEvents, from, to, actions, groups, timeline, heatmap);
+    }
+
+    private List<AuditActionMetric> allActionCounts(AuditLogFilter filter) {
+        var cb = entityManager.getCriteriaBuilder();
+        var query = cb.createTupleQuery();
+        var root = query.from(AuditLog.class);
+        var action = root.get("action");
+        var count = cb.count(root);
+        query.select(cb.tuple(action.alias("action"), count.alias("total")));
+        var predicate = buildSearchSpecification(filter).toPredicate(root, query, cb);
+        if (predicate != null) query.where(predicate);
+        query.groupBy(action);
+        query.orderBy(cb.desc(count), cb.asc(action));
+        return entityManager.createQuery(query).getResultList().stream()
+                .map(row -> new AuditActionMetric(row.get("action", AuditAction.class), row.get("total", Long.class)))
+                .toList();
+    }
+
+    private List<AuditTimelinePoint> dailyTimeline(AuditLogFilter filter) {
+        var cb = entityManager.getCriteriaBuilder();
+        var query = cb.createTupleQuery();
+        var root = query.from(AuditLog.class);
+        var date = root.get("occurredAt");
+        var year = cb.function("year", Integer.class, date);
+        var month = cb.function("month", Integer.class, date);
+        var day = cb.function("day", Integer.class, date);
+        var result = root.get("result");
+        query.select(cb.tuple(year.alias("year"), month.alias("month"), day.alias("day"),
+                result.alias("result"), cb.count(root).alias("total")));
+        var predicate = buildSearchSpecification(filter).toPredicate(root, query, cb);
+        if (predicate != null) query.where(predicate);
+        query.groupBy(year, month, day, result);
+        Map<LocalDate, long[]> counts = new HashMap<>();
+        for (Tuple row : entityManager.createQuery(query).getResultList()) {
+            LocalDate key = LocalDate.of(row.get("year", Integer.class), row.get("month", Integer.class),
+                    row.get("day", Integer.class));
+            counts.computeIfAbsent(key, ignored -> new long[2])
+                    [row.get("result", AuditResult.class) == AuditResult.SUCCESS ? 0 : 1] += row.get("total", Long.class);
+        }
+        if (counts.isEmpty()) return List.of();
+        LocalDate from = filter.getFromDate() != null ? filter.getFromDate() : counts.keySet().stream().min(LocalDate::compareTo).orElseThrow();
+        LocalDate to = filter.getToDate() != null ? filter.getToDate() : counts.keySet().stream().max(LocalDate::compareTo).orElseThrow();
+        List<AuditTimelinePoint> points = new ArrayList<>();
+        for (LocalDate cursor = from; !cursor.isAfter(to); cursor = cursor.plusDays(1)) {
+            long[] values = counts.getOrDefault(cursor, new long[2]);
+            points.add(new AuditTimelinePoint(cursor, values[0], values[1]));
+        }
+        return points;
+    }
+
+    private List<AuditHeatmapCell> activityHeatmap(AuditLogFilter filter) {
+        var cb = entityManager.getCriteriaBuilder();
+        var query = cb.createTupleQuery();
+        var root = query.from(AuditLog.class);
+        var date = root.get("occurredAt");
+        var weekday = cb.function("dayofweek", Integer.class, date);
+        var hour = cb.function("hour", Integer.class, date);
+        query.select(cb.tuple(weekday.alias("weekday"), hour.alias("hour"), cb.count(root).alias("total")));
+        var predicate = buildSearchSpecification(filter).toPredicate(root, query, cb);
+        if (predicate != null) query.where(predicate);
+        query.groupBy(weekday, hour);
+        Map<Integer, Long> counts = new HashMap<>();
+        for (Tuple row : entityManager.createQuery(query).getResultList()) {
+            int isoDay = (row.get("weekday", Integer.class) + 5) % 7 + 1;
+            int h = row.get("hour", Integer.class);
+            counts.put((isoDay - 1) * 24 + h, row.get("total", Long.class));
+        }
+        List<AuditHeatmapCell> cells = new ArrayList<>(168);
+        for (int day = 1; day <= 7; day++) for (int hourOfDay = 0; hourOfDay < 24; hourOfDay++) {
+            cells.add(new AuditHeatmapCell(day, hourOfDay, counts.getOrDefault((day - 1) * 24 + hourOfDay, 0L)));
+        }
+        return cells;
+    }
+
+    private Specification<AuditLog> buildSearchSpecification(AuditLogFilter filter) {
         AuditLogFilter criteria = filter == null ? new AuditLogFilter() : filter;
         LocalDate from = criteria.getFromDate();
         LocalDate to = criteria.getToDate();
@@ -155,6 +343,7 @@ public class AuditLogServiceImpl implements AuditLogService {
         }
         Specification<AuditLog> specification = Specification.unrestricted();
         if (criteria.getAction() != null) specification = specification.and((root, query, cb) -> cb.equal(root.get("action"), criteria.getAction()));
+        if (criteria.getGroup() != null) specification = specification.and((root, query, cb) -> root.get("action").in(criteria.getGroup().actions()));
         if (criteria.getActorId() != null) specification = specification.and((root, query, cb) -> cb.equal(root.get("actorId"), criteria.getActorId()));
         String actorRole = normalize(criteria.getActorRole(), 50);
         if (actorRole != null) {
@@ -163,6 +352,15 @@ public class AuditLogServiceImpl implements AuditLogService {
         }
         if (criteria.getTargetType() != null) specification = specification.and((root, query, cb) -> cb.equal(root.get("targetType"), criteria.getTargetType()));
         if (criteria.getResult() != null) specification = specification.and((root, query, cb) -> cb.equal(root.get("result"), criteria.getResult()));
+        String ipAddress = normalize(criteria.getIpAddress(), 64);
+        if (ipAddress != null) specification = specification.and((root, query, cb) -> cb.equal(root.get("ipAddress"), ipAddress));
+        if (criteria.getWeekday() != null) {
+            int databaseDay = criteria.getWeekday() % 7 + 1;
+            specification = specification.and((root, query, cb) -> cb.equal(
+                    cb.function("dayofweek", Integer.class, root.get("occurredAt")), databaseDay));
+        }
+        if (criteria.getHour() != null) specification = specification.and((root, query, cb) -> cb.equal(
+                cb.function("hour", Integer.class, root.get("occurredAt")), criteria.getHour()));
         if (from != null) {
             var start = from.atStartOfDay();
             specification = specification.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("occurredAt"), start));
@@ -176,7 +374,7 @@ public class AuditLogServiceImpl implements AuditLogService {
             String pattern = "%" + keyword.toLowerCase(java.util.Locale.ROOT) + "%";
             specification = specification.and((root, query, cb) -> cb.like(cb.lower(root.get("description")), pattern));
         }
-        return repository.findAll(specification, pageable);
+        return specification;
     }
 
     @Override

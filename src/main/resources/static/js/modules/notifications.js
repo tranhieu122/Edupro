@@ -3,6 +3,8 @@
  * Cập nhật số đếm trên biểu tượng chuông báo, hiển thị danh sách thông báo popup và đánh dấu đã đọc.
  */
 
+import { Toast } from "./core.js";
+
 function formatTime(value) {
     if (!value) return "";
     const date = new Date(value);
@@ -98,8 +100,15 @@ export function initNotifications() {
 
     root.addEventListener("toggle", () => { if (root.open) refreshList(); });
     readAll.addEventListener("click", async () => {
-        const response = await request(`${apiUrl}/read-all`, {method: "POST"});
-        if (response.ok) { setUnread(0); refreshList(); }
+        try {
+            const response = await request(`${apiUrl}/read-all`, {method: "POST"});
+            if (!response.ok) throw new Error("read-all failed");
+            setUnread(0);
+            refreshList();
+            Toast.success("Đã đánh dấu tất cả thông báo là đã đọc");
+        } catch {
+            Toast.error("Chưa cập nhật được thông báo. Vui lòng thử lại.");
+        }
     });
     document.addEventListener("realtime:changed", refreshCount);
     refreshCount();

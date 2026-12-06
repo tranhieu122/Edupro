@@ -1,5 +1,8 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.provider.LibreTranslateTranslationProvider;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;

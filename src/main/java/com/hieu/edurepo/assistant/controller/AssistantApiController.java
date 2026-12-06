@@ -1,0 +1,466 @@
+package com.hieu.edurepo.assistant.controller;
+
+import com.hieu.edurepo.assistant.security.ChatInput;
+
+import com.hieu.edurepo.assistant.service.AdminAssistantQueryService;
+import com.hieu.edurepo.assistant.service.AdminWebResearchService;
+import com.hieu.edurepo.assistant.service.AssistantVisionService;
+import com.hieu.edurepo.assistant.service.AssistantRequestCancellation;
+import com.hieu.edurepo.assistant.service.ConversationService;
+import com.hieu.edurepo.assistant.service.GlobalChatService;
+import com.hieu.edurepo.assistant.service.PrivateChatService;
+import com.hieu.edurepo.assistant.service.WebSearchResilience;
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.CatalogSearchService;
+import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
+import com.hieu.edurepo.assistant.model.ChatScope;
+import com.hieu.edurepo.assistant.model.RoutingResult;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import com.hieu.edurepo.moderation.ModerationRejectedException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.Resource;
+import org.springframework.http.*;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.hieu.edurepo.security.CustomUserPrincipal;
+import com.hieu.edurepo.service.FileStorageService;
+import com.hieu.edurepo.service.AuditLogService;
+import com.hieu.edurepo.enums.*;
+import static com.hieu.edurepo.assistant.dto.AssistantData.*;
+
+/**
+ * Các endpoint JSON của chatbot.
+ * Owner luôn lấy từ CustomUserPrincipal, không lấy userId do client gửi lên.
+ * Endpoint nguồn kiểm tra lại quyền sở hữu và phiên bản trước khi trả dữ liệu.
+ */
+@RestController
+@Validated
+public class AssistantApiController {
+    private static final Logger log = LoggerFactory.getLogger(AssistantApiController.class);
+    private final ConversationService conversations;
+    private final AssistantIndexService indexes;
+    private final AssistantProperties properties;
+    private final AssistantStore store;
+    private final FileStorageService storage;
+    private final PrivateChatService privateChat;
+    private final GlobalChatService globalChat;
+    private final DocumentRetrievalService retrieval;
+    private final CatalogSearchService catalogSearchService;
+    private final AuditLogService auditLogs;
+    private final AdminAssistantQueryService adminInventoryService;
+    private final AssistantVisionService visionService;
+    private final AssistantRequestCancellation cancellation = new AssistantRequestCancellation();
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private WebSearchResilience webSearchResilience;
+    public AssistantApiController(ConversationService conversations,AssistantIndexService indexes,AssistantProperties properties,AssistantStore store,FileStorageService storage,PrivateChatService privateChat,GlobalChatService globalChat,DocumentRetrievalService retrieval,CatalogSearchService catalogSearchService,AuditLogService auditLogs,AdminAssistantQueryService adminInventoryService,AssistantVisionService visionService){
+        this.conversations=conversations;this.indexes=indexes;this.properties=properties;this.store=store;this.storage=storage;this.privateChat=privateChat;this.globalChat=globalChat;this.retrieval=retrieval;this.catalogSearchService=catalogSearchService;this.auditLogs=auditLogs;this.adminInventoryService=adminInventoryService;this.visionService=visionService;
+    }
+    private long owner(CustomUserPrincipal principal){if(principal==null) throw new AssistantFailure(401,"AUTH_REQUIRED","Bạn cần đăng nhập.");return principal.getId();}
+    @GetMapping("/api/assistant/client-status")
+    public Map<String,Object> clientStatus(){
+        return Map.of("enabled",properties.isEnabled(),"configured",properties.ready(),
+            "provider",properties.getActiveChatProviderName(),"mcpEnabled",properties.getMcp().isEnabled());
+    }
+    @GetMapping("/api/assistant/status")
+    public Map<String,Object> status(){
+        boolean embeddingConfigured=properties.isEmbeddingEnabled() && properties.ready()
+            && !properties.getEmbeddingModel().isBlank() && properties.getEmbeddingDimensions()>0;
+        String runtimeRetrieval=retrieval.runtimeMode();
+        String embeddingStatus;
+        if(!properties.isEmbeddingEnabled()) embeddingStatus="DISABLED";
+        else if(!embeddingConfigured) embeddingStatus="NOT_CONFIGURED";
+        else if("KEYWORD_FALLBACK".equals(runtimeRetrieval)) embeddingStatus="KEYWORD_FALLBACK";
+        else embeddingStatus="READY";
+        IndexCorpusSummary indexSummary=indexes.corpusSummary();
+        return Map.ofEntries(
+            Map.entry("enabled",properties.isEnabled()),Map.entry("configured",properties.ready()),
+            Map.entry("provider",properties.getActiveChatProviderName()),Map.entry("chatModel",properties.getActiveChatModel()),
+            Map.entry("scope","DOCUMENT_CORPUS"),Map.entry("retrievalMode",runtimeRetrieval),
+            Map.entry("configuredRetrievalMode",properties.getRetrievalMode()),
+            Map.entry("keywordWeight",properties.getKeywordWeight()),
+            Map.entry("semanticWeight",properties.getSemanticWeight()),
+            Map.entry("embeddingEnabled",properties.isEmbeddingEnabled()),
+            Map.entry("embeddingConfigured",embeddingConfigured),
+            Map.entry("embeddingModel",properties.getEmbeddingModel()),
+            Map.entry("embeddingDimensions",properties.getEmbeddingDimensions()),
+            Map.entry("embeddingStatus",embeddingStatus),
+            Map.entry("compatibleHybridDocuments",indexSummary.hybridReady()),
+            Map.entry("keywordFallbackDocuments",indexSummary.keywordFallback()),
+            Map.entry("mcpEnabled",properties.getMcp().isEnabled()),
+            Map.entry("indexStatus",indexSummary.status()),
+            Map.entry("indexAlgorithm",indexSummary.algorithm()),
+            Map.entry("indexSummary",indexSummary));
+    }
+    @GetMapping("/api/assistant/documents")
+    public List<Map<String,Object>> documents(@RequestParam(defaultValue="") @Size(max=100) String q,
+                                              @RequestParam(defaultValue="false") boolean popular) {
+        if(!properties.isEnabled()) throw new AssistantFailure(503,"DISABLED","Chatbot đang tắt.");
+        String pattern="%"+q.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+        String order = popular ? "order by view_count desc, updated_at desc, id" : "order by title,id";
+        return store.query("select id,title,view_count from documents where status='PUBLISHED' and title like ? escape '!' " + order + " limit " + (popular ? "6" : "20"),
+            (r,n)->Map.<String,Object>of("id",r.getLong("id"),"title",r.getString("title"),"viewCount",r.getLong("view_count")),pattern);
+    }
+    @PostMapping("/api/assistant/sessions")
+    /** Tạo session gắn cố định với một tài liệu PUBLISHED. */
+    public SessionView create(@AuthenticationPrincipal CustomUserPrincipal p,@RequestBody @Valid CreateSession request){
+        store.update("update documents set view_count=view_count+1 where id=? and status='PUBLISHED'", request.documentId());
+        return conversations.create(owner(p),request.documentId());
+    }
+    @GetMapping("/api/assistant/sessions")
+    public Page<SessionView> sessions(@AuthenticationPrincipal CustomUserPrincipal p,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="") @Size(max=100) String q){return conversations.sessions(owner(p),page,q);}
+    private com.hieu.edurepo.assistant.service.SavedAnswerService savedAnswers;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSavedAnswers(com.hieu.edurepo.assistant.service.SavedAnswerService savedAnswers) {
+        this.savedAnswers = savedAnswers;
+    }
+
+    @GetMapping("/api/assistant/sessions/{id}")
+    public SessionView session(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id){return conversations.session(owner(p),id);}
+    @PatchMapping("/api/assistant/sessions/{id}")
+    public void rename(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id,@RequestBody @Valid Rename request){conversations.rename(owner(p),id,request.title());}
+    @PatchMapping("/api/assistant/sessions/{id}/pin")
+    public SessionView pinSession(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id,@RequestBody PinRequest request){
+        return conversations.setPinned(owner(p), id, request != null && request.pinned());
+    }
+    @DeleteMapping("/api/assistant/sessions/{id}")
+    public void delete(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id){conversations.delete(owner(p),id);}
+    @PostMapping("/api/assistant/sessions/{id}/messages/{messageId}/regenerate")
+    public Answer regenerate(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id,@PathVariable String messageId){
+        long userId = owner(p);
+        return cancellation.run(userId, "regen-" + messageId,
+                () -> conversations.regenerateAnswer(userId, id, messageId, globalChat));
+    }
+    @PostMapping("/api/assistant/requests/{requestId}/cancel")
+    public Map<String, Boolean> cancelRequest(@AuthenticationPrincipal CustomUserPrincipal p,
+            @PathVariable @Size(max=64) String requestId) {
+        return Map.of("cancelled", cancellation.cancel(owner(p), requestId));
+    }
+    @GetMapping("/api/assistant/sessions/{id}/messages/{messageId}/versions")
+    public List<ConversationService.AnswerVersion> answerVersions(
+            @AuthenticationPrincipal CustomUserPrincipal p, @PathVariable String id,
+            @PathVariable String messageId) {
+        return conversations.answerVersions(owner(p), id, messageId);
+    }
+    @PostMapping("/api/assistant/sessions/{id}/messages/{messageId}/versions/{versionId}/activate")
+    public void activateAnswerVersion(@AuthenticationPrincipal CustomUserPrincipal p,
+            @PathVariable String id, @PathVariable String messageId, @PathVariable String versionId) {
+        conversations.activateAnswerVersion(owner(p), id, messageId, versionId);
+    }
+    @GetMapping("/api/assistant/saved-answers")
+    public List<SavedAnswerView> listSavedAnswers(@AuthenticationPrincipal CustomUserPrincipal p,
+                                                  @RequestParam(defaultValue = "") String q){
+        if (savedAnswers == null) return List.of();
+        return savedAnswers.list(owner(p), q);
+    }
+    @PostMapping("/api/assistant/saved-answers")
+    public SavedAnswerView saveAnswer(@AuthenticationPrincipal CustomUserPrincipal p,
+                                      @RequestBody @Valid SaveAnswerRequest request){
+        if (savedAnswers == null) throw new AssistantFailure(503, "UNAVAILABLE", "Tính năng lưu câu trả lời chưa sẵn sàng.");
+        return savedAnswers.save(owner(p), request);
+    }
+    @DeleteMapping("/api/assistant/saved-answers/{id}")
+    public void deleteSavedAnswer(@AuthenticationPrincipal CustomUserPrincipal p, @PathVariable String id){
+        if (savedAnswers == null) throw new AssistantFailure(503, "UNAVAILABLE", "Tính năng lưu câu trả lời chưa sẵn sàng.");
+        savedAnswers.delete(owner(p), id);
+    }
+    @GetMapping("/api/assistant/sessions/{id}/messages")
+    public Page<MessageView> messages(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id,@RequestParam(defaultValue="0") int page){return conversations.messages(owner(p),id,page);}
+    public record ChecklistUpdate(@NotNull Boolean checked) {}
+    @PatchMapping("/api/assistant/sessions/{id}/messages/{messageId}/checklist/{taskIndex}")
+    public Map<String, Object> updateChecklist(@AuthenticationPrincipal CustomUserPrincipal p,
+            @PathVariable String id, @PathVariable String messageId, @PathVariable int taskIndex,
+            @RequestBody @Valid ChecklistUpdate request) {
+        conversations.updateChecklist(owner(p), id, messageId, taskIndex, request.checked());
+        return Map.of("checked", request.checked());
+    }
+    @PostMapping("/api/assistant/sessions/{id}/messages")
+    public Answer ask(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id,@RequestBody @Valid Ask request){
+        var input = ChatInput.inspect(request);
+        long userId = owner(p);
+        var a = cancellation.run(userId, input.request().clientMessageId(),
+                () -> conversations.ask(userId, id, input.request()));
+        return input.partial() ? new Answer(a.sessionId(), a.messageId(), a.status(), input.display(a.answer()), a.sources(), a.code(), a.requestId(), a.scope()) : a;
+    }
+    @PostMapping(value="/api/assistant/private-files", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    public PrivateFileView privateFile(@AuthenticationPrincipal CustomUserPrincipal p,@RequestPart("file") MultipartFile file){return privateChat.upload(owner(p),file);}
+    @PostMapping("/api/assistant/private-files/{token}/messages")
+    public Map<String,Object> privateAsk(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String token,@RequestBody @Valid Ask request){
+        long ownerId=owner(p);
+        var input = ChatInput.inspect(request);
+        return cancellation.run(ownerId, input.request().clientMessageId(), () -> {
+            conversations.consumeStandalone(ownerId);
+            var answer = privateChat.ask(ownerId, token, input.request());
+            boolean autoPublished = "PRIVATE_FILE_AUTO_PUBLISH".equals(answer.routeReason());
+            return Map.of("answer",input.display(answer.answer()),"status",answer.status(),"sources",List.of(),"scope",ChatScope.PRIVATE_FILE.name(),"autoPublished",autoPublished);
+        });
+    }
+    @PostMapping("/api/assistant/private-files/{token}/publish")
+    @PreAuthorize("hasRole('ADMIN')")
+    public PrivateChatService.PublishedDocumentResult publishPrivateFile(
+            @AuthenticationPrincipal CustomUserPrincipal p,
+            @PathVariable String token,
+            @RequestBody(required = false) Map<String, String> body) {
+        long ownerId = owner(p);
+        conversations.consumeStandalone(ownerId);
+        String instruction = body != null ? body.getOrDefault("instruction", "") : "";
+        return privateChat.publishToRepository(ownerId, token, instruction);
+    }
+    @PostMapping("/api/assistant/chat")
+    public GlobalAnswer chat(@AuthenticationPrincipal CustomUserPrincipal p,@RequestBody @Valid Ask request){
+        long userId = owner(p);
+        return cancellation.run(userId, request.clientMessageId(),
+                () -> globalChat.ask(userId, request));
+    }
+
+    @PostMapping(value = "/api/assistant/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter chatStream(@AuthenticationPrincipal CustomUserPrincipal p, @RequestBody @Valid Ask request) {
+        long userId = owner(p);
+        SseEmitter emitter = new SseEmitter(120_000L);
+        AtomicBoolean closed = new AtomicBoolean(false);
+        emitter.onCompletion(() -> closed.set(true));
+        emitter.onTimeout(() -> { closed.set(true); emitter.complete(); });
+        emitter.onError(ex -> closed.set(true));
+
+        SecurityContext capturedContext = SecurityContextHolder.getContext();
+        Authentication auth = capturedContext.getAuthentication();
+        Runnable task = () -> {
+            SecurityContext workerCtx = SecurityContextHolder.createEmptyContext();
+            workerCtx.setAuthentication(auth);
+            SecurityContextHolder.setContext(workerCtx);
+            long streamStartedNanos = System.nanoTime();
+            java.util.concurrent.atomic.AtomicLong firstDeltaNanos = new java.util.concurrent.atomic.AtomicLong(0L);
+            try {
+                if (!closed.get()) {
+                    try {
+                        emitter.send(SseEmitter.event().name("started")
+                                .data(Map.of(
+                                        "requestId", request.clientMessageId() != null ? request.clientMessageId() : "",
+                                        "timestamp", java.time.Instant.now().toString())));
+                    } catch (IOException e) {
+                        closed.set(true);
+                    }
+                }
+                AdminWebResearchService.StreamListener listener = new AdminWebResearchService.StreamListener() {
+                    @Override
+                    public void onStage(String stage, String message, int sourceCount) {
+                        if (closed.get()) return;
+                        try {
+                            emitter.send(SseEmitter.event().name("status")
+                                    .data(Map.of("stage", stage, "message", message, "sourceCount", sourceCount)));
+                        } catch (IOException e) {
+                            closed.set(true);
+                        }
+                    }
+
+                    @Override
+                    public void onDelta(String textChunk) {
+                        if (closed.get() || textChunk == null || textChunk.isEmpty()) return;
+                        firstDeltaNanos.compareAndSet(0L, System.nanoTime());
+                        try {
+                            emitter.send(SseEmitter.event().name("delta")
+                                    .data(Map.of("delta", textChunk)));
+                        } catch (IOException e) {
+                            closed.set(true);
+                        }
+                    }
+
+                    @Override
+                    public boolean isCancelled() {
+                        return closed.get() || Thread.currentThread().isInterrupted();
+                    }
+                };
+                GlobalAnswer answer = cancellation.run(userId, request.clientMessageId(),
+                        () -> globalChat.askStreaming(userId, request, listener));
+                if (!closed.get()) {
+                    long totalLatencyMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - streamStartedNanos);
+                    long firstNanos = firstDeltaNanos.get();
+                    long ttftMs = firstNanos > 0L
+                            ? java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(firstNanos - streamStartedNanos)
+                            : totalLatencyMs;
+                    if (answer.sources() != null && !answer.sources().isEmpty()) {
+                        emitter.send(SseEmitter.event().name("citation").data(answer.sources()));
+                    }
+                    emitter.send(SseEmitter.event().name("metadata").data(Map.of(
+                            "provider", answer.provider() != null ? answer.provider() : "",
+                            "intent", answer.intent() != null ? answer.intent() : "",
+                            "scope", answer.scope() != null ? answer.scope() : ChatScope.GLOBAL.name(),
+                            "grounded", answer.grounded(),
+                            "confidence", answer.confidence(),
+                            "ttftMs", ttftMs,
+                            "totalLatencyMs", totalLatencyMs
+                    )));
+                    if (answer.structuredBlocks() != null && !answer.structuredBlocks().isEmpty()) {
+                        emitter.send(SseEmitter.event().name("structured").data(answer.structuredBlocks()));
+                    }
+                    emitter.send(SseEmitter.event().name("done").data(answer));
+                    emitter.complete();
+                }
+            } catch (ModerationRejectedException mre) {
+                if (!closed.get()) {
+                    try {
+                        emitter.send(SseEmitter.event().name("error")
+                                .data(Map.of(
+                                        "code", mre.getReasonCode() != null ? mre.getReasonCode() : "MODERATION_REJECTED",
+                                        "message", mre.getMessage() != null ? mre.getMessage() : "Nội dung không thể gửi lúc này.")));
+                    } catch (IOException ignored) {}
+                    emitter.complete();
+                }
+            } catch (AssistantFailure failure) {
+                if (!closed.get()) {
+                    try {
+                        String eventType = "CANCELLED".equals(failure.code) ? "cancelled" : "error";
+                        emitter.send(SseEmitter.event().name(eventType)
+                                .data(Map.of("code", failure.code, "message", failure.getMessage())));
+                    } catch (IOException ignored) {}
+                    emitter.complete();
+                }
+            } catch (Exception ex) {
+                log.error("SSE chatStream failed for userId={}", userId, ex);
+                if (!closed.get()) {
+                    try {
+                        emitter.send(SseEmitter.event().name("error")
+                                .data(Map.of("code", "STREAM_ERROR", "message", "Không thể hoàn tất phản hồi AI.")));
+                    } catch (IOException ignored) {}
+                    emitter.complete();
+                }
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+        };
+
+        if (webSearchResilience != null) {
+            webSearchResilience.executor().execute(task);
+        } else {
+            Thread.ofVirtual().start(task);
+        }
+        return emitter;
+    }
+    @PostMapping(value="/api/assistant/chat/image", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    public GlobalAnswer chatWithImage(
+            @AuthenticationPrincipal CustomUserPrincipal p,
+            @RequestPart("image") MultipartFile image,
+            @RequestParam(value="question", defaultValue="") String question,
+            @RequestParam(value="sessionId", required=false) String sessionId,
+            @RequestParam(value="clientMessageId", required=false) String clientMessageId) {
+        long userId = owner(p);
+        return cancellation.run(userId, clientMessageId,
+                () -> visionService.askWithImage(userId, image, question, sessionId, clientMessageId));
+    }
+    @PostMapping("/api/assistant/ask")
+    public com.hieu.edurepo.assistant.dto.DocumentSearchResponse askGeneral(
+            @AuthenticationPrincipal CustomUserPrincipal p,@RequestBody @Valid Ask request) {
+        // This endpoint is authenticated by SecurityConfig just like /chat. Passing owner=0
+        // made RAG questions fail activeUser() even though the browser session was valid.
+        long userId = owner(p);
+        var res = cancellation.run(userId, request.clientMessageId(), () -> globalChat.ask(userId, request));
+        boolean llmCalled = "openai".equalsIgnoreCase(res.provider())
+                || "openai".equalsIgnoreCase(res.source());
+        String scope = res.scope() != null && !res.scope().isBlank() ? res.scope() : ChatScope.GLOBAL.name();
+        return new com.hieu.edurepo.assistant.dto.DocumentSearchResponse(
+                res.success(), res.intent(), scope, res.source(), llmCalled, "", res.message(), res.documents(), res.total());
+    }
+    @GetMapping("/api/documents/search")
+    public com.hieu.edurepo.assistant.dto.DocumentSearchResponse searchDocumentsApi(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "10") int limit) {
+        return catalogSearchService.search(new com.hieu.edurepo.assistant.dto.DocumentSearchRequest(q, RoutingResult.CatalogSortType.SEARCH, limit, null, null), "CATALOG_SEARCH", null);
+    }
+    @GetMapping("/api/documents/latest")
+    public com.hieu.edurepo.assistant.dto.DocumentSearchResponse latestDocumentsApi(@RequestParam(defaultValue = "10") int limit) {
+        return catalogSearchService.search(new com.hieu.edurepo.assistant.dto.DocumentSearchRequest("", RoutingResult.CatalogSortType.LATEST, limit, null, null), "CATALOG_LATEST", null);
+    }
+    @GetMapping("/api/documents/most-viewed")
+    public com.hieu.edurepo.assistant.dto.DocumentSearchResponse mostViewedDocumentsApi(@RequestParam(defaultValue = "10") int limit) {
+        return catalogSearchService.search(new com.hieu.edurepo.assistant.dto.DocumentSearchRequest("", RoutingResult.CatalogSortType.MOST_VIEWED, limit, null, null), "CATALOG_MOST_VIEWED", null);
+    }
+    @GetMapping("/api/documents/most-downloaded")
+    public com.hieu.edurepo.assistant.dto.DocumentSearchResponse mostDownloadedDocumentsApi(@RequestParam(defaultValue = "10") int limit) {
+        return catalogSearchService.search(new com.hieu.edurepo.assistant.dto.DocumentSearchRequest("", RoutingResult.CatalogSortType.MOST_DOWNLOADED, limit, null, null), "CATALOG_MOST_DOWNLOADED", null);
+    }
+    @GetMapping("/api/documents/top-rated")
+    public com.hieu.edurepo.assistant.dto.DocumentSearchResponse topRatedDocumentsApi(@RequestParam(defaultValue = "10") int limit) {
+        return catalogSearchService.search(new com.hieu.edurepo.assistant.dto.DocumentSearchRequest("", RoutingResult.CatalogSortType.TOP_RATED, limit, null, null), "CATALOG_TOP_RATED", null);
+    }
+    @GetMapping("/api/assistant/messages/{id}/sources/{number}")
+    public Source source(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id,@PathVariable int number){return conversations.source(owner(p),id,number);}
+    @GetMapping("/api/assistant/messages/{id}/sources/{number}/file")
+    public ResponseEntity<Resource> sourceFile(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id,@PathVariable int number) {
+        var index=conversations.sourceIndex(owner(p),id,number);
+        return AssistantSourceViewerController.serveIndexFile(index, storage);
+    }
+    @PostMapping("/api/assistant/messages/{id}/sources/{number}/translation")
+    public Map<String,String> sourceTranslation(@AuthenticationPrincipal CustomUserPrincipal p,
+            @PathVariable String id,@PathVariable int number) {
+        return Map.of("translation", conversations.translateSource(owner(p),id,number));
+    }
+    @PostMapping("/api/assistant/messages/{id}/feedback")
+    public void feedback(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id,@RequestBody @Valid Feedback request){
+        conversations.feedback(owner(p),id,request.rating());
+        auditLogs.record(AuditAction.ASSISTANT_FEEDBACK_SUBMITTED,AuditTargetType.ASSISTANT_MESSAGE,null,
+            "Đã ghi nhận feedback chatbot: "+request.rating(),AuditResult.SUCCESS);
+    }
+    @GetMapping("/api/assistant/documents/{id}/index-status")
+    public IndexStatus indexStatus(@PathVariable long id){return indexes.status(id);}
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/api/admin/assistant/documents/{id}/reindex")
+    public IndexStatus reindex(@PathVariable long id){
+        var index=indexes.enqueue(id,true);
+        return new IndexStatus(index.status(),index.errorCode(),index.chunkCount(),index.partialContent(),AssistantIndexService.retrievalMode(index));
+    }
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/api/admin/assistant/reindex/all")
+    public ReindexBatchResult reindexAll(){
+        return indexes.reindexAll();
+    }
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/api/admin/assistant/reindex/stale")
+    public ReindexBatchResult reindexStaleOrFailed(){
+        return indexes.reindexStaleOrFailed();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/api/admin/assistant/inventory/query")
+    public com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryQueryResponse queryAdminInventory(
+            @AuthenticationPrincipal CustomUserPrincipal p,
+            @RequestBody(required = false) com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryApiRequest request) {
+        long ownerId = owner(p);
+        return appendInventorySessionIfPaged(ownerId, request, adminInventoryService.queryForAdmin(ownerId, request));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/api/assistant/inventory/my-documents")
+    public com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryQueryResponse queryMyDocumentsInventory(
+            @AuthenticationPrincipal CustomUserPrincipal p,
+            @RequestBody(required = false) com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryApiRequest request) {
+        long ownerId = owner(p);
+        return appendInventorySessionIfPaged(ownerId, request, adminInventoryService.queryMyDocuments(ownerId, request));
+    }
+
+    private com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryQueryResponse appendInventorySessionIfPaged(
+            long ownerId,
+            com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryApiRequest request,
+            com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryQueryResponse response) {
+        if (request != null && request.sessionId() != null && !request.sessionId().isBlank() && response.page() > 0) {
+            try {
+                conversations.appendGlobalAssistantPage(ownerId, request.sessionId(), response.answer());
+                return response.withSessionId(request.sessionId());
+            } catch (RuntimeException ignored) {
+            }
+        }
+        return response;
+    }
+}

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Đăng nhập vào hệ thống quản lý học liệu EduRepo.">
     <title>Đăng nhập | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body class="auth-page">
 <a class="skip-link" href="#login-form">Đi tới biểu mẫu đăng nhập</a>
@@ -68,26 +68,6 @@
                 <div class="auth-alert-copy"><strong>Phiên đăng nhập đã hết hiệu lực</strong><p>Thông tin tài khoản hoặc quyền truy cập đã thay đổi. Vui lòng đăng nhập lại.</p></div>
                 <button type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
             </div>
-            <div class="alert success auth-alert" th:if="${param.passwordChanged}" role="status">
-                <div class="auth-alert-copy"><strong>Đã đổi mật khẩu</strong><p>Vui lòng đăng nhập bằng mật khẩu mới của bạn.</p></div>
-                <button type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
-            </div>
-            <div class="alert success auth-alert" th:if="${param.accountDeleted}" role="status">
-                <div class="auth-alert-copy"><strong>Đã xóa tài khoản</strong><p>Tài khoản của bạn đã được xóa và các phiên làm việc đã kết thúc.</p></div>
-                <button type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
-            </div>
-            <div class="alert success auth-alert" th:if="${param.logout}" role="status" aria-live="polite">
-                <div><strong>Đã đăng xuất</strong><p>Phiên làm việc của bạn đã kết thúc an toàn.</p></div>
-                <button type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
-            </div>
-            <div class="alert success auth-alert" th:if="${registered}" role="status" aria-live="polite">
-                <div><strong>Đăng ký thành công</strong><p>Bạn có thể đăng nhập bằng tài khoản vừa tạo.</p></div>
-                <button type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
-            </div>
-            <div class="alert success auth-alert" th:if="${passwordReset}" role="status" aria-live="polite">
-                <div><strong>Đã đổi mật khẩu</strong><p>Bạn có thể đăng nhập bằng mật khẩu mới.</p></div>
-                <button type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
-            </div>
 
             <form id="login-form" th:action="@{/login}" method="post" class="login-form" data-login-form>
                 <div class="form-field">
@@ -139,6 +119,6 @@
 </main>
 
 <div th:replace="~{fragments/ui :: toastRegion}"></div>
-<script type="module" th:src="@{/js/main.js}"></script>
+<script type="module" th:src="@{/js/main.js(v='11.0')}"></script>
 </body>
 </html>

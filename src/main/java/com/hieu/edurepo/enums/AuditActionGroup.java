@@ -1,0 +1,50 @@
+package com.hieu.edurepo.enums;
+
+import java.util.Arrays;
+import java.util.List;
+
+/** Stable business grouping for recorded audit actions. */
+public enum AuditActionGroup {
+    AUTHENTICATION("Xác thực"), AUTHORIZATION("Phân quyền"), USER_MANAGEMENT("Người dùng"),
+    DOCUMENT_MANAGEMENT("Quản lý tài liệu"), DOCUMENT_VIEWING("Xem tài liệu"),
+    DOCUMENT_DOWNLOAD("Tải tài liệu"), REVIEW_WORKFLOW("Kiểm duyệt"),
+    PUBLISHING("Công bố"), ADMINISTRATION("Quản trị"), AI_ASSISTANT("Trợ lý AI"),
+    SECURITY("Bảo mật"), SYSTEM("Hệ thống"), OTHER("Khác");
+
+    private final String label;
+    AuditActionGroup(String label) { this.label = label; }
+    public String getLabel() { return label; }
+
+    public List<AuditAction> actions() {
+        return Arrays.stream(AuditAction.values()).filter(action -> of(action) == this).toList();
+    }
+
+    public static AuditActionGroup of(AuditAction action) {
+        return switch (action) {
+            case LOGIN_SUCCESS, LOGIN_FAILURE, LOGOUT, USER_REGISTERED -> AUTHENTICATION;
+            case USER_ROLE_CHANGED -> AUTHORIZATION;
+            case USER_CREATED, USER_UPDATED, USER_DELETED, USER_STATUS_CHANGED -> USER_MANAGEMENT;
+            case DOCUMENT_UPLOADED, DOCUMENT_DRAFT_SAVED, DOCUMENT_CREATED, DOCUMENT_UPDATED,
+                    DOCUMENT_DRAFT_DELETED, DOCUMENT_SUBMITTED, DOCUMENT_RESUBMITTED,
+                    DOCUMENT_VERSION_CREATED, DOCUMENT_ARCHIVED -> DOCUMENT_MANAGEMENT;
+            case REPOSITORY_VIEWED, DOCUMENT_DETAIL_VIEWED, BOOKMARK_SAVED, BOOKMARK_REMOVED -> DOCUMENT_VIEWING;
+            case DOCUMENT_DOWNLOADED -> DOCUMENT_DOWNLOAD;
+            case DOCUMENT_REVIEW_STARTED, DOCUMENT_APPROVED, DOCUMENT_REJECTED,
+                    DOCUMENT_REVISION_REQUESTED, REVIEW_QUEUE_VIEWED, REVIEW_DOCUMENT_VIEWED,
+                    REVIEW_AI_DRAFT_GENERATED, REVIEW_AI_DRAFT_VIEWED -> REVIEW_WORKFLOW;
+            case DOCUMENT_PUBLISHED, DOCUMENT_HIDDEN_FOR_REVIEW -> PUBLISHING;
+            case ADMIN_DASHBOARD_VIEWED, USER_MANAGEMENT_VIEWED, CATEGORY_MANAGEMENT_VIEWED,
+                    CATEGORY_CREATED, CATEGORY_UPDATED, CATEGORY_STATUS_CHANGED,
+                    ORGANIZATION_MANAGEMENT_VIEWED, FACULTY_CREATED, FACULTY_UPDATED,
+                    FACULTY_STATUS_CHANGED, DEPARTMENT_CREATED, DEPARTMENT_UPDATED,
+                    DEPARTMENT_STATUS_CHANGED -> ADMINISTRATION;
+            case ASSISTANT_FEEDBACK_SUBMITTED, ASSISTANT_REINDEX_REQUESTED, AGENT_OPERATION,
+                    AI_CACHE_VIEWED, AI_CACHE_UPDATED, AI_CACHE_INVALIDATED,
+                    AI_CACHE_DELETED, AI_CACHE_PURGED, AI_CACHE_CONFIG_UPDATED -> AI_ASSISTANT;
+            case USER_LOCKED, USER_UNLOCKED, PASSWORD_RESET, DOCUMENT_REPORTED,
+                    MODERATION_VIEWED, MODERATION_DECISION, MODERATION_POLICY_UPDATED,
+                    MODERATION_KEYWORD_UPDATED, MODERATION_RESTRICTION_UPDATED -> SECURITY;
+            case HOME_VIEWED, SYSTEM_NOTIFICATION_SENT -> SYSTEM;
+        };
+    }
+}

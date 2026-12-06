@@ -1,12 +1,20 @@
 package com.hieu.edurepo.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 /**
  * Cấu hình bảo mật Spring Security cho hệ thống EduRepo.
@@ -67,6 +75,16 @@ public class SecurityConfig {
                 return java.time.Clock.systemUTC();
         }
 
+        @Bean
+        public SessionRegistry sessionRegistry() {
+                return new SessionRegistryImpl();
+        }
+
+        @Bean
+        public HttpSessionEventPublisher httpSessionEventPublisher() {
+                return new HttpSessionEventPublisher();
+        }
+
         /**
          * Cấu hình chuỗi bộ lọc bảo mật chính (SecurityFilterChain) cho ứng dụng
          * EduRepo.
@@ -102,11 +120,15 @@ public class SecurityConfig {
          */
         @Bean
         public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                        com.hieu.edurepo.repository.UserRepository users,
+                        com.hieu.edurepo.security.AccountSessionCacheService accountSessionCacheService,
+                        com.hieu.edurepo.security.SecurityRateLimitFilter rateLimitFilter,
+                        SessionRegistry sessionRegistry,
                         com.hieu.edurepo.security.LoginAuthenticationSuccessHandler successHandler,
                         com.hieu.edurepo.security.LoginAuthenticationFailureHandler failureHandler,
-                        com.hieu.edurepo.security.AuditLogoutSuccessHandler logoutSuccessHandler) throws Exception {
+                        com.hieu.edurepo.security.AuditLogoutSuccessHandler logoutSuccessHandler,
+                        @Value("${app.security.session.max-concurrent:5}") int maxConcurrentSessions) throws Exception {
                 http
+                                .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                                 // Khởi tạo trước CSRF token trước khi ghi response để tránh commit response
                                 // trước session
                                 .addFilterAfter(new org.springframework.web.filter.OncePerRequestFilter() {
@@ -124,10 +146,9 @@ public class SecurityConfig {
                                                 filterChain.doFilter(request, response);
                                         }
                                 }, org.springframework.security.web.csrf.CsrfFilter.class)
-                                // Mỗi request đã đăng nhập được kiểm tra lại với database để phát hiện tài
-                                // khoản bị khóa,
-                                // đổi mật khẩu hoặc đổi quyền sau thời điểm login.
-                                .addFilterBefore(new com.hieu.edurepo.security.AccountSessionFilter(users),
+                                // Mỗi request động đã đăng nhập được xác thực qua Caffeine cache TTL ngắn +
+                                // hủy cache chủ động ngay khi khóa tài khoản, đổi mật khẩu hoặc đổi quyền.
+                                .addFilterBefore(new com.hieu.edurepo.security.AccountSessionFilter(accountSessionCacheService),
                                                 org.springframework.security.web.access.intercept.AuthorizationFilter.class)
                                 .authorizeHttpRequests(auth -> auth
                                                 // The initial SSE request is authenticated; completion may happen after
@@ -135,9 +156,11 @@ public class SecurityConfig {
                                                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC)
                                                 .permitAll()
                                                 // Các trang công khai: xem kho, tải/xem tài liệu đã
-                                                // publish, đăng nhập/đăng ký/OTP.
+                                                // publish, SEO, đăng nhập/đăng ký/OTP.
                                                 .requestMatchers("/", "/repository/**", "/download/**", "/view/**",
-                                                                "/api/search/**",
+                                                                "/robots.txt", "/sitemap.xml", "/favicon.ico",
+                                                                "/api/search/**", "/api/rankings/**",
+                                                                "/api/recommendations/**",
                                                                 "/login", "/register", "/register/verify",
                                                                 "/register/verify/resend",
                                                                 "/forgot-password", "/forgot-password/verify",
@@ -151,12 +174,12 @@ public class SecurityConfig {
                                                 .requestMatchers("/actuator/**").hasRole("ADMIN")
                                                 // Phân quyền theo vai trò nghiệp vụ của hệ thống EduRepo.
                                                 .requestMatchers("/moderation/**").hasAnyRole("REVIEWER", "ADMIN")
-                                                .requestMatchers("/admin/**", "/api/admin/assistant/**").hasRole("ADMIN")
+                                                .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
                                                 .requestMatchers(org.springframework.http.HttpMethod.POST,
                                                                 "/submitter-request")
                                                 .hasRole("USER")
                                                 .requestMatchers("/reviews/**", "/api/reviews/ai/**").hasAnyRole("REVIEWER", "ADMIN")
-                                                .requestMatchers("/documents/**").hasAnyRole("SUBMITTER", "ADMIN")
+                                                .requestMatchers("/documents/**", "/api/documents/ai-metadata/**").hasAnyRole("SUBMITTER", "ADMIN")
                                                 .anyRequest().authenticated())
                                 .formLogin(form -> form
                                                 .loginPage("/login")
@@ -172,8 +195,8 @@ public class SecurityConfig {
                                                 .permitAll())
                                 .exceptionHandling(exception -> exception
                                                 .authenticationEntryPoint((request, response, error) -> {
-                                                        if (com.hieu.edurepo.assistant.AssistantSecurity.isApi(request)) {
-                                                                com.hieu.edurepo.assistant.AssistantSecurity.reject(response, 401);
+                                                        if (com.hieu.edurepo.assistant.security.AssistantSecurity.isApi(request)) {
+                                                                com.hieu.edurepo.assistant.security.AssistantSecurity.reject(response, 401);
                                                                 return;
                                                         }
                                                         // API realtime/SSE cần mã 401 để client tự xử lý hết phiên,
@@ -188,18 +211,48 @@ public class SecurityConfig {
                                                                                 .commence(request, response, error);
                                                 })
                                                 .accessDeniedHandler((request, response, error) -> {
-                                                        if (com.hieu.edurepo.assistant.AssistantSecurity.isApi(request)) {
-                                                                com.hieu.edurepo.assistant.AssistantSecurity.reject(response, 403);
+                                                        if (com.hieu.edurepo.assistant.security.AssistantSecurity.isApi(request)) {
+                                                                com.hieu.edurepo.assistant.security.AssistantSecurity.reject(response, 403);
                                                                 return;
                                                         }
                                                         var handler = new org.springframework.security.web.access.AccessDeniedHandlerImpl();
                                                         handler.setErrorPage("/access-denied");
                                                         handler.handle(request, response, error);
                                                 }))
-                                // PDF is embedded only by the EduRepo detail page on the same origin.
-                                // External websites remain unable to frame the application.
+                                .sessionManagement(session -> {
+                                                session.sessionFixation(fixation -> fixation.migrateSession());
+                                                if (maxConcurrentSessions > 0) {
+                                                        session.maximumSessions(maxConcurrentSessions)
+                                                                        .sessionRegistry(sessionRegistry)
+                                                                        .expiredUrl("/login?expired");
+                                                }
+                                        })
+                                // Security headers chuẩn Production: giữ SAMEORIGIN cho PDF iframe và microphone=(self) cho Voice Engine.
                                 .headers(headers -> headers
-                                                .frameOptions(frameOptions -> frameOptions.sameOrigin()));
+                                                .contentTypeOptions(Customizer.withDefaults())
+                                                .frameOptions(frameOptions -> frameOptions.sameOrigin())
+                                                .referrerPolicy(referrer -> referrer
+                                                                .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                                                .httpStrictTransportSecurity(hsts -> hsts
+                                                                .includeSubDomains(true)
+                                                                .maxAgeInSeconds(31_536_000L))
+                                                .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
+                                                                "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)"))
+                                                .contentSecurityPolicy(csp -> csp
+                                                                .reportOnly()
+                                                                .policyDirectives(
+                                                                                "default-src 'self'; "
+                                                                                + "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
+                                                                                + "style-src 'self' 'unsafe-inline'; "
+                                                                                + "img-src 'self' data: blob: https:; "
+                                                                                + "font-src 'self' data:; "
+                                                                                + "connect-src 'self' ws: wss: blob:; "
+                                                                                + "worker-src 'self' blob:; "
+                                                                                + "frame-src 'self' blob:; "
+                                                                                + "object-src 'self' blob:; "
+                                                                                + "frame-ancestors 'self'; "
+                                                                                + "base-uri 'self'; "
+                                                                                + "form-action 'self'")));
                 return http.build();
         }
 }

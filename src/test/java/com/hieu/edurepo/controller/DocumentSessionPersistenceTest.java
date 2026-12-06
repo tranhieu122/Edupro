@@ -94,7 +94,7 @@ class DocumentSessionPersistenceTest {
 
             mockMvc.perform(post("/logout").session((org.springframework.mock.web.MockHttpSession) firstSession).with(csrf()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/login?logout"));
+                    .andExpect(redirectedUrl("/login"));
 
             HttpSession secondSession = login(email, password);
             mockMvc.perform(get("/documents").session((org.springframework.mock.web.MockHttpSession) secondSession))

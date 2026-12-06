@@ -1,5 +1,11 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.provider.RubricAiProvider;
+import com.hieu.edurepo.assistant.provider.SourceTranslationService;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.hieu.edurepo.entity.*;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.RoleName;
@@ -29,12 +35,14 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -73,6 +81,7 @@ class AdminRubricReviewIntegrationTest {
 
     @MockitoBean RubricAiProvider aiProvider;
     @MockitoBean FileStorageService storage;
+    @MockitoBean SourceTranslationService translations;
 
     private User adminUser;
     private User reviewerUser;
@@ -146,7 +155,7 @@ class AdminRubricReviewIntegrationTest {
                         .with(user(CustomUserPrincipal.from(adminUser))))
                 .andExpect(status().isOk()).andReturn();
         assertEquals("READY", json.readTree(response.getResponse().getContentAsString())
-                .path("preflightStatus").asText());
+                .path("preflightStatus").asString());
         assertEquals(0, jdbc.queryForObject("select count(*) from assistant_chunk_embeddings where index_id=?",
                 Integer.class, seeded.indexId()));
         for (User denied : List.of(regularUser, submitterUser, reviewerUser)) {
@@ -173,7 +182,7 @@ class AdminRubricReviewIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode preflight = json.readTree(preflightMvc.getResponse().getContentAsString());
-        assertEquals("READY", preflight.path("preflightStatus").asText());
+        assertEquals("READY", preflight.path("preflightStatus").asString());
         assertTrue(preflight.path("canEvaluate").asBoolean());
         assertTrue(preflight.path("plannedSampleChunkCount").asInt() >= 6);
         assertTrue(preflight.path("estimatedInputTokens").asInt() > 0);
@@ -229,27 +238,27 @@ class AdminRubricReviewIntegrationTest {
                 .andReturn();
         JsonNode report = json.readTree(evalMvc.getResponse().getContentAsString());
 
-        assertEquals("AI_DRAFT", report.path("status").asText());
-        assertEquals("Bản nhận xét AI — chưa phải phê duyệt", report.path("badgeLabel").asText());
+        assertEquals("AI_DRAFT", report.path("status").asString());
+        assertEquals("Bản nhận xét AI — chưa phải phê duyệt", report.path("badgeLabel").asString());
         assertEquals(seeded.doc().getId(), report.path("documentId").asLong());
         assertEquals(seeded.version().getId(), report.path("versionId").asLong());
         assertFalse(report.path("reusedFromCache").asBoolean());
         assertFalse(report.path("staleVersion").asBoolean());
         assertEquals(0, report.path("droppedInvalidCitations").asInt());
-        assertEquals(3, report.path("criteria").size());
+        assertEquals(2, report.path("criteria").size());
 
-        // Kiểm tra tiêu chí 1 (đủ căn cứ) & tiêu chí 3 (chưa đủ căn cứ)
+        // Kiểm tra tiêu chí 1 (đủ căn cứ) & tiêu chí 2 (chưa đủ căn cứ)
         JsonNode c1 = report.path("criteria").get(0);
         assertEquals(4, c1.path("suggestedScore").asInt());
         assertTrue(c1.path("sufficientEvidence").asBoolean());
         assertEquals(2, c1.path("evidence").size());
-        String evidenceViewerUrl = c1.path("evidence").get(0).path("viewerUrl").asText();
+        String evidenceViewerUrl = c1.path("evidence").get(0).path("viewerUrl").asString();
         assertTrue(evidenceViewerUrl.startsWith("/api/admin/assistant/rubric/drafts/"));
 
-        JsonNode c3 = report.path("criteria").get(2);
+        JsonNode c3 = report.path("criteria").get(1);
         assertTrue(c3.path("suggestedScore").isNull());
         assertFalse(c3.path("sufficientEvidence").asBoolean());
-        assertEquals("Chưa đủ căn cứ", c3.path("statusLabel").asText());
+        assertEquals("Chưa đủ căn cứ", c3.path("statusLabel").asString());
 
         // Kiểm tra token thực tế & không bịa chi phí khi chưa cấu hình đơn giá
         assertEquals(1420, report.path("usage").path("actualInputTokens").asInt());
@@ -263,6 +272,15 @@ class AdminRubricReviewIntegrationTest {
         // 3. Mở trang xem bằng chứng trích dẫn -> 200 OK cho ADMIN
         mvc.perform(get(evidenceViewerUrl).with(user(CustomUserPrincipal.from(adminUser))))
                 .andExpect(status().isOk());
+
+        when(translations.translate(any())).thenReturn("Bản dịch thử nghiệm");
+        String translationUrl = evidenceViewerUrl.replace("/viewer", "/translation");
+        mvc.perform(post(translationUrl).with(user(CustomUserPrincipal.from(adminUser))).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.translation").value("Bản dịch thử nghiệm"));
+        mvc.perform(post(translationUrl).with(user(CustomUserPrincipal.from(reviewerUser))).with(csrf()))
+                .andExpect(status().isForbidden());
+        verify(translations, times(1)).translate(any());
 
         // 4. Đảm bảo KHÔNG thay đổi trạng thái tài liệu và KHÔNG ghi vào ApprovalHistory
         Document reloaded = documents.findById(seeded.doc().getId()).orElseThrow();
@@ -279,10 +297,10 @@ class AdminRubricReviewIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode preflight = json.readTree(preflightMvc.getResponse().getContentAsString());
-        assertEquals("NO_INDEX_AVAILABLE", preflight.path("preflightStatus").asText());
+        assertEquals("NO_INDEX_AVAILABLE", preflight.path("preflightStatus").asString());
         assertFalse(preflight.path("canEvaluate").asBoolean());
         assertEquals("Tài liệu này chưa có chunk hợp lệ để AI nhận xét. Chưa thực hiện đánh giá.",
-                preflight.path("message").asText());
+                preflight.path("message").asString());
 
         MvcResult evalMvc = mvc.perform(post("/api/admin/assistant/rubric/" + pending.doc().getId() + "/evaluate")
                         .with(user(CustomUserPrincipal.from(adminUser)))
@@ -292,7 +310,7 @@ class AdminRubricReviewIntegrationTest {
                 .andExpect(status().isConflict())
                 .andReturn();
         JsonNode err = json.readTree(evalMvc.getResponse().getContentAsString());
-        assertEquals("NO_INDEX_AVAILABLE", err.path("code").asText());
+        assertEquals("NO_INDEX_AVAILABLE", err.path("code").asString());
 
         verifyNoInteractions(aiProvider);
         assertEquals(DocumentStatus.SUBMITTED, documents.findById(pending.doc().getId()).orElseThrow().getStatus());
@@ -369,16 +387,11 @@ class AdminRubricReviewIntegrationTest {
         assertTrue(report.path("criteria").get(0).path("suggestedScore").isNull());
         assertFalse(report.path("criteria").get(0).path("sufficientEvidence").asBoolean());
 
-        // Tiêu chí 2: toàn bộ trích dẫn là giả -> bị bỏ, không hiển thị như đã chứng minh
-        assertTrue(report.path("criteria").get(1).path("suggestedScore").isNull());
-        assertFalse(report.path("criteria").get(1).path("sufficientEvidence").asBoolean());
-        assertEquals(0, report.path("criteria").get(1).path("evidence").size());
-
-        // Tiêu chí 3: giữ nguồn thật, bỏ nguồn giả
-        assertEquals(4, report.path("criteria").get(2).path("suggestedScore").asInt());
-        assertEquals(1, report.path("criteria").get(2).path("evidence").size());
-        assertEquals(seeded.chunkIds().get(2), report.path("criteria").get(2).path("evidence").get(0).path("chunkId").asText());
-        assertEquals(2, report.path("droppedInvalidCitations").asInt());
+        // Tiêu chí 2: giữ nguồn thật, bỏ nguồn giả; tiêu chí cũ ngoài rubric bị bỏ qua.
+        assertEquals(4, report.path("criteria").get(1).path("suggestedScore").asInt());
+        assertEquals(1, report.path("criteria").get(1).path("evidence").size());
+        assertEquals(seeded.chunkIds().get(2), report.path("criteria").get(1).path("evidence").get(0).path("chunkId").asString());
+        assertEquals(1, report.path("droppedInvalidCitations").asInt());
 
         // Chỉ gọi OpenAI đúng 1 lần, không tự gọi lại khi thiếu bằng chứng
         verify(aiProvider, times(1)).evaluate(anyString(), anyString());
@@ -468,7 +481,7 @@ class AdminRubricReviewIntegrationTest {
                 .andReturn();
         JsonNode secondReport = json.readTree(second.getResponse().getContentAsString());
         assertTrue(secondReport.path("reusedFromCache").asBoolean());
-        assertEquals(firstReport.path("draftId").asText(), secondReport.path("draftId").asText());
+        assertEquals(firstReport.path("draftId").asString(), secondReport.path("draftId").asString());
         verify(aiProvider, times(1)).evaluate(anyString(), anyString());
 
         // Cập nhật tài liệu sang phiên bản v2 -> phiếu cũ phải được đánh dấu "Đánh giá cho phiên bản cũ"
@@ -497,14 +510,14 @@ class AdminRubricReviewIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode pfV2 = json.readTree(preflightAfterV2.getResponse().getContentAsString());
-        assertEquals("INDEX_STALE_VERSION", pfV2.path("preflightStatus").asText());
+        assertEquals("INDEX_STALE_VERSION", pfV2.path("preflightStatus").asString());
         assertFalse(pfV2.path("canEvaluate").asBoolean());
         assertFalse(pfV2.path("hasReusableDraft").asBoolean());
         assertTrue(pfV2.path("latestDraft").path("staleVersion").asBoolean());
-        assertTrue(pfV2.path("latestDraft").path("staleVersionNotice").asText().contains("Đánh giá cho phiên bản cũ"));
+        assertTrue(pfV2.path("latestDraft").path("staleVersionNotice").asString().contains("Đánh giá cho phiên bản cũ"));
 
         // Mở trích dẫn của phiếu cũ sau khi đã sang v2 -> bị từ chối (409) để không trả nội dung bản cũ
-        String oldViewerUrl = firstReport.path("criteria").get(0).path("evidence").get(0).path("viewerUrl").asText();
+        String oldViewerUrl = firstReport.path("criteria").get(0).path("evidence").get(0).path("viewerUrl").asString();
         mvc.perform(get(oldViewerUrl).with(user(CustomUserPrincipal.from(adminUser))))
                 .andExpect(status().isConflict());
     }
@@ -517,7 +530,7 @@ class AdminRubricReviewIntegrationTest {
                         .content("{\"forceRefresh\":false}"))
                 .andExpect(status().isConflict())
                 .andReturn();
-        assertEquals(expectedCode, json.readTree(result.getResponse().getContentAsString()).path("code").asText());
+        assertEquals(expectedCode, json.readTree(result.getResponse().getContentAsString()).path("code").asString());
     }
 
     private int countDrafts() {

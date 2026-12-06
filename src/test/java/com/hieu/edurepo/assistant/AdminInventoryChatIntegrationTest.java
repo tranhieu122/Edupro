@@ -1,5 +1,7 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.retrieval.EmbeddingProvider;
+import com.hieu.edurepo.assistant.provider.ChatGenerationProvider;
 import com.hieu.edurepo.entity.*;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.RoleName;
@@ -49,6 +51,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "/db/migration/V30__assistant_pdf_highlight_boxes.sql",
         "/db/migration/V32__assistant_nullable_session_document.sql",
         "/db/migration/V34__assistant_review_private_scope.sql"
+}, statements = {
+        "ALTER TABLE assistant_sessions ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE assistant_sessions ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMP(6) NULL",
+        "ALTER TABLE assistant_messages ADD COLUMN IF NOT EXISTS parent_message_id VARCHAR(36) NULL",
+        "ALTER TABLE assistant_messages ADD COLUMN IF NOT EXISTS version_number INT NOT NULL DEFAULT 1",
+        "ALTER TABLE assistant_messages ADD COLUMN IF NOT EXISTS is_active_version BOOLEAN NOT NULL DEFAULT TRUE"
 }, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class AdminInventoryChatIntegrationTest {
 
@@ -101,6 +109,9 @@ class AdminInventoryChatIntegrationTest {
         jdbc.update("delete from assistant_messages");
         jdbc.update("delete from assistant_sessions");
         jdbc.update("delete from assistant_usage");
+        jdbc.update("delete from assistant_indexes");
+        jdbc.update("delete from approval_history");
+        jdbc.update("delete from document_versions");
         documents.deleteAll();
         categories.deleteAll();
         departments.deleteAll();
@@ -120,7 +131,7 @@ class AdminInventoryChatIntegrationTest {
         Faculty itFaculty = saveFaculty("Khoa Công nghệ Thông tin", "CNTT");
         Faculty econFaculty = saveFaculty("Khoa Kinh tế", "KT");
 
-        Department seDept = saveDepartment("Bộ môn Kỹ thuật Phần mềm", itFaculty);
+        Department seDept = saveDepartment("Công nghệ phần mềm", itFaculty);
         Department finDept = saveDepartment("Bộ môn Tài chính", econFaculty);
 
         Category itCategory = saveCategory("Công Nghệ Thông Tin");
@@ -187,35 +198,35 @@ class AdminInventoryChatIntegrationTest {
     void adminGroupAQuestionsOnlyReturnAuthenticatedAdminsDocumentsWithoutLlm() throws Exception {
         // 1. "Tôi đã đăng tải những tài liệu nào?"
         JsonNode listRes = chatAs(adminUser, "Tôi đã đăng tải những tài liệu nào?", null);
-        assertEquals("MY_DOCUMENTS_LIST", listRes.path("inventory").path("intent").asText());
-        assertEquals("MY_DOCUMENTS", listRes.path("inventory").path("scope").asText());
+        assertEquals("MY_DOCUMENTS_LIST", listRes.path("inventory").path("intent").asString());
+        assertEquals("MY_DOCUMENTS", listRes.path("inventory").path("scope").asString());
         assertEquals(ADMIN_TOTAL, listRes.path("inventory").path("total").asInt());
         assertEquals(ADMIN_TOTAL, listRes.path("inventory").path("items").size());
         for (JsonNode item : listRes.path("inventory").path("items")) {
-            assertEquals("Quản Trị Chính", item.path("uploaderName").asText());
+            assertEquals("Quản Trị Chính", item.path("uploaderName").asString());
         }
 
         // 2. "Tôi đã đăng bao nhiêu tài liệu?"
         JsonNode countRes = chatAs(adminUser, "Tôi đã đăng bao nhiêu tài liệu?", null);
-        assertEquals("MY_DOCUMENTS_COUNT", countRes.path("inventory").path("intent").asText());
-        assertEquals("MY_DOCUMENTS", countRes.path("inventory").path("scope").asText());
+        assertEquals("MY_DOCUMENTS_COUNT", countRes.path("inventory").path("intent").asString());
+        assertEquals("MY_DOCUMENTS", countRes.path("inventory").path("scope").asString());
         assertEquals(ADMIN_TOTAL, countRes.path("inventory").path("total").asInt());
 
         // 3. "Tài liệu tôi đăng gần đây nhất là gì?"
         JsonNode latestRes = chatAs(adminUser, "Tài liệu tôi đăng gần đây nhất là gì?", null);
-        assertEquals("MY_LATEST_DOCUMENT", latestRes.path("inventory").path("intent").asText());
+        assertEquals("MY_LATEST_DOCUMENT", latestRes.path("inventory").path("intent").asString());
         assertEquals(1, latestRes.path("inventory").path("items").size());
         assertEquals(adminLatestDoc.getId(), latestRes.path("inventory").path("items").get(0).path("id").asLong());
 
         // 4. "Tài liệu của tôi có cái nào bị từ chối không?"
         JsonNode myRejectedRes = chatAs(adminUser, "Tài liệu của tôi có cái nào bị từ chối không?", null);
-        assertEquals("MY_DOCUMENTS_LIST", myRejectedRes.path("inventory").path("intent").asText());
+        assertEquals("MY_DOCUMENTS_LIST", myRejectedRes.path("inventory").path("intent").asString());
         assertEquals(ADMIN_REJECTED, myRejectedRes.path("inventory").path("total").asInt());
         assertEquals(adminRejectedDoc.getId(), myRejectedRes.path("inventory").path("items").get(0).path("id").asLong());
 
         // 5. "Có bao nhiêu tài liệu của tôi đã công bố?"
         JsonNode myPublishedRes = chatAs(adminUser, "Có bao nhiêu tài liệu của tôi đã công bố?", null);
-        assertEquals("MY_DOCUMENTS_COUNT", myPublishedRes.path("inventory").path("intent").asText());
+        assertEquals("MY_DOCUMENTS_COUNT", myPublishedRes.path("inventory").path("intent").asString());
         assertEquals(ADMIN_PUBLISHED, myPublishedRes.path("inventory").path("total").asInt());
 
         // Đảm bảo 0 lần gọi OpenAI, 0 lần tạo embedding, 0 lượt trừ quota AI
@@ -228,8 +239,8 @@ class AdminInventoryChatIntegrationTest {
         // 1. "Hiện có tất cả bao nhiêu tài liệu?"
         JsonNode allStats = chatAs(adminUser, "Hiện có tất cả bao nhiêu tài liệu?", null);
         JsonNode inv = allStats.path("inventory");
-        assertEquals("ALL_DOCUMENTS_STATS", inv.path("intent").asText());
-        assertEquals("ALL_DOCUMENTS", inv.path("scope").asText());
+        assertEquals("ALL_DOCUMENTS_STATS", inv.path("intent").asString());
+        assertEquals("ALL_DOCUMENTS", inv.path("scope").asString());
         assertEquals(ALL_TOTAL, inv.path("total").asInt());
 
         JsonNode breakdown = inv.path("statusBreakdown");
@@ -257,7 +268,7 @@ class AdminInventoryChatIntegrationTest {
         // 2. "Bao nhiêu tài liệu đang chờ duyệt?" -> SUBMITTED + RESUBMITTED, KHÔNG gộp UNDER_REVIEW
         JsonNode pendingRes = chatAs(adminUser, "Bao nhiêu tài liệu đang chờ duyệt?", null);
         assertEquals(ALL_PENDING_QUEUE, pendingRes.path("inventory").path("total").asInt());
-        assertTrue(pendingRes.path("answer").asText().contains("Đang chờ duyệt gồm Đã gửi duyệt và Đã gửi lại; Đang kiểm duyệt được tính riêng."));
+        assertTrue(pendingRes.path("answer").asString().contains("Đang chờ duyệt gồm Đã gửi duyệt và Đã gửi lại; Đang kiểm duyệt được tính riêng."));
 
         // 3. "Bao nhiêu tài liệu đang được kiểm duyệt?" -> chỉ UNDER_REVIEW
         JsonNode underReviewRes = chatAs(adminUser, "Bao nhiêu tài liệu đang được kiểm duyệt?", null);
@@ -278,20 +289,20 @@ class AdminInventoryChatIntegrationTest {
 
         // 7. "Liệt kê 10 tài liệu mới gửi duyệt." -> 10 bản ghi, hasNext = true (vì có 13 pending)
         JsonNode pendingList = chatAs(adminUser, "Liệt kê 10 tài liệu mới gửi duyệt.", null);
-        assertEquals("ALL_DOCUMENTS_LIST", pendingList.path("inventory").path("intent").asText());
+        assertEquals("ALL_DOCUMENTS_LIST", pendingList.path("inventory").path("intent").asString());
         assertEquals(ALL_PENDING_QUEUE, pendingList.path("inventory").path("total").asInt());
         assertEquals(10, pendingList.path("inventory").path("items").size());
         assertTrue(pendingList.path("inventory").path("hasNext").asBoolean());
         for (JsonNode item : pendingList.path("inventory").path("items")) {
-            String st = item.path("status").asText();
+            String st = item.path("status").asString();
             assertTrue(st.equals("SUBMITTED") || st.equals("RESUBMITTED"), "Không được lẫn UNDER_REVIEW: " + st);
-            assertTrue(item.path("viewUrl").asText().startsWith("/reviews/"));
+            assertTrue(item.path("viewUrl").asString().startsWith("/reviews/"));
         }
 
         // 8. "Liệt kê tài liệu bị từ chối trong 30 ngày qua." -> lọc theo updated_at, loại bản ghi cũ 60 ngày
         JsonNode rejected30d = chatAs(adminUser, "Liệt kê tài liệu bị từ chối trong 30 ngày qua.", null);
         assertEquals(2, rejected30d.path("inventory").path("total").asInt());
-        assertEquals("UPDATED_AT", rejected30d.path("inventory").path("filters").path("dateField").asText());
+        assertEquals("UPDATED_AT", rejected30d.path("inventory").path("filters").path("dateField").asString());
         List<Long> rejectedIds = new ArrayList<>();
         rejected30d.path("inventory").path("items").forEach(item -> rejectedIds.add(item.path("id").asLong()));
         assertTrue(rejectedIds.contains(adminRejectedDoc.getId()));
@@ -305,12 +316,12 @@ class AdminInventoryChatIntegrationTest {
         // 10. "Ai đăng tài liệu có ID <id> và trạng thái hiện tại là gì?" -> không lộ email / filePath
         JsonNode byId = chatAs(adminUser,
                 "Ai đăng tài liệu có ID " + submitterPublishedItDoc.getId() + " và trạng thái hiện tại là gì?", null);
-        assertEquals("DOCUMENT_LOOKUP_BY_ID", byId.path("inventory").path("intent").asText());
+        assertEquals("DOCUMENT_LOOKUP_BY_ID", byId.path("inventory").path("intent").asString());
         assertEquals(1, byId.path("inventory").path("total").asInt());
-        assertEquals("Nguyễn Minh Khôi", byId.path("inventory").path("items").get(0).path("uploaderName").asText());
-        assertEquals("PUBLISHED", byId.path("inventory").path("items").get(0).path("status").asText());
-        assertEquals("/repository/" + submitterPublishedItDoc.getId(), byId.path("inventory").path("items").get(0).path("viewUrl").asText());
-        String answerText = byId.path("answer").asText();
+        assertEquals("Nguyễn Minh Khôi", byId.path("inventory").path("items").get(0).path("uploaderName").asString());
+        assertEquals("PUBLISHED", byId.path("inventory").path("items").get(0).path("status").asString());
+        assertEquals("/repository/" + submitterPublishedItDoc.getId(), byId.path("inventory").path("items").get(0).path("viewUrl").asString());
+        String answerText = byId.path("answer").asString();
         assertFalse(answerText.contains("submitter.secret@edurepo.local"), "Không được lộ email người đăng");
         assertFalse(answerText.contains("/storage/"), "Không được lộ đường dẫn file nội bộ");
 
@@ -323,16 +334,16 @@ class AdminInventoryChatIntegrationTest {
         // Kết hợp nhiều bộ lọc: trạng thái + khoa + danh mục + người đăng
         JsonNode combined = chatAs(adminUser,
                 "Liệt kê tài liệu đã công bố khoa CNTT danh mục Công Nghệ Thông Tin do Nguyễn Minh Khôi đăng", null);
-        assertEquals("ALL_DOCUMENTS_LIST", combined.path("inventory").path("intent").asText());
+        assertEquals("ALL_DOCUMENTS_LIST", combined.path("inventory").path("intent").asString());
         assertEquals(1, combined.path("inventory").path("total").asInt());
         assertEquals(submitterPublishedItDoc.getId(), combined.path("inventory").path("items").get(0).path("id").asLong());
 
         // Bộ lọc chưa có trong schema (xóa mềm, học kỳ / năm học) -> trả lời rõ chưa hỗ trợ, không bịa số liệu
         JsonNode unsupported = chatAs(adminUser,
                 "Có bao nhiêu tài liệu đã xóa mềm trong học kỳ 1 năm học 2026?", null);
-        assertEquals("UNSUPPORTED_FILTER", unsupported.path("inventory").path("intent").asText());
+        assertEquals("UNSUPPORTED_FILTER", unsupported.path("inventory").path("intent").asString());
         assertEquals(0, unsupported.path("inventory").path("total").asInt());
-        assertTrue(unsupported.path("answer").asText().contains("chưa được hỗ trợ"));
+        assertTrue(unsupported.path("answer").asString().contains("chưa được hỗ trợ"));
 
         verifyNoInteractions(provider, embeddingProvider);
         assertEquals(0, countAiUsageRows());
@@ -353,18 +364,18 @@ class AdminInventoryChatIntegrationTest {
 
             // 2. Hỏi thống kê toàn kho qua chat -> bị từ chối rõ ràng, không lộ số liệu
             JsonNode denied = chatAs(nonAdmin, "Thống kê tài liệu theo trạng thái", null);
-            assertEquals("ACCESS_DENIED", denied.path("inventory").path("intent").asText());
+            assertEquals("ACCESS_DENIED", denied.path("inventory").path("intent").asString());
             assertEquals(0, denied.path("inventory").path("total").asInt());
-            assertTrue(denied.path("answer").asText().toLowerCase(Locale.ROOT).contains("quản trị viên"));
+            assertTrue(denied.path("answer").asString().toLowerCase(Locale.ROOT).contains("quản trị viên"));
 
             // 3. Hỏi tài liệu nội bộ không thuộc quyền qua ID -> không tiết lộ sự tồn tại
             JsonNode hiddenDoc = chatAs(nonAdmin,
                     "Ai đăng tài liệu có ID " + submitterDraftDoc.getId() + " và trạng thái hiện tại là gì?", null);
-            assertEquals("DOCUMENT_LOOKUP_BY_ID", hiddenDoc.path("inventory").path("intent").asText());
+            assertEquals("DOCUMENT_LOOKUP_BY_ID", hiddenDoc.path("inventory").path("intent").asString());
             assertEquals(0, hiddenDoc.path("inventory").path("total").asInt());
             assertEquals(0, hiddenDoc.path("inventory").path("items").size());
-            assertFalse(hiddenDoc.path("answer").asText().contains(submitterDraftDoc.getTitle()));
-            assertFalse(hiddenDoc.path("answer").asText().contains("Nguyễn Minh Khôi"));
+            assertFalse(hiddenDoc.path("answer").asString().contains(submitterDraftDoc.getTitle()));
+            assertFalse(hiddenDoc.path("answer").asString().contains("Nguyễn Minh Khôi"));
         }
 
         // 4. Gợi ý nhanh Admin chỉ hiển thị trên /assistant với ADMIN, ẩn với các role khác
@@ -390,7 +401,7 @@ class AdminInventoryChatIntegrationTest {
     void paginationLoadMoreAndF5ReloadPreserveConversationAndContent() throws Exception {
         // Trang 1: 10/13 tài liệu đang chờ duyệt
         JsonNode page1 = chatAs(adminUser, "Tài liệu đang chờ duyệt", null);
-        String sessionId = page1.path("sessionId").asText();
+        String sessionId = page1.path("sessionId").asString();
         assertFalse(sessionId.isBlank(), "Phải trả về sessionId để giữ hội thoại sau F5");
         assertEquals(ALL_PENDING_QUEUE, page1.path("inventory").path("total").asInt());
         assertEquals(10, page1.path("inventory").path("items").size());
@@ -399,11 +410,11 @@ class AdminInventoryChatIntegrationTest {
         // Nhấn "Xem thêm" -> tải trang 2 (3 tài liệu còn lại) và nối vào cùng sessionId
         JsonNode nextQuery = page1.path("inventory").path("nextPageQuery");
         Map<String, Object> nextPayload = new LinkedHashMap<>();
-        nextPayload.put("intent", nextQuery.path("intent").asText());
-        nextPayload.put("scope", nextQuery.path("scope").asText());
+        nextPayload.put("intent", nextQuery.path("intent").asString());
+        nextPayload.put("scope", nextQuery.path("scope").asString());
         nextPayload.put("statuses", json.convertValue(nextQuery.path("statuses"), List.class));
         nextPayload.put("pendingQueueGroup", nextQuery.path("pendingQueueGroup").asBoolean());
-        nextPayload.put("dateField", nextQuery.path("dateField").asText());
+        nextPayload.put("dateField", nextQuery.path("dateField").asString());
         nextPayload.put("page", nextQuery.path("nextPage").asInt());
         nextPayload.put("size", nextQuery.path("size").asInt());
         nextPayload.put("sessionId", sessionId);
@@ -427,10 +438,10 @@ class AdminInventoryChatIntegrationTest {
                 .andReturn();
         JsonNode history = json.readTree(reloadMvc.getResponse().getContentAsString()).path("items");
         assertEquals(2, history.size(), "Phải giữ lại câu hỏi và câu trả lời đã nối trang 2 sau F5");
-        assertEquals("USER", history.get(0).path("role").asText());
-        assertEquals("Tài liệu đang chờ duyệt", history.get(0).path("content").asText());
-        assertEquals("ASSISTANT", history.get(1).path("role").asText());
-        String restoredAssistantContent = history.get(1).path("content").asText();
+        assertEquals("USER", history.get(0).path("role").asString());
+        assertEquals("Tài liệu đang chờ duyệt", history.get(0).path("content").asString());
+        assertEquals("ASSISTANT", history.get(1).path("role").asString());
+        String restoredAssistantContent = history.get(1).path("content").asString();
         assertTrue(restoredAssistantContent.contains("1–10"), "Phải giữ nội dung trang 1 sau F5");
         assertTrue(restoredAssistantContent.contains("11–13"), "Phải giữ nội dung trang 2 đã bấm Xem thêm sau F5");
 
@@ -461,8 +472,17 @@ class AdminInventoryChatIntegrationTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andReturn();
-        String adminToken = json.readTree(uploadRes.getResponse().getContentAsString()).path("token").asText();
+        String adminToken = json.readTree(uploadRes.getResponse().getContentAsString()).path("token").asString();
         assertFalse(adminToken.isBlank());
+
+        MvcResult beforePublish = mvc.perform(post("/api/assistant/private-files/" + adminToken + "/messages")
+                        .with(user(CustomUserPrincipal.from(adminUser))).with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("question", "Tài liệu này đã đăng tải hay chưa?",
+                                "clientMessageId", "msg_status_before"))))
+                .andExpect(status().isOk()).andReturn();
+        assertTrue(json.readTree(beforePublish.getResponse().getContentAsString()).path("answer").asString()
+                .contains("chưa tìm thấy bản xuất bản"));
 
         long countBefore = documents.count();
 
@@ -479,9 +499,21 @@ class AdminInventoryChatIntegrationTest {
                 .andReturn();
         JsonNode publishJson = json.readTree(publishChatRes.getResponse().getContentAsString());
         assertTrue(publishJson.path("autoPublished").asBoolean(), "Phải đánh dấu autoPublished = true");
-        String markdownAnswer = publishJson.path("answer").asText();
+        String markdownAnswer = publishJson.path("answer").asString();
         assertTrue(markdownAnswer.contains("PUBLISHED"), "Phản hồi phải xác nhận trạng thái PUBLISHED");
         assertEquals(countBefore + 1, documents.count(), "Phải tạo đúng 1 tài liệu mới trong bảng documents");
+        Document publishedDoc = documents.findAll().stream().max(Comparator.comparing(Document::getId)).orElseThrow();
+        assertEquals("Khoa Công nghệ Thông tin", publishedDoc.getDepartment().getFaculty().getName());
+        assertTrue(markdownAnswer.contains("/repository/" + publishedDoc.getId()));
+
+        MvcResult afterPublish = mvc.perform(post("/api/assistant/private-files/" + adminToken + "/messages")
+                        .with(user(CustomUserPrincipal.from(adminUser))).with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("question", "Tài liệu này đã đăng tải hay chưa?",
+                                "clientMessageId", "msg_status_after"))))
+                .andExpect(status().isOk()).andReturn();
+        String statusAnswer = json.readTree(afterPublish.getResponse().getContentAsString()).path("answer").asString();
+        assertTrue(statusAnswer.contains("/repository/" + publishedDoc.getId()));
 
         // Kiểm tra chống trùng lặp khi Admin gõ lệnh đăng lần 2 trên cùng tệp
         mvc.perform(post("/api/assistant/private-files/" + adminToken + "/messages")
@@ -503,7 +535,7 @@ class AdminInventoryChatIntegrationTest {
                             .with(csrf()))
                     .andExpect(status().isOk())
                     .andReturn();
-            String nonAdminToken = json.readTree(nonAdminUpload.getResponse().getContentAsString()).path("token").asText();
+            String nonAdminToken = json.readTree(nonAdminUpload.getResponse().getContentAsString()).path("token").asString();
 
             mvc.perform(post("/api/assistant/private-files/" + nonAdminToken + "/messages")
                             .with(user(CustomUserPrincipal.from(nonAdmin)))
@@ -516,6 +548,39 @@ class AdminInventoryChatIntegrationTest {
                     .andExpect(status().isForbidden());
         }
         assertEquals(countBefore + 1, documents.count(), "Người không phải Admin tuyệt đối không được đăng tài liệu qua chatbot");
+    }
+
+    @Test
+    void unapprovedQuestionUsesInternalStatusesOnlyForAdmin() throws Exception {
+        JsonNode response = chatAs(adminUser, "hiện tại có tài liệu nào chưa duyệt không", null);
+        assertEquals("ALL_DOCUMENTS_LIST", response.path("inventory").path("intent").asString());
+        assertEquals(ALL_PENDING_QUEUE + ALL_UNDER_REVIEW, response.path("inventory").path("total").asInt());
+        assertTrue(response.path("answer").asString().contains("UNDER_REVIEW"));
+
+        JsonNode denied = chatAs(regularUser, "hiện tại có tài liệu nào chưa duyệt không", null);
+        assertEquals("ACCESS_DENIED", denied.path("inventory").path("intent").asString());
+        verifyNoInteractions(provider, embeddingProvider);
+    }
+
+    @Test
+    void myApprovedReviewsComeFromReviewerHistoryEvenAfterPublication() throws Exception {
+        Document otherDocument = documents.findAll().stream()
+                .filter(d -> d.getStatus() == DocumentStatus.APPROVED).findFirst().orElseThrow();
+        jdbc.update("insert into approval_history (document_id, reviewer_id, action, created_at) values (?, ?, 'APPROVED', current_timestamp)",
+                submitterPublishedItDoc.getId(), reviewerUser.getId());
+        jdbc.update("insert into approval_history (document_id, reviewer_id, action, created_at) values (?, ?, 'APPROVED', current_timestamp)",
+                otherDocument.getId(), adminUser.getId());
+
+        JsonNode reviewerResult = chatAs(reviewerUser, "tài liệu tôi đã duyệt", null);
+        assertEquals("MY_COMPLETED_REVIEWS", reviewerResult.path("inventory").path("intent").asString());
+        assertEquals(1, reviewerResult.path("inventory").path("total").asInt());
+        assertEquals(submitterPublishedItDoc.getId().longValue(), reviewerResult.path("inventory").path("items").get(0).path("id").asLong());
+        assertFalse(reviewerResult.path("answer").asString().contains(otherDocument.getTitle()));
+
+        JsonNode adminResult = chatAs(adminUser, "tài liệu tôi đã duyệt", null);
+        assertEquals(1, adminResult.path("inventory").path("total").asInt());
+        assertEquals(otherDocument.getId().longValue(), adminResult.path("inventory").path("items").get(0).path("id").asLong());
+        verifyNoInteractions(provider, embeddingProvider);
     }
 
     private JsonNode chatAs(User actor, String question, String sessionId) throws Exception {

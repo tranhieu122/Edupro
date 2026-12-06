@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import java.util.HashSet;
@@ -98,11 +99,22 @@ public class User {
     @Column(length = 64)
     private String bootstrapKey;
 
+    /** Thời điểm tài khoản được tạo. Có thể null đối với tài khoản tạo trước V42. */
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
     /**
      * Thời điểm tài khoản bị xóa mềm (soft delete).
      * Null nếu tài khoản còn hoạt động.
      */
-    private java.time.LocalDateTime deletedAt;
+    private LocalDateTime deletedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
 
     // ---- Getters/Setters cho các trường profile ----
 
@@ -126,19 +138,23 @@ public class User {
     public void setBootstrapKey(String value) { bootstrapKey = value; }
     public void setAvatarKey(String value) { avatarKey = value; }
 
+    /** @return Thời điểm tài khoản được tạo. */
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime value) { createdAt = value; }
+
     /** @return Thời điểm xóa mềm. */
-    public java.time.LocalDateTime getDeletedAt() { return deletedAt; }
-    public void setDeletedAt(java.time.LocalDateTime value) { deletedAt = value; }
+    public LocalDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(LocalDateTime value) { deletedAt = value; }
 
     /**
      * Thời điểm người dùng gửi yêu cầu đặt lại mật khẩu gần nhất.
      * Dùng để giới hạn tần suất gửi email reset.
      */
-    private java.time.LocalDateTime passwordResetRequestedAt;
+    private LocalDateTime passwordResetRequestedAt;
 
     /** @return Thời điểm yêu cầu đặt lại mật khẩu. */
-    public java.time.LocalDateTime getPasswordResetRequestedAt() { return passwordResetRequestedAt; }
-    public void setPasswordResetRequestedAt(java.time.LocalDateTime value) { passwordResetRequestedAt = value; }
+    public LocalDateTime getPasswordResetRequestedAt() { return passwordResetRequestedAt; }
+    public void setPasswordResetRequestedAt(LocalDateTime value) { passwordResetRequestedAt = value; }
 
     /**
      * Tập hợp vai trò của người dùng.

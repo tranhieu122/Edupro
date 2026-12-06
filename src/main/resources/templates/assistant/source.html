@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${source.documentTitle}">Nguồn trích dẫn</title>
     <link rel="stylesheet" th:if="${pdf}" th:href="@{/webjars/pdfjs-dist/{v}/web/pdf_viewer.css(v=${pdfjsVersion})}">
-    <link rel="stylesheet" th:href="@{/css/assistant-source.css}">
+    <link rel="stylesheet" th:href="@{/css/assistant-source.css(v='20261204-2')}">
 </head>
 <body th:classappend="${pdf} ? 'is-pdf-viewer' : 'is-text-viewer'">
 <header class="pdf-topbar">
@@ -41,12 +41,13 @@
         <aside class="pdf-citation-anchor" th:classappend="${source.highlightStatus == 'AVAILABLE'} ? 'is-available' : 'is-unavailable'">
             <div class="pdf-citation-head">
                 <strong th:text="${location}">Trang 1</strong>
-                <span class="pdf-highlight-badge" th:text="${source.highlightStatus == 'AVAILABLE'} ? 'Highlight đã xác thực' : 'HIGHLIGHT_UNAVAILABLE'"></span>
+                <span id="pdf-highlight-badge" class="pdf-highlight-badge" th:text="${source.highlightStatus == 'AVAILABLE'} ? 'Highlight đã xác thực' : 'HIGHLIGHT_UNAVAILABLE'"></span>
             </div>
             <mark th:text="${source.quote}">Đoạn trích</mark>
             <small id="pdf-highlight-notice" th:hidden="${source.highlightStatus == 'AVAILABLE'}">
                 Không thể xác nhận vị trí tô sáng trên PDF (HIGHLIGHT_UNAVAILABLE); đoạn trích gốc đã lưu được hiển thị tại đây để đối chiếu.
             </small>
+            <small th:if="${source.highlightStatus == 'AVAILABLE'}">Vùng tô sáng biểu thị toàn bộ đoạn trích đã lập chỉ mục, không chỉ một ý trong câu trả lời.</small>
         </aside>
         <script id="pdf-source-payload" type="application/json" th:utext="${pdfViewerPayloadJson}"></script>
     </div>
@@ -67,6 +68,6 @@
         </div>
     </div>
 </main>
-<script th:if="${pdf}" type="module" th:src="@{/js/assistant-pdf-viewer.js}"></script>
+<script th:if="${pdf}" type="module" th:src="@{/js/assistant-pdf-viewer.js(v='20261203-1')}"></script>
 </body>
 </html>

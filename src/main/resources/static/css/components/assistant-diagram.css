@@ -1,0 +1,482 @@
+/* ==========================================================================
+   EduRepo Advanced Diagram Rendering Engine 5.1 (Mermaid.js 12.4.1 Local)
+   Light Mode Only · Strictly Scoped · Unified --er-rich-* Design Tokens
+   ========================================================================== */
+
+/* 1. Diagram Container & Header */
+.assistant-diagram-card {
+    margin: 14px 0;
+    border: 1px solid var(--er-rich-border, #e2e8f0);
+    border-radius: var(--er-rich-radius, 15px);
+    background: var(--er-rich-bg, #ffffff);
+    box-shadow: var(--er-rich-shadow, 0 2px 12px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04));
+    font-family: var(--er-rich-font-sans, "Be Vietnam Pro", system-ui, sans-serif);
+    overflow: visible;
+    animation: erRichFadeIn 180ms var(--er-rich-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.assistant-diagram-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+    background: linear-gradient(180deg, #fafcff 0%, var(--er-rich-surface, #f8fafc) 100%);
+    border-bottom: 1px solid var(--er-rich-border, #e2e8f0);
+    border-top-left-radius: calc(var(--er-rich-radius, 15px) - 1px);
+    border-top-right-radius: calc(var(--er-rich-radius, 15px) - 1px);
+    cursor: default;
+}
+
+.assistant-diagram-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.assistant-diagram-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--er-rich-text-strong, #0f172a);
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.assistant-diagram-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--er-rich-accent, #2563eb);
+    background: var(--er-rich-accent-soft, #eff6ff);
+    border: 1px solid #bfdbfe;
+    white-space: nowrap;
+}
+
+/* 2. Unified Diagram Toolbar & Zoom Controls */
+.assistant-diagram-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.assistant-diagram-zoom-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    height: 28px;
+    padding: 0 7px;
+    border-radius: 7px;
+    background: var(--er-rich-surface-alt, #f1f5f9);
+    border: 1px solid var(--er-rich-border, #e2e8f0);
+    font-family: var(--er-rich-font-mono, ui-monospace, monospace);
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--er-rich-text, #1e293b);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    cursor: default;
+}
+
+.assistant-diagram-toolbar .assistant-table-btn:disabled,
+.assistant-diagram-modal-controls .assistant-table-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* 3. Interactive Canvas 2.0 (Blueprint Dot Grid + Fit-safe Height, Zero Clipping) */
+.assistant-diagram-viewport {
+    position: relative;
+    width: 100%;
+    min-height: 220px;
+    max-height: 540px;
+    overflow: hidden;
+    background-color: var(--er-rich-bg, #ffffff);
+    background-image: radial-gradient(rgba(148, 163, 184, 0.26) 1px, transparent 1px);
+    background-size: 18px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    box-sizing: border-box;
+    border-bottom-left-radius: calc(var(--er-rich-radius, 15px) - 1px);
+    border-bottom-right-radius: calc(var(--er-rich-radius, 15px) - 1px);
+}
+
+.assistant-diagram-viewport.is-grabbing {
+    cursor: grabbing;
+}
+
+.assistant-diagram-viewport.is-fullscreen {
+    flex: 1 1 auto;
+    min-height: 460px;
+    max-height: none;
+    height: 100%;
+    padding: 24px;
+    border-radius: 0 0 14px 14px;
+}
+
+.assistant-diagram-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--er-rich-text-muted, #475569);
+    background: rgba(255, 255, 255, 0.82);
+    z-index: 2;
+    pointer-events: none;
+}
+
+.assistant-diagram-loading[hidden] {
+    display: none;
+}
+
+.assistant-diagram-stage {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center center;
+    transition: transform 110ms var(--er-rich-ease, cubic-bezier(0.22, 1, 0.36, 1));
+    will-change: transform;
+    max-width: 100%;
+}
+
+.assistant-diagram-viewport.is-grabbing .assistant-diagram-stage {
+    transition: none;
+}
+
+/* Strictly scoped Diagram SVG scaling: keeps tall multi-subgraph diagrams 100% visible without top/bottom clipping */
+.assistant-diagram-stage .assistant-diagram-svg,
+.assistant-diagram-stage svg {
+    display: block;
+    max-width: 100%;
+    max-height: 492px;
+    width: auto;
+    height: auto;
+    margin: 0 auto;
+    font-family: var(--er-rich-font-sans, "Be Vietnam Pro", system-ui, sans-serif);
+    filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.assistant-diagram-viewport.is-fullscreen .assistant-diagram-stage svg {
+    max-height: calc(92vh - 120px);
+}
+
+.assistant-diagram-stage svg text,
+.assistant-diagram-stage svg tspan {
+    font-family: var(--er-rich-font-sans, "Be Vietnam Pro", system-ui, sans-serif);
+}
+
+/* 4. Premium Subgraph, Node & Edge Micro-Interactions (Strictly Scoped) */
+.assistant-diagram-stage svg .cluster rect {
+    rx: 10px;
+    ry: 10px;
+    stroke-width: 1.25px;
+}
+
+.assistant-diagram-stage svg .er-diagram-node {
+    cursor: pointer;
+    transition: opacity 150ms ease, filter 150ms ease;
+}
+
+.assistant-diagram-stage svg .er-diagram-node:hover {
+    filter: drop-shadow(0 3px 8px rgba(37, 99, 235, 0.18));
+}
+
+.assistant-diagram-stage svg .er-diagram-node.is-node-selected rect,
+.assistant-diagram-stage svg .er-diagram-node.is-node-selected polygon,
+.assistant-diagram-stage svg .er-diagram-node.is-node-selected circle,
+.assistant-diagram-stage svg .er-diagram-node.is-node-selected path {
+    stroke: var(--er-rich-accent-hover, #1d4ed8);
+    stroke-width: 2.4px;
+}
+
+.assistant-diagram-stage svg .er-diagram-node.is-node-related rect,
+.assistant-diagram-stage svg .er-diagram-node.is-node-related polygon,
+.assistant-diagram-stage svg .er-diagram-node.is-node-related path {
+    stroke: var(--er-rich-accent, #2563eb);
+    stroke-width: 1.9px;
+}
+
+.assistant-diagram-stage svg .edgePath.is-edge-related path,
+.assistant-diagram-stage svg path.flowchart-link.is-edge-related {
+    stroke: var(--er-rich-accent, #2563eb);
+    stroke-width: 2.3px;
+}
+
+.assistant-diagram-stage svg .is-dimmed {
+    opacity: 0.24;
+    transition: opacity 150ms ease;
+}
+
+.assistant-diagram-svg-stub {
+    padding: 18px 20px;
+    border-radius: 10px;
+    background: var(--er-rich-surface, #f8fafc);
+    border: 1px dashed var(--er-rich-border-strong, #cbd5e1);
+    color: var(--er-rich-text-muted, #475569);
+    font-family: var(--er-rich-font-mono, ui-monospace, monospace);
+    font-size: 0.82rem;
+}
+
+/* 5. Source Inspector & Error State */
+.assistant-diagram-source {
+    margin: 0;
+    padding: 14px 16px;
+    border-top: 1px solid var(--er-rich-border, #e2e8f0);
+    background: var(--er-rich-surface, #f8fafc);
+    color: var(--er-rich-text, #1e293b);
+    font-family: var(--er-rich-font-mono, ui-monospace, monospace);
+    font-size: 0.82rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+    cursor: text;
+    border-bottom-left-radius: calc(var(--er-rich-radius, 15px) - 1px);
+    border-bottom-right-radius: calc(var(--er-rich-radius, 15px) - 1px);
+}
+
+.assistant-mermaid-error {
+    margin: 12px 14px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid #fecaca;
+    background: var(--er-rich-danger-soft, #fee2e2);
+    color: #991b1b;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    font-weight: 500;
+}
+
+/* 6. Fullscreen Controls */
+.assistant-diagram-modal-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+/* 7. Split-View Interactive Diagram Editor (Monaco Left + Live SVG Right + Mobile Tabs) */
+.assistant-diagram-split-tabs {
+    display: none;
+    gap: 6px;
+    padding: 8px 14px;
+    background: var(--er-rich-surface, #f8fafc);
+    border-bottom: 1px solid var(--er-rich-border, #e2e8f0);
+}
+
+.assistant-diagram-split-tabs .assistant-table-btn.is-active {
+    background: var(--er-rich-accent-soft, #eff6ff);
+    border-color: var(--er-rich-accent, #2563eb);
+    color: var(--er-rich-accent-hover, #1d4ed8);
+    font-weight: 700;
+}
+
+.assistant-diagram-split {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.15fr);
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 460px;
+    max-height: calc(92vh - 134px);
+    overflow: hidden;
+    background: var(--er-rich-bg, #ffffff);
+}
+
+.assistant-diagram-editor-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 360px;
+    border-right: 1px solid var(--er-rich-border, #e2e8f0);
+    background: var(--er-rich-bg, #ffffff);
+    overflow: hidden;
+}
+
+.assistant-diagram-editor-pane .assistant-code-fallback-textarea {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 360px;
+    border: 0;
+    border-radius: 0;
+    padding: 14px 16px;
+    font-family: var(--er-rich-font-mono, ui-monospace, monospace);
+    font-size: 13px;
+    line-height: 1.55;
+    resize: none;
+    outline: none;
+    background: #fcfdff;
+    color: var(--er-rich-text-strong, #0f172a);
+    box-sizing: border-box;
+    cursor: text;
+}
+
+.assistant-diagram-preview-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 360px;
+    background-color: var(--er-rich-bg, #ffffff);
+    background-image: radial-gradient(rgba(148, 163, 184, 0.25) 1px, transparent 1px);
+    background-size: 18px 18px;
+    overflow: hidden;
+}
+
+.assistant-diagram-preview-status {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--er-rich-border, #e2e8f0);
+    background: var(--er-rich-surface, #f8fafc);
+    color: var(--er-rich-text-muted, #475569);
+    font-size: 0.78rem;
+    font-weight: 600;
+    flex-shrink: 0;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.assistant-diagram-preview-status.is-error {
+    background: var(--er-rich-danger-soft, #fee2e2);
+    color: #991b1b;
+    border-bottom-color: #fecaca;
+}
+
+.assistant-diagram-preview-stage {
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.assistant-diagram-preview-stage svg {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+}
+
+/* 8. Table-to-Diagram Embedded Host */
+.assistant-table-diagram-host {
+    padding: 12px 14px 14px;
+    background: var(--er-rich-surface, #f8fafc);
+    border-top: 1px solid var(--er-rich-border, #e2e8f0);
+}
+
+.assistant-table-diagram-host .assistant-diagram-card {
+    margin: 0;
+    box-shadow: none;
+}
+
+/* 9. Responsive Breakpoints (1920, 1366, 768, 390, 320 & Mobile Split Tabs) */
+@media (max-width: 768px) {
+    .assistant-diagram-split-tabs {
+        display: flex;
+    }
+
+    .assistant-diagram-split {
+        grid-template-columns: 1fr;
+        min-height: 360px;
+        max-height: calc(92vh - 178px);
+    }
+
+    .assistant-diagram-editor-pane {
+        border-right: 0;
+        min-height: 320px;
+    }
+
+    .assistant-diagram-preview-pane {
+        min-height: 320px;
+    }
+
+    .assistant-diagram-split[data-mobile-pane="editor"] .assistant-diagram-preview-pane {
+        display: none;
+    }
+
+    .assistant-diagram-split[data-mobile-pane="preview"] .assistant-diagram-editor-pane {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .assistant-diagram-header {
+        padding: 9px 10px;
+        gap: 8px;
+    }
+
+    .assistant-diagram-toolbar {
+        width: 100%;
+        gap: 5px;
+    }
+
+    .assistant-diagram-toolbar .assistant-table-btn {
+        padding: 0 8px;
+        font-size: 0.74rem;
+        height: 28px;
+    }
+
+    .assistant-diagram-viewport {
+        min-height: 180px;
+        max-height: 390px;
+        padding: 12px;
+    }
+
+    .assistant-diagram-stage svg {
+        max-height: 356px;
+    }
+
+    .assistant-diagram-modal-controls {
+        gap: 4px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .assistant-diagram-card,
+    .assistant-diagram-stage,
+    .assistant-diagram-stage svg .er-diagram-node,
+    .assistant-diagram-stage svg .is-dimmed,
+    .assistant-diagram-preview-status {
+        animation: none;
+        transition: none;
+    }
+}
+
+@media print {
+    .assistant-diagram-card {
+        break-inside: avoid;
+        box-shadow: none;
+        border: 1px solid #cbd5e1;
+    }
+
+    .assistant-diagram-toolbar,
+    .assistant-diagram-source,
+    .assistant-diagram-loading {
+        display: none;
+    }
+
+    .assistant-diagram-viewport {
+        max-height: none;
+        overflow: visible;
+        background-image: none;
+        padding: 8px;
+    }
+
+    .assistant-diagram-stage svg {
+        max-height: none;
+    }
+}

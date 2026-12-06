@@ -1,5 +1,21 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.service.AssistantQueryRouter;
+import com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget;
+import com.hieu.edurepo.assistant.provider.OpenAiChatProvider;
+import com.hieu.edurepo.assistant.mcp.AssistantToolRegistry;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.CatalogSearchService;
+import com.hieu.edurepo.assistant.retrieval.CitationValidationService;
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
+import com.hieu.edurepo.assistant.model.ChatScope;
+import com.hieu.edurepo.assistant.model.QueryIntent;
+import com.hieu.edurepo.assistant.model.RoutingResult;
 import com.hieu.edurepo.assistant.dto.DocumentCardDto;
 import com.hieu.edurepo.assistant.dto.DocumentSearchRequest;
 import com.hieu.edurepo.assistant.dto.DocumentSearchResponse;
@@ -17,7 +33,7 @@ import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static com.hieu.edurepo.assistant.AssistantData.*;
+import static com.hieu.edurepo.assistant.dto.AssistantData.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -131,8 +147,14 @@ class AssistantToolAndBudgetTest {
         assertEquals("c-3", ctx.chunks().get(1).id());
 
         // Văn bản gửi cho OpenAI đã được cắt ngắn theo maxChunkCharsSent nhưng Chunk gốc vẫn giữ nguyên để citation mở đúng trang & highlight
-        assertTrue(ctx.text().contains("[S1] Trang 4"));
-        assertTrue(ctx.text().contains("[S2] Trang 9"));
+        var sourceRows = ctx.text().lines().map(JsonMapper.builder().build()::readTree).toList();
+        assertEquals(2, sourceRows.size());
+        assertEquals("[S1]", sourceRows.getFirst().path("citation").asString());
+        assertEquals("Trang 4", sourceRows.getFirst().path("section").asString());
+        assertEquals("[S2]", sourceRows.getLast().path("citation").asString());
+        assertEquals("Trang 9", sourceRows.getLast().path("section").asString());
+        assertEquals(10L, sourceRows.getLast().path("documentId").asLong());
+        assertEquals("c-3", sourceRows.getLast().path("chunkId").asString());
         assertFalse(ctx.text().contains("[S3]"));
         assertTrue(ctx.text().length() < longText1.length());
         assertEquals(4, ctx.chunks().get(0).pageNumber());
@@ -222,7 +244,7 @@ class AssistantToolAndBudgetTest {
         published.setFileName("spring-boot-3.pdf");
         published.setCreatedBy(user20);
         when(documentRepository.findById(501L)).thenReturn(Optional.of(published));
-        when(assistantStore.query(anyString(), any( org.springframework.jdbc.core.RowMapper.class), eq(501L)))
+        when(assistantStore.query(anyString(), notNull(), eq(501L)))
                 .thenReturn(List.of(Map.of("status", "READY", "chunkCount", 12)));
 
         var pubMeta = toolRegistry.executeTool(10L, AssistantToolRegistry.TOOL_GET_DOCUMENT_METADATA,

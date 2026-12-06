@@ -10,6 +10,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.time.Duration;
@@ -38,6 +40,9 @@ public class RealtimeService {
         }
     });
     private final Set<Connection> connections = ConcurrentHashMap.newKeySet();
+    private final Map<Long, Integer> slotsByUser = new HashMap<>();
+    private final Semaphore initialSnapshots = new Semaphore(4);
+    private int reservedSlots;
     public RealtimeService(RealtimeSnapshotService snapshots, RealtimeChangeTracker changes,
                            @Value("${app.realtime.interval-ms:2000}") long interval,
                            @Value("${app.realtime.safety-refresh-ms:30000}") long safetyRefresh) {
@@ -56,28 +61,63 @@ public class RealtimeService {
         this.safetyRefresh = Math.max(this.interval, safetyRefresh);
         this.metrics = metrics;
     }
-    public synchronized SseEmitter connect(CustomUserPrincipal principal, HttpSession session) {
-        // Lấy snapshot ngay trước khi mở stream để xác thực quyền và phát hiện session/account không hợp lệ.
-        long snapshotStarted = System.nanoTime();
-        var initial = snapshots.snapshot(principal); // authorize before committing the streaming response
-        metrics.realtimeSnapshot(Duration.ofNanos(System.nanoTime() - snapshotStarted));
-        // Giới hạn số kết nối giúp tránh một tài khoản hoặc toàn hệ thống mở quá nhiều SSE connection.
-        if (connections.size() >= 500) {
+    public SseEmitter connect(CustomUserPrincipal principal, HttpSession session) {
+        Long userId = principal.getId();
+        reserveSlot(userId);
+        Connection connection = null;
+        try {
+            // Authenticate and load data outside the lock used for connection limits.
+            var initial = loadInitialSnapshot(principal);
+            var opened = new Connection(principal, session, initial);
+            opened.emitter.onCompletion(() -> opened.close("CLIENT"));
+            opened.emitter.onTimeout(() -> opened.close("TIMEOUT"));
+            opened.emitter.onError(error -> opened.close("SEND_ERROR"));
+            metrics.sseOpened();
+            connection = opened;
+            connections.add(opened);
+            var task = scheduler.scheduleWithFixedDelay(opened::tick, 100, interval, TimeUnit.MILLISECONDS);
+            opened.task = task;
+            if (opened.closed.get()) task.cancel(false);
+            return opened.emitter;
+        } catch (RuntimeException | Error failure) {
+            if (connection == null) releaseSlot(userId);
+            else connection.close("OPEN_ERROR");
+            throw failure;
+        }
+    }
+
+    private RealtimeSnapshotService.Snapshot loadInitialSnapshot(CustomUserPrincipal principal) {
+        if (!initialSnapshots.tryAcquire()) {
+            metrics.sseRejected("SNAPSHOT_LIMIT");
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Quá nhiều kết nối đang mở.");
+        }
+        try {
+            long started = System.nanoTime();
+            var snapshot = snapshots.snapshot(principal);
+            metrics.realtimeSnapshot(Duration.ofNanos(System.nanoTime() - started));
+            return snapshot;
+        } finally {
+            initialSnapshots.release();
+        }
+    }
+
+    private synchronized void reserveSlot(Long userId) {
+        if (reservedSlots >= 500) {
             metrics.sseRejected("SYSTEM_LIMIT");
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Quá nhiều kết nối đang mở.");
         }
-        if (connections.stream().filter(c -> c.principal.getId().equals(principal.getId())).count() >= 5) {
+        int userSlots = slotsByUser.getOrDefault(userId, 0);
+        if (userSlots >= 5) {
             metrics.sseRejected("USER_LIMIT");
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Quá nhiều kết nối đang mở.");
         }
-        var connection = new Connection(principal, session, initial);
-        connections.add(connection);
-        metrics.sseOpened();
-        connection.emitter.onCompletion(() -> connection.close("CLIENT"));
-        connection.emitter.onTimeout(() -> connection.close("TIMEOUT"));
-        connection.emitter.onError(error -> connection.close("SEND_ERROR"));
-        connection.task = scheduler.scheduleWithFixedDelay(connection::tick, 100, interval, TimeUnit.MILLISECONDS);
-        return connection.emitter;
+        slotsByUser.put(userId, userSlots + 1);
+        reservedSlots++;
+    }
+
+    private synchronized void releaseSlot(Long userId) {
+        slotsByUser.computeIfPresent(userId, (id, slots) -> slots == 1 ? null : slots - 1);
+        reservedSlots--;
     }
     @PreDestroy public void shutdown() {
         connections.forEach(connection -> connection.close("SHUTDOWN"));
@@ -152,6 +192,7 @@ public class RealtimeService {
             if (closed.compareAndSet(false, true)) {
                 if (task != null) task.cancel(false);
                 connections.remove(this);
+                releaseSlot(principal.getId());
                 metrics.sseClosed(reason);
                 emitter.complete();
             }

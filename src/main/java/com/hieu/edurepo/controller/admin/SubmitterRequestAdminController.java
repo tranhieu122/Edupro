@@ -21,6 +21,7 @@ import java.util.Objects;
  */
 @Controller
 @RequestMapping("/admin/submitter-requests")
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
 public class SubmitterRequestAdminController {
     private final SubmitterRequestService service;
 

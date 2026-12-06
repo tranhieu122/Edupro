@@ -2,7 +2,12 @@
 // EduRepo Assistant Chatbot Widget (Authentic ChatGPT Web Experience)
 // Giao diện Chat thuần túy, kết nối trực tiếp AI Global Chat
 // ==========================================================================
-import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
+import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, renderDocumentCards, renderMarkdown, renderMermaidDiagrams } from './assistant-markdown.js?v=5.3';
+import { readAssistantResponse, requestWithFreshSession } from './assistant-widget-response.js';
+import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
+import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
+import { mountAssistantVoice } from './assistant-voice.js?v=13';
+import { Toast } from './modules/toast.js?v=1.1';
 
 (() => {
     // ----------------------------------------------------------------------
@@ -11,6 +16,22 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     const triggerBtn = document.querySelector('[data-assistant-trigger]');
     const panel = document.querySelector('[data-assistant-popover]');
     if (!triggerBtn || !panel) return;
+    // Portal nút launcher và khung popover trực tiếp ra document.body để position:fixed
+    // luôn bám chuẩn góc dưới phải viewport, không bao giờ bị header (backdrop-filter/transform)
+    // biến thành containing block gây trôi ngược lên mép trên và bị cắt.
+    if (triggerBtn.parentElement !== document.body) {
+        document.body.appendChild(triggerBtn);
+    }
+    if (panel.parentElement !== document.body) {
+        document.body.appendChild(panel);
+    }
+    if (!document.querySelector('link[data-assistant-research-style]')) {
+        const sheet = document.createElement('link');
+        sheet.rel = 'stylesheet';
+        sheet.href = '/css/components/assistant-research.css?v=2';
+        sheet.dataset.assistantResearchStyle = '';
+        document.head.append(sheet);
+    }
 
     const closeBtn = panel.querySelector('[data-assistant-close]');
     const statusBanner = panel.querySelector('[data-assistant-widget-status]');
@@ -22,6 +43,17 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     const questionTextarea = panel.querySelector('#assistant-widget-question');
     const sendBtn = panel.querySelector('[data-assistant-send-btn]');
     const bodyContainer = panel.querySelector('.chatgpt-popover-body');
+    const voiceMode = mountAssistantVoice({
+        host: panel.querySelector('.chatgpt-footer-container'),
+        trigger: sendBtn,
+        textarea: questionTextarea,
+        form,
+        scope: 'widget',
+        getLatestAnswer: () => {
+            const answers = messagesContainer?.querySelectorAll('.chatgpt-message-assistant .chatgpt-msg-content');
+            return answers?.length ? answers[answers.length - 1].textContent || '' : '';
+        }
+    });
 
     // ----------------------------------------------------------------------
     // 2. State
@@ -32,6 +64,8 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     let messageCount = 0;
     let retryCount = 0;
     let restoredWidgetSession = false;
+    let activeChatController = null;
+    let activeCancelId = null;
 
     // ----------------------------------------------------------------------
     // 3. CSRF & API Helpers
@@ -47,7 +81,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
         return { token, header };
     }
 
-    async function api(path, method = 'GET', body = null, timeoutMs = 45000) {
+    async function api(path, method = 'GET', body = null, timeoutMs = 45000, stoppable = false) {
         const headers = { Accept: 'application/json' };
         const { token, header } = getCsrf();
 
@@ -57,6 +91,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
         }
 
         const controller = new AbortController();
+        if (stoppable) activeChatController = controller;
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
         try {
@@ -91,32 +126,22 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
                 throw quotaErr;
             }
 
-            const contentType = response.headers.get('Content-Type') || '';
-            if (!contentType.includes('application/json')) {
-                if (!response.ok) {
-                    throw new Error('Máy chủ phản hồi không hợp lệ (' + response.status + ').');
-                }
-                return null;
-            }
-
-            const result = await response.json();
-            if (!response.ok) {
-                const message = result.detail || result.message || 'Không thể xử lý yêu cầu.';
-                const err = new Error(message);
-                err.code = result.code;
-                err.status = response.status;
-                throw err;
-            }
-
-            return result;
+            return await readAssistantResponse(response);
         } catch (error) {
             clearTimeout(timeoutId);
             if (error.name === 'AbortError') {
+                if (controller.signal.reason === 'user-stop') {
+                    const cancelled = new Error('Đã dừng phản hồi.');
+                    cancelled.isCancelled = true;
+                    throw cancelled;
+                }
                 const timeoutErr = new Error('Phản hồi đang mất nhiều thời gian. Bạn có thể thử lại sau.');
                 timeoutErr.isTimeout = true;
                 throw timeoutErr;
             }
             throw error;
+        } finally {
+            if (activeChatController === controller) activeChatController = null;
         }
     }
 
@@ -144,11 +169,15 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
             if (messages.length === 0) return;
             if (heroView) heroView.hidden = true;
             if (suggestionsContainer) suggestionsContainer.hidden = true;
+            let priorQuestion = '';
             for (const msg of messages) {
                 if (msg.role === 'USER') {
                     appendUserMessage(msg.content || '');
+                    priorQuestion = msg.content || '';
                 } else {
-                    appendAssistantMessage(msg.content || '', msg.sources || []);
+                    appendAssistantMessage(msg.content || '', msg.sources || [],
+                        '', msg.scope || 'GLOBAL', null, msg.id || null, msg.feedback || null,
+                        msg.status || 'COMPLETED', priorQuestion);
                 }
                 messageCount++;
             }
@@ -162,6 +191,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     function openWidget() {
         panel.hidden = false;
         triggerBtn.setAttribute('aria-expanded', 'true');
+        triggerBtn.hidden = true;
         restoreWidgetSessionIfNeeded();
 
         requestAnimationFrame(() => {
@@ -174,8 +204,10 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     }
 
     function closeWidget() {
+        voiceMode?.close();
         panel.hidden = true;
         triggerBtn.setAttribute('aria-expanded', 'false');
+        triggerBtn.hidden = false;
         triggerBtn.focus();
     }
 
@@ -201,21 +233,95 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     });
 
     // ----------------------------------------------------------------------
-    // 6. Composer & Gửi Câu Hỏi
+    // 6. Composer & Gửi Câu Hỏi (Hỗ trợ dán ảnh chụp màn hình Ctrl+V)
     // ----------------------------------------------------------------------
+    let widgetPendingImage = null;
+    let widgetPendingImageUrl = null;
+    const widgetPreviewChip = document.createElement('div');
+    widgetPreviewChip.className = 'widget-pasted-image-chip';
+    widgetPreviewChip.hidden = true;
+    const widgetPreviewThumb = document.createElement('img');
+    widgetPreviewThumb.className = 'widget-pasted-image-thumb';
+    widgetPreviewThumb.alt = 'Ảnh đã dán';
+    const widgetPreviewRemove = document.createElement('button');
+    widgetPreviewRemove.type = 'button';
+    widgetPreviewRemove.className = 'widget-pasted-image-remove';
+    widgetPreviewRemove.setAttribute('aria-label', 'Bỏ ảnh đã dán');
+    widgetPreviewRemove.textContent = '✕';
+    widgetPreviewChip.append(widgetPreviewThumb, widgetPreviewRemove);
+    if (form && form.parentElement) {
+        form.parentElement.insertBefore(widgetPreviewChip, form);
+    }
+
+    function setWidgetPendingImage(file) {
+        if (!file || !file.type || !file.type.startsWith('image/')) return;
+        if (file.size > 10 * 1024 * 1024) {
+            setStatus('Ảnh vượt quá giới hạn 10 MB.', 'error');
+            return;
+        }
+        if (widgetPendingImageUrl) URL.revokeObjectURL(widgetPendingImageUrl);
+        widgetPendingImage = file;
+        widgetPendingImageUrl = URL.createObjectURL(file);
+        widgetPreviewThumb.src = widgetPendingImageUrl;
+        widgetPreviewChip.hidden = false;
+        setStatus('Đã dán ảnh. Nhấn Enter để AI đọc và trả lời.', 'normal');
+        questionTextarea?.focus();
+        updateComposerState();
+    }
+
+    function clearWidgetPendingImage(revoke = true) {
+        if (revoke && widgetPendingImageUrl) URL.revokeObjectURL(widgetPendingImageUrl);
+        widgetPendingImage = null;
+        widgetPendingImageUrl = null;
+        widgetPreviewThumb.removeAttribute('src');
+        widgetPreviewChip.hidden = true;
+        updateComposerState();
+    }
+
+    widgetPreviewRemove.addEventListener('click', () => {
+        clearWidgetPendingImage(true);
+        setStatus('', 'normal');
+    });
+
+    questionTextarea?.addEventListener('paste', (event) => {
+        const items = event.clipboardData?.items;
+        if (!items) return;
+        for (const item of items) {
+            if (item.kind === 'file' && item.type && item.type.startsWith('image/')) {
+                const file = item.getAsFile();
+                if (file) {
+                    event.preventDefault();
+                    setWidgetPendingImage(file);
+                    return;
+                }
+            }
+        }
+    });
+
     function updateComposerState() {
-        const hasText = questionTextarea && questionTextarea.value.trim().length > 0;
+        const hasText = (questionTextarea && questionTextarea.value.trim().length > 0) || Boolean(widgetPendingImage);
         if (sendBtn) {
-            if (hasText) {
-                sendBtn.classList.remove('mode-voice');
+            if (isWaitingAnswer) {
+                sendBtn.classList.remove('mode-voice', 'mode-send');
+                sendBtn.classList.add('mode-stop');
+                sendBtn.type = 'button';
+                sendBtn.disabled = false;
+                sendBtn.title = 'Dừng phản hồi';
+                sendBtn.setAttribute('aria-label', 'Dừng phản hồi');
+            } else if (hasText) {
+                sendBtn.classList.remove('mode-voice', 'mode-stop');
                 sendBtn.classList.add('mode-send');
-                sendBtn.disabled = isWaitingAnswer;
+                sendBtn.type = 'submit';
+                sendBtn.disabled = false;
                 sendBtn.title = 'Gửi câu hỏi (Enter)';
+                sendBtn.setAttribute('aria-label', 'Gửi câu hỏi');
             } else {
-                sendBtn.classList.remove('mode-send');
+                sendBtn.classList.remove('mode-send', 'mode-stop');
                 sendBtn.classList.add('mode-voice');
-                sendBtn.disabled = true;
-                sendBtn.title = 'Nhập câu hỏi để gửi';
+                sendBtn.type = 'button';
+                sendBtn.disabled = false;
+                sendBtn.title = voiceMode?.isOpen() ? 'Dừng nói' : 'Bắt đầu nói';
+                sendBtn.setAttribute('aria-label', sendBtn.title);
             }
         }
         if (questionTextarea) {
@@ -245,7 +351,8 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     questionTextarea?.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
             event.preventDefault();
-            if (!sendBtn.disabled) {
+            const hasText = (questionTextarea.value.trim().length > 0) || Boolean(widgetPendingImage);
+            if (hasText && !isWaitingAnswer) {
                 submitQuestion();
             }
         }
@@ -254,6 +361,23 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     form?.addEventListener('submit', (event) => {
         event.preventDefault();
         submitQuestion();
+    });
+
+    sendBtn?.addEventListener('click', (event) => {
+        if (isWaitingAnswer) {
+            event.preventDefault();
+            if (activeCancelId) {
+                const { token, header } = getCsrf();
+                void fetch('/api/assistant/requests/' + encodeURIComponent(activeCancelId) + '/cancel', {
+                    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                    headers: token ? { [header]: token } : {}
+                }).catch(() => {});
+            }
+            activeChatController?.abort('user-stop');
+        } else if (sendBtn.classList.contains('mode-voice')) {
+            event.preventDefault();
+            voiceMode?.open?.();
+        }
     });
 
     // Gợi ý câu hỏi nhanh
@@ -272,18 +396,26 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
 
     async function submitQuestion() {
         const question = questionTextarea.value.trim();
-        if (!question || isWaitingAnswer) return;
+        const imageFile = widgetPendingImage;
+        const imagePreviewUrl = widgetPendingImageUrl;
+        if ((!question && !imageFile) || isWaitingAnswer) return;
 
         lastQuestion = question;
         lastClientMsgId = 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        activeCancelId = lastClientMsgId;
+
+        isWaitingAnswer = true;
+        form.setAttribute('aria-busy', 'true');
+        setStatus(imageFile ? 'Đang đọc hình ảnh và phân tích…' : 'Đang xử lý…');
 
         // Ẩn hero view và suggestions khi đã bắt đầu chat
         if (heroView) heroView.hidden = true;
         if (suggestionsContainer) suggestionsContainer.hidden = true;
 
         // Thêm câu hỏi của user
-        appendUserMessage(question);
+        appendUserMessage(question || 'Đọc câu hỏi trong ảnh này và giải đáp giúp tôi.', imagePreviewUrl);
         messageCount++;
+        if (imageFile) clearWidgetPendingImage(false);
 
         // Dọn input
         questionTextarea.value = '';
@@ -294,7 +426,6 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
             box.style.height = '48px';
             box.style.maxHeight = '52px';
         }
-        isWaitingAnswer = true;
         updateComposerState();
 
         // Hiển thị trạng thái typing
@@ -303,8 +434,42 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
 
         try {
             const storedSessionId = sessionStorage.getItem('edurepo_widget_session_id') || null;
-            const payload = { question, clientMessageId: lastClientMsgId, sessionId: storedSessionId };
-            const answerData = await api('/api/assistant/chat', 'POST', payload, 50000);
+            let answerData;
+            if (imageFile) {
+                const formData = new FormData();
+                formData.append('image', imageFile, imageFile.name || 'screenshot.png');
+                if (question) formData.append('question', question);
+                if (storedSessionId) formData.append('sessionId', storedSessionId);
+                formData.append('clientMessageId', lastClientMsgId);
+
+                const headers = { Accept: 'application/json' };
+                const { token, header } = getCsrf();
+                if (token && header) headers[header] = token;
+                const controller = new AbortController();
+                activeChatController = controller;
+                const response = await fetch('/api/assistant/chat/image', {
+                    method: 'POST',
+                    headers,
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    signal: controller.signal,
+                    body: formData
+                });
+                activeChatController = null;
+                if (response.status === 401 || (response.redirected && response.url.includes('/login'))) {
+                    const authErr = new Error('Bạn cần đăng nhập để sử dụng tính năng này.');
+                    authErr.isAuth = true;
+                    throw authErr;
+                }
+                answerData = await readAssistantResponse(response);
+            } else {
+                answerData = await requestWithFreshSession(
+                    sessionId => api('/api/assistant/chat', 'POST',
+                        { question, clientMessageId: lastClientMsgId, sessionId }, 155000, true),
+                    storedSessionId,
+                    () => sessionStorage.removeItem('edurepo_widget_session_id')
+                );
+            }
 
             typingEl.remove();
 
@@ -313,16 +478,29 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
             }
 
             if (answerData && answerData.answer) {
-                appendAssistantMessage(answerData.answer, answerData.sources || [], answerData.documents || [],
-                    answerData.message || '', answerData.scope || 'GLOBAL', answerData.inventory || null);
+                const answerWrapper = appendAssistantMessage(answerData.answer, answerData.sources || [], answerData.documents || [],
+                    answerData.message || '', answerData.scope || 'GLOBAL', answerData.inventory || null,
+                    null, null, answerData.status || 'COMPLETED', question);
+                if (answerData.sessionId && lastClientMsgId) {
+                    void attachPersistedWidgetActions(answerWrapper, answerData.sessionId, lastClientMsgId);
+                }
+                if (answerData.status !== 'ERROR') document.dispatchEvent(new CustomEvent('edurepo:voice-answer', { detail: { scope: 'widget', text: answerData.answer } }));
                 setStatus(answerData.status === 'ERROR' ? answerData.answer : '', answerData.status === 'ERROR' ? 'error' : 'normal');
+                if (answerData.status === 'ERROR' && !questionTextarea.value.trim()) questionTextarea.value = question;
                 messageCount++;
                 retryCount = 0;
             } else {
-                appendAssistantMessage('Rất tiếc, không nhận được phản hồi từ hệ thống. Hãy thử lại.');
+                if (!questionTextarea.value.trim()) questionTextarea.value = question;
+                setStatus('Không nhận được phản hồi. Hãy thử lại.', 'error');
             }
         } catch (error) {
             typingEl.remove();
+            if (error.isCancelled) {
+                setStatus('Đã dừng phản hồi. Bạn có thể hỏi lại.', 'normal');
+                return;
+            }
+            setStatus('', 'normal');
+            if (!questionTextarea.value.trim()) questionTextarea.value = question;
             const canRetry = retryCount < 1;
             if (error.isAuth) {
                 appendErrorCard('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', () => { window.location.href = '/login'; });
@@ -331,13 +509,13 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
             } else if (error.status === 429) {
                 appendErrorCard('Hệ thống AI đang tạm thời đạt giới hạn yêu cầu (429). Vui lòng đợi giây lát rồi thử lại.', canRetry ? () => retryLastQuestion() : null);
             } else {
-                appendErrorCard('Đã xảy ra lỗi: ' + error.message, canRetry ? () => retryLastQuestion() : null);
+                appendErrorCard(error instanceof TypeError ? 'Mất kết nối. Hãy kiểm tra mạng rồi thử lại.' : error.message, canRetry ? () => retryLastQuestion() : null);
             }
         } finally {
+            if (activeCancelId === lastClientMsgId) activeCancelId = null;
             isWaitingAnswer = false;
+            form.removeAttribute('aria-busy');
             updateComposerState();
-            smartScrollToBottom();
-            requestAnimationFrame(() => questionTextarea?.focus());
         }
     }
 
@@ -352,15 +530,28 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     // ----------------------------------------------------------------------
     // 7. Render Tin Nhắn & Nguồn Tham Khảo (Safe Markdown & A11y)
     // ----------------------------------------------------------------------
-    function appendUserMessage(text) {
+    function appendUserMessage(text, imageUrl = null) {
         const bubble = document.createElement('div');
         bubble.className = 'assistant-msg-user';
-        bubble.textContent = text;
+        if (imageUrl) {
+            const img = document.createElement('img');
+            img.className = 'widget-user-image-preview';
+            img.src = imageUrl;
+            img.alt = 'Ảnh câu hỏi đã dán';
+            bubble.append(img);
+        }
+        const p = document.createElement('span');
+        p.textContent = text;
+        bubble.append(p);
+        const follow = isNearBottom();
         messagesContainer.append(bubble);
-        smartScrollToBottom();
+        smartScrollToBottom(follow);
     }
 
-    function appendAssistantMessage(markdownText, sources = [], documents = [], resultMessage = '', scope = 'GLOBAL', inventory = null) {
+    function appendAssistantMessage(markdownText, sources = [], documents = [], resultMessage = '',
+            scope = 'GLOBAL', inventory = null, messageId = null, feedback = null,
+            status = 'COMPLETED', question = '') {
+        const text = String(markdownText || '');
         const msgWrapper = document.createElement('div');
         msgWrapper.className = 'assistant-msg-bot';
 
@@ -373,7 +564,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
         avatar.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2.75l1.45 5.8L19.25 10l-5.8 1.45L12 17.25l-1.45-5.8L4.75 10l5.8-1.45L12 2.75Z"/></svg>';
 
         const name = document.createElement('span');
-        name.textContent = 'EduPro';
+        name.textContent = 'EduRepo AI';
 
         header.append(avatar, name);
         msgWrapper.append(header);
@@ -390,13 +581,148 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
                     + (s.chunkId ? '#chunk-' + encodeURIComponent(s.chunkId) : (s.page != null ? '#page=' + s.page : ''));
                 window.open(viewerUrl, '_blank', 'noopener');
             };
+            const isResearchAnswer = markdownText.includes('### Nguồn Internet')
+                || markdownText.includes('### Khóa học đề xuất')
+                || markdownText.includes('### Nguồn tham khảo')
+                || /(?:^|\n)- \[[^\]\n]{1,180}\]\((?:https?:\/\/|\/(?:view|repository)\/)[^\s)]+\) \|/.test(markdownText);
+            const displayMarkdown = markdownText
+                .replace(/^\s*#{1,6}\s*(?:Tìm\s+kiếm\s+(?:trong|trên)\s+Internet|Nguồn(?:\s+từ)?\s+Internet|Nguồn\s+web)\s*:?\s*\r?\n+/gim, '');
             renderMarkdown(
                 document,
                 content,
-                markdownText,
+                displayMarkdown,
                 new Set((sources || []).map(source => source.number)),
                 openWidgetSource
             );
+            if (isResearchAnswer) {
+                content.classList.add('assistant-widget-research');
+                const lastCardByBlock = new WeakMap();
+                content.querySelectorAll('li > a').forEach(link => {
+                    const item = link.parentElement;
+                    if (!item || item.children.length !== 1 || item.querySelectorAll('a').length !== 1) return;
+                    const sourceTitle = link.textContent.trim();
+                    const details = item.textContent.slice(link.textContent.length).trim().replace(/^\|\s*/, '');
+                    const sourceFields = details.split(/\s*\|\s*/);
+                    let url;
+                    try { url = new URL(link.href, window.location.origin); } catch { return; }
+                    if (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)
+                            && url.port === '8080' && /^\/(?:view|repository)\/[1-9]\d*$/.test(url.pathname)) {
+                        link.href = url.pathname;
+                        url = new URL(link.href, window.location.origin);
+                    }
+                    if (url.origin !== window.location.origin && url.protocol !== 'https:') return;
+                    const preview = document.createElement('span');
+                    preview.className = 'assistant-widget-research-preview';
+                    if (/^\/repository\/[1-9]\d*$/.test(url.pathname) || /^\/view\/[1-9]\d*$/.test(url.pathname)) {
+                        const id = url.pathname.match(/\d+$/)[0];
+                        const cover = document.createElement('img');
+                        cover.src = `/repository/${id}/cover`;
+                        cover.alt = '';
+                        cover.loading = 'lazy';
+                        preview.append(cover);
+                    } else if (url.protocol === 'https:') {
+                        const icon = document.createElement('img');
+                        let sourceImage = null;
+                        if ((sourceFields.length === 5 || sourceFields.length === 9) && sourceFields[3]) {
+                            try {
+                                const candidate = new URL(sourceFields[3]);
+                                if (candidate.protocol === 'https:' && candidate.hostname === url.hostname
+                                        && !candidate.search && !candidate.hash) sourceImage = candidate.href;
+                            } catch (_) { /* Invalid source images use the site's favicon. */ }
+                        }
+                        const highResIconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=128`;
+                        const originFaviconUrl = url.origin + '/favicon.ico';
+                        icon.src = sourceImage || highResIconUrl;
+                        if (sourceImage) preview.classList.add('has-resource-image');
+                        icon.alt = '';
+                        icon.loading = 'lazy';
+                        icon.referrerPolicy = 'no-referrer';
+                        icon.dataset.originFavicon = originFaviconUrl;
+                        preview.append(icon);
+                    } else return;
+                    if (preview.querySelector('img')) {
+                        const fallback = document.createElement('span');
+                        fallback.className = 'assistant-widget-research-fallback';
+                        fallback.textContent = /^\/(?:view|repository)\//.test(url.pathname)
+                            ? 'EduRepo' : url.hostname.replace(/^www\./, '').slice(0, 2).toUpperCase();
+                        preview.querySelector('img').addEventListener('error', event => {
+                            const img = event.currentTarget;
+                            if (!img.dataset.fallbackTried && img.dataset.originFavicon && img.src !== img.dataset.originFavicon) {
+                                img.dataset.fallbackTried = '1';
+                                preview.classList.remove('has-resource-image');
+                                img.src = img.dataset.originFavicon;
+                            } else {
+                                img.hidden = true;
+                                fallback.hidden = false;
+                            }
+                        });
+                        fallback.hidden = true;
+                        preview.append(fallback);
+                    }
+                    const isInternalDoc = /^\/(?:view|repository)\//.test(url.pathname);
+                    link.classList.add('assistant-widget-research-link');
+                    link.dataset.resourceType = isInternalDoc
+                        ? 'INTERNAL_DOCUMENT'
+                        : ((sourceFields.length === 5 || sourceFields.length === 9) && sourceFields[4] ? sourceFields[4] : 'WEBSITE');
+                    const infoCol = document.createElement('span');
+                    infoCol.className = 'assistant-widget-research-info';
+                    const type = document.createElement('span');
+                    type.className = 'assistant-widget-resource-type';
+                    type.textContent = ({ INTERNAL_DOCUMENT: 'Học liệu EduRepo', BOOK: 'Sách · Internet', COURSE: 'Khóa học · Internet',
+                        VIDEO: 'Video · Internet', ARTICLE: 'Bài viết · Internet', DOCUMENTATION: 'Tài liệu chính thức · Internet', WEBSITE: 'Internet' })
+                        [link.dataset.resourceType] || 'Internet';
+                    const titleEl = document.createElement('strong');
+                    titleEl.className = 'assistant-widget-resource-title';
+                    titleEl.textContent = sourceTitle;
+                    const subParts = [];
+                    if (sourceFields[1]) subParts.push(sourceFields[1]);
+                    if (sourceFields.length === 9 && sourceFields[6]) subParts.push(sourceFields[6]);
+                    if (sourceFields[2]) subParts.push(sourceFields[2]);
+                    if (!isInternalDoc && !subParts.some(p => p.toLowerCase().includes(url.hostname.replace(/^www\./, '').toLowerCase()))) {
+                        subParts.push(url.hostname.replace(/^www\./, ''));
+                    }
+                    infoCol.append(type, titleEl);
+                    if (subParts.length) {
+                        const subEl = document.createElement('span');
+                        subEl.className = 'assistant-widget-resource-subtitle';
+                        subEl.textContent = subParts.join(' · ');
+                        infoCol.append(subEl);
+                    }
+                    const description = document.createElement('small');
+                    description.className = 'assistant-widget-resource-desc';
+                    description.textContent = sourceFields[0] || 'Mở nguồn để xem nội dung chi tiết.';
+                    infoCol.append(description);
+                    const action = document.createElement('span');
+                    action.className = 'assistant-widget-resource-action';
+                    action.textContent = isInternalDoc ? 'Xem tài liệu ↗'
+                        : link.dataset.resourceType === 'BOOK' ? 'Xem sách ↗'
+                        : link.dataset.resourceType === 'COURSE' ? 'Truy cập khóa học ↗'
+                        : link.dataset.resourceType === 'DOCUMENTATION' ? 'Đọc tài liệu ↗' : 'Xem nguồn ↗';
+                    infoCol.append(action);
+                    link.replaceChildren(preview, infoCol);
+                    item.replaceChildren(link);
+                    const citation = [...content.querySelectorAll('a[data-research-source-id]')]
+                        .find(sourceLink => sourceLink.href === link.href);
+                    if (citation) {
+                        citation.classList.add('assistant-resource-citation');
+                        citation.textContent = sourceTitle;
+                        citation.title = `${sourceTitle} · ${url.hostname}`;
+                        const block = citation.closest('li')?.parentElement || citation.closest('p') || citation.parentElement;
+                        const inlineCard = document.createElement('div');
+                        inlineCard.className = 'assistant-widget-resource-card';
+                        inlineCard.append(link);
+                        item.remove();
+                        (lastCardByBlock.get(block) || block)?.insertAdjacentElement('afterend', inlineCard);
+                        if (block) lastCardByBlock.set(block, inlineCard);
+                    }
+                });
+                content.querySelectorAll('h3, h4').forEach(heading => {
+                    if (heading.textContent.trim() === 'Nguồn tham khảo') heading.remove();
+                });
+                content.querySelectorAll('ul, ol').forEach(list => {
+                    if (!list.children.length) list.remove();
+                });
+            }
             content.querySelectorAll('.assistant-citation').forEach(btn => {
                 const num = Number(btn.getAttribute('data-source-number') || btn.textContent.replace(/[^\d]/g, ''));
                 const s = sourceByNum.get(num);
@@ -429,8 +755,151 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
             msgWrapper.append(accordion);
         }
 
+        // Lazy render Mermaid nếu có khối code language-mermaid
+        if (typeof renderMermaidDiagrams === 'function') {
+            renderMermaidDiagrams(content).catch(() => {});
+        }
+
+        // Thanh công cụ gọn cho câu trả lời widget (Sao chép, Đọc)
+        if (text && String(text).trim()) {
+            const bar = document.createElement('div');
+            bar.className = 'assistant-widget-msg-actions';
+
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'assistant-widget-action-btn';
+            copyBtn.textContent = 'Sao chép';
+            copyBtn.title = 'Sao chép nội dung câu trả lời';
+            copyBtn.addEventListener('click', async () => {
+                try {
+                    const plain = typeof stripMarkdownToPlainText === 'function' ? stripMarkdownToPlainText(text) : text;
+                    await navigator.clipboard.writeText(plain);
+                    Toast.success('Đã sao chép câu trả lời.');
+                    copyBtn.textContent = 'Đã chép';
+                    setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1600);
+                } catch {}
+            });
+            bar.append(copyBtn);
+            if (messageId) appendWidgetFeedbackAndVersions(bar, messageId, feedback);
+
+            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                const speakBtn = document.createElement('button');
+                speakBtn.type = 'button';
+                speakBtn.className = 'assistant-widget-action-btn';
+                speakBtn.textContent = 'Đọc';
+                speakBtn.title = 'Đọc câu trả lời bằng giọng nói';
+                speakBtn.addEventListener('click', () => {
+                    if (speakBtn.dataset.speaking === '1') {
+                        window.speechSynthesis.cancel();
+                        speakBtn.dataset.speaking = '0';
+                        speakBtn.textContent = 'Đọc';
+                        return;
+                    }
+                    window.speechSynthesis.cancel();
+                    const plain = typeof stripMarkdownToPlainText === 'function' ? stripMarkdownToPlainText(text) : text;
+                    const u = new SpeechSynthesisUtterance(plain.slice(0, 3000));
+                    u.lang = 'vi-VN';
+                    u.onend = u.onerror = () => { speakBtn.dataset.speaking = '0'; speakBtn.textContent = 'Đọc'; };
+                    speakBtn.dataset.speaking = '1';
+                    speakBtn.textContent = 'Dừng đọc';
+                    window.speechSynthesis.speak(u);
+                });
+                bar.append(speakBtn);
+            }
+            msgWrapper.append(bar);
+
+            if (typeof buildFollowUpSuggestions === 'function' && question && status !== 'ERROR' && status !== 'FAILED') {
+                const followUps = buildFollowUpSuggestions({
+                    question,
+                    answer: text,
+                    sources,
+                    scope: scope || 'GLOBAL',
+                    status
+                }).slice(0, 3);
+                if (followUps.length) {
+                    const fWrap = document.createElement('div');
+                    fWrap.className = 'assistant-widget-followups';
+                    followUps.forEach(sugg => {
+                        const chip = document.createElement('button');
+                        chip.type = 'button';
+                        chip.className = 'assistant-widget-followup-chip';
+                        chip.textContent = sugg;
+                        chip.title = 'Nhấn để gửi câu hỏi ngay';
+                        chip.addEventListener('click', () => {
+                            if (!questionTextarea || isWaitingAnswer) return;
+                            questionTextarea.value = sugg;
+                            questionTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+                            submitQuestion();
+                        });
+                        fWrap.append(chip);
+                    });
+                    msgWrapper.append(fWrap);
+                }
+            }
+        }
+
+        const follow = isNearBottom();
         messagesContainer.append(msgWrapper);
+        smartScrollToBottom(follow);
+        return msgWrapper;
+    }
+
+    async function reloadWidgetMessages() {
+        if (typeof closeActiveRichModal === 'function') closeActiveRichModal();
+        if (typeof disposeAllAssistantCharts === 'function') disposeAllAssistantCharts(messagesContainer);
+        if (typeof disposeAllAssistantDiagrams === 'function') disposeAllAssistantDiagrams(messagesContainer);
+        if (typeof disposeAllAssistantEditors === 'function') disposeAllAssistantEditors();
+        messagesContainer.replaceChildren();
+        messageCount = 0;
+        restoredWidgetSession = false;
+        await restoreWidgetSessionIfNeeded();
         smartScrollToBottom();
+    }
+
+    async function attachPersistedWidgetActions(wrapper, sessionId, clientMessageId) {
+        try {
+            const page = await api(`/api/assistant/sessions/${encodeURIComponent(sessionId)}/messages`, 'GET', null, 15000);
+            const messages = Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : []);
+            const promptIndex = messages.findIndex(message => message.role === 'USER' && message.clientMessageId === clientMessageId);
+            if (promptIndex < 0) return;
+            const answer = messages.slice(promptIndex + 1).find(message => message.role === 'ASSISTANT');
+            const bar = wrapper.querySelector('.assistant-widget-msg-actions');
+            if (answer?.id && bar?.isConnected) appendWidgetFeedbackAndVersions(bar, answer.id, answer.feedback);
+        } catch (_) { /* A saved answer remains readable if history is temporarily unavailable. */ }
+    }
+
+    function appendWidgetFeedbackAndVersions(bar, messageId, feedback) {
+        if (bar.dataset.persistedActions) return;
+        bar.dataset.persistedActions = messageId;
+        const sessionId = sessionStorage.getItem('edurepo_widget_session_id');
+        if (!sessionId) return;
+
+        for (const [rating, label] of [['HELPFUL', 'Hữu ích'], ['UNHELPFUL', 'Chưa hữu ích']]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'assistant-widget-action-btn';
+            button.textContent = label;
+            button.title = label + ' câu trả lời';
+            button.setAttribute('aria-label', button.title);
+            button.setAttribute('aria-pressed', String(feedback === rating));
+            button.disabled = Boolean(feedback);
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                try {
+                    await api('/api/assistant/messages/' + encodeURIComponent(messageId) + '/feedback', 'POST', { rating });
+                    bar.querySelectorAll('[data-feedback-rating]').forEach(item => {
+                        item.disabled = true;
+                        item.setAttribute('aria-pressed', String(item.dataset.feedbackRating === rating));
+                    });
+                    Toast.success('Đã ghi nhận đánh giá.');
+                } catch (error) {
+                    button.disabled = false;
+                    setStatus(error.message || 'Không lưu được đánh giá.', 'error');
+                }
+            });
+            button.dataset.feedbackRating = rating;
+            bar.append(button);
+        }
     }
 
     function appendWidgetInventoryLoadMore(msgWrapper, contentEl, inventory) {
@@ -589,12 +1058,12 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
         return bodyContainer.scrollHeight - bodyContainer.scrollTop - bodyContainer.clientHeight <= threshold;
     }
 
-    function smartScrollToBottom() {
+    function smartScrollToBottom(follow = isNearBottom()) {
         if (!bodyContainer) return;
-        if (isNearBottom()) {
+        if (follow) {
             bodyContainer.scrollTo({
                 top: bodyContainer.scrollHeight,
-                behavior: 'smooth'
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
             });
             if (scrollBottomBtn) scrollBottomBtn.hidden = true;
         } else {
@@ -611,7 +1080,7 @@ import { renderDocumentCards, renderMarkdown } from './assistant-markdown.js';
     scrollBottomBtn?.addEventListener('click', () => {
         bodyContainer?.scrollTo({
             top: bodyContainer.scrollHeight,
-            behavior: 'smooth'
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
         });
         scrollBottomBtn.hidden = true;
     });

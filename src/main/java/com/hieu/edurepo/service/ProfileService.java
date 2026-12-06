@@ -8,6 +8,7 @@ import com.hieu.edurepo.repository.*;
 import com.hieu.edurepo.util.PasswordPolicy;
 import jakarta.validation.Validator;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,8 @@ public class ProfileService {
     private final AvatarStorageService avatars;
     private final Validator validator;
     private final RealtimeChangeTracker realtimeChanges;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.security.AccountSessionCacheService accountSessionCache;
     public ProfileService(UserRepository users, RoleRepository roles, BookmarkRepository bookmarks,
                           DocumentCollectionRepository collections, CollectionItemRepository items,
                           PasswordEncoder encoder, AvatarStorageService avatars, Validator validator,
@@ -80,6 +83,9 @@ public class ProfileService {
         if (!next.equals(confirmation)) throw new IllegalArgumentException("Xác nhận mật khẩu mới không khớp.");
         if (encoder.matches(next, account.getPassword())) throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại.");
         account.setPassword(encoder.encode(next)); account.setPasswordResetRequestedAt(null);
+        if (accountSessionCache != null) {
+            accountSessionCache.invalidateAndExpireSessions(id, null);
+        }
         realtimeChanges.changedForUserAfterCommit(id);
     }
     public void uploadAvatar(Long id, MultipartFile file) {
@@ -121,6 +127,21 @@ public class ProfileService {
         verify(account, password);
         if (!acknowledged || !"XÓA TÀI KHOẢN".equals(confirmation))
             throw new IllegalArgumentException("Vui lòng xác nhận cảnh báo và nhập chính xác XÓA TÀI KHOẢN.");
+        anonymizeAccount(account);
+    }
+
+    /** Admin xóa tài khoản bằng cùng cơ chế ẩn danh, kể cả khi tài khoản đã có tài liệu. */
+    @PreAuthorize("hasRole('ADMIN')")
+    public void deleteAccountAsAdmin(Long id) {
+        roles.lockByName(RoleName.ADMIN).orElseThrow();
+        User account = users.lockById(id)
+                .filter(user -> user.getDeletedAt() == null)
+                .orElseThrow(() -> new AccessDeniedException("Không tìm thấy tài khoản."));
+        anonymizeAccount(account);
+    }
+
+    private void anonymizeAccount(User account) {
+        Long id = account.getId();
         if (account.getRoles().stream().anyMatch(role -> role.getName() == RoleName.ADMIN)
                 && users.countActiveRole(RoleName.ADMIN) <= 1)
             throw new IllegalArgumentException("Không thể xóa quản trị viên hoạt động cuối cùng. Hãy bổ sung quản trị viên trước.");
@@ -138,6 +159,9 @@ public class ProfileService {
         account.setEnabled(false); account.getRoles().clear(); account.setPasswordResetRequestedAt(null);
         account.setDeletedAt(java.time.LocalDateTime.now());
         users.flush();
+        if (accountSessionCache != null) {
+            accountSessionCache.invalidateAndExpireSessions(id, null);
+        }
         realtimeChanges.changedForUserAfterCommit(id);
     }
 }

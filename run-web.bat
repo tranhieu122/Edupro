@@ -9,6 +9,7 @@ if exist "%~dp0.env" (
 if not defined SPRING_PROFILES_ACTIVE set "SPRING_PROFILES_ACTIVE=dev"
 if not defined UPLOAD_DIR set "UPLOAD_DIR=%~dp0uploads"
 if not defined MAIL_USERNAME set "MAIL_USERNAME=theshup990@gmail.com"
+if not defined EDUREPO_JVM_OPTS set "EDUREPO_JVM_OPTS=-Xms512m -Xmx1536m -XX:+UseG1GC -XX:MaxGCPauseMillis=150 -XX:+UseStringDeduplication"
 set "APP_URL=http://127.0.0.1:8080"
 set "HOME_URL=%APP_URL%/?launch=%RANDOM%%RANDOM%"
 
@@ -59,16 +60,20 @@ if defined ENABLE_DEMO_DEFAULTS (
 echo Buoc 1/3 - Cau hinh Gmail de gui OTP
 echo Mail gui OTP: %MAIL_USERNAME%
 if defined MAIL_USERNAME if not defined MAIL_PASSWORD (
-    for /f "usebackq delims=" %%P in (`powershell.exe -NoProfile -Command "$secret=Read-Host 'Nhap Gmail App Password 16 ky tu cho %MAIL_USERNAME%' -AsSecureString; $pointer=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }"`) do set "MAIL_PASSWORD=%%P"
+    if defined ENABLE_DEMO_DEFAULTS (
+        echo Chua co Gmail App Password. Web van khoi dong; email OTP se chua gui duoc.
+    ) else (
+        for /f "usebackq delims=" %%P in (`powershell.exe -NoProfile -Command "$secret=Read-Host 'Nhap Gmail App Password 16 ky tu cho %MAIL_USERNAME%' -AsSecureString; $pointer=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }"`) do set "MAIL_PASSWORD=%%P"
+    )
 )
-if defined MAIL_USERNAME if not defined MAIL_PASSWORD (
+if defined MAIL_USERNAME if not defined MAIL_PASSWORD if not defined ENABLE_DEMO_DEFAULTS (
     echo.
     echo Chua co Gmail App Password nen email OTP that se khong gui duoc.
     echo Hay tao App Password trong Google Account roi chay lai file nay.
     pause
     exit /b 1
 )
-echo Da nhan Gmail App Password.
+if defined MAIL_PASSWORD echo Da nhan Gmail App Password.
 echo.
 
 echo.
@@ -95,17 +100,17 @@ if defined USES_MYSQL_PROFILE (
     if defined DB_PASSWORD (
         rem Reuse a password already present in the process environment without prompting again.
         echo Da co DB_PASSWORD trong moi truong. Dang khoi dong web...
-        echo Buoc 3/3 - Khoi dong EduRepo
-        .\mvnw.cmd "-Dmaven.repo.local=%~dp0.m2\repository" --no-transfer-progress compile spring-boot:run
+        echo Buoc 3/3 - Khoi dong EduRepo (JVM: %EDUREPO_JVM_OPTS%)
+        .\mvnw.cmd "-Dmaven.repo.local=%~dp0.m2\repository" --no-transfer-progress -Pweb-run -Dmaven.test.skip=true "-Dspring-boot.run.jvmArguments=%EDUREPO_JVM_OPTS%" spring-boot:run
     ) else (
         rem Keep the password inside PowerShell's process environment. This avoids cmd.exe
         rem corrupting passwords that contain characters such as &, !, ^, or quotation marks.
-        powershell.exe -NoProfile -Command "$secret=Read-Host 'Nhap mat khau MySQL cua user root (Enter neu de trong neu MySQL khong co mat khau)' -AsSecureString; $pointer=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret); try { $env:DB_PASSWORD=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer); Write-Host 'Buoc 3/3 - Khoi dong EduRepo'; & '.\mvnw.cmd' '-Dmaven.repo.local=%~dp0.m2\repository' '--no-transfer-progress' 'compile' 'spring-boot:run'; exit $LASTEXITCODE } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }"
+        powershell.exe -NoProfile -Command "$secret=Read-Host 'Nhap mat khau MySQL cua user root (Enter neu de trong neu MySQL khong co mat khau)' -AsSecureString; $pointer=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret); try { $env:DB_PASSWORD=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer); Write-Host ('Buoc 3/3 - Khoi dong EduRepo (JVM: ' + $env:EDUREPO_JVM_OPTS + ')'); & '.\mvnw.cmd' '-Dmaven.repo.local=%~dp0.m2\repository' '--no-transfer-progress' '-Pweb-run' '-Dmaven.test.skip=true' ('-Dspring-boot.run.jvmArguments=' + $env:EDUREPO_JVM_OPTS) 'spring-boot:run'; exit $LASTEXITCODE } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }"
     )
 ) else (
     echo Buoc 2/3 - Profile nay khong dung MySQL mac dinh cua dev/local.
-    echo Buoc 3/3 - Khoi dong EduRepo
-    .\mvnw.cmd "-Dmaven.repo.local=%~dp0.m2\repository" --no-transfer-progress compile spring-boot:run
+    echo Buoc 3/3 - Khoi dong EduRepo (JVM: %EDUREPO_JVM_OPTS%)
+    .\mvnw.cmd "-Dmaven.repo.local=%~dp0.m2\repository" --no-transfer-progress -Pweb-run -Dmaven.test.skip=true "-Dspring-boot.run.jvmArguments=%EDUREPO_JVM_OPTS%" spring-boot:run
 )
 set "APP_EXIT_CODE=%ERRORLEVEL%"
 

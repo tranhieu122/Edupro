@@ -54,6 +54,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -100,15 +101,41 @@ class AdminDashboardIntegrationTest {
         mockMvc.perform(get("/admin/dashboard").with(user(CustomUserPrincipal.from(admin))))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/dashboard"))
+                .andExpect(content().string(containsString("data-document-rankings")))
                 .andExpect(content().string(containsString("Tài liệu đang chờ duyệt")))
                 .andExpect(content().string(containsString("Chưa có tài liệu nào đang chờ duyệt.")))
                 .andExpect(content().string(containsString("Tài liệu có lượt tải cao nhất")))
                 .andExpect(content().string(containsString("Chưa có tài liệu công bố nào có dữ liệu lượt tải.")))
                 .andExpect(content().string(containsString("Hoạt động quản trị gần đây")))
+                .andExpect(content().string(containsString("Hành động được ghi nhận nhiều nhất")))
                 .andExpect(content().string(containsString("Chưa có hoạt động quản trị nào được ghi nhận.")))
                 .andExpect(content().string(containsString("Tài liệu cần chỉnh sửa hoặc bị từ chối")))
                 .andExpect(content().string(containsString("Không có tài liệu nào đang cần chỉnh sửa hoặc bị từ chối.")))
                 .andExpect(content().string(not(containsString("Người dùng mới đăng ký"))));
+    }
+
+    @Test
+    @DisplayName("Dashboard render biểu đồ nhật ký khi có hơn 8 loại hành động và nhóm còn lại")
+    void dashboardRendersAuditChartWithAggregatedOtherActions() throws Exception {
+        auditLogRepository.deleteAll();
+        entityManager.flush();
+        User admin = saveUser("dash-chart-admin@example.test", "Quản trị biểu đồ", RoleName.ADMIN);
+        LocalDateTime occurredAt = LocalDateTime.of(2026, 12, 4, 9, 0);
+        for (int i = 0; i < 10; i++) {
+            saveAuditLog(admin, AuditAction.values()[i], AuditTargetType.SYSTEM, null,
+                    "Sự kiện " + i, AuditResult.SUCCESS, occurredAt.plusMinutes(i));
+        }
+
+        var response = mockMvc.perform(get("/admin/dashboard").with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Các hành động khác")))
+                .andExpect(content().string(containsString("Từ ít lượt đến nhiều lượt")))
+                .andReturn();
+        @SuppressWarnings("unchecked")
+        var rows = (List<com.hieu.edurepo.dto.AuditActionCount>) response.getModelAndView()
+                .getModel().get("actionCounts");
+        assertEquals(9, rows.size());
+        assertTrue(rows.stream().anyMatch(com.hieu.edurepo.dto.AuditActionCount::aggregate));
     }
 
     @Test
@@ -385,6 +412,110 @@ class AdminDashboardIntegrationTest {
         // Dùng projection DTO + batch handler giữ tổng số câu SQL ở mức hằng số (~20-25 gồm cả AccountSessionFilter và audit record).
         assertTrue(executedStatements <= 30,
                 "Expected constant bounded SQL queries without N+1, but got " + executedStatements);
+    }
+
+    @Test
+    @DisplayName("API /admin/dashboard/metrics lọc chính xác 7 KPI theo Tất cả, Ngày, Tuần, Tháng, Năm và bảo vệ quyền ADMIN")
+    void dashboardMetricsFiltersByDayWeekMonthYearAndAll() throws Exception {
+        approvalHistoryRepository.deleteAll();
+        documentRepository.deleteAll();
+        auditLogRepository.deleteAll();
+        entityManager.flush();
+
+        User admin = saveUser("dash-kpi-admin@example.test", "Quản trị KPI", RoleName.ADMIN);
+        User submitter = saveUser("dash-kpi-sub@example.test", "Tác giả KPI", RoleName.SUBMITTER);
+        User regularUser = saveUser("dash-kpi-user@example.test", "Người xem KPI", RoleName.USER);
+        Category category = saveCategory("Danh mục KPI");
+
+        java.time.ZonedDateTime vnNow = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        java.time.LocalDate todayVn = vnNow.toLocalDate();
+        LocalDateTime nowLocal = LocalDateTime.now();
+
+        Document docToday = saveDocument("Doc Today", DocumentStatus.PUBLISHED, submitter, category, nowLocal, nowLocal, 120, 45);
+        Document docOld = saveDocument("Doc Last Year", DocumentStatus.PUBLISHED, submitter, category, nowLocal.minusYears(1), nowLocal.minusYears(1), 300, 90);
+        jdbcTemplate.update("UPDATE documents SET created_at = ?, updated_at = ?, published_at = ? WHERE id = ?",
+                Timestamp.valueOf(nowLocal.minusYears(1)),
+                Timestamp.valueOf(nowLocal.minusYears(1)),
+                Timestamp.valueOf(nowLocal.minusYears(1)),
+                docOld.getId());
+
+        Document pendingToday = saveDocument("Pending Today", DocumentStatus.SUBMITTED, submitter, category, nowLocal, null, 0, 0);
+        Document rejectedToday = saveDocument("Rejected Today", DocumentStatus.REJECTED, submitter, category, nowLocal, null, 0, 0);
+
+        jdbcTemplate.update(
+                "INSERT INTO document_view_events(document_id, user_id, actor_fingerprint, occurred_at) VALUES (?, ?, ?, ?)",
+                docToday.getId(), regularUser.getId(), "fp-view-today", Timestamp.valueOf(nowLocal));
+        jdbcTemplate.update(
+                "INSERT INTO document_view_events(document_id, user_id, actor_fingerprint, occurred_at) VALUES (?, ?, ?, ?)",
+                docOld.getId(), regularUser.getId(), "fp-view-old", Timestamp.valueOf(nowLocal.minusYears(1)));
+        jdbcTemplate.update(
+                "INSERT INTO document_download_events(document_id, user_id, actor_fingerprint, occurred_at) VALUES (?, ?, ?, ?)",
+                docToday.getId(), regularUser.getId(), "fp-dl-today", Timestamp.valueOf(nowLocal));
+        entityManager.flush();
+
+        // Chặn quyền USER thường
+        mockMvc.perform(get("/admin/dashboard/metrics").param("period", "DAY")
+                        .with(user(CustomUserPrincipal.from(regularUser))))
+                .andExpect(status().isForbidden());
+
+        // DAY: chỉ đếm sự kiện & tài liệu hôm nay
+        MvcResult dayRes = mockMvc.perform(get("/admin/dashboard/metrics").param("period", "DAY")
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk())
+                .andReturn();
+        var dayJson = new tools.jackson.databind.ObjectMapper().readTree(dayRes.getResponse().getContentAsString());
+        assertEquals("DAY", dayJson.path("period").asString());
+        assertEquals(3L, dayJson.path("documentCount").asLong());
+        assertEquals(1L, dayJson.path("pendingCount").asLong());
+        assertEquals(1L, dayJson.path("publishedCount").asLong());
+        assertEquals(1L, dayJson.path("rejectedCount").asLong());
+        assertEquals(1L, dayJson.path("totalViews").asLong());
+        assertEquals(1L, dayJson.path("totalDownloads").asLong());
+        assertTrue(dayJson.path("userCount").asLong() >= 1L);
+
+        // WEEK, MONTH, YEAR trả về HTTP 200 & đơn điệu >= DAY (khi tuần nằm trong năm hiện tại)
+        for (String p : List.of("WEEK", "MONTH", "YEAR")) {
+            MvcResult res = mockMvc.perform(get("/admin/dashboard/metrics").param("period", p)
+                            .with(user(CustomUserPrincipal.from(admin))))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            var node = new tools.jackson.databind.ObjectMapper().readTree(res.getResponse().getContentAsString());
+            assertEquals(p, node.path("period").asString());
+            assertTrue(node.path("totalViews").asLong() >= 1L);
+            assertTrue(node.path("totalDownloads").asLong() >= 1L);
+        }
+
+        // ALL: lấy tổng lũy kế bao gồm docOld (4 tài liệu, 2 published, 420 views, 135 downloads)
+        MvcResult allRes = mockMvc.perform(get("/admin/dashboard/metrics").param("period", "ALL")
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk())
+                .andReturn();
+        var allJson = new tools.jackson.databind.ObjectMapper().readTree(allRes.getResponse().getContentAsString());
+        assertEquals("ALL", allJson.path("period").asString());
+        assertEquals(4L, allJson.path("documentCount").asLong());
+        assertEquals(2L, allJson.path("publishedCount").asLong());
+        assertEquals(420L, allJson.path("totalViews").asLong());
+        assertEquals(135L, allJson.path("totalDownloads").asLong());
+        assertEquals(6, allJson.path("monthlyTrend").size());
+        assertTrue(allJson.path("monthlyTrend").get(5).path("views").asLong() >= 1L);
+        assertTrue(allJson.path("monthlyTrend").get(5).path("downloads").asLong() >= 1L);
+        assertTrue(allJson.has("totalReviews"));
+        assertTrue(allJson.has("averageRating"));
+
+        // Tham số không hợp lệ -> 400 Bad Request
+        mockMvc.perform(get("/admin/dashboard/metrics").param("period", "INVALID_RANGE")
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isBadRequest());
+
+        // HTML route hỗ trợ render các nút Ngày / Tuần / Tháng / Năm
+        mockMvc.perform(get("/admin/dashboard").param("period", "DAY")
+                        .with(user(CustomUserPrincipal.from(admin))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-metrics-period=\"DAY\"")))
+                .andExpect(content().string(containsString("Hôm nay (" + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format(todayVn) + ")")));
+
+        assertNotNull(pendingToday);
+        assertNotNull(rejectedToday);
     }
 
     private User saveUser(String email, String fullName, RoleName roleName) {

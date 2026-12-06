@@ -2,27 +2,50 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div class="flash-stack" th:fragment="flashMessages"
-     th:if="${success != null or error != null}" aria-live="polite">
-    <div class="alert success flash-message" th:if="${success}" role="status">
+     th:if="${success != null or error != null}"
+     th:classappend="${error == null} ? 'toast-only' : ''">
+    <div hidden data-flash-toast th:if="${success != null and toastTitle == null}"
+         data-toast-type="success" data-toast-title="Thao tác thành công"
+         th:attr="data-toast-message=${success}"></div>
+    <noscript><div class="alert success flash-message" th:if="${success}" role="status">
         <span class="alert-icon" aria-hidden="true">✓</span>
         <div>
             <strong>Thao tác thành công</strong>
             <span th:text="${success}">Dữ liệu đã được cập nhật.</span>
         </div>
-        <button class="alert-dismiss" type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
-    </div>
+    </div></noscript>
     <div class="alert error flash-message" th:if="${error}" role="alert">
         <span class="alert-icon" aria-hidden="true">!</span>
         <div>
-            <strong>Chưa thể hoàn tất</strong>
             <span th:text="${error}">Vui lòng thử lại.</span>
         </div>
         <button class="alert-dismiss" type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
     </div>
 </div>
 
-<div class="toast-region" th:fragment="toastRegion"
-     aria-live="polite" aria-atomic="true" data-toast-region></div>
+<div class="toast-region" th:fragment="toastRegion" data-toast-region>
+    <div hidden data-flash-toast th:if="${registered == true and toastTitle == null}"
+         data-toast-type="success" data-toast-title="Đăng ký thành công"
+         data-toast-message="Tài khoản của bạn đã được tạo thành công!"></div>
+    <div hidden data-flash-toast th:if="${passwordReset == true and toastTitle == null}"
+         data-toast-type="success" data-toast-title="Đã đặt lại mật khẩu"
+         data-toast-message="Mật khẩu mới đã được thiết lập."></div>
+    <div hidden data-flash-toast th:if="${otpSent == true and toastTitle == null}"
+         data-toast-type="success" data-toast-title="Đã gửi mã xác thực"
+         data-toast-message="Mã xác thực mới đã được gửi."></div>
+    <div hidden data-flash-toast
+         th:if="${toastTitle != null and toastMessage != null}"
+         th:attr="data-toast-type=${toastType != null ? toastType : 'info'},
+                  data-toast-title=${toastTitle},
+                  data-toast-message=${toastMessage},
+                  data-toast-icon=${toastIcon != null ? toastIcon : ''}"></div>
+    <div hidden data-flash-toast
+         th:if="${toastTitle == null and (success != null or error != null)}"
+         th:attr="data-toast-type=${error != null ? 'error' : 'success'},
+                  data-toast-title=${error != null ? '' : 'Thao tác thành công'},
+                  data-toast-message=${error != null ? error : success},
+                  data-toast-icon=${error != null ? 'error' : 'check'}"></div>
+</div>
 
 <div class="confirm-dialog" th:fragment="confirmDialog" data-confirm-dialog hidden>
     <div class="confirm-dialog-backdrop" aria-hidden="true"></div>

@@ -1,6 +1,6 @@
 package com.hieu.edurepo.assistant.dto;
 
-import com.hieu.edurepo.assistant.RoutingResult.CatalogSortType;
+import com.hieu.edurepo.assistant.model.RoutingResult.CatalogSortType;
 
 /**
  * Request tìm kiếm tài liệu từ kho học liệu (MySQL).

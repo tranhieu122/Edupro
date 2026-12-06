@@ -4,20 +4,25 @@ import com.hieu.edurepo.dto.AdminAttentionDocumentRow;
 import com.hieu.edurepo.dto.AdminPendingDocumentRow;
 import com.hieu.edurepo.dto.AdminRecentDocumentRow;
 import com.hieu.edurepo.dto.AdminTopDownloadedDocumentRow;
+import com.hieu.edurepo.dto.DocumentEventRankingProjection;
+import com.hieu.edurepo.dto.LiveDocument;
 import com.hieu.edurepo.entity.Document;
 import com.hieu.edurepo.dto.NamedCount;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.EducationLevel;
 import com.hieu.edurepo.enums.LearningResourceType;
 import com.hieu.edurepo.enums.LicenseType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Modifying;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,19 +30,36 @@ import java.util.Optional;
  * Kho lưu trữ và truy vấn dữ liệu tài liệu học liệu số của hệ thống EduRepo.
  */
 public interface DocumentRepository extends JpaRepository<Document, Long> {
+        // ALL uses the cumulative counters so views/downloads from before event tracking remain visible.
+        @Query("select new com.hieu.edurepo.dto.DocumentEventRankingProjection("
+                        + "d.id, d.title, c.name, d.authorName, creator.fullName, d.publishedAt, d.viewCount) "
+                        + "from Document d left join d.category c left join d.createdBy creator "
+                        + "where d.status = :status and d.viewCount > 0 "
+                        + "order by d.viewCount desc, d.publishedAt desc, d.id desc")
+        List<DocumentEventRankingProjection> findTopViewedByCumulativeCount(
+                        @Param("status") DocumentStatus status, Pageable pageable);
+
+        @Query("select new com.hieu.edurepo.dto.DocumentEventRankingProjection("
+                        + "d.id, d.title, c.name, d.authorName, creator.fullName, d.publishedAt, d.downloadCount) "
+                        + "from Document d left join d.category c left join d.createdBy creator "
+                        + "where d.status = :status and d.downloadCount > 0 "
+                        + "order by d.downloadCount desc, d.viewCount desc, d.publishedAt desc, d.id desc")
+        List<DocumentEventRankingProjection> findTopDownloadedByCumulativeCount(
+                        @Param("status") DocumentStatus status, Pageable pageable);
+
         @Override
         @EntityGraph(attributePaths = { "createdBy", "category", "department" })
         Optional<Document> findById(Long id);
 
         @Query("select new com.hieu.edurepo.dto.LiveDocument(d.id, d.title, d.status, d.updatedAt) from Document d where d.createdBy.id = :ownerId order by d.id desc")
-        List<com.hieu.edurepo.dto.LiveDocument> liveOwned(@Param("ownerId") Long ownerId);
+        List<LiveDocument> liveOwned(@Param("ownerId") Long ownerId);
 
         @Query("select new com.hieu.edurepo.dto.LiveDocument(d.id, d.title, d.status, d.updatedAt) from Document d where d.status in :statuses order by d.id desc")
-        List<com.hieu.edurepo.dto.LiveDocument> liveQueue(@Param("statuses") List<DocumentStatus> statuses);
+        List<LiveDocument> liveQueue(@Param("statuses") List<DocumentStatus> statuses);
 
-        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
         @Query("select d from Document d where d.id = :id")
-        java.util.Optional<Document> findByIdForUpdate(@Param("id") Long id);
+        Optional<Document> findByIdForUpdate(@Param("id") Long id);
 
         List<Document> findByCreatedByIdOrderByCreatedAtDesc(Long userId);
         List<Document> findByCreatedByIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
@@ -148,6 +170,43 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
                         @Param("languageCode") String languageCode,
                         Pageable pageable);
 
+        @Query(value = "select d from Document d left join d.category c left join d.department dep "
+                        + "left join dep.faculty f left join DocumentReview r on r.document = d and r.hidden = false "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.summary, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.keywords, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(c.name, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(dep.name, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(f.name, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:languageCode = '' or lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode)) "
+                        + "group by d order by coalesce(avg(r.rating), 0) desc, count(r.id) desc, d.viewCount desc, d.id desc",
+                countQuery = "select count(d) from Document d left join d.category c left join d.department dep "
+                        + "left join dep.faculty f where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.summary, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.keywords, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(c.name, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(dep.name, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(f.name, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:languageCode = '' or lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode))")
+        Page<Document> searchPublishedTopRated(@Param("keyword") String keyword,
+                        @Param("categoryId") Long categoryId,
+                        @Param("resourceType") LearningResourceType resourceType,
+                        @Param("educationLevel") EducationLevel educationLevel,
+                        @Param("languageCode") String languageCode,
+                        Pageable pageable);
+
         @Query("select new com.hieu.edurepo.dto.DocumentSuggestion(d.id, d.title, c.name, d.authorName, d.fileType) "
                         + "from Document d left join d.category c left join d.department dep left join dep.faculty f "
                         + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
@@ -197,10 +256,17 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
                         @Param("excludeId") Long excludeId,
                         Pageable pageable);
 
+        @EntityGraph(attributePaths = { "category", "department", "createdBy" })
+        List<Document> findByIdInAndStatus(java.util.Collection<Long> ids, DocumentStatus status);
+
+        @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         List<Document> findTop8ByStatusOrderByDownloadCountDescViewCountDescPublishedAtDesc(DocumentStatus status);
 
         @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         List<Document> findTop8ByStatusOrderByViewCountDescDownloadCountDescPublishedAtDesc(DocumentStatus status);
+
+        @EntityGraph(attributePaths = { "category", "department", "createdBy" })
+        List<Document> findTop10ByStatusOrderByViewCountDescDownloadCountDescPublishedAtDesc(DocumentStatus status);
 
         @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         @Query("select d from Document d where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED order by d.viewCount desc, d.downloadCount desc")
@@ -263,4 +329,31 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
                         @Param("status") DocumentStatus status, @Param("categoryId") Long categoryId,
                         @Param("facultyId") Long facultyId, @Param("departmentId") Long departmentId,
                         Pageable pageable);
+
+        long countByStatusIn(List<DocumentStatus> statuses);
+
+        long countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(LocalDateTime start, LocalDateTime end);
+
+        @Query("select count(d) from Document d where d.status in :statuses "
+                        + "and coalesce(d.submittedAt, d.createdAt) >= :start "
+                        + "and coalesce(d.submittedAt, d.createdAt) < :end")
+        long countPendingInRange(
+                        @Param("statuses") List<DocumentStatus> statuses,
+                        @Param("start") LocalDateTime start,
+                        @Param("end") LocalDateTime end);
+
+        @Query("select count(d) from Document d where d.status = :status "
+                        + "and coalesce(d.publishedAt, d.updatedAt) >= :start "
+                        + "and coalesce(d.publishedAt, d.updatedAt) < :end")
+        long countPublishedInRange(
+                        @Param("status") DocumentStatus status,
+                        @Param("start") LocalDateTime start,
+                        @Param("end") LocalDateTime end);
+
+        @Query("select count(d) from Document d where d.status = :status "
+                        + "and d.updatedAt >= :start and d.updatedAt < :end")
+        long countByStatusAndUpdatedAtRange(
+                        @Param("status") DocumentStatus status,
+                        @Param("start") LocalDateTime start,
+                        @Param("end") LocalDateTime end);
 }

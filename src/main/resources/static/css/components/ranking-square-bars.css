@@ -1,0 +1,98 @@
+/* Straight column charts for downloads and ratings. The views donut keeps its own styling. */
+.ranking-chart-card.theme-green .ranking-column-stage,
+.ranking-chart-card.theme-amber .ranking-column-stage {
+    border-radius: 0;
+    padding-top: 2rem;
+}
+
+.ranking-chart-card.theme-green .ranking-column-gridline::after,
+.ranking-chart-card.theme-amber .ranking-column-gridline::after {
+    border-top: 1px solid #dbe3ec;
+}
+
+.ranking-chart-card.theme-green .ranking-col-bar,
+.ranking-chart-card.theme-amber .ranking-col-bar {
+    width: min(64px, 76%);
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #139d7b;
+}
+
+.ranking-chart-card.theme-amber .ranking-col-bar { background: #f59e0b; }
+.ranking-chart-card.theme-green .ranking-col-bar[data-positive] { min-height: 6px; }
+
+.ranking-chart-card.theme-green .ranking-column-stage,
+.ranking-chart-card.theme-amber .ranking-column-stage { overflow-x: auto; }
+.ranking-chart-card.theme-green .ranking-column-bars,
+.ranking-chart-card.theme-amber .ranking-column-bars {
+    min-width: max(100%, var(--chart-min-width));
+}
+.ranking-small-value-note {
+    margin: .4rem 0 0;
+    color: #475569;
+    font-size: .74rem;
+    line-height: 1.45;
+}
+
+.ranking-chart-card.theme-green .ranking-col-item:hover .ranking-col-bar,
+.ranking-chart-card.theme-green .ranking-col-item:focus-visible .ranking-col-bar,
+.ranking-chart-card.theme-amber .ranking-col-item:hover .ranking-col-bar,
+.ranking-chart-card.theme-amber .ranking-col-item:focus-visible .ranking-col-bar {
+    transform: none;
+    filter: brightness(.9);
+    box-shadow: none;
+}
+
+.ranking-chart-card.theme-green .ranking-col-value,
+.ranking-chart-card.theme-amber .ranking-col-value {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-weight: 800;
+}
+
+.ranking-chart-card.theme-amber .ranking-col-review-count {
+    color: #475569;
+    font-size: .69rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ranking-chart-card.theme-amber .ranking-col-caption { height: 4.5rem; }
+.ranking-chart-card.theme-amber .ranking-column-gridlines { bottom: 5rem; }
+.ranking-rating-note { margin: .4rem 0 0; color: #475569; font-size: .76rem; font-weight: 650; }
+
+.ranking-chart-card.theme-green .ranking-compare-column,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column {
+    height: var(--bar-height);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.ranking-chart-card.theme-green .ranking-compare-column.is-previous,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column.is-previous { background: #aabbd0; }
+.ranking-chart-card.theme-green .ranking-compare-column.is-current,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column.is-current { background: #139d7b; }
+
+.ranking-chart-card.theme-green .ranking-compare-column[data-positive],
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column[data-positive] { min-height: 6px; }
+
+.ranking-chart-card.theme-green .ranking-compare-chart,
+.dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-chart {
+    border-radius: 0;
+    background: repeating-linear-gradient(to top, #fff 0, #fff 59px, #e5eaf0 60px);
+}
+
+@media (max-width: 640px) {
+    .ranking-chart-card.theme-green .ranking-col-name,
+    .ranking-chart-card.theme-amber .ranking-col-name {
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+    }
+    .ranking-chart-card.theme-green .ranking-col-caption,
+    .ranking-chart-card.theme-amber .ranking-col-caption { height: 4.2rem; }
+    .ranking-chart-card.theme-green .ranking-column-gridlines,
+    .ranking-chart-card.theme-amber .ranking-column-gridlines { bottom: 4.8rem; }
+}

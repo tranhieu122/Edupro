@@ -1,0 +1,49 @@
+/* Shared type hierarchy across public and admin pages. */
+body {
+    font-weight: 500;
+}
+
+h1,
+h2,
+h3 {
+    font-weight: 800;
+    letter-spacing: -0.025em;
+}
+
+h4 {
+    font-weight: 700;
+}
+
+:where(button, .button, .btn) {
+    font-weight: 700;
+}
+
+.site-header .topnav > a,
+.sidebar a,
+.field-label,
+.search-field-label {
+    font-weight: 700;
+}
+
+.section-main-title,
+.repository-shelf-heading h2,
+.dashboard-panel-heading h2,
+.workspace-heading h1,
+.ranking-card-title {
+    font-weight: 800;
+    letter-spacing: -0.025em;
+}
+
+.doc-card-title,
+.coursera-card-title,
+.assistant-document-result-title,
+.ranking-bar-title {
+    font-weight: 700;
+}
+
+.section-kicker,
+.eyebrow,
+.dashboard-kpi-label,
+.ranking-pie-pct {
+    font-weight: 700;
+}

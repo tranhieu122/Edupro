@@ -50,7 +50,7 @@ class EmailServiceTest {
                 .when(sender).send(any(SimpleMailMessage.class));
         var registry = new SimpleMeterRegistry();
         var service = new EmailService(provider, "mailer@example.test", "secret", true,
-                new OperationalMetrics(registry));
+                new OperationalMetrics(registry), 10);
 
         assertFalse(service.sendOtp("person@example.test", "123456", OtpPurpose.PASSWORD_RESET));
 

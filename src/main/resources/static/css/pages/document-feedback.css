@@ -142,12 +142,12 @@
     transform: translateY(-1px);
 }
 
-.star-picker input:focus-visible + .star-pill {
+.star-picker input:focus-visible ~ .star-pill {
     outline: none;
     box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
 }
 
-.star-picker input:checked + .star-pill {
+.star-picker input:checked ~ .star-pill {
     border-color: #f59e0b;
     color: #92400e;
     background: #fffbeb;
@@ -275,17 +275,53 @@
     transform: translateY(-1px);
 }
 
-.criteria-picker input:focus-visible + .criteria-pill {
+.criteria-picker input:focus-visible ~ .criteria-pill {
     outline: none;
     box-shadow: 0 0 0 3px rgba(0, 86, 210, 0.25);
 }
 
-.criteria-picker input:checked + .criteria-pill {
+.criteria-picker input:checked ~ .criteria-pill,
+.criteria-picker label:hover input:checked ~ .criteria-pill {
     border-color: #0056d2;
     color: #ffffff;
     background: #0056d2;
     box-shadow: 0 4px 12px rgba(0, 86, 210, 0.28);
     font-weight: 700;
+}
+
+.criteria-picker label:hover .criteria-pill.is-negative {
+    border-color: #e11d48;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.criteria-picker input:checked ~ .criteria-pill.is-negative,
+.criteria-picker label:hover input:checked ~ .criteria-pill.is-negative {
+    border-color: #e11d48;
+    color: #ffffff;
+    background: #e11d48;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+    font-weight: 700;
+}
+
+.criteria-placeholder {
+    margin: 0;
+    padding: 0.65rem 0.9rem;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.84rem;
+}
+
+.criteria-picker-options[hidden],
+.criteria-placeholder[hidden] {
+    display: none;
+}
+
+.star-picker.is-invalid .star-pill {
+    border-color: #ef4444;
+    background: #fef2f2;
 }
 
 /* 5. Nút Gửi Đánh Giá */

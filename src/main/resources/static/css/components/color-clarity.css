@@ -1,0 +1,256 @@
+/* Brighter surfaces with dark, readable type. No additional iconography. */
+:root {
+    --v3-text: #121b35;
+    --v3-text-secondary: #35445f;
+    --v3-text-muted: #53617a;
+    --color-primary: #3839b8;
+    --color-primary-hover: #292a97;
+    --color-focus: #3839b8;
+}
+
+body {
+    color: #121b35;
+}
+
+:where(.section-kicker, .eyebrow, .bento-v3-eyebrow, .workspace-kicker) {
+    color: #37359f;
+    font-weight: 800;
+    letter-spacing: 0.055em;
+}
+
+:where(.section-main-title, .repository-shelf-heading h2, .documents-heading h2,
+    .detail-section-heading h2, .workspace-heading h1) {
+    color: #121b35;
+    line-height: 1.2;
+}
+
+:where(.site-header.coursera-header) {
+    border-bottom-color: #cfd4f8;
+}
+
+/* Home: color establishes section rhythm while the body copy stays solid. */
+.home-page .edurepo-hero {
+    background:
+        radial-gradient(ellipse 47% 46% at 88% 15%, rgba(160, 110, 245, 0.26), transparent 76%),
+        radial-gradient(ellipse 45% 46% at 7% 73%, rgba(53, 185, 210, 0.19), transparent 75%),
+        linear-gradient(145deg, #eef0ff 0%, #fbfaff 46%, #fff8f2 100%);
+}
+
+.home-page .hero-v3-copy .hero-eyebrow {
+    background: #e5e7ff;
+    border-color: #babff5;
+    color: #33339b;
+}
+
+.home-page .hero-v3-copy .hero-tagline {
+    color: #4636aa;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+}
+
+.home-page .hero-v3-copy .hero-subheading {
+    color: #34435d;
+    font-weight: 600;
+}
+
+.home-page .hero-v3-visual {
+    background:
+        radial-gradient(circle at 45% 35%, rgba(255, 255, 255, 0.92), transparent 48%),
+        radial-gradient(circle at 83% 75%, rgba(39, 178, 202, 0.26), transparent 50%),
+        linear-gradient(145deg, #dfe2ff, #f7f4ff 60%, #e7f7fb);
+    border-color: #c8cdf6;
+    box-shadow: 0 30px 65px -28px rgba(68, 58, 162, 0.38), inset 0 1px 0 #fff;
+}
+
+.home-page .search-submit-btn,
+.repository-page .repository-intro-search button {
+    background: #3438b6;
+    color: #fff;
+}
+
+.home-page .search-submit-btn:hover,
+.repository-page .repository-intro-search button:hover {
+    background: #252a93;
+}
+
+.home-page .category-pill-chip {
+    background: #f3f4ff;
+    border-color: #cfd2f5;
+    color: #262f67;
+}
+
+.home-page .category-pill-chip:nth-child(4n + 2) {
+    background: #e9f8fa;
+    border-color: #b8e5eb;
+}
+
+.home-page .category-pill-chip:nth-child(4n + 3) {
+    background: #fff1f0;
+    border-color: #f3cec7;
+}
+
+.home-page .category-pill-chip:nth-child(4n + 4) {
+    background: #f3edff;
+    border-color: #d9c9f4;
+}
+
+.home-page .category-pill-chip:hover {
+    color: #242688;
+    border-color: #757ce0;
+}
+
+.home-page .home-featured-showcase {
+    background: linear-gradient(180deg, #fff 0%, #f9f8ff 100%);
+}
+
+.home-page .home-bento-v3 {
+    background: linear-gradient(155deg, #f1f2ff 0%, #f9fbff 50%, #eefaf9 100%);
+}
+
+.home-page .bento-v3-card-ai {
+    background: linear-gradient(135deg, #e6e8ff, #f3eaff);
+    border-color: #c5c7ee;
+}
+
+.home-page .bento-v3-card-search {
+    background: linear-gradient(135deg, #e8f4ff, #e8fafa);
+    border-color: #bcdbea;
+}
+
+.home-page .bento-v3-card-library {
+    background: linear-gradient(135deg, #e7faf2, #ecfaf8);
+    border-color: #b8e4d4;
+}
+
+.home-page .bento-v3-card-quality {
+    background: linear-gradient(135deg, #fff1e6, #fff4f0);
+    border-color: #f0d0b7;
+}
+
+.home-page .bento-v3-card p,
+.home-page .featured-slide-description {
+    color: #35445f;
+}
+
+.home-page .stat-counter-card:nth-child(4n + 1) {
+    background: #eef0ff;
+    border-color: #cbd0f7;
+}
+
+.home-page .stat-counter-card:nth-child(4n + 2) {
+    background: #eaf9fb;
+    border-color: #bde5ec;
+}
+
+.home-page .stat-counter-card:nth-child(4n + 3) {
+    background: #f2edff;
+    border-color: #d8cbf6;
+}
+
+.home-page .stat-counter-card:nth-child(4n + 4) {
+    background: #fff2e9;
+    border-color: #f2d4bd;
+}
+
+.home-page .stat-counter-card .stat-number {
+    background: none;
+    color: #30369f;
+    -webkit-text-fill-color: currentColor;
+}
+
+.home-page .stat-counter-card:nth-child(4n + 2) .stat-number { color: #087483; }
+.home-page .stat-counter-card:nth-child(4n + 3) .stat-number { color: #6436a5; }
+.home-page .stat-counter-card:nth-child(4n + 4) .stat-number { color: #a64c21; }
+.home-page .stat-sub { color: #44526a; }
+
+/* Discovery and reading: livelier entry points, restrained document surfaces. */
+.repository-page {
+    background: #f5f6fd;
+}
+
+.repository-page .repository-intro {
+    background:
+        radial-gradient(ellipse at 85% 20%, rgba(166, 108, 232, 0.19), transparent 44%),
+        radial-gradient(ellipse at 15% 85%, rgba(32, 184, 200, 0.15), transparent 45%),
+        linear-gradient(145deg, #f0f2ff, #fff9f5);
+    border-bottom-color: #dadcf4;
+}
+
+.repository-page .repository-intro-eyebrow {
+    color: #36349d;
+}
+
+.repository-page .repository-intro-description,
+.repository-page .repository-shelf-copy p,
+.repository-page .repository-shelf-stat {
+    color: #3f4e67;
+}
+
+.repository-page .repository-shelf-card:nth-child(4n + 1) { border-top: 3px solid #5b58c9; }
+.repository-page .repository-shelf-card:nth-child(4n + 2) { border-top: 3px solid #168d9d; }
+.repository-page .repository-shelf-card:nth-child(4n + 3) { border-top: 3px solid #a65782; }
+.repository-page .repository-shelf-card:nth-child(4n + 4) { border-top: 3px solid #b15e32; }
+
+.repository-page .repository-shelf-category,
+.repository-page .repository-shelf-copy h3 a:hover {
+    color: #3036a1;
+}
+
+.document-detail-page {
+    background: #f6f7fe;
+}
+
+.document-detail-page .detail-hero {
+    background:
+        radial-gradient(circle at 92% 5%, rgba(137, 103, 224, 0.16), transparent 42%),
+        linear-gradient(135deg, #f1f2ff, #f8fbff);
+    border-color: #d1d7f4;
+}
+
+.document-detail-page .detail-heading-copy h1,
+.document-detail-page .detail-section-heading h2 {
+    color: #16213e;
+}
+
+.library-hero,
+.workspace-hero {
+    background: linear-gradient(120deg, #e7eaff, #eaf7fb 58%, #f9edff);
+    color: #15213d;
+    border-color: #cbd4f0;
+}
+
+.library-hero :is(h1, h2, p),
+.workspace-hero :is(h1, h2, p) {
+    color: #15213d;
+}
+
+.auth-page .auth-showcase {
+    background:
+        radial-gradient(circle at 15% 20%, rgba(79, 201, 210, 0.22), transparent 40%),
+        linear-gradient(145deg, #222a76, #443591 55%, #7b3f86);
+}
+
+.auth-page .auth-showcase :is(h2, p, small, strong) {
+    color: #fff;
+}
+
+.admin-dashboard-page .dashboard-kpi {
+    border-color: #d1d7ed;
+}
+
+.admin-dashboard-page .dashboard-kpi :is(strong, h2, h3) {
+    color: #17213c;
+}
+
+:where(.home-page, .repository-page, .document-detail-page, .auth-page)
+    :is(a, button, input, select, textarea):focus-visible {
+    outline: 3px solid #3739a9;
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home-page .category-pill-chip,
+    .repository-page .repository-shelf-card {
+        transition: none;
+    }
+}

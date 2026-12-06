@@ -1,5 +1,12 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.provider.AiRouterService;
+import com.hieu.edurepo.assistant.provider.DelegatingChatProvider;
+import com.hieu.edurepo.assistant.provider.OpenAiChatProvider;
+import com.hieu.edurepo.assistant.provider.QuestionClassificationService;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.dto.AssistantData;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

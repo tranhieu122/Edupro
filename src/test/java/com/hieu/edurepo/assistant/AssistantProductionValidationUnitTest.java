@@ -1,5 +1,18 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.provider.OpenAiChatProvider;
+import com.hieu.edurepo.assistant.provider.OpenAiEmbeddingProvider;
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.retrieval.AssistantMonitoringService;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.CitationValidationService;
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingProvider;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingProviderException;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingService;
+import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetSocketAddress;
@@ -10,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.json.JsonMapper;
-import static com.hieu.edurepo.assistant.AssistantData.*;
+import static com.hieu.edurepo.assistant.dto.AssistantData.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -252,14 +265,20 @@ class AssistantProductionValidationUnitTest {
                 10L, 10L + content.length(), null, null, null, null, "BOGUS", hash);
         assertEquals("HIGHLIGHT_UNAVAILABLE", CitationValidationService.resolveHighlightStatus(idx, badLocation));
 
-        // Client/LLM forged citation numbers & URLs rejected
+        // Numeric and S-prefixed citations are both mapped only to retrieved chunks.
         var validator = new CitationValidationService();
-        assertThrows(AssistantFailure.class, () -> validator.validate("Câu trả lời [1].", List.of(valid)));
         assertThrows(AssistantFailure.class, () -> validator.validate("Câu trả lời [S2].", List.of(valid)));
+        assertThrows(AssistantFailure.class, () -> validator.validate("Câu trả lời [2].", List.of(valid)));
         assertThrows(AssistantFailure.class, () -> validator.validate("Xem https://evil.test [S1].", List.of(valid)));
         var ok = validator.validate("Câu trả lời hợp lệ [S1].", List.of(valid));
         assertEquals("Câu trả lời hợp lệ [1].", ok.answer());
         assertEquals(List.of(1), ok.sourceNumbers());
+        var numeric = validator.validate("Câu trả lời hợp lệ [1].", List.of(valid));
+        assertEquals("Câu trả lời hợp lệ [1].", numeric.answer());
+        assertEquals(List.of(1), numeric.sourceNumbers());
+        var grouped = validator.validate("Câu trả lời hợp lệ [1; S1].", List.of(valid));
+        assertEquals("Câu trả lời hợp lệ [1] [1].", grouped.answer());
+        assertEquals(List.of(1), grouped.sourceNumbers());
     }
 
     // -------------------------------------------------------------------------

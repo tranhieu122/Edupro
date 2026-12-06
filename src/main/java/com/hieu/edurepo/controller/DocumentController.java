@@ -19,6 +19,7 @@ import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.CategoryService;
 import com.hieu.edurepo.service.DocumentService;
 import com.hieu.edurepo.service.FileStorageService;
+import com.hieu.edurepo.service.DocumentCoverService;
 import com.hieu.edurepo.service.ReviewService;
 import com.hieu.edurepo.service.UserService;
 import com.hieu.edurepo.service.AuditLogService;
@@ -80,6 +81,12 @@ public class DocumentController {
     private final FileStorageService fileStorageService;
     private final ReviewService reviewService;
     private final AuditLogService auditLogs;
+    private DocumentCoverService coverService;
+
+    @Autowired(required = false)
+    public void setCoverService(DocumentCoverService coverService) {
+        this.coverService = coverService;
+    }
 
     /**
      * Khởi tạo DocumentController không có dịch vụ kiểm toán (dành cho kiểm thử đơn vị).
@@ -210,6 +217,19 @@ public class DocumentController {
             return "documents/form";
         }
 
+        String manualCoverKey = null;
+        if (coverService != null && form.getCoverFile() != null && !form.getCoverFile().isEmpty()) {
+            try {
+                manualCoverKey = coverService.storeManual(form.getCoverFile());
+            } catch (java.io.IOException | RuntimeException exception) {
+                fileStorageService.delete(storedName);
+                bindingResult.rejectValue("coverFile", "invalid", exception instanceof java.io.IOException
+                        ? exception.getMessage() : "Ảnh bìa không hợp lệ");
+                addReferenceData(model);
+                return "documents/form";
+            }
+        }
+
         Document document = new Document();
         document.setTitle(form.getTitle());
         document.setDescription(form.getDescription());
@@ -220,6 +240,7 @@ public class DocumentController {
         document.setDepartment(department);
         document.setFileName(resolveFileName(validatedFile));
         document.setFilePath(storedName);
+        document.setManualCoverKey(manualCoverKey);
         document.setFileType(resolveContentType(validatedFile));
         document.setFileSize(validatedFile.getSize());
         try {
@@ -251,8 +272,10 @@ public class DocumentController {
             } catch (RuntimeException cleanupException) {
                 exception.addSuppressed(cleanupException);
             }
+            if (coverService != null) coverService.delete(manualCoverKey);
             throw exception;
         }
+        if (coverService != null) coverService.enqueue(storedName, document.getFileType());
         return "redirect:/documents";
     }
 
@@ -351,6 +374,20 @@ public class DocumentController {
         }
 
         Document changes = documentChanges(form, category, department);
+        String oldManualCoverKey = current.getManualCoverKey();
+        if (form.isRemoveCover()) changes.setManualCoverKey("");
+        String manualCoverKey = null;
+        if (coverService != null && form.getCoverFile() != null && !form.getCoverFile().isEmpty()) {
+            try {
+                manualCoverKey = coverService.storeManual(form.getCoverFile());
+                changes.setManualCoverKey(manualCoverKey);
+            } catch (java.io.IOException | RuntimeException exception) {
+                bindingResult.rejectValue("coverFile", "invalid", exception instanceof java.io.IOException
+                        ? exception.getMessage() : "Ảnh bìa không hợp lệ");
+                addEditData(model, current);
+                return "documents/form";
+            }
+        }
         MultipartFile replacement = form.getFile();
         String storedName = null;
         if (replacement != null && !replacement.isEmpty()) {
@@ -359,6 +396,7 @@ public class DocumentController {
                 storedName = fileStorageService.store(replacement);
                 applyFileMetadata(changes, replacement, storedName);
             } catch (FileStorageException exception) {
+                if (coverService != null) coverService.delete(manualCoverKey);
                 bindingResult.rejectValue("file", "storage", exception.getMessage());
                 addEditData(model, current);
                 return "documents/form";
@@ -374,8 +412,15 @@ public class DocumentController {
             audit(AuditAction.DOCUMENT_UPDATED, saved.getId(), "Cập nhật tài liệu: " + saved.getTitle());
         } catch (RuntimeException exception) {
             deleteQuietly(storedName, "tệp thay thế sau khi cập nhật thất bại");
+            if (coverService != null) coverService.delete(manualCoverKey);
             throw exception;
         }
+
+        if (coverService != null && (storedName != null || form.isRemoveCover())) {
+            coverService.enqueue(storedName != null ? storedName : current.getFilePath(),
+                    storedName != null ? changes.getFileType() : current.getFileType());
+        }
+        if (coverService != null && (manualCoverKey != null || form.isRemoveCover())) coverService.delete(oldManualCoverKey);
 
         redirectAttributes.addFlashAttribute("success", "Đã cập nhật tài liệu");
         return "redirect:/documents/" + id;
@@ -437,6 +482,18 @@ public class DocumentController {
         return "redirect:/documents/" + id;
     }
 
+    /** Tạm ẩn tài liệu đã công bố và đưa lại vào hàng kiểm duyệt. */
+    @PostMapping("/{id}/hide-for-review")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String hideForReview(@PathVariable Long id,
+                                @AuthenticationPrincipal CustomUserPrincipal principal,
+                                RedirectAttributes redirectAttributes) {
+        User admin = userService.findById(requirePrincipal(principal).getId());
+        reviewService.review(id, ReviewAction.HIDDEN_FOR_REVIEW, "Tạm ẩn để xem xét lại", admin);
+        redirectAttributes.addFlashAttribute("success", "Đã ẩn tài liệu và chuyển vào hàng kiểm duyệt");
+        return "redirect:/reviews/" + id;
+    }
+
     /**
      * Xóa bản nháp tài liệu kèm dọn dẹp các tệp tin vật lý đã lưu trên đĩa lưu trữ.
      *
@@ -459,14 +516,23 @@ public class DocumentController {
         documentService.deleteDraft(id, userService.findById(currentPrincipal.getId()));
         audit(AuditAction.DOCUMENT_DRAFT_DELETED, id, "Xóa bản nháp tài liệu: " + document.getTitle());
         storedNames.forEach(storedName -> deleteQuietly(storedName, "tệp của bản nháp đã xóa"));
+        if (coverService != null) {
+            coverService.delete(document.getManualCoverKey());
+            storedNames.stream().filter(name -> name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"))
+                    .forEach(name -> coverService.delete(coverService.automaticKey(name)));
+        }
         redirectAttributes.addFlashAttribute("success", "Đã xóa bản nháp");
         return "redirect:/documents";
     }
 
     private void addReferenceData(Model model) {
         model.addAttribute("categories", categoryService.findActive());
+        var activeDepts = departmentRepository.findByActiveTrueOrderByNameAsc();
+        var allowedMajors = com.hieu.edurepo.assistant.metadata.MajorClassificationService
+                .filterAllowedActiveDepartments(activeDepts);
+        var effectiveDepts = allowedMajors.isEmpty() ? activeDepts : allowedMajors;
         model.addAttribute("faculties", facultyRepository.findByActiveTrueOrderByNameAsc());
-        model.addAttribute("departments", departmentRepository.findByActiveTrueOrderByNameAsc());
+        model.addAttribute("departments", effectiveDepts);
         model.addAttribute("resourceTypes", LearningResourceType.values());
         model.addAttribute("educationLevels", EducationLevel.values());
         model.addAttribute("licenseTypes", com.hieu.edurepo.enums.LicenseType.values());
@@ -478,6 +544,7 @@ public class DocumentController {
         model.addAttribute("documentId", document.getId());
         model.addAttribute("documentStatus", document.getStatus());
         model.addAttribute("currentFileName", document.getFileName());
+        model.addAttribute("hasManualCover", document.getManualCoverKey() != null && !document.getManualCoverKey().isBlank());
     }
 
     private Document documentChanges(DocumentForm form, Category category, Department department) {

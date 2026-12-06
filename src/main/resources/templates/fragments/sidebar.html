@@ -4,11 +4,22 @@
 <body>
 <aside class="sidebar" th:fragment="sidebar" aria-label="Điều hướng chức năng">
     <div class="sidebar-intro">
-        <span class="sidebar-kicker">Không gian làm việc</span>
-        <strong>Trung tâm học liệu</strong>
+        <span class="sidebar-intro-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            </svg>
+        </span>
+        <div class="sidebar-intro-copy">
+            <span class="sidebar-kicker">Không gian làm việc</span>
+            <strong>Trung tâm học liệu</strong>
+        </div>
     </div>
 
-    <p class="sidebar-label">Khám phá</p>
+    <p class="sidebar-label is-explore">Khám phá</p>
+    <a sec:authorize="isAuthenticated()" th:href="@{/user/dashboard}" data-sidebar-link aria-label="Bảng điều khiển cá nhân">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+        <span>Bảng điều khiển</span>
+    </a>
     <a th:href="@{/repository}" data-sidebar-link aria-label="Kho công khai">
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg></span>
         <span>Kho công khai</span>
@@ -42,7 +53,7 @@
         <span>Yêu cầu quyền nộp</span>
     </a>
 
-    <p class="sidebar-label" sec:authorize="hasAnyRole('SUBMITTER','REVIEWER','ADMIN')">Công việc</p>
+    <p class="sidebar-label is-work" sec:authorize="hasAnyRole('SUBMITTER','REVIEWER','ADMIN')">Công việc</p>
     <a sec:authorize="hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/documents}" data-sidebar-link aria-label="Tài liệu của tôi">
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 12h6M9 16h6"/></svg></span>
         <span>Tài liệu của tôi</span>
@@ -60,10 +71,14 @@
         <span>Báo cáo tài liệu</span>
     </a>
 
-    <p class="sidebar-label" sec:authorize="hasRole('ADMIN')">Quản trị</p>
+    <p class="sidebar-label is-admin" sec:authorize="hasRole('ADMIN')">Quản trị</p>
     <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/dashboard}" data-sidebar-link aria-label="Thống kê hệ thống">
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v18h17M8 17v-5m5 5V7m5 10V4"/></svg></span>
         <span>Thống kê</span>
+    </a>
+    <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/moderation}" data-sidebar-link aria-label="Kiểm duyệt nội dung và chống spam">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <span>Kiểm duyệt nội dung</span>
     </a>
     <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/users}" data-sidebar-link aria-label="Quản lý người dùng">
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5"/></svg></span>

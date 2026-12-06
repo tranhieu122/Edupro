@@ -73,6 +73,12 @@ public class LoginAuthenticationSuccessHandler implements AuthenticationSuccessH
         auditLogs.record(authentication, com.hieu.edurepo.enums.AuditAction.LOGIN_SUCCESS,
                 com.hieu.edurepo.enums.AuditTargetType.LOGIN, null,
                 "Đăng nhập vào EduRepo", com.hieu.edurepo.enums.AuditResult.SUCCESS);
+        String target = authentication.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))
+                ? "/admin/dashboard" : authentication.getAuthorities().stream().anyMatch(a -> "ROLE_REVIEWER".equals(a.getAuthority()))
+                ? "/reviews/pending" : authentication.getAuthorities().stream().anyMatch(a -> "ROLE_SUBMITTER".equals(a.getAuthority()))
+                ? "/documents" : "/user/dashboard";
+        com.hieu.edurepo.controller.ToastFlash.save(request, response, target,
+                "success", "Chào mừng trở lại", "Chào mừng bạn trở lại EduRepo!");
         // Redirect về /dashboard
         delegate.onAuthenticationSuccess(request, response, authentication);
     }

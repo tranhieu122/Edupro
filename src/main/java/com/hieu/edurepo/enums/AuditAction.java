@@ -23,6 +23,7 @@ public enum AuditAction {
     DOCUMENT_REJECTED("Từ chối tài liệu"),
     DOCUMENT_REVISION_REQUESTED("Yêu cầu chỉnh sửa"),
     DOCUMENT_PUBLISHED("Công bố tài liệu"),
+    DOCUMENT_HIDDEN_FOR_REVIEW("Ẩn tài liệu để xem xét lại"),
     DOCUMENT_ARCHIVED("Lưu trữ tài liệu"),
     DOCUMENT_VERSION_CREATED("Tạo phiên bản tài liệu"),
     DOCUMENT_DOWNLOADED("Tải tài liệu"),
@@ -57,7 +58,18 @@ public enum AuditAction {
     ASSISTANT_REINDEX_REQUESTED("Yêu cầu lập lại chỉ mục từ chatbot"),
     AGENT_OPERATION("Thao tác qua trợ lý AI"),
     REVIEW_AI_DRAFT_GENERATED("AI tạo phiếu hỗ trợ kiểm duyệt"),
-    REVIEW_AI_DRAFT_VIEWED("Mở phiếu hỗ trợ kiểm duyệt AI");
+    REVIEW_AI_DRAFT_VIEWED("Mở phiếu hỗ trợ kiểm duyệt AI"),
+    AI_CACHE_VIEWED("Xem bảng quản lý bộ nhớ AI"),
+    AI_CACHE_UPDATED("Cập nhật nội dung bộ nhớ AI"),
+    AI_CACHE_INVALIDATED("Vô hiệu hóa mục bộ nhớ AI"),
+    AI_CACHE_DELETED("Xóa mục bộ nhớ AI"),
+    AI_CACHE_PURGED("Dọn dẹp bộ nhớ AI hết hạn"),
+    AI_CACHE_CONFIG_UPDATED("Cập nhật cấu hình bộ nhớ AI"),
+    MODERATION_VIEWED("Xem bảng kiểm duyệt nội dung"),
+    MODERATION_DECISION("Xử lý kiểm duyệt nội dung"),
+    MODERATION_POLICY_UPDATED("Cập nhật chính sách kiểm duyệt"),
+    MODERATION_KEYWORD_UPDATED("Cập nhật từ cấm / ngoại lệ kiểm duyệt"),
+    MODERATION_RESTRICTION_UPDATED("Cập nhật hạn chế tài khoản vi phạm");
 
     private final String label;
 

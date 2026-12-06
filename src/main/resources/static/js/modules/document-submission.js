@@ -4,6 +4,7 @@
  */
 
 import { formatBytes, showToast } from "./core.js";
+import { setupAiMetadataAutofill } from "./document-ai-metadata.js";
 
 const DRAFT_KEY = "edurepo-document-submission-draft";
 const MAX_FILE_SIZE = 200 * 1024 * 1024;
@@ -45,25 +46,34 @@ const setupDescriptionTools = (form) => {
 
 const setupOrganizationSummary = (form) => {
     const faculty = form.querySelector("[data-faculty-select]");
+    const facultyHidden = form.querySelector("[data-faculty-hidden]");
     const department = form.querySelector("[data-department-select]");
     const summary = form.querySelector("[data-organization-summary]");
-    if (!faculty || !department || !summary) return;
+    if (!department) return;
+    const syncHiddenFaculty = () => {
+        if (!facultyHidden) return;
+        const selectedOpt = department.selectedOptions?.[0];
+        const facId = selectedOpt?.dataset?.facultyId || "";
+        facultyHidden.value = facId;
+    };
     const update = () => {
-        const facultyText = faculty.selectedOptions[0]?.textContent?.trim();
-        const departmentText = department.selectedOptions[0]?.textContent?.trim();
-        const validFaculty = faculty.value && facultyText;
+        syncHiddenFaculty();
+        if (!summary) return;
+        const facultyText = faculty?.selectedOptions?.[0]?.textContent?.trim();
+        const departmentText = department.selectedOptions?.[0]?.textContent?.trim();
         const validDepartment = department.value && departmentText;
+        const validFaculty = faculty?.value && facultyText;
         summary.classList.toggle("is-visible", Boolean(validFaculty || validDepartment));
         summary.replaceChildren();
-        if (validFaculty) {
+        if (validDepartment) {
             const label = document.createElement("strong");
-            label.textContent = "Đơn vị tiếp nhận";
+            label.textContent = "Chuyên ngành tiếp nhận";
             const value = document.createElement("span");
-            value.textContent = `${facultyText}${validDepartment ? ` · ${departmentText}` : ""}`;
+            value.textContent = validFaculty ? `${facultyText} · ${departmentText}` : departmentText;
             summary.append(label, value);
         }
     };
-    faculty.addEventListener("change", () => window.setTimeout(update));
+    faculty?.addEventListener("change", () => window.setTimeout(update));
     department.addEventListener("change", update);
     update();
 };
@@ -121,7 +131,6 @@ const setupReadiness = (form) => {
         ["title", (value) => value.trim().length >= 8],
         ["description", (value) => value.trim().length >= 30],
         ["categoryId", (value) => Boolean(value)],
-        ["facultyId", (value) => Boolean(value)],
         ["departmentId", (value) => Boolean(value)],
         ["file", () => Boolean(form.querySelector("[data-submission-file]")?.files?.length) || Boolean(form.dataset.editing === "true")]
     ];
@@ -226,5 +235,5 @@ export const initDocumentSubmission = () => {
             } catch { /* Logout must still work if storage is blocked. */ }
         });
     });
-    document.querySelectorAll("[data-document-submission]").forEach((form) => { setupTextCounters(form); setupDescriptionTools(form); setupOrganizationSummary(form); setupFileZone(form); setupReadiness(form); setupDraft(form); });
+    document.querySelectorAll("[data-document-submission]").forEach((form) => { setupTextCounters(form); setupDescriptionTools(form); setupOrganizationSummary(form); setupFileZone(form); setupReadiness(form); setupDraft(form); setupAiMetadataAutofill(form); });
 };

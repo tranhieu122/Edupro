@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Quản lý bộ nhớ AI và Semantic Cache trên EduRepo.">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <title>Quản lý bộ nhớ AI | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+</head>
+<body class="admin-dashboard-page">
+<div th:replace="~{fragments/header :: header}"></div>
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main id="main-content" class="content workspace-content admin-ai-cache-page" data-admin-ai-cache>
+        <section class="aic-hero">
+            <div>
+                <p class="eyebrow">AI RESPONSE CACHE &amp; SEMANTIC ENGINE</p>
+                <h1>Quản lý bộ nhớ AI</h1>
+                <p class="aic-subtitle">Theo dõi hiệu quả tái sử dụng câu trả lời đa tầng (L1 Caffeine · L2 MySQL · L3 Semantic cục bộ), tiết kiệm chi phí OpenAI API và kiểm soát chất lượng tri thức chia sẻ.</p>
+            </div>
+            <div class="aic-hero-actions">
+                <button type="button" class="btn btn-secondary" data-aic-action="refresh">Làm mới dữ liệu</button>
+                <button type="button" class="btn btn-danger-soft" data-aic-action="purge">Dọn mục hết hạn</button>
+            </div>
+        </section>
+
+        <!-- Local-First AI Processing Mode & System Resource Telemetry -->
+        <section class="aic-kpi-grid" style="margin-bottom: 16px;" aria-label="Chế độ xử lý AI và tài nguyên cục bộ" data-system-intelligence>
+            <article class="aic-kpi-card is-accent">
+                <span class="aic-kpi-label">Chế độ xử lý AI (Admin)</span>
+                <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;" role="group" aria-label="Chọn chế độ xử lý AI">
+                    <button type="button" class="aic-pill" data-ai-mode-btn="LOCAL">LOCAL</button>
+                    <button type="button" class="aic-pill is-active" data-ai-mode-btn="HYBRID">HYBRID</button>
+                    <button type="button" class="aic-pill" data-ai-mode-btn="ADVANCED">ADVANCED</button>
+                </div>
+                <small data-sys="modeStatus">Mặc định Local-First Hybrid</small>
+            </article>
+            <article class="aic-kpi-card is-success">
+                <span class="aic-kpi-label">Tỷ lệ Zero API Call</span>
+                <strong class="aic-kpi-val" data-sys="zeroApiRate">100%</strong>
+                <small data-sys="querySplit">Cục bộ: 0 · OpenAI: 0</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Local Embedding Model</span>
+                <strong class="aic-kpi-val" data-sys="localModelStatus">READY</strong>
+                <small data-sys="localModelDetail">384-dim · 0 lượt cục bộ</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Circuit Breaker &amp; Fallback</span>
+                <strong class="aic-kpi-val" data-sys="circuitState">CLOSED</strong>
+                <small data-sys="fallbackCount">Fallback: 0 · Lỗi gần nhất: NONE</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Tài nguyên JVM (RAM / CPU)</span>
+                <strong class="aic-kpi-val" data-sys="jvmMemory">—</strong>
+                <small data-sys="jvmLatency">P50/P95/P99: 0 / 0 / 0 ms</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Python AI Service (Hybrid)</span>
+                <strong class="aic-kpi-val" data-sys="pythonStatus">DISABLED</strong>
+                <small data-sys="pythonDetail">Profile: LIGHT · Fallback Java cục bộ</small>
+            </article>
+        </section>
+
+        <!-- Period Filter Bar -->
+        <section class="aic-filter-bar" aria-label="Bộ lọc thời gian">
+            <div class="aic-period-pills" role="tablist">
+                <button type="button" class="aic-pill" data-aic-period="HOUR">Giờ</button>
+                <button type="button" class="aic-pill" data-aic-period="DAY">Ngày</button>
+                <button type="button" class="aic-pill is-active" data-aic-period="WEEK">Tuần</button>
+                <button type="button" class="aic-pill" data-aic-period="MONTH">Tháng</button>
+                <button type="button" class="aic-pill" data-aic-period="YEAR">Năm</button>
+                <button type="button" class="aic-pill" data-aic-period="CUSTOM">Tùy chọn</button>
+            </div>
+            <div class="aic-custom-range" data-aic-custom-range hidden>
+                <input type="date" data-aic-from aria-label="Từ ngày">
+                <span>→</span>
+                <input type="date" data-aic-to aria-label="Đến ngày">
+                <button type="button" class="btn btn-primary btn-sm" data-aic-apply-custom>Áp dụng</button>
+            </div>
+            <span class="aic-status-note" data-aic-status-note>Đang tải số liệu thực từ cơ sở dữ liệu…</span>
+        </section>
+
+        <!-- 17 Real-Data KPI Cards -->
+        <section class="aic-kpi-grid" aria-label="Chỉ số hiệu năng bộ nhớ AI">
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Câu trả lời đã lưu</span><strong class="aic-kpi-val" data-kpi="totalSavedEntries">0</strong><small data-kpi-sub="activeEntries">Đang hoạt động: 0</small></article>
+            <article class="aic-kpi-card is-accent"><span class="aic-kpi-label">Tỷ lệ Cache Hit</span><strong class="aic-kpi-val" data-kpi="hitRatePercent">0%</strong><small data-kpi-sub="eligibleRatioPercent">Tỷ lệ câu hỏi đủ điều kiện: 0%</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Tổng Cache Hit</span><strong class="aic-kpi-val" data-kpi="totalHits">0</strong><small data-kpi-sub="exactVsSemanticSub">Exact: 0 · Semantic: 0</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Tổng Cache Miss</span><strong class="aic-kpi-val" data-kpi="totalMisses">0</strong><small>Phải sinh câu trả lời mới</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Exact Hit (L1/L2)</span><strong class="aic-kpi-val" data-kpi="exactHits">0</strong><small>Khớp chuẩn hóa SHA-256</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Semantic Hit (L3)</span><strong class="aic-kpi-val" data-kpi="semanticHits">0</strong><small>Embedding cục bộ 0đ API</small></article>
+            <article class="aic-kpi-card is-success"><span class="aic-kpi-label">Lượt gọi OpenAI tránh được</span><strong class="aic-kpi-val" data-kpi="avoidedApiCalls">0</strong><small data-kpi-sub="singleFlightSub">Single-Flight gộp: 0</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Lượt gọi OpenAI thực tế</span><strong class="aic-kpi-val" data-kpi="actualApiCalls">0</strong><small>Trong kỳ đang lọc</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Input Token tiết kiệm</span><strong class="aic-kpi-val" data-kpi="estimatedInputTokensSaved">0</strong><small>Ước tính từ Cache Hit</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Output Token tiết kiệm</span><strong class="aic-kpi-val" data-kpi="estimatedOutputTokensSaved">0</strong><small>Ước tính từ Cache Hit</small></article>
+            <article class="aic-kpi-card is-success"><span class="aic-kpi-label">Chi phí API tiết kiệm</span><strong class="aic-kpi-val" data-kpi="estimatedCostSavedUsd">$0.00</strong><small>Ước tính USD trong kỳ</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Độ trễ Cache TB</span><strong class="aic-kpi-val" data-kpi="avgCacheLatencyMs">0 ms</strong><small data-kpi-sub="latencyPercentiles">P50: 0 · P95: 0 · P99: 0 ms</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Độ trễ RAG/LLM TB</span><strong class="aic-kpi-val" data-kpi="avgRagLatencyMs">0 ms</strong><small>So sánh với luồng không cache</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Dung lượng RAM L1 / L3</span><strong class="aic-kpi-val" data-kpi="memorySize">0 / 0</strong><small>Caffeine L1 / Vector Index L3</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Mục đã hết hạn</span><strong class="aic-kpi-val" data-kpi="expiredEntries">0</strong><small>Tự động loại trừ khi tra cứu</small></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Mục bị vô hiệu hóa</span><strong class="aic-kpi-val" data-kpi="invalidatedEntries">0</strong><small>Do tài liệu đổi hoặc Admin hủy</small></article>
+        </section>
+
+        <!-- 10 Interactive Apache ECharts Analytics Charts -->
+        <section class="aic-charts-grid" aria-label="Biểu đồ phân tích bộ nhớ AI">
+            <div class="aic-chart-card"><h3>1. Cache Hit vs Cache Miss theo thời gian</h3><div class="aic-chart-box" id="aicChartHitMiss"></div></div>
+            <div class="aic-chart-card"><h3>2. Exact Hit vs Semantic Hit</h3><div class="aic-chart-box" id="aicChartExactSemantic"></div></div>
+            <div class="aic-chart-card"><h3>3. Lượt gọi OpenAI API thực tế vs Tránh được</h3><div class="aic-chart-box" id="aicChartApiCalls"></div></div>
+            <div class="aic-chart-card"><h3>4. Input &amp; Output Token tiết kiệm</h3><div class="aic-chart-box" id="aicChartTokens"></div></div>
+            <div class="aic-chart-card"><h3>5. Chi phí API ước tính tiết kiệm (USD)</h3><div class="aic-chart-box" id="aicChartCost"></div></div>
+            <div class="aic-chart-card"><h3>6. So sánh độ trễ Cache (TB/P50/P95/P99) vs RAG</h3><div class="aic-chart-box" id="aicChartLatency"></div></div>
+            <div class="aic-chart-card"><h3>7. Top 10 câu hỏi được tái sử dụng nhiều nhất</h3><div class="aic-chart-box" id="aicChartTopQuestions"></div></div>
+            <div class="aic-chart-card"><h3>8. Top chủ đề được hỏi nhiều nhất</h3><div class="aic-chart-box" id="aicChartTopTopics"></div></div>
+            <div class="aic-chart-card"><h3>9. Phân bố trạng thái mục Cache</h3><div class="aic-chart-box" id="aicChartStatus"></div></div>
+            <div class="aic-chart-card"><h3>10. Xu hướng tăng trưởng bộ nhớ đệm</h3><div class="aic-chart-box" id="aicChartGrowth"></div></div>
+        </section>
+
+        <!-- Long-Term Memory & Historical Backfill Panel -->
+        <section class="aic-panel" aria-label="Bộ nhớ dài hạn và Historical Backfill">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Bộ nhớ dài hạn (Long-Term Memory) &amp; Historical Backfill</h2>
+                    <p>Lập chỉ mục lịch sử hội thoại cũ vào bộ nhớ cá nhân &amp; đưa câu hỏi hợp lệ vào Shared Cache (0đ OpenAI API, không hiển thị nội dung riêng tư).</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <button type="button" class="btn btn-primary btn-sm" data-aic-memory-action="backfill">Chạy Backfill lịch sử</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-aic-memory-action="pause">Tạm dừng</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-aic-memory-action="resume">Tiếp tục</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-aic-memory-action="retry">Retry bản ghi lỗi</button>
+                </div>
+            </div>
+            <div class="aic-kpi-grid">
+                <article class="aic-kpi-card"><span class="aic-kpi-label">Tổng hội thoại / Message</span><strong class="aic-kpi-val" data-mem="convMsg">0 / 0</strong><small data-mem-sub="indexedConv">Đã lập chỉ mục: 0 hội thoại</small></article>
+                <article class="aic-kpi-card is-accent"><span class="aic-kpi-label">Tỷ lệ Backfill hoàn thành</span><strong class="aic-kpi-val" data-mem="completion">0%</strong><small data-mem-sub="jobStatus">Trạng thái: IDLE</small></article>
+                <article class="aic-kpi-card"><span class="aic-kpi-label">Personal Memory / Chưa lập chỉ mục</span><strong class="aic-kpi-val" data-mem="personalUnindexed">0 / 0</strong><small data-mem-sub="skippedErr">Bỏ qua bảo mật: 0 · Lỗi: 0</small></article>
+                <article class="aic-kpi-card is-success"><span class="aic-kpi-label">Truy xuất lịch sử / Liên session</span><strong class="aic-kpi-val" data-mem="recallCross">0 / 0</strong><small data-mem-sub="recallLatency">Độ trễ TB: 0 ms · Embedding: READY</small></article>
+                <article class="aic-kpi-card"><span class="aic-kpi-label">Hybrid Memory Hit (với AI)</span><strong class="aic-kpi-val" data-mem="hybridSynth">0</strong><small data-mem-sub="hybridSynthSub">Semantic Ref: 0 · Token bộ nhớ: 0</small></article>
+                <article class="aic-kpi-card"><span class="aic-kpi-label">Tri thức ngữ nghĩa (Verified)</span><strong class="aic-kpi-val" data-mem="verifiedKnow">0</strong><small data-mem-sub="unverifiedKnow">Chờ xác minh: 0 · Lỗi truy xuất: 0</small></article>
+                <article class="aic-kpi-card"><span class="aic-kpi-label">Tỷ lệ phản hồi tiêu cực</span><strong class="aic-kpi-val" data-mem="negFeedbackRate">0%</strong><small data-mem-sub="feedbackDetail">Thích: 0 · Không thích: 0</small></article>
+                <article class="aic-kpi-card"><span class="aic-kpi-label">Nhật ký vô hiệu hóa (kỳ lọc)</span><strong class="aic-kpi-val" data-mem="invAudit">0</strong><small>Tự động hủy khi tài liệu đổi / báo sai</small></article>
+            </div>
+        </section>
+
+        <!-- Runtime Configuration Panel -->
+        <section class="aic-panel" aria-label="Cấu hình bộ nhớ AI">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Cấu hình vận hành bộ nhớ AI</h2>
+                    <p>Điều chỉnh tức thời không cần khởi động lại ứng dụng. Mọi thay đổi được ghi Audit Log.</p>
+                </div>
+                <button type="button" class="btn btn-primary" data-aic-save-config>Lưu cấu hình</button>
+            </div>
+            <form class="aic-config-grid" data-aic-config-form>
+                <label class="aic-toggle"><input type="checkbox" name="enabled" checked><span>Bật hệ thống AI Cache</span></label>
+                <label class="aic-toggle"><input type="checkbox" name="exactEnabled" checked><span>Bật Exact Match (L1/L2)</span></label>
+                <label class="aic-toggle"><input type="checkbox" name="semanticEnabled" checked><span>Bật Semantic Cache (L3 cục bộ)</span></label>
+                <label class="aic-field"><span>Ngưỡng Similarity (0.50–0.99)</span><input type="number" step="0.01" min="0.50" max="0.99" name="similarityThreshold" value="0.86"></label>
+                <label class="aic-field"><span>Giới hạn L1 RAM (mục)</span><input type="number" min="50" max="50000" name="maxL1Entries" value="1000"></label>
+                <label class="aic-field"><span>L1 TTL (phút)</span><input type="number" min="1" max="1440" name="l1TtlMinutes" value="30"></label>
+                <label class="aic-field"><span>TTL Kiến thức cơ bản (ngày)</span><input type="number" min="1" name="ttlBasicKnowledgeDays" value="90"></label>
+                <label class="aic-field"><span>TTL Lộ trình học (ngày)</span><input type="number" min="1" name="ttlLearningGuideDays" value="30"></label>
+                <label class="aic-field"><span>TTL Gắn tài liệu kho (ngày)</span><input type="number" min="1" name="ttlRepoGroundedDays" value="14"></label>
+                <label class="aic-field"><span>TTL Web Search Admin (giờ)</span><input type="number" min="1" name="ttlWebSearchHours" value="6"></label>
+            </form>
+        </section>
+
+        <!-- Cache Entries CRUD Table -->
+        <section class="aic-panel" aria-label="Danh sách mục bộ nhớ AI">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Danh sách câu trả lời đã lưu</h2>
+                    <p>Tìm kiếm, kiểm duyệt, chỉnh sửa, vô hiệu hóa hoặc xóa từng mục bộ nhớ AI.</p>
+                </div>
+                <div class="aic-table-filters">
+                    <input type="search" placeholder="Tìm câu hỏi, chủ đề, intent…" data-aic-search>
+                    <select data-aic-filter-status aria-label="Trạng thái">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="INVALIDATED">INVALIDATED</option>
+                        <option value="EXPIRED">EXPIRED</option>
+                    </select>
+                    <select data-aic-filter-scope aria-label="Phạm vi quyền">
+                        <option value="">Tất cả phạm vi</option>
+                        <option value="PUBLIC_SHARED">PUBLIC_SHARED</option>
+                        <option value="ADMIN_WEB">ADMIN_WEB</option>
+                    </select>
+                </div>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Câu hỏi gốc</th>
+                        <th>Chủ đề / Intent</th>
+                        <th>Phạm vi</th>
+                        <th>Hit</th>
+                        <th>Trạng thái</th>
+                        <th>Hết hạn</th>
+                        <th>Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody data-aic-entries-body>
+                    <tr><td colspan="8" class="aic-empty">Đang tải danh sách…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="aic-pagination" data-aic-pagination></div>
+        </section>
+
+        <!-- AI Memory 3.0: Runtime Hybrid Retrieval, Reranking & Token Budget Config -->
+        <section class="aic-panel" aria-label="Cấu hình AI Memory 3.0">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Cấu hình AI Memory 3.0 (Hybrid Reranking &amp; Context Budget)</h2>
+                    <p>Điều chỉnh trọng số truy xuất 5 tín hiệu, phễu Reranking (20 → 10 → 5), ngân sách token bộ nhớ (tối đa 2.500) và ngưỡng phản hồi thích ứng.</p>
+                </div>
+                <button type="button" class="btn btn-primary" data-aic-save-mem3>Lưu tham số Memory 3.0</button>
+            </div>
+            <form class="aic-config-grid" data-aic-mem3-form>
+                <label class="aic-field"><span>Trọng số Semantic (0–1)</span><input type="number" step="0.05" min="0" max="1" name="semanticWeight" value="0.45"></label>
+                <label class="aic-field"><span>Trọng số Keyword/BM25 (0–1)</span><input type="number" step="0.05" min="0" max="1" name="keywordWeight" value="0.25"></label>
+                <label class="aic-field"><span>Trọng số Context/Entity (0–1)</span><input type="number" step="0.05" min="0" max="1" name="contextWeight" value="0.15"></label>
+                <label class="aic-field"><span>Trọng số Quality/Feedback (0–1)</span><input type="number" step="0.05" min="0" max="1" name="qualityWeight" value="0.10"></label>
+                <label class="aic-field"><span>Trọng số Recency (0–1)</span><input type="number" step="0.05" min="0" max="1" name="recencyWeight" value="0.05"></label>
+                <label class="aic-field"><span>Retrieval Candidates</span><input type="number" min="5" max="100" name="retrievalCandidates" value="20"></label>
+                <label class="aic-field"><span>Reranking Candidates</span><input type="number" min="3" max="50" name="rerankingCandidates" value="10"></label>
+                <label class="aic-field"><span>Final Memories (tối đa)</span><input type="number" min="1" max="20" name="finalMemories" value="5"></label>
+                <label class="aic-field"><span>Memory Token Budget</span><input type="number" min="200" max="8000" name="memoryTokenBudget" value="2500"></label>
+                <label class="aic-field"><span>Semantic Direct Threshold</span><input type="number" step="0.01" min="0.70" max="0.99" name="semanticDirectThreshold" value="0.95"></label>
+                <label class="aic-field"><span>Semantic Reference Threshold</span><input type="number" step="0.01" min="0.50" max="0.98" name="semanticReferenceThreshold" value="0.85"></label>
+                <label class="aic-field"><span>Ngưỡng hủy khi báo sai (DOWN)</span><input type="number" min="1" max="10" name="negativeFeedbackInvalidateThreshold" value="2"></label>
+                <label class="aic-toggle"><input type="checkbox" name="scheduledConsolidationEnabled" checked><span>Bật tổng hợp bộ nhớ định kỳ (0đ LLM)</span></label>
+            </form>
+        </section>
+
+        <!-- AI Memory 3.0: Verified Semantic Knowledge Management -->
+        <section class="aic-panel" aria-label="Quản lý tri thức ngữ nghĩa chia sẻ">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Tri thức ngữ nghĩa (Semantic Memory – Shared Knowledge)</h2>
+                    <p>Quản lý, xác minh và chia sẻ tri thức có nguồn kiểm chứng. Nội dung cá nhân của người dùng tuyệt đối không hiển thị tại đây.</p>
+                </div>
+                <div class="aic-table-filters">
+                    <input type="search" placeholder="Tìm chủ đề, tiêu đề, từ khóa…" data-aic-know-search>
+                    <select data-aic-know-status aria-label="Trạng thái xác minh">
+                        <option value="">Mọi trạng thái</option>
+                        <option value="VERIFIED">VERIFIED</option>
+                        <option value="UNVERIFIED">UNVERIFIED</option>
+                        <option value="FLAGGED">FLAGGED</option>
+                        <option value="INVALIDATED">INVALIDATED</option>
+                    </select>
+                </div>
+            </div>
+            <form class="aic-config-grid" data-aic-know-create-form style="margin-bottom:1rem;padding:0.9rem;border:1px solid #e2e8f0;border-radius:14px;background:#f8fafc;">
+                <label class="aic-field"><span>Chủ đề</span><input type="text" name="topic" placeholder="VD: Spring Security" required></label>
+                <label class="aic-field"><span>Tiêu đề kiến thức</span><input type="text" name="title" placeholder="VD: Cấu hình SecurityFilterChain trong Spring Security 6" required></label>
+                <label class="aic-field"><span>Từ khóa</span><input type="text" name="keywords" placeholder="spring security, filterchain, jwt"></label>
+                <label class="aic-field"><span>Nguồn tham chiếu</span><input type="text" name="sourceReferences" placeholder="https://docs.spring.io/spring-security/reference/"></label>
+                <label class="aic-field" style="grid-column:1 / -1;"><span>Nội dung tổng hợp</span><textarea name="content" rows="2" placeholder="Nhập nội dung kiến thức đã kiểm chứng…" required></textarea></label>
+                <label class="aic-toggle"><input type="checkbox" name="verified" checked><span>Xác minh &amp; đưa vào tri thức dùng chung ngay</span></label>
+                <div style="display:flex;align-items:flex-end;">
+                    <button type="submit" class="btn btn-primary btn-sm">+ Thêm mục tri thức</button>
+                </div>
+            </form>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Chủ đề / Tiêu đề</th>
+                        <th>Trạng thái</th>
+                        <th>Chất lượng</th>
+                        <th>Phản hồi (+/-)</th>
+                        <th>Lượt dùng</th>
+                        <th>Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody data-aic-knowledge-body>
+                    <tr><td colspan="7" class="aic-empty">Đang tải tri thức ngữ nghĩa…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- AI Memory 3.0: Memory Invalidation Audit Trail -->
+        <section class="aic-panel" aria-label="Nhật ký vô hiệu hóa bộ nhớ">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Nhật ký vô hiệu hóa bộ nhớ (Invalidation Trail)</h2>
+                    <p>Ghi nhận tự động khi tài liệu nguồn bị sửa/xóa/thu hồi, phản hồi tiêu cực vượt ngưỡng hoặc Admin hủy thủ công.</p>
+                </div>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Loại mục tiêu</th>
+                        <th>Target / Doc ID</th>
+                        <th>Lý do vô hiệu hóa</th>
+                        <th>Nguồn kích hoạt</th>
+                        <th>Thời gian</th>
+                    </tr>
+                    </thead>
+                    <tbody data-aic-invalidations-body>
+                    <tr><td colspan="6" class="aic-empty">Chưa có bản ghi vô hiệu hóa nào.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Detail / Edit & Approve Modal -->
+        <div class="aic-modal-backdrop" data-aic-modal hidden>
+            <div class="aic-modal" role="dialog" aria-modal="true" aria-labelledby="aicModalTitle">
+                <div class="aic-modal-head">
+                    <h3 id="aicModalTitle">Chi tiết mục bộ nhớ AI</h3>
+                    <button type="button" class="aic-modal-close" data-aic-modal-close aria-label="Đóng">✕</button>
+                </div>
+                <div class="aic-modal-body">
+                    <div class="aic-meta-strip" data-aic-modal-meta></div>
+                    <label class="aic-field">
+                        <span>Câu hỏi gốc</span>
+                        <input type="text" data-aic-modal-question readonly>
+                    </label>
+                    <label class="aic-field">
+                        <span>Nội dung câu trả lời (Markdown — có thể chỉnh sửa &amp; phê duyệt)</span>
+                        <textarea rows="12" data-aic-modal-answer></textarea>
+                    </label>
+                    <div class="aic-modal-options">
+                        <label class="aic-toggle"><input type="checkbox" data-aic-modal-approve><span>Đánh dấu Admin đã phê duyệt (kích hoạt lại)</span></label>
+                        <label class="aic-field"><span>Gia hạn thêm (ngày)</span><input type="number" min="0" max="365" value="0" data-aic-modal-extend></label>
+                    </div>
+                </div>
+                <div class="aic-modal-foot">
+                    <button type="button" class="btn btn-secondary" data-aic-modal-close>Đóng</button>
+                    <button type="button" class="btn btn-primary" data-aic-modal-save>Lưu &amp; Cập nhật Cache</button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<script th:src="@{/js/vendor/echarts-6.1.0.min.js}"></script>
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

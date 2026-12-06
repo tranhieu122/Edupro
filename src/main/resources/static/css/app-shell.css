@@ -152,7 +152,7 @@ textarea[aria-invalid="true"] {
 
 input::placeholder,
 textarea::placeholder {
-    color: var(--ink-400);
+    color: var(--color-text-muted);
 }
 
 textarea {

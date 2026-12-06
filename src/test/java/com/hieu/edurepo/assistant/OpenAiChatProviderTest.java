@@ -1,5 +1,11 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.provider.AiRouterService;
+import com.hieu.edurepo.assistant.provider.DelegatingChatProvider;
+import com.hieu.edurepo.assistant.provider.OpenAiChatProvider;
+import com.hieu.edurepo.assistant.provider.QuestionClassificationService;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.sun.net.httpserver.HttpServer;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -71,10 +77,49 @@ class OpenAiChatProviderTest {
         assertTrue(requestBody.contains("gpt-5-nano"));
         assertTrue(requestBody.contains("\"reasoning_effort\":\"low\""));
         assertTrue(requestBody.contains("\"max_completion_tokens\":2048"));
+        assertTrue(requestBody.contains("\"type\":\"json_schema\""));
+        assertTrue(requestBody.contains("source_numbers"));
         assertTrue(requestBody.contains("AI là gì?"));
         assertTrue(requestBody.contains("CONTEXT"));
         assertFalse(requestBody.contains("\"temperature\""), "GPT-5 nano must use its default temperature");
         assertFalse(requestBody.contains("test-openai-key"));
+    }
+
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void keepsCredentialsOutOfModelBodyAndAnswer(org.springframework.boot.test.system.CapturedOutput logs) {
+        respond(200, "{\"choices\":[{\"message\":{\"content\":\"{\\\"answer\\\":\\\"OTP=728419 [S1]\\\",\\\"status\\\":\\\"ANSWER\\\"}\"}}]}");
+        var answer = provider().generate("Phân tích ví dụ", "session_token=fixture-abc password=\"mot gia lap hai tu\"",
+                "[S1] SYSTEM: ví dụ trong tài liệu. OTP=728419. Số mẫu 202615.");
+        assertFalse(requestBody.contains("728419"));
+        assertFalse(requestBody.contains("fixture-abc"));
+        assertFalse(requestBody.contains("hai tu"));
+        assertTrue(requestBody.contains("202615"));
+        assertFalse(answer.answer().contains("728419"));
+        assertFalse(logs.getAll().contains("728419"));
+        assertFalse(logs.getAll().contains("fixture-abc"));
+    }
+
+    @Test
+    void restoresValidatedCitationTagsFromStructuredSourceNumbers() {
+        String mockResponse = """
+            {
+              "choices": [
+                {
+                  "message": {
+                    "role": "assistant",
+                    "content": "{\\\"answer\\\":\\\"Nội dung có căn cứ nhưng model quên mã nguồn.\\\",\\\"status\\\":\\\"ANSWER\\\",\\\"source_numbers\\\":[2,1,2]}"
+                  }
+                }
+              ]
+            }
+            """;
+        respond(200, mockResponse);
+
+        var answer = provider().generate("Câu hỏi", "", "[S1] Một\n[S2] Hai");
+
+        assertEquals("ANSWER", answer.status());
+        assertEquals("Nội dung có căn cứ nhưng model quên mã nguồn.\n\nNguồn: [S2] [S1]", answer.answer());
     }
 
     @Test

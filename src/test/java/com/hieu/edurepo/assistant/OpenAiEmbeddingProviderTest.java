@@ -1,5 +1,9 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.provider.OpenAiEmbeddingProvider;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingProvider;
+import com.hieu.edurepo.assistant.retrieval.EmbeddingProviderException;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.sun.net.httpserver.HttpServer;
 import java.net.*;
 import java.nio.charset.StandardCharsets;

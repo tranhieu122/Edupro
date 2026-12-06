@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${editing} ? 'Chỉnh sửa tài liệu | EduRepo' : 'Nộp tài liệu | EduRepo'">Nộp tài liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -15,20 +15,176 @@
             <div>
                 <span class="workspace-kicker submission-kicker" th:text="${editing} ? 'Cập nhật hồ sơ học liệu' : 'Hồ sơ học liệu mới'">Hồ sơ học liệu mới</span>
                 <h1 th:text="${editing} ? 'Chỉnh sửa tài liệu' : 'Nộp tài liệu'">Nộp tài liệu</h1>
-                <p class="subtitle" th:text="${editing} ? 'Cập nhật nội dung theo phản hồi kiểm duyệt trước khi gửi lại.' : 'Mô tả chính xác giúp tài liệu được kiểm duyệt nhanh và dễ tìm hơn.'">Mô tả chính xác giúp tài liệu được kiểm duyệt nhanh và dễ tìm hơn.</p>
+                <p class="subtitle" th:text="${editing} ? 'Cập nhật nội dung theo phản hồi kiểm duyệt trước khi gửi lại.' : 'Tải lên tệp PDF để AI hỗ trợ đọc, phân tích và điền nhanh thông tin học liệu trước khi gửi kiểm duyệt.'">Tải lên tệp PDF để AI hỗ trợ đọc, phân tích và điền nhanh thông tin học liệu trước khi gửi kiểm duyệt.</p>
             </div>
             <div class="workspace-actions"><a class="button button-secondary" th:href="@{/documents}">Quay lại danh sách</a></div>
         </header>
+        <!-- EduRepo AI Smart Document Upload V3: 3 chế độ + Tải hàng loạt + Tiến trình SSE thời gian thực -->
+        <section th:if="${editing != true}" class="form-card smart-upload-v3-shell" data-smart-upload-v3
+                 th:attr="data-csrf-token=${_csrf != null ? _csrf.token : ''},data-csrf-header=${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
+            <div class="smart-v3-toolbar">
+                <div class="smart-mode-switcher" role="group" aria-label="Chế độ đăng tải học liệu">
+                    <button type="button" class="smart-mode-btn" data-upload-mode-btn="MANUAL" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                        <span>Thủ công</span>
+                    </button>
+                    <button type="button" class="smart-mode-btn is-active" data-upload-mode-btn="AI_ASSISTED" aria-pressed="true">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7L12 3z"/></svg>
+                        <span>AI Hỗ trợ</span>
+                    </button>
+                </div>
+                <label class="smart-analysis-picker">
+                    <span class="smart-analysis-label">Độ sâu phân tích</span>
+                    <select class="smart-analysis-select" data-analysis-mode-select>
+                        <option value="FAST">Nhanh</option>
+                        <option value="STANDARD" selected>Tiêu chuẩn</option>
+                        <option value="SMART">Thông minh</option>
+                    </select>
+                </label>
+            </div>
+        </section>
+
         <div class="form-layout submission-layout">
-            <form class="form-card submission-form" data-document-submission th:attr="data-editing=${editing == true},data-draft-owner=${#authentication.name}"
+            <form class="form-card submission-form" data-document-submission
+                  th:attr="data-editing=${editing == true},data-draft-owner=${#authentication.name},data-ai-analyze-url=@{/api/documents/ai-metadata/analyze},data-ai-jobs-url=@{/api/documents/ai-metadata/jobs},data-csrf-token=${_csrf != null ? _csrf.token : ''},data-csrf-header=${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}"
                   th:action="${editing} ? @{/documents/{id}(id=${documentId})} : @{/documents}"
                   th:object="${documentForm}" method="post" enctype="multipart/form-data">
-                <nav class="submission-progress" aria-label="Tiến trình nộp tài liệu"><span class="submission-step is-active"><span class="submission-step-number">1</span><span class="submission-step-label">Thông tin</span></span><span class="submission-step"><span class="submission-step-number">2</span><span class="submission-step-label">Tệp đính kèm</span></span><span class="submission-step"><span class="submission-step-number">3</span><span class="submission-step-label">Gửi duyệt</span></span></nav>
+                <nav class="submission-progress" aria-label="Tiến trình nộp tài liệu">
+                    <span class="submission-step is-active"><span class="submission-step-number">1</span><span class="submission-step-label">Tệp đính kèm &amp; AI</span></span>
+                    <span class="submission-step"><span class="submission-step-number">2</span><span class="submission-step-label">Thông tin</span></span>
+                    <span class="submission-step"><span class="submission-step-number">3</span><span class="submission-step-label">Gửi duyệt</span></span>
+                </nav>
                 <div class="submission-content">
                 <section class="form-section submission-section">
                     <div class="submission-section-heading"><span class="submission-section-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </span><div><h2>Tệp đính kèm</h2><p th:text="${editing} ? 'Giữ nguyên tệp hiện tại hoặc chọn một phiên bản mới để thay thế.' : 'Chọn tệp PDF trước để AI tự động đọc và đề xuất thông tin học liệu cho bạn.'">Chọn tệp PDF trước để AI tự động đọc và đề xuất thông tin học liệu cho bạn.</p></div></div>
+                    <label class="upload-zone" data-upload-zone tabindex="0">
+                        <input type="file" th:field="*{file}" data-submission-file accept=".pdf,.doc,.docx"
+                               th:required="${editing != true}"
+                               aria-describedby="document-file-help"
+                               th:attr="aria-invalid=${#fields.hasErrors('file')}">
+                        <span class="upload-zone-content"><span class="upload-zone-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        </span><h3>Kéo thả tệp vào đây</h3><p>Hoặc nhấn để chọn tệp từ máy tính của bạn.</p><span class="upload-zone-action">Chọn tệp</span><span class="upload-formats"><span class="upload-format">PDF</span><span class="upload-format">DOC</span><span class="upload-format">DOCX</span></span></span>
+                        <span class="upload-file-card" data-upload-file-card><span class="upload-file-icon" data-upload-file-icon>PDF</span><span class="upload-file-details"><span class="upload-file-name" data-upload-file-name>Tệp đã chọn</span><span class="upload-file-meta" data-upload-file-meta></span></span><button type="button" class="upload-file-remove" data-upload-file-remove aria-label="Bỏ tệp đã chọn">×</button></span>
+                        <small class="field-error" th:errors="*{file}"></small>
+                    </label>
+
+                    <!-- Thanh kích hoạt phân tích AI (chỉ hiện khi đã chọn PDF hợp lệ) -->
+                    <div class="ai-trigger-bar" data-ai-trigger-bar hidden>
+                        <div class="ai-trigger-copy">
+                            <span class="ai-sparkle-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+                            </span>
+                            <div>
+                                <strong>Tự động điền thông tin học liệu bằng AI</strong>
+                                <p>AI chọn lọc tối đa 10 đoạn đại diện xuyên suốt PDF (bìa, mục lục, nội dung chính, kết luận) để đề xuất metadata nhanh và tiết kiệm chi phí.</p>
+                            </div>
+                        </div>
+                        <button type="button" class="ai-analyze-btn" data-ai-analyze-btn>
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                            <span>Phân tích tài liệu bằng AI</span>
+                        </button>
+                    </div>
+
+                    <!-- Panel kết quả & tiến trình AI hiện đại -->
+                    <div class="ai-metadata-panel" data-ai-panel hidden aria-live="polite">
+                        <div class="ai-panel-header">
+                            <div class="ai-panel-title-wrap">
+                                <span class="ai-sparkle-icon is-panel" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                                </span>
+                                <div>
+                                    <h3 data-ai-status-text>Đang kiểm tra tài liệu</h3>
+                                    <p class="ai-panel-filename" data-ai-file-name>Tệp PDF</p>
+                                </div>
+                            </div>
+                            <div class="ai-panel-header-actions">
+                                <button type="button" class="button button-secondary ai-btn-sm" data-ai-cancel-btn hidden>Hủy phân tích</button>
+                                <button type="button" class="button button-secondary ai-btn-sm" data-ai-retry-btn hidden>Phân tích lại</button>
+                                <button type="button" class="button button-secondary ai-btn-sm" data-ai-undo-btn hidden>Hoàn tác AI</button>
+                                <button type="button" class="ai-apply-all-btn ai-btn-sm" data-ai-apply-all-btn hidden>Áp dụng toàn bộ thông tin</button>
+                            </div>
+                        </div>
+
+                        <ol class="ai-stage-stepper" data-ai-stepper aria-label="Các giai đoạn phân tích AI">
+                            <li class="ai-stage-item" data-stage-step="1"><span class="ai-stage-dot" aria-hidden="true">1</span><span>Tiếp nhận tài liệu</span></li>
+                            <li class="ai-stage-item" data-stage-step="2"><span class="ai-stage-dot" aria-hidden="true">2</span><span>Trích xuất nội dung</span></li>
+                            <li class="ai-stage-item" data-stage-step="3"><span class="ai-stage-dot" aria-hidden="true">3</span><span>Chọn đoạn quan trọng</span></li>
+                            <li class="ai-stage-item" data-stage-step="4"><span class="ai-stage-dot" aria-hidden="true">4</span><span>Phân tích bằng AI</span></li>
+                            <li class="ai-stage-item" data-stage-step="5"><span class="ai-stage-dot" aria-hidden="true">5</span><span>Tạo thông tin tài liệu</span></li>
+                            <li class="ai-stage-item" data-stage-step="6"><span class="ai-stage-dot" aria-hidden="true">6</span><span>Hoàn tất</span></li>
+                        </ol>
+
+                        <div class="ai-progress-wrap" hidden>
+                            <div class="ai-progress-track">
+                                <div class="ai-progress-fill" data-ai-progress-bar style="width: 0%"></div>
+                            </div>
+                            <span class="ai-progress-step" data-ai-progress-step>Bước 1/6</span>
+                        </div>
+
+                        <div class="ai-metrics-grid">
+                            <div class="ai-metric-item">
+                                <span class="ai-metric-label">Số trang</span>
+                                <strong data-ai-pages>—</strong>
+                            </div>
+                            <div class="ai-metric-item">
+                                <span class="ai-metric-label">Chunk trích xuất</span>
+                                <strong data-ai-extracted-chunks>—</strong>
+                            </div>
+                            <div class="ai-metric-item">
+                                <span class="ai-metric-label">Chunk phân tích</span>
+                                <strong data-ai-selected-chunks>—</strong>
+                            </div>
+                            <div class="ai-metric-item">
+                                <span class="ai-metric-label">Thời gian xử lý</span>
+                                <strong data-ai-elapsed>0.0s</strong>
+                            </div>
+                        </div>
+
+                        <div class="ai-error-box" data-ai-error hidden role="alert"></div>
+                        <div class="ai-warnings-box" data-ai-warnings hidden></div>
+                        <div class="ai-suggestions-list" data-ai-fields-list hidden></div>
+
+                        <div class="ai-panel-footer">
+                            <small class="ai-usage-meta" data-ai-usage hidden></small>
+                            <small class="ai-privacy-note" data-ai-privacy>Các đoạn văn bản đại diện trích từ PDF được gửi tới nhà cung cấp AI bên ngoài để phân tích metadata. Hệ thống không tự động gửi duyệt hay công bố tài liệu.</small>
+                        </div>
+                    </div>
+
+                    <label class="submission-field" th:if="${editing == true && hasManualCover == true}">
+                        <input type="checkbox" th:field="*{removeCover}">
+                        <span class="field-label">Xóa ảnh bìa riêng và dùng bìa PDF tự động</span>
+                    </label>
+                    <label class="submission-field" th:if="${editing}">
+                        <span class="field-label">Ghi chú thay đổi</span>
+                        <textarea th:field="*{changeNote}" rows="3"
+                                  placeholder="Ví dụ: Bổ sung tài liệu tham khảo theo góp ý reviewer"
+                                  th:attr="aria-invalid=${#fields.hasErrors('changeNote')}"></textarea>
+                        <small class="field-hint">Ghi chú này sẽ xuất hiện trong lịch sử phiên bản khi bạn thay tệp.</small>
+                        <small class="field-error" th:errors="*{changeNote}"></small>
+                    </label>
+                    <div class="upload-requirements" id="document-file-help">
+                        <span class="upload-requirement">
+                            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0z"/></svg>
+                            Tối đa 200 MB (AI tối đa 50 MB)
+                        </span>
+                        <span class="upload-requirement">
+                            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0z"/></svg>
+                            Chỉ PDF, DOC, DOCX
+                        </span>
+                        <span class="upload-requirement">
+                            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0z"/></svg>
+                            Không tải tệp nhạy cảm
+                        </span>
+                    </div>
+                </section>
+
+                <section class="form-section submission-section">
+                    <div class="submission-section-heading"><span class="submission-section-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                    </span><div><h2>Thông tin cơ bản</h2><p>Nội dung hiển thị trong kho học liệu sau khi công bố.</p></div></div>
+                    </span><div><h2>Thông tin cơ bản</h2><p>Nội dung hiển thị trong kho học liệu sau khi công bố. Bạn luôn có toàn quyền xem lại và chỉnh sửa.</p></div></div>
                     <div class="field-grid">
                         <label class="field-wide submission-field">
                             <span class="field-label">Tiêu đề tài liệu <span class="field-counter" data-counter-for="title">0/255</span></span>
@@ -47,70 +203,27 @@
                             </select>
                             <small class="field-error" th:errors="*{categoryId}"></small>
                         </label>
-                        <label class="field-wide submission-field"><span class="field-label">Mô tả <span class="field-counter" data-counter-for="description">0/10000</span></span><textarea th:field="*{description}" maxlength="10000" data-count-field rows="6" placeholder="Tóm tắt nội dung, đối tượng sử dụng và giá trị của tài liệu" required th:attr="aria-invalid=${#fields.hasErrors('description')}"></textarea><small class="field-hint">Nên viết từ 2 đến 4 câu để reviewer hiểu nhanh nội dung.</small><span class="description-tools"><button type="button" data-description-template="Tài liệu trình bày mục tiêu, nội dung chính và hướng dẫn sử dụng. Phù hợp cho sinh viên tự học và giảng viên tham khảo trong học phần liên quan.">Dùng mẫu mô tả</button></span><small class="field-error" th:errors="*{description}"></small></label>
+                        <label class="field-wide submission-field"><span class="field-label">Mô tả <span class="field-counter" data-counter-for="description">0/10000</span></span><textarea th:field="*{description}" maxlength="10000" data-count-field rows="6" placeholder="Tóm tắt nội dung, đối tượng sử dụng và giá trị của tài liệu" required th:attr="aria-invalid=${#fields.hasErrors('description')}"></textarea><small class="field-hint">Nên viết từ 2 đến 4 câu (hoặc dùng AI đề xuất 500–900 ký tự) để reviewer hiểu nhanh nội dung.</small><span class="description-tools"><button type="button" data-description-template="Tài liệu trình bày mục tiêu, nội dung chính và hướng dẫn sử dụng. Phù hợp cho sinh viên tự học và giảng viên tham khảo trong học phần liên quan.">Dùng mẫu mô tả</button></span><small class="field-error" th:errors="*{description}"></small></label>
                         <label class="field-wide submission-field"><span class="field-label">Tóm tắt học thuật</span><textarea th:field="*{summary}" rows="4" placeholder="Nêu ngắn gọn mục tiêu, phạm vi và kết quả học tập"></textarea><small class="field-error" th:errors="*{summary}"></small></label>
                         <label class="field-wide submission-field"><span class="field-label">Từ khóa</span><input th:field="*{keywords}" placeholder="Ví dụ: Java, lập trình hướng đối tượng, Spring"><small class="field-hint">Phân cách các từ khóa bằng dấu phẩy.</small><small class="field-error" th:errors="*{keywords}"></small></label>
                         <label class="submission-field"><span class="field-label">Loại học liệu</span><select th:field="*{learningResourceType}" required><option th:each="item : ${resourceTypes}" th:value="${item}" th:text="${item.label}"></option></select></label>
                         <label class="submission-field"><span class="field-label">Giấy phép</span><select th:field="*{licenseType}" required><option th:each="item : ${licenseTypes}" th:value="${item}" th:text="${item.label}"></option></select><small class="field-error" th:errors="*{licenseType}"></small></label>
                         <label class="submission-field"><span class="field-label">Trình độ</span><select th:field="*{educationLevel}" required><option th:each="item : ${educationLevels}" th:value="${item}" th:text="${item.label}"></option></select></label>
                         <label class="submission-field"><span class="field-label">Ngôn ngữ</span><select th:field="*{languageCode}" required><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="fr">Français</option><option value="other">Khác</option></select><small class="field-error" th:errors="*{languageCode}"></small></label>
-                        <label class="submission-field">
-                            <span class="field-label">Khoa</span>
-                            <select th:field="*{facultyId}" required data-faculty-select th:attr="aria-invalid=${#fields.hasErrors('facultyId')}">
-                                <option value="">Chọn khoa</option>
-                                <option th:each="item : ${faculties}" th:value="${item.id}" th:text="${item.name}"></option>
-                            </select>
-                            <small class="field-error" th:errors="*{facultyId}"></small>
-                        </label>
-                        <label class="submission-field">
-                            <span class="field-label">Bộ môn</span>
-                            <select th:field="*{departmentId}" required data-department-select th:attr="aria-invalid=${#fields.hasErrors('departmentId')}">
-                                <option value="">Chọn bộ môn</option>
+                        <label class="field-wide submission-field">
+                            <span class="field-label">Chuyên ngành</span>
+                            <input type="hidden" th:field="*{facultyId}" data-faculty-hidden>
+                            <select th:field="*{departmentId}" required data-major-select data-department-select th:attr="aria-invalid=${#fields.hasErrors('departmentId')}">
+                                <option value="">Chọn chuyên ngành</option>
                                 <option th:each="item : ${departments}" th:value="${item.id}" th:data-faculty-id="${item.faculty != null ? item.faculty.id : ''}" th:text="${item.name}"></option>
                             </select>
                             <small class="field-error" th:errors="*{departmentId}"></small>
+                            <small class="field-error" th:errors="*{facultyId}"></small>
                         </label>
                         <div class="organization-summary" data-organization-summary aria-live="polite"></div>
                     </div>
                 </section>
-                <section class="form-section submission-section">
-                    <div class="submission-section-heading"><span class="submission-section-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                    </span><div><h2>Tệp đính kèm</h2><p th:text="${editing} ? 'Giữ nguyên tệp hiện tại hoặc chọn một phiên bản mới để thay thế.' : 'Phiên bản được lưu trữ và gửi tới người kiểm duyệt.'">Phiên bản được lưu trữ và gửi tới người kiểm duyệt.</p></div></div>
-                    <label class="upload-zone" data-upload-zone tabindex="0">
-                        <input type="file" th:field="*{file}" data-submission-file accept=".pdf,.doc,.docx"
-                               th:required="${editing != true}"
-                               aria-describedby="document-file-help"
-                               th:attr="aria-invalid=${#fields.hasErrors('file')}">
-                        <span class="upload-zone-content"><span class="upload-zone-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                        </span><h3>Kéo thả tệp vào đây</h3><p>Hoặc nhấn để chọn tệp từ máy tính của bạn.</p><span class="upload-zone-action">Chọn tệp</span><span class="upload-formats"><span class="upload-format">PDF</span><span class="upload-format">DOC</span><span class="upload-format">DOCX</span></span></span>
-                        <span class="upload-file-card" data-upload-file-card><span class="upload-file-icon" data-upload-file-icon>PDF</span><span class="upload-file-details"><span class="upload-file-name" data-upload-file-name>Tệp đã chọn</span><span class="upload-file-meta" data-upload-file-meta></span></span><button type="button" class="upload-file-remove" data-upload-file-remove aria-label="Bỏ tệp đã chọn">×</button></span>
-                        <small class="field-error" th:errors="*{file}"></small>
-                    </label>
-                    <label class="submission-field" th:if="${editing}">
-                        <span class="field-label">Ghi chú thay đổi</span>
-                        <textarea th:field="*{changeNote}" rows="3"
-                                  placeholder="Ví dụ: Bổ sung tài liệu tham khảo theo góp ý reviewer"
-                                  th:attr="aria-invalid=${#fields.hasErrors('changeNote')}"></textarea>
-                        <small class="field-hint">Ghi chú này sẽ xuất hiện trong lịch sử phiên bản khi bạn thay tệp.</small>
-                        <small class="field-error" th:errors="*{changeNote}"></small>
-                    </label>
-                    <div class="upload-requirements">
-                        <span class="upload-requirement">
-                            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0z"/></svg>
-                            Tối đa 200 MB
-                        </span>
-                        <span class="upload-requirement">
-                            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0z"/></svg>
-                            Chỉ PDF, DOC, DOCX
-                        </span>
-                        <span class="upload-requirement">
-                            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0z"/></svg>
-                            Không tải tệp nhạy cảm
-                        </span>
-                    </div>
-                </section>
+
                 <div class="submission-actions">
                     <div><div class="submission-actions-note"><strong>Gần hoàn tất.</strong> Hệ thống sẽ kiểm tra lại thông tin trước khi gửi.</div><div class="submission-autosave" data-submission-autosave>Bản nháp chưa được lưu</div></div>
                     <div class="form-submit-row">
@@ -120,10 +233,11 @@
                 </div>
                 </div>
             </form>
-            <aside class="submission-sidebar"><section class="form-card readiness-card"><div class="form-section-heading"><h2>Độ sẵn sàng</h2><p data-readiness-message>Hoàn thiện hồ sơ để gửi duyệt.</p></div><div class="readiness-score"><span class="readiness-ring" data-readiness-score><strong>0%</strong></span><div class="readiness-copy"><strong>Kiểm tra nhanh</strong><span>Mỗi mục hoàn tất giúp duyệt nhanh hơn.</span></div></div><ul class="checklist"><li data-check="title"><span class="checklist-mark">✓</span>Tiêu đề rõ ràng</li><li data-check="description"><span class="checklist-mark">✓</span>Mô tả đầy đủ</li><li data-check="categoryId"><span class="checklist-mark">✓</span>Đã chọn danh mục</li><li data-check="facultyId"><span class="checklist-mark">✓</span>Đã chọn khoa</li><li data-check="departmentId"><span class="checklist-mark">✓</span>Đã chọn bộ môn</li><li data-check="file"><span class="checklist-mark">✓</span>Tệp hợp lệ</li></ul></section><section class="form-card"><div class="form-section-heading"><h2>Mẹo duyệt nhanh</h2><p>Ba điều reviewer thường kiểm tra đầu tiên.</p></div><div class="submission-tips"><div class="submission-tip"><span class="submission-tip-icon">1</span><span>Tiêu đề cần cho biết chính xác chủ đề và loại học liệu.</span></div><div class="submission-tip"><span class="submission-tip-icon">2</span><span>Mô tả nên nói rõ đối tượng sử dụng và nội dung chính.</span></div><div class="submission-tip"><span class="submission-tip-icon">3</span><span>Hãy mở thử tệp trước khi nộp để bảo đảm nội dung đầy đủ.</span></div></div></section></aside>
+            <aside class="submission-sidebar"><section class="form-card readiness-card"><div class="form-section-heading"><h2>Độ sẵn sàng</h2><p data-readiness-message>Hoàn thiện hồ sơ để gửi duyệt.</p></div><div class="readiness-score"><span class="readiness-ring" data-readiness-score><strong>0%</strong></span><div class="readiness-copy"><strong>Kiểm tra nhanh</strong><span>Mỗi mục hoàn tất giúp duyệt nhanh hơn.</span></div></div><ul class="checklist"><li data-check="file"><span class="checklist-mark">✓</span>Tệp hợp lệ</li><li data-check="title"><span class="checklist-mark">✓</span>Tiêu đề rõ ràng</li><li data-check="description"><span class="checklist-mark">✓</span>Mô tả đầy đủ</li><li data-check="categoryId"><span class="checklist-mark">✓</span>Đã chọn danh mục</li><li data-check="departmentId"><span class="checklist-mark">✓</span>Đã chọn chuyên ngành</li></ul></section></aside>
         </div>
     </main>
 </div>
 <div th:replace="~{fragments/footer :: footer}"></div>
+<script type="module" th:src="@{/js/modules/smart-upload-v3.js(v='1.0')}"></script>
 </body>
 </html>

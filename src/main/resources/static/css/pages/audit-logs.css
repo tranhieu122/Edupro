@@ -42,10 +42,6 @@
     box-shadow: 0 0 0 4px rgba(0, 86, 210, 0.12);
 }
 
-.audit-filter-panel .audit-keyword {
-    grid-column: span 2;
-}
-
 .audit-filter-actions {
     display: flex;
     align-items: flex-end;
@@ -71,6 +67,284 @@
 /* --------------------------------------------------------------------------
    Audit Table
    -------------------------------------------------------------------------- */
+.audit-chart-card {
+    margin-top: 1.5rem;
+    padding: clamp(1.25rem, 2vw, 2rem);
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 8px 28px -20px rgba(15, 23, 42, 0.2);
+}
+
+.audit-chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.audit-chart-eyebrow {
+    color: #536c9f;
+    font-size: 0.69rem;
+    font-weight: 750;
+    letter-spacing: 0.1em;
+}
+
+.audit-chart-header h2 {
+    margin: 0.35rem 0 0.35rem;
+    color: #0f172a;
+    font-size: clamp(1.2rem, 2vw, 1.5rem);
+    line-height: 1.25;
+}
+
+.audit-chart-header p {
+    margin: 0;
+    color: #64748b;
+    font-size: 0.85rem;
+}
+
+.audit-chart-total {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    flex: none;
+    padding: 0.5rem 0 0.5rem 1.2rem;
+    border-left: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 0.79rem;
+    white-space: nowrap;
+}
+
+.audit-chart-total strong {
+    color: #172554;
+    font-size: 1.35rem;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+}
+
+.audit-chart-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 260px);
+    gap: clamp(1.25rem, 2vw, 2rem);
+    align-items: stretch;
+}
+
+.audit-chart-main {
+    min-width: 0;
+}
+
+.audit-chart-main-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+}
+
+.audit-chart-main-heading strong {
+    color: #334155;
+    font-size: 0.85rem;
+}
+
+.audit-chart-main-heading span {
+    color: #94a3b8;
+    font-size: 0.73rem;
+    text-align: right;
+}
+
+.audit-chart-body {
+    display: grid;
+    gap: 0.2rem;
+}
+
+.audit-echarts-host { width: 100%; min-width: 0; height: 470px; }
+.audit-echarts-host[hidden] { display: none; }
+.audit-chart-data { margin-top: .75rem; border-top: 1px solid #e2e8f0; }
+.audit-chart-data > summary { display: flex; align-items: center; min-height: 44px; color: #334155; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.audit-chart-data > summary:focus-visible { outline: 3px solid #0056d2; outline-offset: 2px; }
+.audit-chart-data .audit-chart-body { padding-top: .25rem; }
+
+.audit-chart-row {
+    display: grid;
+    grid-template-columns: 1.35rem minmax(145px, 235px) minmax(80px, 1fr) 3.4rem;
+    align-items: center;
+    gap: clamp(0.55rem, 1.2vw, 1rem);
+    min-height: 42px;
+    padding: 0.35rem 0.45rem;
+    border-radius: 8px;
+    transition: background-color 140ms ease;
+}
+
+.audit-chart-row:hover {
+    background: #f6f8fc;
+}
+
+.audit-chart-rank {
+    color: #94a3b8;
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.audit-chart-row.is-leading .audit-chart-rank {
+    color: #284ab5;
+}
+
+.audit-chart-name {
+    min-width: 0;
+    color: #334155;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.audit-chart-track {
+    height: 22px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: #e9eef7;
+}
+
+.audit-chart-bar {
+    display: block;
+    width: max(4px, var(--bar-width));
+    height: 100%;
+    border-radius: inherit;
+    background: #5676d7;
+    transform-origin: left center;
+    animation: audit-bar-enter 280ms ease-out both;
+}
+
+.audit-chart-row.is-leading .audit-chart-bar {
+    background: #284ab5;
+}
+
+.audit-chart-bar.is-other {
+    background: #94a3b8;
+}
+
+.audit-chart-value {
+    color: #1e293b;
+    font-size: 0.84rem;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+@keyframes audit-bar-enter {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .audit-chart-bar { animation: none; }
+    .audit-chart-row { transition: none; }
+}
+
+.audit-chart-insights {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.25rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #f8fafc;
+}
+
+.audit-insight-kicker {
+    color: #4d65a9;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+}
+
+.audit-chart-insights h3 {
+    margin: 0.4rem 0 0.75rem;
+    color: #475569;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.audit-insight-name {
+    display: block;
+    color: #142550;
+    font-size: 1.1rem;
+    line-height: 1.35;
+}
+
+.audit-insight-value {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    margin-top: 0.85rem;
+    color: #64748b;
+    font-size: 0.76rem;
+}
+
+.audit-insight-value strong {
+    color: #284ab5;
+    font-size: 1.6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.audit-chart-outcomes {
+    padding-top: 1rem;
+    border-top: 1px solid #dbe3ee;
+}
+
+.audit-chart-outcomes h3 {
+    margin: 0 0 0.9rem;
+    color: #334155;
+}
+
+.audit-outcome-track {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #d58b89;
+}
+
+.audit-outcome-track span {
+    display: block;
+    height: 100%;
+    background: #4d72ca;
+}
+
+.audit-outcome-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    color: #475569;
+    font-size: 0.78rem;
+}
+
+.audit-outcome-row span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.audit-outcome-row i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.audit-outcome-row i.is-success { background: #4d72ca; }
+.audit-outcome-row i.is-failure { background: #d58b89; }
+.audit-outcome-row strong { color: #1e293b; font-variant-numeric: tabular-nums; }
+
+.audit-chart-empty {
+    padding: 2rem 0;
+    color: #64748b;
+    text-align: center;
+}
+
 .audit-table-panel {
     margin-top: 1.5rem;
 }
@@ -82,26 +356,30 @@
 .audit-table td {
     vertical-align: top;
     padding: 1.15rem 1.25rem;
+    color: #1e293b;
+    font-size: 0.94rem;
 }
 
 .audit-table td:first-child {
     white-space: nowrap;
-    color: #64748b;
-    font-size: 0.85rem;
+    color: #334155;
+    font-size: 0.9rem;
+    font-weight: 600;
 }
 
 .audit-table td small {
     display: block;
     margin-top: 0.25rem;
-    color: #64748b;
-    font-size: 0.8rem;
+    color: #334155;
+    font-size: 0.85rem;
+    font-weight: 500;
 }
 
 .audit-action {
     display: inline-block;
     color: #0056d2;
     font-weight: 750;
-    font-size: 0.88rem;
+    font-size: 0.94rem;
 }
 
 .audit-description {
@@ -109,9 +387,9 @@
     max-width: 360px;
     margin: 0;
     overflow: hidden;
-    color: #475569;
-    font-size: 0.88rem;
-    line-height: 1.5;
+    color: #1e293b;
+    font-size: 0.92rem;
+    line-height: 1.55;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -244,17 +522,29 @@
 }
 
 @media (max-width: 900px) {
+    .audit-chart-layout { grid-template-columns: 1fr; }
+    .audit-chart-insights { flex-direction: row; }
+    .audit-chart-highlight, .audit-chart-outcomes { flex: 1; }
+    .audit-chart-outcomes { padding: 0 0 0 1.25rem; border-top: 0; border-left: 1px solid #dbe3ee; }
     .audit-filter-panel {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 640px) {
+    .audit-chart-header { align-items: flex-start; flex-direction: column; }
+    .audit-chart-total { padding: 0; border: 0; }
+    .audit-chart-main-heading { align-items: flex-start; flex-direction: column; }
+    .audit-chart-row { grid-template-columns: 1.25rem minmax(0, 1fr) 3rem; column-gap: 0.55rem; row-gap: 0.4rem; padding: 0.6rem 0.2rem; }
+    .audit-chart-rank { grid-row: span 2; }
+    .audit-chart-track { grid-column: 2 / 4; grid-row: 2; height: 18px; }
+    .audit-chart-value { grid-column: 3; grid-row: 1; }
+    .audit-chart-insights { flex-direction: column; }
+    .audit-chart-outcomes { padding: 1rem 0 0; border-left: 0; border-top: 1px solid #dbe3ee; }
     .audit-filter-panel {
         grid-template-columns: 1fr;
     }
 
-    .audit-filter-panel .audit-keyword,
     .audit-filter-actions {
         grid-column: auto;
     }

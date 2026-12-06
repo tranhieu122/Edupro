@@ -49,18 +49,6 @@ public interface UserService {
     User register(String fullName, String email, String password);
 
     /**
-     * Đăng ký tài khoản với mật khẩu đã được mã hóa sẵn (dùng trong luồng OTP).
-     * Mật khẩu không được mã hóa lại bên trong phương thức này.
-     *
-     * @param fullName       Họ tên đầy đủ.
-     * @param email          Địa chỉ email (duy nhất).
-     * @param encodedPassword Mật khẩu đã mã hóa BCrypt.
-     * @return Tài khoản đã được tạo.
-     * @throws IllegalStateException Nếu email đã tồn tại ({@code "EMAIL_EXISTS"}).
-     */
-    User registerWithEncodedPassword(String fullName, String email, String encodedPassword);
-
-    /**
      * Lưu thông tin người dùng, tuỳ chọn có mã hóa mật khẩu hay không.
      *
      * @param user           Đối tượng người dùng cần lưu.

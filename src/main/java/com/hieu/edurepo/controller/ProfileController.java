@@ -30,6 +30,10 @@ public class ProfileController {
 
     private final ProfileService profiles;
     private final AvatarStorageService avatars;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.security.AccountSessionCacheService accountSessionCache;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.service.AuditLogService auditLogs;
 
     /**
      * Khởi tạo ProfileController với các dịch vụ hồ sơ và lưu trữ ảnh đại diện.
@@ -64,7 +68,33 @@ public class ProfileController {
         var account = profiles.get(principal.getId());
         model.addAttribute("account", account);
         model.addAttribute("profileForm", account.form());
+        int activeSessions = accountSessionCache != null
+                ? Math.max(1, accountSessionCache.countActiveSessions(principal.getId()))
+                : 1;
+        model.addAttribute("activeSessionCount", activeSessions);
         return "profile/index";
+    }
+
+    @PostMapping("/sessions/logout-others")
+    public String logoutOtherSessions(@AuthenticationPrincipal CustomUserPrincipal principal,
+                                      HttpServletRequest request,
+                                      RedirectAttributes flash) {
+        var currentSession = request.getSession(false);
+        String keepId = currentSession != null ? currentSession.getId() : null;
+        if (accountSessionCache != null) {
+            accountSessionCache.invalidateAndExpireSessions(principal.getId(), keepId);
+        }
+        if (auditLogs != null) {
+            auditLogs.record(com.hieu.edurepo.enums.AuditAction.LOGOUT,
+                    com.hieu.edurepo.enums.AuditTargetType.USER,
+                    principal.getId(),
+                    principal.getUsername(),
+                    "Đăng xuất tất cả các thiết bị / phiên đăng nhập khác",
+                    com.hieu.edurepo.enums.AuditResult.SUCCESS);
+        }
+        ToastFlash.add(flash, "success", "Đã thu hồi phiên khác",
+                "Tất cả các phiên đăng nhập khác của tài khoản đã được kết thúc.");
+        return "redirect:/profile";
     }
 
     /**
@@ -156,10 +186,12 @@ public class ProfileController {
                            @RequestParam String currentPassword,
                            @RequestParam String newPassword,
                            @RequestParam String confirmPassword,
-                           Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+                           Authentication authentication, HttpServletRequest request, HttpServletResponse response,
+                           RedirectAttributes flash) {
         profiles.changePassword(principal.getId(), currentPassword, newPassword, confirmPassword);
         new SecurityContextLogoutHandler().logout(request, response, authentication);
-        return "redirect:/login?passwordChanged";
+        ToastFlash.add(flash, "success", "Đã đổi mật khẩu", "Mật khẩu đã được cập nhật. Vui lòng đăng nhập lại.");
+        return "redirect:/login";
     }
 
     /**
@@ -179,10 +211,12 @@ public class ProfileController {
                          @RequestParam String currentPassword,
                          @RequestParam String confirmation,
                          @RequestParam(defaultValue = "false") boolean acknowledged,
-                         Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+                         Authentication authentication, HttpServletRequest request, HttpServletResponse response,
+                         RedirectAttributes flash) {
         profiles.deleteAccount(principal.getId(), currentPassword, confirmation, acknowledged);
         new SecurityContextLogoutHandler().logout(request, response, authentication);
-        return "redirect:/login?accountDeleted";
+        ToastFlash.add(flash, "success", "Đã xóa tài khoản", "Tài khoản đã được xóa và các phiên làm việc đã kết thúc.");
+        return "redirect:/login";
     }
 
     /**

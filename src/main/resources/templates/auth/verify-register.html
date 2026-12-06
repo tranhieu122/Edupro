@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Xác thực OTP đăng ký tài khoản EduRepo.">
     <title>Xác thực đăng ký | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='3.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
 </head>
 <body class="auth-page">
 <a class="skip-link" href="#verify-form">Đi tới biểu mẫu xác thực OTP</a>
@@ -23,7 +23,7 @@
         <div class="auth-message">
             <div class="hero-badge auth-badge">Xác thực bảo mật</div>
             <h2 id="verify-showcase-title">Nhập mã OTP<br><span>để hoàn tất đăng ký.</span></h2>
-            <p>Mã xác thực gồm 6 chữ số có hiệu lực trong 10 phút. Tài khoản sẽ được kích hoạt ngay sau khi xác thực thành công.</p>
+            <p>Mã xác thực gồm 6 chữ số có hiệu lực trong 10 phút. Tài khoản được tạo sau khi bạn xác thực thành công.</p>
         </div>
 
         <div class="workflow-card" aria-label="Bảo mật OTP">
@@ -57,20 +57,13 @@
             <div class="auth-card-heading">
                 <p class="eyebrow">Xác thực mã</p>
                 <h1 id="verify-title">Kiểm tra hòm thư</h1>
-                <p th:text="'Mã xác thực 6 số đã được gửi đến ' + ${email}">Nhập mã 6 số đã gửi tới hòm thư của bạn.</p>
+                <p th:text="'Nhập mã xác thực 6 số gửi đến ' + ${email}">Nhập mã 6 số đã gửi tới hòm thư của bạn.</p>
             </div>
 
-            <div class="alert success auth-alert" th:if="${otpSent}" role="status">
-                <div>
-                    <strong>Đã gửi mã OTP</strong>
-                    <p>Mã xác thực mới đã được gửi tới hộp thư của bạn.</p>
-                </div>
-                <button type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
-            </div>
             <div class="alert warning auth-alert" th:if="${otpMailSkipped}" role="status">
                 <div>
                     <strong>Chế độ thử nghiệm</strong>
-                    <p>Hệ thống chưa bật gửi mail SMTP. Bạn có thể kiểm tra console log để lấy mã OTP.</p>
+                    <p>Hệ thống chưa được cấu hình SMTP. Vui lòng liên hệ quản trị viên hoặc thử lại sau.</p>
                 </div>
                 <button type="button" data-dismiss-alert aria-label="Đóng thông báo">×</button>
             </div>
@@ -132,6 +125,6 @@
 </main>
 
 <div th:replace="~{fragments/ui :: toastRegion}"></div>
-<script type="module" th:src="@{/js/main.js}"></script>
+<script type="module" th:src="@{/js/main.js(v='11.0')}"></script>
 </body>
 </html>

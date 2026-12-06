@@ -11,13 +11,32 @@ import com.hieu.edurepo.service.CategoryService;
 import com.hieu.edurepo.service.DocumentService;
 import com.hieu.edurepo.service.LibraryService;
 import com.hieu.edurepo.service.DocumentReviewService;
+import com.hieu.edurepo.dto.DocumentRatingSummary;
 import com.hieu.edurepo.dto.DocumentReviewForm;
+import com.hieu.edurepo.dto.DocumentReviewSummary;
 import com.hieu.edurepo.dto.DocumentReportForm;
+import com.hieu.edurepo.dto.FeaturedSlideDto;
+import com.hieu.edurepo.enums.AuditAction;
+import com.hieu.edurepo.enums.AuditResult;
+import com.hieu.edurepo.enums.AuditTargetType;
 import com.hieu.edurepo.enums.DocumentReportReason;
+import com.hieu.edurepo.entity.DocumentViewHistory;
+import com.hieu.edurepo.recommendation.IntelligentRecommendationService;
+import com.hieu.edurepo.repository.DocumentReviewRepository;
+import com.hieu.edurepo.repository.UserRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
+import com.hieu.edurepo.service.AuditLogService;
+import com.hieu.edurepo.service.DocumentInteractionService;
+import com.hieu.edurepo.service.FeaturedContentService;
+import com.hieu.edurepo.service.UserActivityService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -25,10 +44,16 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Controller xử lý các trang công khai và trang tra cứu tài liệu của người dùng.
@@ -51,33 +76,40 @@ public class HomeController {
     private final DocumentRepository documentRepository;
     private final LibraryService libraryService;
     private final DocumentReviewService documentReviewService;
-    private final com.hieu.edurepo.repository.DocumentReviewRepository documentReviewRepository;
-    private final com.hieu.edurepo.service.AuditLogService auditLogs;
-    private final com.hieu.edurepo.service.UserActivityService userActivityService;
-    private final com.hieu.edurepo.repository.UserRepository userRepository;
-    private final com.hieu.edurepo.service.FeaturedContentService featuredContentService;
+    private final DocumentReviewRepository documentReviewRepository;
+    private final AuditLogService auditLogs;
+    private final UserActivityService userActivityService;
+    private final UserRepository userRepository;
+    private final FeaturedContentService featuredContentService;
+    private final DocumentInteractionService interactionService;
+    private final ObjectProvider<HttpServletRequest> requestProvider;
+    @Autowired(required = false)
+    private IntelligentRecommendationService intelligentRecommendationService;
 
-    /**
-     * Khởi tạo HomeController với đầy đủ các dịch vụ tài liệu, danh mục, thư viện, đánh giá, kiểm toán và nội dung nổi bật.
-     *
-     * @param documentService Dịch vụ quản lý tài liệu
-     * @param categoryService Dịch vụ quản lý danh mục
-     * @param documentRepository Repository thao tác bảng tài liệu
-     * @param libraryService Dịch vụ bộ sưu tập và đánh dấu tài liệu cá nhân
-     * @param documentReviewService Dịch vụ đánh giá nhận xét học liệu
-     * @param auditLogs Dịch vụ ghi nhận lịch sử kiểm toán
-     * @param userActivityService Dịch vụ ghi nhận lịch sử xem và tương tác của người dùng
-     * @param userRepository Repository người dùng
-     * @param featuredContentService Dịch vụ nội dung trình chiếu nổi bật
-     */
     public HomeController(DocumentService documentService, CategoryService categoryService,
                           DocumentRepository documentRepository, LibraryService libraryService,
                           DocumentReviewService documentReviewService,
-                          com.hieu.edurepo.service.AuditLogService auditLogs,
-                          com.hieu.edurepo.service.UserActivityService userActivityService,
-                          com.hieu.edurepo.repository.UserRepository userRepository,
-                          com.hieu.edurepo.service.FeaturedContentService featuredContentService,
-                          com.hieu.edurepo.repository.DocumentReviewRepository documentReviewRepository) {
+                          AuditLogService auditLogs,
+                          UserActivityService userActivityService,
+                          UserRepository userRepository,
+                          FeaturedContentService featuredContentService,
+                          DocumentReviewRepository documentReviewRepository) {
+        this(documentService, categoryService, documentRepository, libraryService,
+                documentReviewService, auditLogs, userActivityService, userRepository,
+                featuredContentService, documentReviewRepository, null, null);
+    }
+
+    @Autowired
+    public HomeController(DocumentService documentService, CategoryService categoryService,
+                          DocumentRepository documentRepository, LibraryService libraryService,
+                          DocumentReviewService documentReviewService,
+                          AuditLogService auditLogs,
+                          UserActivityService userActivityService,
+                          UserRepository userRepository,
+                          FeaturedContentService featuredContentService,
+                          DocumentReviewRepository documentReviewRepository,
+                          DocumentInteractionService interactionService,
+                          ObjectProvider<HttpServletRequest> requestProvider) {
         this.documentService = documentService;
         this.categoryService = categoryService;
         this.documentRepository = documentRepository;
@@ -88,6 +120,8 @@ public class HomeController {
         this.userActivityService = userActivityService;
         this.userRepository = userRepository;
         this.featuredContentService = featuredContentService;
+        this.interactionService = interactionService;
+        this.requestProvider = requestProvider;
     }
 
     /**
@@ -107,55 +141,96 @@ public class HomeController {
         Map<String, Long> categoryCounts = new LinkedHashMap<>();
         documentRepository.countPublishedByCategory().forEach(item -> categoryCounts.put(item.name(), item.count()));
 
-        // 1. Học liệu mới nhất (Newest / Fresh releases)
-        List<Document> newestDocuments = documentService.searchPublished("",
-                PageRequest.of(0, 8, Sort.by(Sort.Direction.DESC, "publishedAt"))).getContent();
+        // 1. Học liệu mới công bố (Newest / Fresh releases)
+        List<Document> newestDocuments = documentRepository.findByStatusOrderByPublishedAtDesc(
+                DocumentStatus.PUBLISHED, PageRequest.of(0, 8));
 
-        // 2. Học liệu nổi bật / Xem nhiều & tải nhiều (Most popular)
-        List<Document> popularDocuments = documentRepository.findTop8ByStatusOrderByViewCountDescDownloadCountDescPublishedAtDesc(DocumentStatus.PUBLISHED);
+        // 2. Học liệu nổi bật & Được xem nhiều nhất (Most popular / Most viewed)
+        List<Document> popularDocuments = documentRepository
+                .findTop8ByStatusOrderByViewCountDescDownloadCountDescPublishedAtDesc(DocumentStatus.PUBLISHED);
         if (popularDocuments.isEmpty()) {
             popularDocuments = newestDocuments;
         }
-
-        // 3. Học liệu theo chủ đề công nghệ / AI (Trending tech & topics)
-        List<Document> techDocuments = documentService.searchPublished("Công nghệ",
-                PageRequest.of(0, 4, Sort.by(Sort.Direction.DESC, "viewCount"))).getContent();
-        if (techDocuments.isEmpty() && popularDocuments.size() > 3) {
-            techDocuments = popularDocuments.stream().skip(3).limit(4).toList();
+        List<Document> mostViewedDocuments = documentRepository.findByStatusOrderByViewCountDesc(
+                DocumentStatus.PUBLISHED, PageRequest.of(0, 8));
+        if (mostViewedDocuments.isEmpty()) {
+            mostViewedDocuments = popularDocuments;
         }
 
-        // 4. Đề xuất cá nhân hóa (Dành cho bạn)
-        List<Document> recommendedDocuments = null;
-        if (authentication != null && authentication.getPrincipal() instanceof CustomUserPrincipal principal) {
-            var recentViews = userActivityService.recentlyViewed(principal.getId());
+        // 3. Được tải nhiều nhất (Most downloaded)
+        List<Document> mostDownloadedDocuments = documentRepository
+                .findTop8ByStatusOrderByDownloadCountDescViewCountDescPublishedAtDesc(DocumentStatus.PUBLISHED);
+        if (mostDownloadedDocuments.isEmpty()) {
+            mostDownloadedDocuments = popularDocuments;
+        }
+
+        // 4. Được đánh giá cao (Top rated — hydrate via EntityGraph to prevent N+1)
+        List<Long> topRatedIds = documentRepository.searchPublishedTopRated(
+                        "", null, null, null, "", PageRequest.of(0, 8))
+                .getContent().stream().map(Document::getId).toList();
+        List<Document> topRatedDocuments = hydrateOrderedPublished(topRatedIds);
+        if (topRatedDocuments.isEmpty()) {
+            topRatedDocuments = popularDocuments;
+        }
+
+        // 5. Cá nhân hóa: Tiếp tục học tập + Bookmark + Đề xuất thông minh (không gọi OpenAI API)
+        Long currentUserId = (authentication != null && authentication.getPrincipal() instanceof CustomUserPrincipal principal)
+                ? principal.getId()
+                : null;
+
+        List<DocumentViewHistory> continueReadingItems = List.of();
+        Set<Long> bookmarkedDocIds = Set.of();
+        if (currentUserId != null) {
+            var recentViews = userActivityService.recentlyViewedPreview(currentUserId);
             if (recentViews != null && !recentViews.isEmpty()) {
-                List<Long> catIds = recentViews.stream()
-                        .map(v -> v.getDocument() != null ? v.getDocument().getCategory() : null)
-                        .filter(java.util.Objects::nonNull)
-                        .map(Category::getId)
-                        .distinct()
+                continueReadingItems = recentViews.stream()
+                        .filter(v -> v.getDocument() != null && v.getDocument().getStatus() == DocumentStatus.PUBLISHED)
+                        .limit(4)
                         .toList();
-                if (!catIds.isEmpty()) {
-                    recommendedDocuments = documentRepository.findRecommendedByCategories(catIds, null, PageRequest.of(0, 4));
-                }
+            }
+            var userBookmarks = libraryService.bookmarks(currentUserId);
+            if (userBookmarks != null && !userBookmarks.isEmpty()) {
+                bookmarkedDocIds = userBookmarks.stream()
+                        .filter(b -> b.getDocument() != null)
+                        .map(b -> b.getDocument().getId())
+                        .collect(java.util.stream.Collectors.toSet());
             }
         }
-        if (recommendedDocuments == null || recommendedDocuments.isEmpty()) {
+
+        List<Document> recommendedDocuments = List.of();
+        Map<Long, String> recommendationReasons = new LinkedHashMap<>();
+        boolean recommendationPersonalized = false;
+        if (intelligentRecommendationService != null) {
+            var recResponse = intelligentRecommendationService.recommendForUser(currentUserId, 4);
+            if (recResponse != null && recResponse.items() != null && !recResponse.items().isEmpty()) {
+                recommendationPersonalized = recResponse.personalized();
+                List<Long> recIds = recResponse.items().stream()
+                        .map(IntelligentRecommendationService.DocumentRecommendation::documentId)
+                        .toList();
+                recResponse.items().forEach(item -> recommendationReasons.put(item.documentId(), item.reason()));
+                recommendedDocuments = hydrateOrderedPublished(recIds);
+            }
+        }
+        if (recommendedDocuments.isEmpty()) {
             recommendedDocuments = popularDocuments.stream().limit(4).toList();
         }
 
-        // 5. Tổng hợp đánh giá sao (Ratings) thực tế cho các tài liệu hiển thị
-        Map<Long, com.hieu.edurepo.dto.DocumentReviewSummary> ratingSummaries = new java.util.HashMap<>();
-        java.util.Set<Document> allDocs = new java.util.HashSet<>();
-        allDocs.addAll(popularDocuments);
-        allDocs.addAll(newestDocuments);
-        allDocs.addAll(techDocuments);
-        allDocs.addAll(recommendedDocuments);
-        if (!allDocs.isEmpty()) {
-            documentReviewRepository.findVisibleRatingSummaries(
-                    allDocs.stream().map(Document::getId).toList())
+        // 6. Tổng hợp đánh giá sao (Ratings) thực tế trong 1 truy vấn batch duy nhất
+        Map<Long, DocumentReviewSummary> ratingSummaries = new HashMap<>();
+        Set<Long> allDocIds = new HashSet<>();
+        popularDocuments.forEach(d -> allDocIds.add(d.getId()));
+        mostViewedDocuments.forEach(d -> allDocIds.add(d.getId()));
+        mostDownloadedDocuments.forEach(d -> allDocIds.add(d.getId()));
+        topRatedDocuments.forEach(d -> allDocIds.add(d.getId()));
+        newestDocuments.forEach(d -> allDocIds.add(d.getId()));
+        recommendedDocuments.forEach(d -> allDocIds.add(d.getId()));
+        continueReadingItems.forEach(v -> {
+            if (v.getDocument() != null) allDocIds.add(v.getDocument().getId());
+        });
+        if (!allDocIds.isEmpty()) {
+            documentReviewRepository.findVisibleRatingSummaries(List.copyOf(allDocIds))
                     .forEach(rating -> ratingSummaries.put(rating.documentId(),
-                            new com.hieu.edurepo.dto.DocumentReviewSummary(
+                            new DocumentReviewSummary(
                                     rating.averageRating(), rating.reviewCount())));
         }
 
@@ -164,13 +239,20 @@ public class HomeController {
         long totalDownloads = documentRepository.sumDownloadCount();
         long publishedCount = documentRepository.countByStatus(DocumentStatus.PUBLISHED);
 
-        List<com.hieu.edurepo.dto.FeaturedSlideDto> featuredSlides = featuredContentService.getFeaturedSlides();
+        List<FeaturedSlideDto> featuredSlides = featuredContentService.getFeaturedSlides();
         model.addAttribute("featuredSlides", featuredSlides);
-        model.addAttribute("featuredDocuments", newestDocuments.stream().limit(3).toList());
+        model.addAttribute("featuredDocuments", popularDocuments.stream().limit(4).toList());
         model.addAttribute("newestDocuments", newestDocuments);
-        model.addAttribute("popularDocuments", popularDocuments.stream().limit(6).toList());
-        model.addAttribute("techDocuments", techDocuments.stream().limit(4).toList());
+        model.addAttribute("popularDocuments", popularDocuments);
+        model.addAttribute("mostViewedDocuments", mostViewedDocuments);
+        model.addAttribute("mostDownloadedDocuments", mostDownloadedDocuments);
+        model.addAttribute("topRatedDocuments", topRatedDocuments);
+        model.addAttribute("techDocuments", popularDocuments);
         model.addAttribute("recommendedDocuments", recommendedDocuments);
+        model.addAttribute("recommendationReasons", recommendationReasons);
+        model.addAttribute("recommendationPersonalized", recommendationPersonalized);
+        model.addAttribute("continueReadingItems", continueReadingItems);
+        model.addAttribute("bookmarkedDocIds", bookmarkedDocIds);
         model.addAttribute("ratingSummaries", ratingSummaries);
         model.addAttribute("exploreCategories", activeCategories);
         model.addAttribute("categoryCounts", categoryCounts);
@@ -180,10 +262,20 @@ public class HomeController {
         model.addAttribute("totalDownloads", totalDownloads);
         model.addAttribute("totalUsers", totalUsers);
 
-        auditLogs.record(com.hieu.edurepo.enums.AuditAction.HOME_VIEWED,
-                com.hieu.edurepo.enums.AuditTargetType.PAGE, null, "Trang chủ",
-                "Xem trang chủ EduRepo", com.hieu.edurepo.enums.AuditResult.SUCCESS);
+        auditLogs.record(AuditAction.HOME_VIEWED,
+                AuditTargetType.PAGE, null, "Trang chủ",
+                "Xem trang chủ EduRepo", AuditResult.SUCCESS);
         return "public/home";
+    }
+
+    private List<Document> hydrateOrderedPublished(List<Long> orderedIds) {
+        if (orderedIds == null || orderedIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Document> byId = new HashMap<>();
+        documentRepository.findByIdInAndStatus(orderedIds, DocumentStatus.PUBLISHED)
+                .forEach(doc -> byId.put(doc.getId(), doc));
+        return orderedIds.stream().map(byId::get).filter(Objects::nonNull).toList();
     }
 
     /**
@@ -191,24 +283,26 @@ public class HomeController {
      * Trả về danh sách tài liệu và danh mục phù hợp theo thời gian thực.
      */
     @GetMapping(value = "/api/search/suggestions", produces = "application/json")
-    @org.springframework.web.bind.annotation.ResponseBody
-    public java.util.Map<String, Object> searchSuggestions(@RequestParam(defaultValue = "") String keyword) {
-        java.util.Map<String, Object> result = new java.util.HashMap<>();
+    @ResponseBody
+    public Map<String, Object> searchSuggestions(@RequestParam(defaultValue = "") String keyword) {
+        Map<String, Object> result = new HashMap<>();
         if (keyword == null || keyword.trim().isEmpty()) {
-            result.put("documents", java.util.Collections.emptyList());
-            result.put("categories", java.util.Collections.emptyList());
+            result.put("documents", Collections.emptyList());
+            result.put("categories", Collections.emptyList());
             return result;
         }
         String cleanKeyword = keyword.trim().toLowerCase();
 
         // 1. Tìm tài liệu đã công bố khớp từ khóa
         var docList = documentRepository.findPublishedSuggestions(cleanKeyword, PageRequest.of(0, 4)).stream().map(d -> {
-            java.util.Map<String, Object> m = new java.util.HashMap<>();
+            Map<String, Object> m = new HashMap<>();
             m.put("id", d.id());
             m.put("title", d.title());
             m.put("category", d.categoryName() != null ? d.categoryName() : "Học liệu");
             m.put("author", d.authorName() != null ? d.authorName() : "");
-            m.put("fileType", d.fileType() != null && d.fileType().toLowerCase().contains("pdf") ? "PDF" : "DOC");
+            String ft = d.fileType() != null ? d.fileType().toLowerCase() : "";
+            String badge = ft.contains("pdf") ? "PDF" : (ft.contains("docx") || ft.contains("word") ? "DOCX" : (ft.contains("txt") || ft.contains("text/plain") ? "TXT" : "DOC"));
+            m.put("fileType", badge);
             return m;
         }).toList();
         result.put("documents", docList);
@@ -218,7 +312,7 @@ public class HomeController {
                 .filter(c -> c.getName() != null && c.getName().toLowerCase().contains(cleanKeyword))
                 .limit(4)
                 .map(c -> {
-                    java.util.Map<String, Object> m = new java.util.HashMap<>();
+                    Map<String, Object> m = new HashMap<>();
                     m.put("id", c.getId());
                     m.put("name", c.getName());
                     return m;
@@ -235,7 +329,7 @@ public class HomeController {
      *   <li>ADMIN → {@code /admin/dashboard}</li>
      *   <li>REVIEWER → {@code /reviews/pending}</li>
      *   <li>SUBMITTER → {@code /documents}</li>
-     *   <li>Còn lại → thư viện cá nhân {@code /library}</li>
+     *   <li>Còn lại → bảng điều khiển cá nhân {@code /user/dashboard}</li>
      * </ul>
      *
      * @param authentication Thông tin xác thực của người dùng hiện tại.
@@ -246,7 +340,7 @@ public class HomeController {
         if (hasRole(authentication, "ROLE_ADMIN")) return "redirect:/admin/dashboard";
         if (hasRole(authentication, "ROLE_REVIEWER")) return "redirect:/reviews/pending";
         if (hasRole(authentication, "ROLE_SUBMITTER")) return "redirect:/documents";
-        return "redirect:/library";
+        return "redirect:/user/dashboard";
     }
 
     /**
@@ -264,37 +358,105 @@ public class HomeController {
     @GetMapping("/repository")
     public String repository(@RequestParam(defaultValue = "") String keyword,
                              @RequestParam(required = false) Long categoryId,
-                             @RequestParam(required = false) LearningResourceType resourceType,
+                             @RequestParam(defaultValue = "") String resourceType,
                              @RequestParam(required = false) EducationLevel educationLevel,
                              @RequestParam(defaultValue = "") String languageCode,
+                             @RequestParam(defaultValue = "newest") String sort,
                              @RequestParam(defaultValue = "0") int page,
-                             Model model) {
-        int safePage = Math.max(page, 0);
-        Page<Document> documents = documentService.searchPublished(keyword, categoryId, resourceType,
-                educationLevel, null, languageCode,
-                PageRequest.of(safePage, 12, Sort.by(Sort.Direction.DESC, "publishedAt")));
+                             Model model, HttpServletResponse response) {
+        LearningResourceType selectedType;
+        try {
+            selectedType = switch (resourceType.trim()) {
+                case "" -> null;
+                case "EXAM_QUESTION" -> LearningResourceType.EXERCISE;
+                case "THESIS" -> LearningResourceType.RESEARCH_PAPER;
+                case "REFERENCE_BOOK" -> LearningResourceType.GUIDE;
+                default -> LearningResourceType.valueOf(resourceType.trim());
+            };
+        } catch (IllegalArgumentException exception) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            model.addAttribute("message", "Loại tài liệu không hợp lệ.");
+            return "error/400";
+        }
+
+        String selectedSort = sort == null ? "newest" : sort.trim();
+        Sort order = switch (selectedSort) {
+            case "newest" -> Sort.by(Sort.Order.desc("publishedAt"), Sort.Order.desc("id"));
+            case "most-viewed" -> Sort.by(Sort.Order.desc("viewCount"), Sort.Order.desc("publishedAt"), Sort.Order.desc("id"));
+            case "most-downloaded" -> Sort.by(Sort.Order.desc("downloadCount"), Sort.Order.desc("publishedAt"), Sort.Order.desc("id"));
+            case "top-rated" -> Sort.unsorted();
+            case "title-asc" -> JpaSort.unsafe(Sort.Direction.ASC, "lower(trim(d.title))")
+                    .and(Sort.by(Sort.Order.asc("id")));
+            case "title-desc" -> JpaSort.unsafe(Sort.Direction.DESC, "lower(trim(d.title))")
+                    .and(Sort.by(Sort.Order.desc("id")));
+            default -> null;
+        };
+        if (order == null) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            model.addAttribute("message", "Cách sắp xếp không hợp lệ.");
+            return "error/400";
+        }
+        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), 12, order);
+        Page<Document> documents = searchRepositoryPage(keyword, categoryId, selectedType,
+                educationLevel, languageCode, selectedSort, pageRequest);
+        int lastPage = Math.max(0, documents.getTotalPages() - 1);
+        if (pageRequest.getPageNumber() > lastPage) {
+            documents = searchRepositoryPage(keyword, categoryId, selectedType,
+                    educationLevel, languageCode, selectedSort, pageRequest.withPage(lastPage));
+        }
+        boolean hasActiveFilters = (keyword != null && !keyword.isBlank()) || categoryId != null
+                || selectedType != null || educationLevel != null
+                || (languageCode != null && !languageCode.isBlank()) || !"newest".equals(selectedSort);
+        List<Document> featuredDocuments = hasActiveFilters ? List.of()
+                : documentRepository.findByStatusOrderByViewCountDesc(DocumentStatus.PUBLISHED,
+                        PageRequest.of(0, 3));
+        Set<Long> featuredIds = featuredDocuments.stream().map(Document::getId).collect(java.util.stream.Collectors.toSet());
+        List<Document> recentDocuments = hasActiveFilters ? List.of()
+                : documentRepository.findByStatusOrderByUpdatedAtDesc(DocumentStatus.PUBLISHED,
+                        PageRequest.of(0, 6)).stream().filter(document -> !featuredIds.contains(document.getId()))
+                        .limit(3).toList();
         model.addAttribute("documents", documents);
-        Map<Long, com.hieu.edurepo.dto.DocumentRatingSummary> ratings = new LinkedHashMap<>();
-        if (!documents.isEmpty()) {
+        model.addAttribute("featuredDocuments", featuredDocuments);
+        model.addAttribute("recentDocuments", recentDocuments);
+        model.addAttribute("publishedCount", documentRepository.countByStatus(DocumentStatus.PUBLISHED));
+        model.addAttribute("hasActiveFilters", hasActiveFilters);
+        Map<Long, DocumentRatingSummary> ratings = new LinkedHashMap<>();
+        Set<Long> visibleIds = new HashSet<>();
+        documents.getContent().forEach(document -> visibleIds.add(document.getId()));
+        featuredDocuments.forEach(document -> visibleIds.add(document.getId()));
+        recentDocuments.forEach(document -> visibleIds.add(document.getId()));
+        if (!visibleIds.isEmpty()) {
             documentReviewRepository.findVisibleRatingSummaries(
-                    documents.getContent().stream().map(Document::getId).toList())
+                    List.copyOf(visibleIds))
                     .forEach(rating -> ratings.put(rating.documentId(), rating));
         }
         model.addAttribute("documentRatings", ratings);
         model.addAttribute("categories", categoryService.findActive());
         model.addAttribute("keyword", keyword);
         model.addAttribute("selectedCategoryId", categoryId);
-        model.addAttribute("selectedResourceType", resourceType);
+        model.addAttribute("selectedResourceType", selectedType);
         model.addAttribute("selectedEducationLevel", educationLevel);
         model.addAttribute("selectedLanguageCode", languageCode);
+        model.addAttribute("selectedSort", selectedSort);
         model.addAttribute("resourceTypes", LearningResourceType.values());
         model.addAttribute("educationLevels", EducationLevel.values());
-        auditLogs.record(com.hieu.edurepo.enums.AuditAction.REPOSITORY_VIEWED,
-                com.hieu.edurepo.enums.AuditTargetType.PAGE, null, "Kho tài liệu",
+        auditLogs.record(AuditAction.REPOSITORY_VIEWED,
+                AuditTargetType.PAGE, null, "Kho tài liệu",
                 keyword == null || keyword.isBlank() ? "Xem kho tài liệu"
                         : "Tìm trong kho tài liệu với từ khóa: " + keyword.trim(),
-                com.hieu.edurepo.enums.AuditResult.SUCCESS);
+                AuditResult.SUCCESS);
         return "public/repository";
+    }
+
+    private Page<Document> searchRepositoryPage(String keyword, Long categoryId,
+                                                LearningResourceType resourceType, EducationLevel educationLevel,
+                                                String languageCode, String sort, PageRequest pageRequest) {
+        if ("top-rated".equals(sort)) {
+            return documentRepository.searchPublishedTopRated(keyword.trim(), categoryId, resourceType,
+                    educationLevel, languageCode.trim(), pageRequest);
+        }
+        return documentService.searchPublished(keyword, categoryId, resourceType,
+                educationLevel, null, languageCode, pageRequest);
     }
 
     /**
@@ -317,9 +479,14 @@ public class HomeController {
         if (document.getStatus() != DocumentStatus.PUBLISHED) {
             throw new ResourceNotFoundException("Tài liệu chưa được công bố");
         }
-        documentService.recordView(id);
-        document = documentService.findById(id);
         Long userId = principal == null ? null : principal.getId();
+        if (interactionService != null) {
+            interactionService.recordViewIfEligible(
+                    id, userId, requestProvider != null ? requestProvider.getIfAvailable() : null);
+        } else {
+            documentService.recordView(id);
+        }
+        document = documentService.findById(id);
         userActivityService.recordView(userId, id);
         model.addAttribute("document", document);
         model.addAttribute("bookmarked", libraryService.isBookmarked(userId, id));
@@ -341,11 +508,81 @@ public class HomeController {
         model.addAttribute("documentReviewForm", reviewForm);
         model.addAttribute("documentReportForm", new DocumentReportForm());
         model.addAttribute("reportReasons", DocumentReportReason.values());
-        auditLogs.record(com.hieu.edurepo.enums.AuditAction.DOCUMENT_DETAIL_VIEWED,
-                com.hieu.edurepo.enums.AuditTargetType.DOCUMENT, document.getId(), document.getTitle(),
+        populateDocumentSeoAttributes(document, model);
+        auditLogs.record(AuditAction.DOCUMENT_DETAIL_VIEWED,
+                AuditTargetType.DOCUMENT, document.getId(), document.getTitle(),
                 "Xem chi tiết tài liệu: " + document.getTitle(),
-                com.hieu.edurepo.enums.AuditResult.SUCCESS);
+                AuditResult.SUCCESS);
         return "public/document-detail";
+    }
+
+    private void populateDocumentSeoAttributes(Document document, Model model) {
+        HttpServletRequest req = requestProvider != null ? requestProvider.getIfAvailable() : null;
+        String baseUrl = "";
+        if (req != null) {
+            try {
+                baseUrl = org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromRequestUri(req)
+                        .replacePath(req.getContextPath())
+                        .replaceQuery(null)
+                        .build()
+                        .toUriString();
+                if (baseUrl.endsWith("/")) baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+            } catch (Exception ignored) {
+                baseUrl = "";
+            }
+        }
+        String canonicalUrl = baseUrl + "/repository/" + document.getId();
+        String ogImageUrl = baseUrl + "/repository/" + document.getId() + "/cover";
+        String rawDesc = (document.getDescription() != null && !document.getDescription().isBlank())
+                ? document.getDescription().trim()
+                : (document.getSummary() != null && !document.getSummary().isBlank()
+                        ? document.getSummary().trim()
+                        : "Học liệu học thuật số đã kiểm duyệt trên EduRepo.");
+        String ogDescription = rawDesc.length() > 160 ? rawDesc.substring(0, 157).trim() + "..." : rawDesc;
+
+        Map<String, Object> ld = new LinkedHashMap<>();
+        ld.put("@context", "https://schema.org");
+        ld.put("@type", document.getLearningResourceType() == LearningResourceType.RESEARCH_PAPER
+                ? "ScholarlyArticle" : "LearningResource");
+        ld.put("name", document.getTitle());
+        ld.put("description", ogDescription);
+        ld.put("url", canonicalUrl);
+        ld.put("image", ogImageUrl);
+        if (document.getAuthorName() != null && !document.getAuthorName().isBlank()) {
+            ld.put("author", Map.of("@type", "Person", "name", document.getAuthorName().trim()));
+        }
+        if (document.getPublishedAt() != null) {
+            ld.put("datePublished", document.getPublishedAt().toLocalDate().toString());
+        }
+        if (document.getLanguageCode() != null && !document.getLanguageCode().isBlank()) {
+            ld.put("inLanguage", document.getLanguageCode().trim());
+        }
+        if (document.getLearningResourceType() != null) {
+            ld.put("learningResourceType", document.getLearningResourceType().getLabel());
+        }
+        if (document.getEducationLevel() != null) {
+            ld.put("educationalLevel", document.getEducationLevel().getLabel());
+        }
+        if (document.getKeywords() != null && !document.getKeywords().isBlank()) {
+            ld.put("keywords", document.getKeywords().trim());
+        }
+        if (document.getCategory() != null && document.getCategory().getName() != null) {
+            ld.put("about", document.getCategory().getName());
+        }
+        ld.put("publisher", Map.of("@type", "Organization", "name", "EduRepo"));
+
+        String jsonLd = "{}";
+        try {
+            jsonLd = new tools.jackson.databind.ObjectMapper()
+                    .writeValueAsString(ld)
+                    .replace("</", "<\\/");
+        } catch (Exception ignored) {
+            jsonLd = "{}";
+        }
+        model.addAttribute("canonicalUrl", canonicalUrl);
+        model.addAttribute("ogDescription", ogDescription);
+        model.addAttribute("ogImageUrl", ogImageUrl);
+        model.addAttribute("documentJsonLd", jsonLd);
     }
 
     private boolean hasRole(Authentication authentication, String role) {

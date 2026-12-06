@@ -36,7 +36,7 @@ class UserModuleAuthorizationTest {
     void regularUserGetsLibraryInsteadOfDashboard() throws Exception {
         mockMvc.perform(get("/dashboard"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/library"));
+                .andExpect(redirectedUrl("/user/dashboard"));
         mockMvc.perform(get("/admin/dashboard"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/"))

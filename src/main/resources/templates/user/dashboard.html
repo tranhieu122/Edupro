@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Bảng điều khiển học tập cá nhân trên hệ thống học liệu số EduRepo.">
+    <title>Bảng điều khiển cá nhân | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+</head>
+<body class="user-dashboard-page">
+<div th:replace="~{fragments/header :: header}"></div>
+
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+    <main id="main-content" class="content workspace-content user-dashboard dashboard-v2"
+          data-user-dashboard
+          th:attr="data-metrics-period=${metricsPeriod != null ? metricsPeriod : 'ALL'}">
+
+        <!-- Hero Personal Banner -->
+        <section class="user-dash-hero" aria-labelledby="user-dashboard-title">
+            <div class="user-dash-hero-copy">
+                <span class="dashboard-v2-kicker">Không gian học tập cá nhân</span>
+                <h1 id="user-dashboard-title">
+                    Xin chào,<br>
+                    <em th:text="${currentAccount != null && !#strings.isEmpty(currentAccount.fullName) ? currentAccount.fullName : 'Bạn đọc EduRepo'}">Người dùng</em>
+                </h1>
+                <p class="user-dash-subtitle">
+                    Theo dõi tiến độ đọc, tài liệu đã tải, chủ đề yêu thích và các đánh giá của riêng bạn theo thời gian thực.
+                </p>
+                <div class="dashboard-v2-date">
+                    <span class="dashboard-online">
+                        <i></i>
+                        <span data-user-dash-live-status>Tự động cập nhật trực tiếp</span>
+                    </span>
+                </div>
+            </div>
+            <div class="user-dash-hero-actions">
+                <a class="button user-dash-btn-primary" th:href="@{/repository}">
+                    Khám phá học liệu <span aria-hidden="true">→</span>
+                </a>
+                <a class="button user-dash-btn-secondary" th:href="@{/library}">
+                    Thư viện của tôi
+                </a>
+                <a class="button user-dash-btn-secondary" th:href="@{/assistant}">
+                    Trợ lý AI
+                </a>
+                <a sec:authorize="hasRole('USER') and !hasAnyRole('SUBMITTER','ADMIN')"
+                   class="button user-dash-btn-ghost" th:href="@{/submitter-request}">
+                    Yêu cầu quyền nộp tài liệu
+                </a>
+            </div>
+        </section>
+
+        <div th:replace="~{fragments/ui :: flashMessages}"></div>
+
+        <!-- Personal KPI Grid with Period Filter -->
+        <section class="dashboard-v2-metrics-section" aria-label="Chỉ số học tập cá nhân">
+            <header class="dashboard-metrics-toolbar">
+                <div class="dashboard-metrics-heading">
+                    <h2>Tổng quan hoạt động của bạn</h2>
+                    <p class="dashboard-metrics-range" data-user-metrics-range
+                       th:text="${metrics.rangeDescription()}">Toàn bộ thời gian</p>
+                </div>
+                <div class="dashboard-period-tabs" role="tablist" aria-label="Lọc thống kê cá nhân theo thời gian">
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == 'ALL'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == 'ALL'}"
+                            data-user-metrics-period="ALL" role="tab">Tất cả</button>
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == 'DAY'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == 'DAY'}"
+                            data-user-metrics-period="DAY" role="tab">Ngày</button>
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == 'WEEK'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == 'WEEK'}"
+                            data-user-metrics-period="WEEK" role="tab">Tuần</button>
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == 'MONTH'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == 'MONTH'}"
+                            data-user-metrics-period="MONTH" role="tab">Tháng</button>
+                    <button type="button" class="dashboard-period-tab"
+                            th:classappend="${metricsPeriod == 'YEAR'} ? ' is-active' : ''"
+                            th:attr="aria-selected=${metricsPeriod == 'YEAR'}"
+                            data-user-metrics-period="YEAR" role="tab">Năm</button>
+                </div>
+            </header>
+
+            <div class="user-dash-kpi-grid" data-user-metrics-grid aria-live="polite" aria-busy="false">
+                <article class="dashboard-kpi kpi-views">
+                    <div class="dashboard-kpi-top">
+                        <div class="dashboard-kpi-title">
+                            <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                            <span class="dashboard-kpi-label">Lượt xem của tôi</span>
+                        </div>
+                        <span class="dashboard-kpi-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </span>
+                    </div>
+                    <strong data-user-kpi-views th:text="${metrics.viewsCount()}">0</strong>
+                    <p data-user-kpi-views-sub th:text="${metrics.viewsSubtitle()}">Tổng lượt bạn đã mở tài liệu</p>
+                    <a th:href="@{/library/recently-viewed}">Xem lịch sử đọc <span>→</span></a>
+                </article>
+
+                <article class="dashboard-kpi kpi-downloads">
+                    <div class="dashboard-kpi-top">
+                        <div class="dashboard-kpi-title">
+                            <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                            <span class="dashboard-kpi-label">Lượt tải của tôi</span>
+                        </div>
+                        <span class="dashboard-kpi-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                        </span>
+                    </div>
+                    <strong data-user-kpi-downloads th:text="${metrics.downloadsCount()}">0</strong>
+                    <p data-user-kpi-downloads-sub th:text="${metrics.downloadsSubtitle()}">Tổng lượt bạn đã tải xuống</p>
+                    <a th:href="@{/library/download-history}">Lịch sử tải xuống <span>→</span></a>
+                </article>
+
+                <article class="dashboard-kpi kpi-users">
+                    <div class="dashboard-kpi-top">
+                        <div class="dashboard-kpi-title">
+                            <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                            <span class="dashboard-kpi-label">Tài liệu đã lưu</span>
+                        </div>
+                        <span class="dashboard-kpi-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
+                            </svg>
+                        </span>
+                    </div>
+                    <strong data-user-kpi-bookmarks th:text="${metrics.bookmarksCount()}">0</strong>
+                    <p>Bookmark để đọc lại nhanh</p>
+                    <a th:href="@{/library}">Mở thư viện đã lưu <span>→</span></a>
+                </article>
+
+                <article class="dashboard-kpi kpi-documents">
+                    <div class="dashboard-kpi-top">
+                        <div class="dashboard-kpi-title">
+                            <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                            <span class="dashboard-kpi-label">Bộ sưu tập</span>
+                        </div>
+                        <span class="dashboard-kpi-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                            </svg>
+                        </span>
+                    </div>
+                    <strong data-user-kpi-collections th:text="${metrics.collectionsCount()}">0</strong>
+                    <p>Nhóm tài liệu theo môn học</p>
+                    <a th:href="@{/library}">Quản lý bộ sưu tập <span>→</span></a>
+                </article>
+
+                <article class="dashboard-kpi kpi-reviews">
+                    <div class="dashboard-kpi-top">
+                        <div class="dashboard-kpi-title">
+                            <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                            <span class="dashboard-kpi-label">Đánh giá của tôi</span>
+                        </div>
+                        <span class="dashboard-kpi-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                            </svg>
+                        </span>
+                    </div>
+                    <strong data-user-kpi-rating
+                            th:text="${metrics.reviewsCount() > 0 ? #numbers.formatDecimal(metrics.averageRatingGiven(), 1, 2) + ' ★' : '0,00 ★'}">0,00 ★</strong>
+                    <p data-user-kpi-reviews-sub th:text="${metrics.reviewsSubtitle()}">Chưa gửi đánh giá nào</p>
+                    <a th:href="@{/library/my-reviews}">Xem nhận xét đã gửi <span>→</span></a>
+                </article>
+
+                <article class="dashboard-kpi kpi-published">
+                    <div class="dashboard-kpi-top">
+                        <div class="dashboard-kpi-title">
+                            <span class="dashboard-kpi-dot" aria-hidden="true"></span>
+                            <span class="dashboard-kpi-label">Tương tác 7 ngày</span>
+                        </div>
+                        <span class="dashboard-kpi-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                            </svg>
+                        </span>
+                    </div>
+                    <strong data-user-kpi-weekly th:text="${metrics.weeklyInteractions()}">0</strong>
+                    <p>Tổng lượt xem &amp; tải 7 ngày qua</p>
+                    <a th:href="@{/repository}">Tiếp tục học hôm nay <span>→</span></a>
+                </article>
+            </div>
+        </section>
+
+        <!-- Personal ECharts Analytics -->
+        <section class="dashboard-echarts-v3-grid" aria-label="Biểu đồ học tập cá nhân" data-user-echarts>
+            <article class="dashboard-echarts-card">
+                <div class="dashboard-echarts-card-head">
+                    <h2>Xu hướng học tập (7 ngày gần nhất)</h2>
+                    <span>Lượt xem &amp; lượt tải</span>
+                </div>
+                <div class="dashboard-echarts-canvas" data-user-chart-trend role="img"
+                     aria-label="Biểu đồ đường xu hướng lượt xem và lượt tải tài liệu của bạn trong 7 ngày gần nhất"></div>
+            </article>
+
+            <article class="dashboard-echarts-card">
+                <div class="dashboard-echarts-card-head">
+                    <h2>Chủ đề bạn quan tâm</h2>
+                    <span>Phân bố theo danh mục</span>
+                </div>
+                <div class="dashboard-echarts-canvas" data-user-chart-categories role="img"
+                     aria-label="Biểu đồ tròn phân bố các danh mục tài liệu bạn tương tác nhiều nhất"></div>
+            </article>
+        </section>
+
+        <!-- Recent Activity Panels -->
+        <section class="user-dash-panels-grid" aria-label="Hoạt động học liệu gần đây">
+            <article class="dashboard-v2-panel user-dash-list-panel">
+                <div class="dashboard-panel-heading">
+                    <div>
+                        <h2>Tiếp tục đọc gần đây</h2>
+                        <p>Các học liệu bạn vừa mở gần nhất</p>
+                    </div>
+                    <a class="user-dash-panel-link" th:href="@{/library/recently-viewed}">Xem tất cả →</a>
+                </div>
+                <ul class="user-dash-item-list" th:if="${!#lists.isEmpty(recentlyViewed)}">
+                    <li th:each="item : ${recentlyViewed}">
+                        <a class="user-dash-item-link" th:href="@{/repository/{id}(id=${item.document.id})}">
+                            <div class="user-dash-item-main">
+                                <strong th:text="${item.document.title}">Tên tài liệu</strong>
+                                <span th:text="${item.document.category != null ? item.document.category.name : 'Chưa phân loại'}">Danh mục</span>
+                            </div>
+                            <time class="user-dash-item-meta"
+                                  th:text="${item.viewedAt != null ? #temporals.format(item.viewedAt, 'dd/MM HH:mm') : '—'}">—</time>
+                        </a>
+                    </li>
+                </ul>
+                <p class="user-dash-empty" th:if="${#lists.isEmpty(recentlyViewed)}">
+                    Bạn chưa mở tài liệu nào gần đây. <a th:href="@{/repository}">Khám phá kho học liệu ngay →</a>
+                </p>
+            </article>
+
+            <article class="dashboard-v2-panel user-dash-list-panel">
+                <div class="dashboard-panel-heading">
+                    <div>
+                        <h2>Tài liệu đã tải gần đây</h2>
+                        <p>Tệp học liệu bạn đã tải về máy</p>
+                    </div>
+                    <a class="user-dash-panel-link" th:href="@{/library/download-history}">Xem tất cả →</a>
+                </div>
+                <ul class="user-dash-item-list" th:if="${!#lists.isEmpty(recentDownloads)}">
+                    <li th:each="item : ${recentDownloads}">
+                        <a class="user-dash-item-link" th:href="@{/repository/{id}(id=${item.document.id})}">
+                            <div class="user-dash-item-main">
+                                <strong th:text="${item.document.title}">Tên tài liệu</strong>
+                                <span th:text="|${item.downloadCount} lượt tải · ${item.document.category != null ? item.document.category.name : 'Chưa phân loại'}|">1 lượt tải</span>
+                            </div>
+                            <time class="user-dash-item-meta"
+                                  th:text="${item.downloadedAt != null ? #temporals.format(item.downloadedAt, 'dd/MM HH:mm') : '—'}">—</time>
+                        </a>
+                    </li>
+                </ul>
+                <p class="user-dash-empty" th:if="${#lists.isEmpty(recentDownloads)}">
+                    Bạn chưa tải tài liệu nào. <a th:href="@{/repository}">Tìm tài liệu cần tải →</a>
+                </p>
+            </article>
+
+            <article class="dashboard-v2-panel user-dash-list-panel">
+                <div class="dashboard-panel-heading">
+                    <div>
+                        <h2>Tài liệu đã lưu mới nhất</h2>
+                        <p>Danh sách bookmark cá nhân của bạn</p>
+                    </div>
+                    <a class="user-dash-panel-link" th:href="@{/library}">Mở thư viện →</a>
+                </div>
+                <ul class="user-dash-item-list" th:if="${!#lists.isEmpty(recentBookmarks)}">
+                    <li th:each="bm : ${recentBookmarks}">
+                        <a class="user-dash-item-link" th:href="@{/repository/{id}(id=${bm.document.id})}">
+                            <div class="user-dash-item-main">
+                                <strong th:text="${bm.document.title}">Tên tài liệu</strong>
+                                <span th:text="${bm.document.category != null ? bm.document.category.name : 'Chưa phân loại'}">Danh mục</span>
+                            </div>
+                            <time class="user-dash-item-meta"
+                                  th:text="${bm.createdAt != null ? #temporals.format(bm.createdAt, 'dd/MM/yyyy') : '—'}">—</time>
+                        </a>
+                    </li>
+                </ul>
+                <p class="user-dash-empty" th:if="${#lists.isEmpty(recentBookmarks)}">
+                    Chưa có tài liệu nào được lưu. Nhấn biểu tượng Bookmark trên trang tài liệu để lưu lại nhé.
+                </p>
+            </article>
+
+            <article class="dashboard-v2-panel user-dash-list-panel">
+                <div class="dashboard-panel-heading">
+                    <div>
+                        <h2>Đánh giá gần đây của bạn</h2>
+                        <p>Điểm sao và nhận xét bạn đã đóng góp</p>
+                    </div>
+                    <a class="user-dash-panel-link" th:href="@{/library/my-reviews}">Xem tất cả →</a>
+                </div>
+                <ul class="user-dash-item-list" th:if="${!#lists.isEmpty(recentReviews)}">
+                    <li th:each="rev : ${recentReviews}">
+                        <a class="user-dash-item-link" th:href="@{/repository/{id}(id=${rev.document.id})}">
+                            <div class="user-dash-item-main">
+                                <strong th:text="${rev.document.title}">Tên tài liệu</strong>
+                                <span th:text="${rev.comment != null && !#strings.isEmpty(rev.comment) ? rev.comment : 'Đánh giá bằng điểm sao'}">Nhận xét</span>
+                            </div>
+                            <span class="user-dash-rating-pill" th:text="|${rev.rating} ★|">5 ★</span>
+                        </a>
+                    </li>
+                </ul>
+                <p class="user-dash-empty" th:if="${#lists.isEmpty(recentReviews)}">
+                    Bạn chưa gửi đánh giá nào. Hãy chia sẻ cảm nhận sau khi đọc học liệu để giúp cộng đồng!
+                </p>
+            </article>
+        </section>
+    </main>
+</div>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

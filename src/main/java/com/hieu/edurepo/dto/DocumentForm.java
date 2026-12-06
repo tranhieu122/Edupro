@@ -72,6 +72,10 @@ public class DocumentForm {
     /** Tệp tin tài liệu số được tải lên (PDF, DOCX, PPTX) */
     private MultipartFile file;
 
+    /** Optional JPEG/PNG cover; left blank when retaining the existing cover. */
+    private MultipartFile coverFile;
+    private boolean removeCover;
+
     /** Ghi chú giải thích lý do thay đổi khi tải lên phiên bản cập nhật mới */
     @Size(max = 1000, message = "Ghi chú thay đổi không được vượt quá 1000 ký tự")
     private String changeNote;
@@ -102,6 +106,10 @@ public class DocumentForm {
     public void setDepartmentId(Long departmentId) { this.departmentId = departmentId; }
     public MultipartFile getFile() { return file; }
     public void setFile(MultipartFile file) { this.file = file; }
+    public MultipartFile getCoverFile() { return coverFile; }
+    public void setCoverFile(MultipartFile coverFile) { this.coverFile = coverFile; }
+    public boolean isRemoveCover() { return removeCover; }
+    public void setRemoveCover(boolean removeCover) { this.removeCover = removeCover; }
     public String getChangeNote() { return changeNote; }
     public void setChangeNote(String changeNote) { this.changeNote = changeNote; }
 }

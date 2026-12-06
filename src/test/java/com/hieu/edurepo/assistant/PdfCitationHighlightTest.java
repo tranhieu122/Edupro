@@ -1,12 +1,18 @@
 package com.hieu.edurepo.assistant;
 
+import com.hieu.edurepo.assistant.service.ConversationService;
+import com.hieu.edurepo.assistant.retrieval.AssistantIndexService;
+import com.hieu.edurepo.assistant.retrieval.AssistantStore;
+import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
+import com.hieu.edurepo.assistant.retrieval.DocumentTextExtractor;
+import com.hieu.edurepo.assistant.retrieval.IsolatedDocumentExtractor;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.entity.*;
 import com.hieu.edurepo.enums.*;
 import com.hieu.edurepo.repository.*;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.FileStorageService;
 import com.sun.net.httpserver.HttpServer;
-import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -15,6 +21,10 @@ import java.util.*;
 import org.apache.pdfbox.pdmodel.*;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.*;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationHighlight;
+import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +36,7 @@ import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
-import static com.hieu.edurepo.assistant.AssistantData.*;
+import static com.hieu.edurepo.assistant.dto.AssistantData.*;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
@@ -164,6 +174,48 @@ class PdfCitationHighlightTest {
         PageLine(float x, float y, String text) { this(x, y, text, text); }
     }
 
+    @Test
+    void existingYellowPdfAnnotationDoesNotValidateMissingEduRepoCoordinates() throws Exception {
+        Path pdfFile = createRealPdf("annotated-middle-page.pdf", List.of(
+                List.of(new PageLine(60, 740, "Introduction to the sample document.")),
+                List.of(new PageLine(60, 720, "First line of cited evidence in the middle page."),
+                        new PageLine(60, 700, "Second line of cited evidence in the middle page.")),
+                List.of(new PageLine(60, 740, "References for the sample document."))));
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(pdfFile.toFile())) {
+            var highlight = new PDAnnotationHighlight();
+            highlight.setRectangle(new PDRectangle(55, 690, 350, 40));
+            highlight.setQuadPoints(new float[] {55, 730, 405, 730, 55, 690, 405, 690});
+            highlight.setColor(new PDColor(new float[] {1, 1, 0}, PDDeviceRGB.INSTANCE));
+            highlight.constructAppearances(pdf);
+            pdf.getPage(1).getAnnotations().add(highlight);
+            pdf.save(pdfFile.toFile());
+        }
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(pdfFile.toFile())) {
+            assertEquals(1, pdf.getPage(1).getAnnotations().size());
+            var renderer = new PDFRenderer(pdf);
+            var withAnnotation = renderer.renderImage(1, 1f);
+            renderer.setAnnotationsFilter(annotation -> false);
+            var withoutAnnotation = renderer.renderImage(1, 1f);
+            int changedPixels = 0;
+            for (int y = 0; y < withAnnotation.getHeight(); y++)
+                for (int x = 0; x < withAnnotation.getWidth(); x++)
+                    if (withAnnotation.getRGB(x, y) != withoutAnnotation.getRGB(x, y)) changedPixels++;
+            assertTrue(changedPixels > 0, "The yellow PDF annotation should paint independently of EduRepo overlays");
+        }
+        var extracted = DocumentTextExtractor.extract(pdfFile, "annotated-middle-page.pdf", 10, 50000);
+        var chunk = chunker.chunks("annotated-index", extracted).stream()
+                .filter(c -> Integer.valueOf(2).equals(c.pageNumber())).findFirst().orElseThrow();
+        assertFalse(DocumentChunker.parseBoxes(chunk.highlightBoxesJson()).isEmpty());
+        var withoutCoordinates = new Chunk(chunk.id(), chunk.indexId(), chunk.ordinal(), chunk.pageNumber(),
+                chunk.section(), chunk.content(), chunk.startOffset(), chunk.endOffset(), chunk.paragraphNumber(),
+                chunk.tableIndex(), chunk.startLine(), chunk.endLine(), chunk.locationType(), chunk.textHash(),
+                chunk.pageWidth(), chunk.pageHeight(), null);
+        var index = new Index(chunk.indexId(), 1L, null, "test", pdfFile.toString(), pdfFile.getFileName().toString(),
+                1, "READY", 0, null, null, 1, false, "PENDING", null, null, "test");
+        assertEquals("HIGHLIGHT_UNAVAILABLE",
+                com.hieu.edurepo.assistant.retrieval.CitationValidationService.resolveHighlightStatus(index, withoutCoordinates, true));
+    }
+
     private Document createPublishedPdfDoc(String title, Path pdfFile, String checksum) {
         String storedKey = pdfFile.getFileName().toString();
         when(storage.load(storedKey)).thenReturn(new FileSystemResource(pdfFile));
@@ -270,7 +322,8 @@ class PdfCitationHighlightTest {
                 List.of(
                         new PageLine(60, 720, "Spring Boot auto-configuration configures beans automatically."),
                         new PageLine(60, 700, "Developers can override defaults using application properties.")
-                )
+                ),
+                List.of(new PageLine(60, 740, "References and further reading for the Spring guide."))
         ));
         Document doc = createPublishedPdfDoc("Spring Boot Guide", pdfFile, "checksum-v1-abc");
 
@@ -327,6 +380,12 @@ class PdfCitationHighlightTest {
                 .andReturn().getResponse().getContentAsString();
         assertFalse(viewerHtml.contains("<script>alert(1)</script>"));
         assertFalse(viewerHtml.contains("forged-chunk"));
+        assertTrue(viewerHtml.contains("assistant-pdf-viewer.js?v=20261203-1"));
+        assertTrue(viewerHtml.contains("assistant-source.css?v=20261204-2"));
+        assertTrue(viewerHtml.contains("Highlight đã xác thực"));
+        assertEquals("AVAILABLE", embeddedPayload(viewerHtml).path("highlightStatus").asString());
+        assertTrue(embeddedPayload(viewerHtml).path("highlightBoxes").size() >= 2);
+        assertTrue(viewerHtml.contains("toàn bộ đoạn trích đã lập chỉ mục"));
 
         // 4. Cross-message isolation: a second message with no source #2 (or direct metadata answer with no sources)
         // cannot open answer1's sources
@@ -352,6 +411,12 @@ class PdfCitationHighlightTest {
                 .andExpect(jsonPath("$.highlightStatus").value("HIGHLIGHT_UNAVAILABLE"))
                 .andExpect(jsonPath("$.highlightBoxes", hasSize(0)))
                 .andExpect(jsonPath("$.quote", containsString("auto-configuration")));
+        String unavailableHtml = mvc.perform(get("/api/assistant/messages/{id}/sources/1/viewer", answer1.messageId())
+                        .with(user(CustomUserPrincipal.from(owner))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(unavailableHtml.contains("HIGHLIGHT_UNAVAILABLE"));
+        assertEquals("HIGHLIGHT_UNAVAILABLE", embeddedPayload(unavailableHtml).path("highlightStatus").asString());
+        assertEquals(0, embeddedPayload(unavailableHtml).path("highlightBoxes").size());
 
         // Restore live checksum -> AVAILABLE again
         when(storage.checksum("spring-guide.pdf")).thenReturn("checksum-v1-abc");
@@ -388,5 +453,13 @@ class PdfCitationHighlightTest {
                         .content(json.writeValueAsString(new Ask("Spring Boot auto-configuration?", UUID.randomUUID().toString()))))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("PROVIDER_INVALID_RESPONSE"));
+    }
+
+    private tools.jackson.databind.JsonNode embeddedPayload(String html) {
+        var matcher = java.util.regex.Pattern.compile(
+                "<script[^>]*id=\"pdf-source-payload\"[^>]*>(.*?)</script>", java.util.regex.Pattern.DOTALL)
+                .matcher(html);
+        assertTrue(matcher.find(), "PDF viewer payload is missing");
+        return json.readTree(matcher.group(1));
     }
 }

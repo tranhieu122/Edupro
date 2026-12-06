@@ -34,11 +34,16 @@
             <artifactId>pdfjs-dist</artifactId>
             <version>${pdfjs-dist.version}</version>
         </dependency>
-        <!-- Document extraction for the assistant; no external tools are exposed to OpenAI. -->
+        <!-- Document extraction and cover rendering; no external tools are exposed to OpenAI. -->
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
             <version>3.0.8</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>jbig2-imageio</artifactId>
+            <version>3.0.5</version>
         </dependency>
         <dependency>
             <groupId>org.apache.poi</groupId>
@@ -49,6 +54,19 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alphacephei</groupId>
+            <artifactId>vosk</artifactId>
+            <version>0.3.45</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
         </dependency>
 
         <!-- Spring Boot Data JPA (Hibernate ORM + Spring Data) -->
@@ -111,13 +129,6 @@
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>test</scope>
-        </dependency>
-
-        <!-- Project Lombok -->
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <optional>true</optional>
         </dependency>
 
         <!-- Spring Boot 4 exposes focused test starters for each technology. -->
@@ -188,12 +199,6 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>${start-class}</mainClass>
-                    <excludes>
-                        <exclude>
-                            <groupId>org.projectlombok</groupId>
-                            <artifactId>lombok</artifactId>
-                        </exclude>
-                    </excludes>
                 </configuration>
             </plugin>
             <plugin>
@@ -221,6 +226,13 @@
     </build>
 
     <profiles>
+        <profile>
+            <id>web-run</id>
+            <build>
+                <!-- Keep the interactive server build away from target/ used by tests and packaging. -->
+                <directory>${project.basedir}/.run-web-target</directory>
+            </build>
+        </profile>
         <profile>
             <id>unit-tests</id>
             <build>

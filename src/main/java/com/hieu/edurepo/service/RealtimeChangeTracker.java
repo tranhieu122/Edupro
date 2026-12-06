@@ -62,6 +62,14 @@ public class RealtimeChangeTracker {
     }
 
     /**
+     * Đánh dấu số liệu tương tác (lượt xem, lượt tải, đánh giá) vừa thay đổi sau khi transaction commit.
+     * Kích hoạt SSE làm mới bảng điều khiển và biểu đồ quản trị gần như tức thời.
+     */
+    public void analyticsChangedAfterCommit() {
+        afterCommit(reviewRevision::incrementAndGet);
+    }
+
+    /**
      * Đăng ký đồng bộ thực thi tác vụ ngay sau khi transaction hiện hành commit thành công.
      * Nếu không có transaction nào thì thực thi ngay lập tức.
      *

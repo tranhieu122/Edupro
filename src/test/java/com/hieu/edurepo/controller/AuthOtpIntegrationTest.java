@@ -80,17 +80,26 @@ class AuthOtpIntegrationTest {
      */
     // Test Case: ST05
     @Test
-    @DisplayName("Quy trình đăng ký trực tiếp tạo tài khoản người dùng ngay lập tức không cần OTP")
-    void registrationDirectlyCreatesAccount() throws Exception {
+    @DisplayName("Chỉ tạo tài khoản sau khi xác thực OTP đăng ký")
+    void registrationRequiresOtp() throws Exception {
         String email = email();
-        mvc.perform(post("/register").with(csrf())
+        MvcResult request = mvc.perform(post("/register").with(csrf())
                         .param("fullName", "Direct Register")
                         .param("email", email)
                         .param("password", "Password123")
                         .param("confirmPassword", "Password123"))
+                .andExpect(redirectedUrl("/register/verify"))
+                .andExpect(flash().attribute("otpSent", true))
+                .andReturn();
+
+        assertTrue(users.findByEmailIgnoreCase(email).isEmpty());
+        MockHttpSession session = sessionFrom(request);
+        mvc.perform(post("/register/verify").session(session).with(csrf()).param("code", "000000"))
+                .andExpect(view().name("auth/verify-register"));
+        assertTrue(users.findByEmailIgnoreCase(email).isEmpty());
+        mvc.perform(post("/register/verify").session(session).with(csrf()).param("code", capturedOtp(email)))
                 .andExpect(redirectedUrl("/login"))
                 .andExpect(flash().attribute("registered", true));
-
         assertTrue(users.findByEmailIgnoreCase(email).isPresent());
     }
 
@@ -121,12 +130,33 @@ class AuthOtpIntegrationTest {
      * Kiểm thử: Các endpoint xác thực OTP đăng ký cũ tự động chuyển hướng về /login.
      */
     @Test
-    @DisplayName("Các endpoint OTP đăng ký cũ chuyển hướng về trang đăng nhập")
-    void oldRegisterVerifyEndpointsRedirectToLogin() throws Exception {
+    @DisplayName("Không có phiên đăng ký thì không thể xác thực OTP")
+    void registerVerifyRequiresPendingSession() throws Exception {
         mvc.perform(post("/register/verify").with(csrf()))
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(redirectedUrl("/register"));
         mvc.perform(post("/register/verify/resend").with(csrf()))
-                .andExpect(redirectedUrl("/login"));
+                .andExpect(redirectedUrl("/register"));
+    }
+
+    @Test
+    @DisplayName("Không tạo tài khoản khi gửi OTP thất bại")
+    void failedMailKeepsRegistrationPendingForRetry() throws Exception {
+        String email = email();
+        when(emailService.sendOtpStatus(eq(email), anyString(), purpose(OtpPurpose.REGISTER)))
+                .thenReturn(EmailService.OtpDeliveryStatus.DELIVERY_FAILED)
+                .thenReturn(EmailService.OtpDeliveryStatus.SUCCESS);
+        MvcResult request = mvc.perform(post("/register").with(csrf())
+                        .param("fullName", "Mail Retry")
+                        .param("email", email)
+                        .param("password", "Password123")
+                        .param("confirmPassword", "Password123"))
+                .andExpect(redirectedUrl("/register/verify"))
+                .andExpect(flash().attribute("otpMailFailed", true))
+                .andReturn();
+        assertTrue(users.findByEmailIgnoreCase(email).isEmpty());
+        mvc.perform(post("/register/verify/resend").session(sessionFrom(request)).with(csrf()))
+                .andExpect(redirectedUrl("/register/verify"))
+                .andExpect(flash().attribute("otpSent", true));
     }
 
     /**

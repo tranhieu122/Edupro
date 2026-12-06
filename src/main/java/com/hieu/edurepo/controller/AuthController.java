@@ -4,14 +4,18 @@ import com.hieu.edurepo.dto.RegisterForm;
 import com.hieu.edurepo.dto.OtpForm;
 import com.hieu.edurepo.dto.ResetPasswordForm;
 import com.hieu.edurepo.entity.User;
+import com.hieu.edurepo.enums.AuditAction;
+import com.hieu.edurepo.enums.AuditResult;
+import com.hieu.edurepo.enums.AuditTargetType;
 import com.hieu.edurepo.enums.OtpPurpose;
 import com.hieu.edurepo.observability.OperationalMetrics;
+import com.hieu.edurepo.service.AuditLogService;
 import com.hieu.edurepo.service.EmailService;
 import com.hieu.edurepo.service.OtpService;
 import com.hieu.edurepo.service.UserService;
+import com.hieu.edurepo.util.PasswordPolicy;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -30,8 +34,7 @@ import java.util.Objects;
  * <h3>Luồng đăng ký:</h3>
  * <ol>
  *   <li>Người dùng điền form đăng ký → validate (chính sách mật khẩu, email trùng).</li>
- *   <li>Tạo tài khoản trực tiếp trong CSDL → ghi audit log → chuyển đến trang đăng nhập.</li>
- *   <li>Các URL OTP đăng ký cũ ({@code /register/verify}) chỉ còn chuyển hướng về /login.</li>
+ *   <li>Gửi OTP tới email, sau đó tạo tài khoản khi mã được xác thực.</li>
  * </ol>
  *
  * <h3>Luồng quên mật khẩu:</h3>
@@ -49,13 +52,14 @@ public class AuthController {
     // Dữ liệu chỉ nằm trong phiên trình duyệt, không tạo user/reset password trước khi xác thực mã.
     private static final String PENDING_RESET_EMAIL = "PENDING_RESET_EMAIL";
     private static final String VERIFIED_RESET_EMAIL = "VERIFIED_RESET_EMAIL";
+    private static final String PENDING_REGISTER = "PENDING_REGISTER";
+
+    private record PendingRegistration(String fullName, String email, String password) { }
 
     private final UserService userService;
     private final OtpService otpService;
     private final EmailService emailService;
-    @SuppressWarnings("unused")
-    private final PasswordEncoder passwordEncoder;
-    private final com.hieu.edurepo.service.AuditLogService auditLogs;
+    private final AuditLogService auditLogs;
     private final OperationalMetrics metrics;
 
     /**
@@ -64,17 +68,14 @@ public class AuthController {
      * @param userService Dịch vụ quản lý tài khoản người dùng
      * @param otpService Dịch vụ phát hành và xác minh mã OTP bảo mật
      * @param emailService Dịch vụ gửi thư điện tử chứa mã xác thực
-     * @param passwordEncoder Bộ mã hóa mật khẩu chuẩn BCrypt
      * @param auditLogs Dịch vụ ghi nhận lịch sử nhật ký kiểm toán hệ thống
      * @param metrics Bộ thu thập số liệu vận hành và quan sát hệ thống
      */
     public AuthController(UserService userService, OtpService otpService, EmailService emailService,
-                          PasswordEncoder passwordEncoder, com.hieu.edurepo.service.AuditLogService auditLogs,
-                          OperationalMetrics metrics) {
+                          AuditLogService auditLogs, OperationalMetrics metrics) {
         this.userService = userService;
         this.otpService = otpService;
         this.emailService = emailService;
-        this.passwordEncoder = passwordEncoder;
         this.auditLogs = auditLogs;
         this.metrics = metrics;
     }
@@ -119,9 +120,9 @@ public class AuthController {
     @PostMapping("/register")
     public String register(@Valid @ModelAttribute("registerForm") RegisterForm form,
                            BindingResult bindingResult, Model model,
-                           RedirectAttributes redirectAttributes) {
-        if (!com.hieu.edurepo.util.PasswordPolicy.isValid(form.getPassword())) {
-            bindingResult.rejectValue("password", "password.policy", com.hieu.edurepo.util.PasswordPolicy.MESSAGE);
+                           RedirectAttributes redirectAttributes, HttpSession session) {
+        if (!PasswordPolicy.isValid(form.getPassword())) {
+            bindingResult.rejectValue("password", "password.policy", PasswordPolicy.MESSAGE);
         }
         if (!Objects.equals(form.getPassword(), form.getConfirmPassword())) {
             bindingResult.rejectValue("confirmPassword", "password.mismatch", "Mật khẩu xác nhận không khớp");
@@ -132,12 +133,15 @@ public class AuthController {
                 bindingResult.rejectValue("email", "email.exists", "Email này đã được đăng ký");
                 return "auth/register";
             }
-            User registeredUser = userService.register(form.getFullName(), form.getEmail(), form.getPassword());
-            auditLogs.recordAsUser(registeredUser, com.hieu.edurepo.enums.AuditAction.USER_REGISTERED,
-                    com.hieu.edurepo.enums.AuditTargetType.USER, registeredUser.getId(),
-                    "Đăng ký tài khoản mới", com.hieu.edurepo.enums.AuditResult.SUCCESS);
-            redirectAttributes.addFlashAttribute("registered", true);
-            return "redirect:/login";
+            String email = form.getEmail().trim();
+            session.setAttribute(PENDING_REGISTER,
+                    new PendingRegistration(form.getFullName(), email, form.getPassword()));
+            try {
+                sendOtp(email, OtpPurpose.REGISTER, redirectAttributes);
+            } catch (OtpService.OtpCooldownException exception) {
+                redirectAttributes.addFlashAttribute("otpCooldownSeconds", exception.getSecondsRemaining());
+            }
+            return "redirect:/register/verify";
         } catch (IllegalStateException exception) {
             if ("EMAIL_EXISTS".equals(exception.getMessage())) {
                 bindingResult.rejectValue("email", "email.exists", "Email này đã được đăng ký");
@@ -148,22 +152,58 @@ public class AuthController {
         }
     }
 
-    /**
-     * Chuyển hướng khi người dùng truy cập trang xác thực OTP đăng ký cũ về trang đăng nhập.
-     */
     @GetMapping("/register/verify")
-    public String verifyRegister() {
-        return "redirect:/login";
+    public String verifyRegister(Model model, HttpSession session) {
+        PendingRegistration pending = (PendingRegistration) session.getAttribute(PENDING_REGISTER);
+        if (pending == null) return "redirect:/register";
+        if (!model.containsAttribute("otpForm")) model.addAttribute("otpForm", new OtpForm());
+        model.addAttribute("email", pending.email());
+        return "auth/verify-register";
     }
 
     @PostMapping("/register/verify")
-    public String verifyRegisterPost() {
-        return "redirect:/login";
+    public String verifyRegisterPost(@Valid @ModelAttribute("otpForm") OtpForm form,
+                                     BindingResult bindingResult, Model model, HttpSession session,
+                                     RedirectAttributes redirectAttributes) {
+        PendingRegistration pending = (PendingRegistration) session.getAttribute(PENDING_REGISTER);
+        if (pending == null) return "redirect:/register";
+        model.addAttribute("email", pending.email());
+        if (bindingResult.hasErrors()) return "auth/verify-register";
+        OtpService.OtpVerification verification = otpService.verify(pending.email(), OtpPurpose.REGISTER, form.getCode());
+        if (verification != OtpService.OtpVerification.VALID) {
+            bindingResult.rejectValue("code", "otp.invalid", otpMessage(verification));
+            return "auth/verify-register";
+        }
+        try {
+            User registeredUser = userService.register(pending.fullName(), pending.email(), pending.password());
+            auditLogs.recordAsUser(registeredUser, AuditAction.USER_REGISTERED,
+                    AuditTargetType.USER, registeredUser.getId(), "Đăng ký tài khoản mới", AuditResult.SUCCESS);
+            session.removeAttribute(PENDING_REGISTER);
+            redirectAttributes.addFlashAttribute("registered", true);
+            return "redirect:/login";
+        } catch (IllegalStateException exception) {
+            session.removeAttribute(PENDING_REGISTER);
+            if (!"EMAIL_EXISTS".equals(exception.getMessage())) throw exception;
+            redirectAttributes.addFlashAttribute("errorMessage", "Email này đã được đăng ký. Vui lòng dùng email khác.");
+            return "redirect:/register";
+        }
     }
 
     @PostMapping("/register/verify/resend")
-    public String resendRegisterOtp() {
-        return "redirect:/login";
+    public String resendRegisterOtp(HttpSession session, RedirectAttributes redirectAttributes) {
+        PendingRegistration pending = (PendingRegistration) session.getAttribute(PENDING_REGISTER);
+        if (pending == null) return "redirect:/register";
+        if (userService.emailExists(pending.email())) {
+            session.removeAttribute(PENDING_REGISTER);
+            redirectAttributes.addFlashAttribute("errorMessage", "Email này đã được đăng ký. Vui lòng dùng email khác.");
+            return "redirect:/register";
+        }
+        try {
+            sendOtp(pending.email(), OtpPurpose.REGISTER, redirectAttributes);
+        } catch (OtpService.OtpCooldownException exception) {
+            redirectAttributes.addFlashAttribute("otpCooldownSeconds", exception.getSecondsRemaining());
+        }
+        return "redirect:/register/verify";
     }
 
     /**
@@ -302,18 +342,18 @@ public class AuthController {
                                 RedirectAttributes redirectAttributes) {
         String email = (String) session.getAttribute(VERIFIED_RESET_EMAIL);
         if (email == null) return "redirect:/forgot-password";
-        if (!com.hieu.edurepo.util.PasswordPolicy.isValid(form.getPassword())) {
-            bindingResult.rejectValue("password", "password.policy", com.hieu.edurepo.util.PasswordPolicy.MESSAGE);
+        if (!PasswordPolicy.isValid(form.getPassword())) {
+            bindingResult.rejectValue("password", "password.policy", PasswordPolicy.MESSAGE);
         }
         if (!Objects.equals(form.getPassword(), form.getConfirmPassword())) {
             bindingResult.rejectValue("confirmPassword", "password.mismatch", "Mật khẩu xác nhận không khớp");
         }
         if (bindingResult.hasErrors()) return "auth/reset-password";
         userService.resetPassword(email, form.getPassword());
-        com.hieu.edurepo.entity.User resetUser = userService.findByEmail(email);
-        auditLogs.recordAsUser(resetUser, com.hieu.edurepo.enums.AuditAction.PASSWORD_RESET,
-                com.hieu.edurepo.enums.AuditTargetType.USER, resetUser == null ? null : resetUser.getId(),
-                "Đặt lại mật khẩu qua luồng OTP", com.hieu.edurepo.enums.AuditResult.SUCCESS);
+        User resetUser = userService.findByEmail(email);
+        auditLogs.recordAsUser(resetUser, AuditAction.PASSWORD_RESET,
+                AuditTargetType.USER, resetUser == null ? null : resetUser.getId(),
+                "Đặt lại mật khẩu qua luồng OTP", AuditResult.SUCCESS);
         session.removeAttribute(VERIFIED_RESET_EMAIL);
         redirectAttributes.addFlashAttribute("passwordReset", true);
         return "redirect:/login";

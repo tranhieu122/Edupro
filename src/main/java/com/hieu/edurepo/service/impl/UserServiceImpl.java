@@ -33,6 +33,8 @@ public class UserServiceImpl implements UserService {
     private final RealtimeChangeTracker realtimeChanges;
     @Autowired(required = false)
     private JdbcTemplate jdbcTemplate;
+    @Autowired(required = false)
+    private com.hieu.edurepo.security.AccountSessionCacheService accountSessionCache;
 
     public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder,
                            RoleRepository roleRepository, DocumentRepository documentRepository,
@@ -72,15 +74,6 @@ public class UserServiceImpl implements UserService {
     public User register(String fullName, String email, String password) {
         // Luồng đăng ký thông thường nhận mật khẩu gốc nên phải validate rồi BCrypt trước khi lưu.
         return createUser(fullName, email, passwordEncoder.encode(requirePassword(password)));
-    }
-
-    @Override
-    public User registerWithEncodedPassword(String fullName, String email, String encodedPassword) {
-        // Luồng OTP đã mã hóa mật khẩu trước khi đưa vào session, nên không encode lần hai ở đây.
-        if (encodedPassword == null || encodedPassword.isBlank()) {
-            throw new IllegalArgumentException("Mật khẩu không hợp lệ");
-        }
-        return createUser(fullName, email, encodedPassword);
     }
 
     private User createUser(String fullName, String email, String encodedPassword) {
@@ -143,6 +136,9 @@ public class UserServiceImpl implements UserService {
         cleanupAssistantReferences(id);
         userRepository.delete(user);
         userRepository.flush();
+        if (accountSessionCache != null) {
+            accountSessionCache.invalidateAndExpireSessions(id, null);
+        }
         realtimeChanges.changedForUserAfterCommit(id);
     }
 
@@ -172,6 +168,13 @@ public class UserServiceImpl implements UserService {
     private User persistUser(User user) {
         try {
             User saved = userRepository.saveAndFlush(user);
+            if (accountSessionCache != null) {
+                if (!saved.isEnabled() || saved.getDeletedAt() != null) {
+                    accountSessionCache.invalidateAndExpireSessions(saved.getId(), null);
+                } else {
+                    accountSessionCache.invalidate(saved.getId());
+                }
+            }
             realtimeChanges.changedForUserAfterCommit(saved.getId());
             return saved;
         } catch (DataIntegrityViolationException exception) {
@@ -233,6 +236,9 @@ public class UserServiceImpl implements UserService {
         user.setFailedLoginAttempts(0);
         user.setLoginLockedUntil(null);
         userRepository.saveAndFlush(user);
+        if (accountSessionCache != null) {
+            accountSessionCache.invalidateAndExpireSessions(user.getId(), null);
+        }
         realtimeChanges.changedForUserAfterCommit(user.getId());
     }
 }

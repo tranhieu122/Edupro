@@ -12,6 +12,7 @@ import com.hieu.edurepo.repository.FacultyRepository;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.CategoryService;
 import com.hieu.edurepo.service.DocumentService;
+import com.hieu.edurepo.service.DocumentCoverService;
 import com.hieu.edurepo.service.FileStorageService;
 import com.hieu.edurepo.service.ReviewService;
 import com.hieu.edurepo.service.UserService;
@@ -182,6 +183,39 @@ class DocumentControllerTest {
                         new ExtendedModelMap(), new RedirectAttributesModelMap()));
 
         verify(fixture.fileStorageService).delete("stored.pdf");
+    }
+
+    @Test
+    void uploadedManualCoverIsSavedWithDocumentAndPdfGenerationIsQueued() throws Exception {
+        ControllerFixture fixture = new ControllerFixture();
+        DocumentCoverService covers = mock(DocumentCoverService.class);
+        fixture.controller.setCoverService(covers);
+        DocumentForm form = fixture.validForm();
+        form.setCoverFile(new MockMultipartFile("coverFile", "book.png", "image/png", new byte[]{1, 2, 3}));
+        when(covers.storeManual(form.getCoverFile())).thenReturn("manual-00000000-0000-0000-0000-000000000001.jpg");
+
+        assertEquals("redirect:/documents", fixture.controller.create(form, fixture.bindingResult(form), "submit",
+                fixture.principal, new ExtendedModelMap(), new RedirectAttributesModelMap()));
+        ArgumentCaptor<Document> saved = ArgumentCaptor.forClass(Document.class);
+        verify(fixture.documentService).submitNew(saved.capture(), org.mockito.ArgumentMatchers.any(User.class));
+        assertEquals("manual-00000000-0000-0000-0000-000000000001.jpg", saved.getValue().getManualCoverKey());
+        verify(covers).enqueue("stored.pdf", "application/pdf");
+    }
+
+    @Test
+    void invalidManualCoverCleansUpStoredPdf() throws Exception {
+        ControllerFixture fixture = new ControllerFixture();
+        DocumentCoverService covers = mock(DocumentCoverService.class);
+        fixture.controller.setCoverService(covers);
+        DocumentForm form = fixture.validForm();
+        form.setCoverFile(new MockMultipartFile("coverFile", "invalid.png", "image/png", new byte[]{1, 2, 3}));
+        when(covers.storeManual(form.getCoverFile())).thenThrow(new java.io.IOException("Ảnh bìa không hợp lệ"));
+
+        assertEquals("documents/form", fixture.controller.create(form, fixture.bindingResult(form), "submit",
+                fixture.principal, new ExtendedModelMap(), new RedirectAttributesModelMap()));
+        verify(fixture.fileStorageService).delete("stored.pdf");
+        verify(fixture.documentService, never()).submitNew(org.mockito.ArgumentMatchers.any(Document.class),
+                org.mockito.ArgumentMatchers.any(User.class));
     }
 
     /**

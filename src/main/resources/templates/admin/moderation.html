@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Quản trị kiểm duyệt nội dung và chống spam toàn hệ thống EduRepo.">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <title>Kiểm duyệt nội dung | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+</head>
+<body class="admin-dashboard-page">
+<div th:replace="~{fragments/header :: header}"></div>
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main id="main-content" class="content workspace-content admin-ai-cache-page" data-admin-moderation>
+        <section class="aic-hero">
+            <div>
+                <p class="eyebrow">GLOBAL HYBRID CONTENT MODERATION &amp; ANTI-SPAM</p>
+                <h1>Kiểm duyệt nội dung &amp; Chống spam</h1>
+                <p class="aic-subtitle">Bảo vệ bình luận học liệu, chatbot AI và tìm kiếm bằng bộ lọc lai 4 tầng cục bộ (0đ API), chống spam trượt cửa sổ và bảo vệ thuật ngữ học thuật.</p>
+            </div>
+            <div class="aic-hero-actions">
+                <button type="button" class="btn btn-secondary" data-mod-refresh>Làm mới dữ liệu</button>
+            </div>
+        </section>
+
+        <section class="aic-filter-bar">
+            <div class="aic-period-pills">
+                <button type="button" class="aic-pill" data-mod-period="DAY">Ngày</button>
+                <button type="button" class="aic-pill is-active" data-mod-period="WEEK">Tuần</button>
+                <button type="button" class="aic-pill" data-mod-period="MONTH">Tháng</button>
+                <button type="button" class="aic-pill" data-mod-period="YEAR">Năm</button>
+            </div>
+            <span class="aic-status-note" data-mod-status>Đang tải số liệu thực…</span>
+        </section>
+
+        <section class="aic-kpi-grid">
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Tổng nội dung đã kiểm tra</span><strong class="aic-kpi-val" data-mod-kpi="totalChecked">0</strong></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Bình luận bị chặn</span><strong class="aic-kpi-val" data-mod-kpi="blockedComments">0</strong></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Tin nhắn chatbot bị chặn</span><strong class="aic-kpi-val" data-mod-kpi="blockedChatbot">0</strong></article>
+            <article class="aic-kpi-card is-accent"><span class="aic-kpi-label">Lượt spam ngăn chặn</span><strong class="aic-kpi-val" data-mod-kpi="preventedSpam">0</strong></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Bình luận chờ duyệt</span><strong class="aic-kpi-val" data-mod-kpi="pendingReviewComments">0</strong></article>
+            <article class="aic-kpi-card"><span class="aic-kpi-label">Tài khoản đang bị hạn chế</span><strong class="aic-kpi-val" data-mod-kpi="activeRestrictedUsers">0</strong></article>
+            <article class="aic-kpi-card is-success"><span class="aic-kpi-label">Khôi phục do chặn nhầm</span><strong class="aic-kpi-val" data-mod-kpi="adminRestoredFalsePositives">0</strong></article>
+        </section>
+
+        <section class="aic-charts-grid">
+            <div class="aic-chart-card"><h3>1. Số lượt vi phạm &amp; Spam theo thời gian</h3><div class="aic-chart-box" id="modChartTimeline"></div></div>
+            <div class="aic-chart-card"><h3>2. Tỷ lệ các loại vi phạm</h3><div class="aic-chart-box" id="modChartTypes"></div></div>
+            <div class="aic-chart-card"><h3>3. So sánh vi phạm: Bình luận vs Chatbot</h3><div class="aic-chart-box" id="modChartCompare"></div></div>
+            <div class="aic-chart-card"><h3>4. Khung giờ phát sinh nhiều vi phạm</h3><div class="aic-chart-box" id="modChartHours"></div></div>
+        </section>
+
+        <!-- Review / Comment Queue -->
+        <section class="aic-panel">
+            <div class="aic-panel-head">
+                <div><h2>Quản lý bình luận &amp; đánh giá học liệu</h2><p>Duyệt, từ chối, ẩn, xóa mềm hoặc khôi phục đánh giá.</p></div>
+                <select data-mod-review-filter aria-label="Lọc trạng thái đánh giá">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="PENDING_REVIEW">Chờ duyệt</option>
+                    <option value="PUBLISHED">Đã công bố</option>
+                    <option value="HIDDEN">Đã ẩn</option>
+                    <option value="REJECTED">Đã từ chối</option>
+                </select>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead><tr><th>ID</th><th>Tài liệu</th><th>Người dùng</th><th>Nội dung</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                    <tbody data-mod-reviews-body><tr><td colspan="6" class="aic-empty">Đang tải…</td></tr></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Blacklist & Academic Whitelist Management -->
+        <section class="aic-panel">
+            <div class="aic-panel-head">
+                <div><h2>Từ điển từ cấm &amp; Ngoại lệ học thuật</h2><p>Cập nhật nóng bộ lọc Caffeine mà không cần khởi động lại máy chủ.</p></div>
+            </div>
+            <div class="aic-config-grid">
+                <label class="aic-field"><span>Thêm từ cấm mới</span><input type="text" data-mod-new-kw placeholder="Nhập từ/cụm từ…"></label>
+                <label class="aic-field"><span>Nhóm</span>
+                    <select data-mod-new-kw-cat>
+                        <option value="PROFANITY">PROFANITY</option>
+                        <option value="INSULT">INSULT</option>
+                        <option value="HARASSMENT">HARASSMENT</option>
+                        <option value="THREAT">THREAT</option>
+                        <option value="SPAM_AD">SPAM_AD</option>
+                    </select>
+                </label>
+                <label class="aic-field"><span>Mức độ</span>
+                    <select data-mod-new-kw-sev>
+                        <option value="HIGH">HIGH</option>
+                        <option value="CRITICAL">CRITICAL</option>
+                        <option value="MEDIUM">MEDIUM</option>
+                    </select>
+                </label>
+                <button type="button" class="btn btn-primary" data-mod-add-kw>Thêm từ cấm</button>
+            </div>
+            <div class="aic-table-wrap" style="margin-top:1rem; max-height:240px; overflow:auto;">
+                <table class="aic-table">
+                    <thead><tr><th>Từ cấm</th><th>Nhóm</th><th>Mức độ</th><th>Xóa</th></tr></thead>
+                    <tbody data-mod-kw-body></tbody>
+                </table>
+            </div>
+            <div class="aic-config-grid" style="margin-top:1.2rem;">
+                <label class="aic-field"><span>Thêm từ ngoại lệ học thuật (Whitelist)</span><input type="text" data-mod-new-wl placeholder="VD: giải phẫu, sql injection…"></label>
+                <label class="aic-field"><span>Lĩnh vực</span><input type="text" data-mod-new-wl-note placeholder="Y khoa / An ninh mạng…"></label>
+                <button type="button" class="btn btn-secondary" data-mod-add-wl>Thêm ngoại lệ</button>
+            </div>
+        </section>
+
+        <!-- Active User Restrictions -->
+        <section class="aic-panel">
+            <div class="aic-panel-head">
+                <div><h2>Tài khoản đang bị hạn chế tạm thời</h2><p>Tự động mở khóa khi hết hạn hoặc Admin mở khóa ngay.</p></div>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead><tr><th>ID</th><th>User ID</th><th>Phạm vi</th><th>Lý do</th><th>Hết hạn lúc</th><th>Thao tác</th></tr></thead>
+                    <tbody data-mod-restrictions-body></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+<script th:src="@{/js/vendor/echarts-6.1.0.min.js}"></script>
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>
