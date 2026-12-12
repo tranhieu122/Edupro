@@ -1,5 +1,6 @@
 package com.hieu.edurepo.assistant.controller;
 
+import com.hieu.edurepo.assistant.retrieval.AssistantMonitoringService;
 import com.hieu.edurepo.assistant.retrieval.EmbeddingService;
 import com.hieu.edurepo.assistant.service.WebSearchMetrics;
 import io.micrometer.core.instrument.Counter;
@@ -22,6 +23,12 @@ public class AssistantPerformanceController {
     private final MeterRegistry registry;
     private final EmbeddingService embeddings;
     private final WebSearchMetrics webSearchMetrics;
+    @Autowired(required = false)
+    private AssistantMonitoringService monitoring;
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.agent.AgentToolResultCache agentToolCache;
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.agent.AgentToolRegistry agentToolRegistry;
 
     public AssistantPerformanceController(MeterRegistry registry, EmbeddingService embeddings) {
         this(registry, embeddings, WebSearchMetrics.noop());
@@ -69,6 +76,15 @@ public class AssistantPerformanceController {
         result.put("embeddingCacheEvictions", cache.evictionCount());
         result.put("embeddingCacheEntries", embeddings.queryCacheSize());
         result.put("webSearch", webSearchMetrics.snapshot());
+        result.put("rag5", monitoring != null ? monitoring.rag5Snapshot() : AssistantMonitoringService.noop().rag5Snapshot());
+        Map<String, Object> agent6 = new LinkedHashMap<>(monitoring != null
+                ? monitoring.agent6Snapshot() : AssistantMonitoringService.noop().agent6Snapshot());
+        if (agentToolCache != null) agent6.put("toolCache", agentToolCache.snapshot());
+        if (agentToolRegistry != null) {
+            agent6.put("registeredToolsCount", agentToolRegistry.size());
+            agent6.put("toolInventory", agentToolRegistry.inventorySnapshot());
+        }
+        result.put("agent6", agent6);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
     }
 

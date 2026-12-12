@@ -5,14 +5,19 @@ import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.hieu.edurepo.assistant.model.TextLanguage;
 import jakarta.annotation.PreDestroy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,12 +41,24 @@ public class AssistantIndexService {
     static final String ALGORITHM_PREFIX = "hybrid-v4-pdfbox-openai-";
     static final String VERIFIED_EMBEDDING_PREFIX = ALGORITHM_PREFIX + "emb-";
     private static final int JDBC_BATCH_SIZE = 500;
+    private static final Set<String> RETRYABLE_ERROR_CODES = Set.of(
+            "INDEX_TIMEOUT", "EXTRACTION_TIMEOUT", "EMBEDDING_FAILED", "DATABASE_ERROR",
+            "FILE_UNAVAILABLE", "EXTRACTION_INTERRUPTED", "EMBEDDING_RATE_LIMIT",
+            "EMBEDDING_TIMEOUT", "EMBEDDING_NETWORK"
+    );
+    private static final Path CHECKPOINT_PATH = Path.of("artifacts", "indexing-checkpoint.json");
     private final AssistantStore store;
     private final AssistantAccessPolicy access;
     private final AssistantProperties properties;
     private final TransactionTemplate tx;
     private final TransactionTemplate workflowIndexTransaction;
     private final AssistantMonitoringService monitoring;
+    private final AtomicBoolean indexingPaused = new AtomicBoolean(false);
+    private final Set<Long> forceOcrDocIds = ConcurrentHashMap.newKeySet();
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.cache.AiResponseCacheService aiResponseCache;
+    @Autowired(required = false)
+    private EmbeddingService embeddingService;
     private final ThreadPoolExecutor workflowIndexExecutor = new ThreadPoolExecutor(
             1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(256),
             Thread.ofPlatform().daemon().name("assistant-index-enqueue-", 0).factory());
@@ -66,6 +83,101 @@ public class AssistantIndexService {
 
     public Index enqueue(long documentId, boolean force) {
         return enqueue(documentId, force, "PUBLIC");
+    }
+
+    public Index enqueueSingle(long documentId, boolean force, boolean forceOcr) {
+        if (forceOcr) {
+            forceOcrDocIds.add(documentId);
+        }
+        return enqueue(documentId, force, "PUBLIC");
+    }
+
+    public boolean consumeForceOcr(long documentId) {
+        return forceOcrDocIds.remove(documentId);
+    }
+
+    public boolean isForceOcrRequested(long documentId) {
+        return forceOcrDocIds.contains(documentId);
+    }
+
+    public boolean isPaused() {
+        return indexingPaused.get();
+    }
+
+    public void pauseIndexing() {
+        indexingPaused.set(true);
+        writeCheckpoint("PAUSED");
+    }
+
+    public void resumeIndexing() {
+        indexingPaused.set(false);
+        writeCheckpoint("RUNNING");
+    }
+
+    private void writeCheckpoint(String state) {
+        try {
+            if (CHECKPOINT_PATH.getParent() != null) {
+                Files.createDirectories(CHECKPOINT_PATH.getParent());
+            }
+            String json = "{\"state\":\"" + state + "\",\"updatedAt\":\"" + Instant.now() + "\",\"pendingForceOcr\":"
+                    + forceOcrDocIds.size() + "}\n";
+            Files.writeString(CHECKPOINT_PATH, json, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+            // Checkpoint persistence is best-effort and must never interrupt indexing control.
+        }
+    }
+
+    public List<Long> findFailedOrMissingPublishedIds() {
+        return store.query("""
+                select d.id
+                from documents d
+                where d.status = 'PUBLISHED'
+                  and not exists (
+                      select 1 from assistant_indexes i
+                      where i.document_id = d.id
+                        and i.scope_type = 'PUBLIC'
+                        and i.status = 'READY'
+                        and i.chunk_count > 0
+                        and i.algorithm like ?
+                  )
+                order by d.id
+                """, (r, n) -> r.getLong("id"), ALGORITHM_PREFIX + "%");
+    }
+
+    public ReindexBatchResult enqueueMany(List<Long> docIds, boolean force, boolean forceOcr) {
+        if (docIds == null || docIds.isEmpty()) {
+            return new ReindexBatchResult(force ? "SELECTED_FORCE" : "SELECTED", 0, 0, 0, 0, algorithm(properties), List.of());
+        }
+        if (forceOcr) {
+            forceOcrDocIds.addAll(docIds);
+        }
+        return enqueueBatch(force, docIds);
+    }
+
+    public ReindexBatchResult enqueueAllFailedOrMissing(boolean forceOcr) {
+        List<Long> missingOrFailed = findFailedOrMissingPublishedIds();
+        if (forceOcr) {
+            forceOcrDocIds.addAll(missingOrFailed);
+        }
+        return enqueueBatch(true, missingOrFailed);
+    }
+
+    public void setEmbeddingService(EmbeddingService embeddingService) {
+        this.embeddingService = embeddingService;
+    }
+
+    public String expectedEmbeddingModel() {
+        if (embeddingService != null && embeddingService.activeModel() != null && !embeddingService.activeModel().isBlank()) {
+            return embeddingService.activeModel();
+        }
+        return properties.getEmbeddingModel();
+    }
+
+    public int expectedEmbeddingDimensions() {
+        if (embeddingService != null && embeddingService.activeDimensions() > 0) {
+            return embeddingService.activeDimensions();
+        }
+        return properties.getEmbeddingDimensions();
     }
 
     public Index enqueueReview(long documentId) {
@@ -451,6 +563,9 @@ public class AssistantIndexService {
     }
 
     public Index claim() {
+        if (indexingPaused.get()) {
+            return null;
+        }
         // Thu hồi lease hết hạn trước khi lấy job mới. Claim token phân biệt
         // worker hiện tại với worker cũ đã bị treo.
         Index claimed = tx.execute(status -> {
@@ -609,6 +724,53 @@ public class AssistantIndexService {
         if (committed) {
             monitoring.recordIndex("READY", job.id(), job.documentId(), startedAt, Instant.now(), chunks.size(), 0,
                     "NONE");
+            if (aiResponseCache != null && "PUBLIC".equals(job.scopeType())) {
+                try {
+                    aiResponseCache.invalidateByDocumentId(job.documentId(), "DOCUMENT_REINDEXED");
+                } catch (RuntimeException ignored) {
+                    // Cache invalidation is best-effort and must never fail indexing completion
+                }
+            }
+        }
+    }
+
+    public boolean isIncrementalIndexingEnabled() {
+        return properties.isIncrementalIndexingEnabled();
+    }
+
+    /**
+     * Incremental Indexing (Advanced RAG 5.0): loads reusable vectors from the latest READY generation
+     * of the same document matching {@code (text_hash, model, dimensions)} so unchanged chunks are never
+     * re-embedded when a document is updated.
+     */
+    public Map<String, byte[]> findReusableEmbeddings(long documentId, String model, int dimensions) {
+        if (!properties.isIncrementalIndexingEnabled() || model == null || model.isBlank() || dimensions <= 0) {
+            return Map.of();
+        }
+        try {
+            var prior = store.query(
+                    "select id from assistant_indexes where document_id=? and scope_type='PUBLIC' and status='READY' and embedding_status='READY' and embedding_model=? order by created_at desc limit 1",
+                    (r, n) -> r.getString("id"), documentId, model);
+            if (prior.isEmpty()) return Map.of();
+            String priorIndexId = prior.getFirst();
+            Map<String, byte[]> byHash = new HashMap<>();
+            store.query("""
+                    select c.text_hash, e.vector_data
+                    from assistant_chunks c
+                    join assistant_chunk_embeddings e on e.chunk_id=c.id and e.index_id=c.index_id
+                    where c.index_id=? and e.model=? and e.dimensions=? and c.text_hash is not null
+                    """, (r, n) -> {
+                String hash = r.getString("text_hash");
+                byte[] vec = r.getBytes("vector_data");
+                if (hash != null && !hash.isBlank() && vec != null && vec.length == dimensions * Float.BYTES) {
+                    byHash.putIfAbsent(hash, vec);
+                }
+                return null;
+            }, priorIndexId, model, dimensions);
+            return Map.copyOf(byHash);
+        } catch (RuntimeException ex) {
+            log.debug("Incremental embedding reuse lookup skipped for documentId={}: {}", documentId, ex.getClass().getSimpleName());
+            return Map.of();
         }
     }
 
@@ -652,18 +814,22 @@ public class AssistantIndexService {
         boolean hasEmbeddings = embeddings != null
                 && ("READY".equals(embeddings.status()) || !embeddings.vectors().isEmpty());
         if (hasEmbeddings) {
-            if (!Objects.equals(embeddings.model(), properties.getEmbeddingModel())) {
+            String activeModel = expectedEmbeddingModel();
+            int activeDims = expectedEmbeddingDimensions();
+            boolean matchesActive = Objects.equals(embeddings.model(), activeModel);
+            boolean matchesConfigured = Objects.equals(embeddings.model(), properties.getEmbeddingModel());
+            if (!matchesActive && !matchesConfigured) {
                 throw new AssistantFailure(409, "EMBEDDING_MODEL_MISMATCH",
                         "Model embedding không khớp cấu hình hiện hành.");
             }
+            int expectedDims = matchesActive ? activeDims : properties.getEmbeddingDimensions();
             if (embeddings.vectors().size() != chunks.size()) {
                 throw new AssistantFailure(409, "EMBEDDING_COUNT_MISMATCH",
                         "Số lượng vector embedding không khớp số đoạn văn bản.");
             }
             for (Chunk c : chunks) {
                 try {
-                    EmbeddingService.validateEncodedVector(embeddings.vectors().get(c.id()),
-                            properties.getEmbeddingDimensions());
+                    EmbeddingService.validateEncodedVector(embeddings.vectors().get(c.id()), expectedDims);
                 } catch (EmbeddingProviderException e) {
                     throw new AssistantFailure(409, e.code, "Vector embedding không hợp lệ.");
                 }
@@ -680,19 +846,28 @@ public class AssistantIndexService {
     }
 
     void fail(Index job, String code, Instant startedAt, int succeededChunks, int failedChunks) {
-        String safeCode = AssistantMonitoringService.safeCode(code, "INDEX_FAILED");
-        boolean retry = Set.of("EXTRACTION_TIMEOUT", "FILE_UNAVAILABLE", "EXTRACTION_INTERRUPTED").contains(safeCode)
-                && job.attempts() < 3;
+        String safeCode = AssistantMonitoringService.safeCode(code, "UNKNOWN_ERROR");
+        boolean retry = isRetryableError(safeCode) && job.attempts() < 3;
         String nextStatus = retry ? "QUEUED" : "INDEX_FAILED";
+        long backoffSeconds = computeBackoffSeconds(job.attempts());
         int updated = store.update(
                 "update assistant_indexes set status=?,error_code=?,next_attempt_at=?,finished_at=?,claim_token=null where id=? and claim_token=?",
-                nextStatus, safeCode, LocalDateTime.now().plusSeconds(10L * Math.max(1, job.attempts())),
+                nextStatus, safeCode, LocalDateTime.now().plusSeconds(backoffSeconds),
                 LocalDateTime.now(), job.id(), job.claimToken());
         if (updated > 0 && !retry) {
             String metricStatus = "NO_CHUNKS".equals(safeCode) ? "NO_CHUNKS" : "INDEX_FAILED";
             monitoring.recordIndex(metricStatus, job.id(), job.documentId(), startedAt, Instant.now(), succeededChunks,
                     failedChunks, safeCode);
         }
+    }
+
+    public static boolean isRetryableError(String code) {
+        return code != null && RETRYABLE_ERROR_CODES.contains(code);
+    }
+
+    public static long computeBackoffSeconds(int attempt) {
+        int clamped = Math.max(1, Math.min(attempt, 5));
+        return (long) (15 * Math.pow(3, clamped - 1));
     }
 
     /**
@@ -733,11 +908,19 @@ public class AssistantIndexService {
             return false;
         if (!"READY".equals(index.embeddingStatus()))
             return false;
-        if (!Objects.equals(index.embeddingModel(), properties.getEmbeddingModel()))
-            return false;
-        return store.count(
-                "select count(*) from assistant_chunk_embeddings where index_id=? and model=? and dimensions=?",
-                index.id(), properties.getEmbeddingModel(), properties.getEmbeddingDimensions()) == index.chunkCount();
+        String activeModel = expectedEmbeddingModel();
+        int activeDims = expectedEmbeddingDimensions();
+        if (Objects.equals(index.embeddingModel(), activeModel)) {
+            return store.count(
+                    "select count(*) from assistant_chunk_embeddings where index_id=? and model=? and dimensions=?",
+                    index.id(), activeModel, activeDims) == index.chunkCount();
+        }
+        if (Objects.equals(index.embeddingModel(), properties.getEmbeddingModel())) {
+            return store.count(
+                    "select count(*) from assistant_chunk_embeddings where index_id=? and model=? and dimensions=?",
+                    index.id(), properties.getEmbeddingModel(), properties.getEmbeddingDimensions()) == index.chunkCount();
+        }
+        return false;
     }
 
     static boolean isV4TextIndex(Index index) {

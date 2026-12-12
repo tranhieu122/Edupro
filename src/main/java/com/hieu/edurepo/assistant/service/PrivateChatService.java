@@ -140,6 +140,8 @@ public class PrivateChatService {
     private com.hieu.edurepo.assistant.metadata.RepresentativeChunkSelector representativeChunkSelector;
     @Autowired(required = false)
     private DocumentChunker documentChunker;
+    @Autowired(required = false)
+    private com.hieu.edurepo.assistant.reflection.ReflectionAgentService reflectionAgent;
 
     public PrivateChatService(FileStorageService storage, AssistantProperties properties,
             ChatGenerationProvider provider,
@@ -306,6 +308,20 @@ public class PrivateChatService {
         if (request != null && isPublicationStatusQuestion(request.question())) {
             return publicationStatus(file);
         }
+        if (request != null) {
+            var smallTalk = AssistantUtilityService.matchSmallTalk(request.question(), ChatScope.PRIVATE_FILE);
+            if (smallTalk.isPresent()) {
+                return new ProviderAnswer(
+                        smallTalk.get().text(),
+                        "ANSWER",
+                        "local-conversational",
+                        QuestionDifficulty.SIMPLE.name(),
+                        "SMALL_TALK",
+                        true,
+                        1.0
+                );
+            }
+        }
         log.info("Assistant routing: scope={} intent={} rule={}", ChatScope.PRIVATE_FILE, "RAG_CONTENT_QUERY",
                 "PRIVATE_FILE_ENDPOINT");
         ProviderAnswer answer = provider.generate(request.question(), "", file.context());
@@ -315,6 +331,17 @@ public class PrivateChatService {
                     .replaceAll(" +([.,;:!?])", "$1").strip();
             answer = new ProviderAnswer(cleaned, answer.status(), answer.provider(), answer.difficulty(),
                     answer.routeReason(), answer.grounded(), answer.confidence());
+        }
+        if (reflectionAgent != null && answer != null && answer.answer() != null) {
+            var refOut = reflectionAgent.reflect(
+                    com.hieu.edurepo.assistant.reflection.ReflectionResult.ReflectionInput
+                            .builder(request.question(), answer.answer(),
+                                    com.hieu.edurepo.assistant.reflection.ReflectionResult.ReflectionFlowType.PDF_QA)
+                            .modelVersion(answer.provider())
+                            .build()
+            );
+            answer = new ProviderAnswer(refOut.finalAnswer(), answer.status(), answer.provider(), answer.difficulty(),
+                    answer.routeReason(), !refOut.securityBlocked() && answer.grounded(), answer.confidence());
         }
         log.info("Assistant generation: scope={} retrieval={} provider={}", ChatScope.PRIVATE_FILE,
                 "PRIVATE_FILE_BLOCKS", answer.provider());

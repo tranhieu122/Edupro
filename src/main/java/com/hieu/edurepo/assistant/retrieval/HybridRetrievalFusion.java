@@ -71,6 +71,118 @@ public final class HybridRetrievalFusion {
     }
 
     /**
+     * Multi-list Reciprocal Rank Fusion (RRF): merges N ranked candidate lists
+     * (e.g. lexical + semantic + decomposed sub-queries) without mixing incompatible raw score scales.
+     * Formula: {@code RRF(d) = sum_i 1 / (k + rank_i(d))}.
+     */
+    public static List<FusedCandidate> reciprocalRankFusionMulti(
+            List<List<Chunk>> rankedLists,
+            int k
+    ) {
+        if (rankedLists == null || rankedLists.isEmpty()) return List.of();
+        int safeK = Math.max(1, k);
+        Map<String, Chunk> byId = new LinkedHashMap<>();
+        Map<String, Double> scores = new HashMap<>();
+        Map<String, Integer> firstListRank = new HashMap<>();
+        Map<String, Integer> secondListRank = new HashMap<>();
+
+        for (int listIdx = 0; listIdx < rankedLists.size(); listIdx++) {
+            List<Chunk> list = rankedLists.get(listIdx);
+            if (list == null) continue;
+            Set<String> seenInList = new HashSet<>();
+            for (int i = 0; i < list.size(); i++) {
+                Chunk c = list.get(i);
+                if (c == null || c.id() == null || !seenInList.add(c.id())) continue;
+                int rank = i + 1;
+                byId.putIfAbsent(c.id(), c);
+                scores.merge(c.id(), 1.0 / (safeK + rank), Double::sum);
+                if (listIdx == 0) firstListRank.putIfAbsent(c.id(), rank);
+                else if (listIdx == 1) secondListRank.putIfAbsent(c.id(), rank);
+            }
+        }
+
+        List<FusedCandidate> fused = new ArrayList<>(byId.size());
+        for (var entry : byId.entrySet()) {
+            String id = entry.getKey();
+            fused.add(new FusedCandidate(
+                    entry.getValue(),
+                    scores.getOrDefault(id, 0.0),
+                    firstListRank.getOrDefault(id, -1),
+                    secondListRank.getOrDefault(id, -1)
+            ));
+        }
+        fused.sort(Comparator.comparingDouble(FusedCandidate::rrfScore).reversed()
+                .thenComparing(fc -> fc.chunk().id()));
+        return fused;
+    }
+
+    /**
+     * Maximal Marginal Relevance (MMR) selection with per-document diversity cap and hard <= 10 limit.
+     * Balances relevance score against token-set similarity to already selected chunks so 10 near-identical
+     * chunks never fill the prompt while complementary evidence (or cross-document contradictions) is retained.
+     */
+    public static List<Chunk> selectMmrDiverse(
+            List<Chunk> ranked,
+            Map<String, Double> relevanceScores,
+            int maxChunks,
+            int maxPerDocument,
+            double lambda
+    ) {
+        if (ranked == null || ranked.isEmpty() || maxChunks <= 0) return List.of();
+        int cap = Math.min(maxChunks, 10);
+        int perDocCap = Math.max(1, maxPerDocument);
+        double safeLambda = Math.max(0.3, Math.min(0.95, lambda));
+
+        List<Chunk> pool = new ArrayList<>(ranked.size());
+        Map<String, Set<String>> tokenCache = new HashMap<>();
+        double maxRel = 1e-9;
+        for (Chunk c : ranked) {
+            if (c == null || c.id() == null || c.content() == null) continue;
+            pool.add(c);
+            tokenCache.put(c.id(), tokenize(normalize(c.content())));
+            double rel = relevanceScores != null ? relevanceScores.getOrDefault(c.id(), 0.5) : 0.5;
+            if (rel > maxRel) maxRel = rel;
+        }
+
+        List<Chunk> selected = new ArrayList<>(Math.min(cap, pool.size()));
+        List<Set<String>> selectedTokens = new ArrayList<>(cap);
+        Map<String, Integer> docCounts = new HashMap<>();
+        Set<String> pickedIds = new HashSet<>();
+
+        while (selected.size() < cap) {
+            Chunk best = null;
+            double bestMmr = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < pool.size(); i++) {
+                Chunk cand = pool.get(i);
+                if (pickedIds.contains(cand.id())) continue;
+                String docKey = cand.indexId() != null ? cand.indexId() : cand.id();
+                if (docCounts.getOrDefault(docKey, 0) >= perDocCap) continue;
+
+                double rawRel = relevanceScores != null ? relevanceScores.getOrDefault(cand.id(), 1.0 / (i + 1)) : 1.0 / (i + 1);
+                double normRel = Math.max(0.0, Math.min(1.0, rawRel / maxRel));
+                double maxSim = 0.0;
+                Set<String> candTok = tokenCache.getOrDefault(cand.id(), Set.of());
+                for (Set<String> prev : selectedTokens) {
+                    double sim = jaccard(candTok, prev);
+                    if (sim > maxSim) maxSim = sim;
+                }
+                double mmr = safeLambda * normRel - (1.0 - safeLambda) * maxSim;
+                if (mmr > bestMmr) {
+                    bestMmr = mmr;
+                    best = cand;
+                }
+            }
+            if (best == null) break;
+            selected.add(best);
+            pickedIds.add(best.id());
+            selectedTokens.add(tokenCache.getOrDefault(best.id(), Set.of()));
+            String docKey = best.indexId() != null ? best.indexId() : best.id();
+            docCounts.merge(docKey, 1, Integer::sum);
+        }
+        return selected;
+    }
+
+    /**
      * Removes exact and near-duplicate chunks while preserving the highest-ranked representative.
      */
     public static List<Chunk> deduplicate(List<Chunk> ranked, double jaccardThreshold) {

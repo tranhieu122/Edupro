@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Quản trị Lập chỉ mục Tài liệu AI &amp; OCR cục bộ dành cho Quản trị viên EduRepo.">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <title>Quản trị Lập chỉ mục Tài liệu AI | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <style>
+        .aix-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:600; }
+        .aix-badge.is-ready { background:#dcfce7; color:#166534; }
+        .aix-badge.is-failed { background:#fee2e2; color:#991b1b; }
+        .aix-badge.is-queued { background:#fef3c7; color:#92400e; }
+        .aix-badge.is-processing { background:#dbeafe; color:#1e40af; }
+        .aix-badge.is-ocr { background:#e0e7ff; color:#3730a3; }
+        .aix-table-wrap { overflow-x:auto; margin-top:12px; }
+        .aix-table { width:100%; border-collapse:collapse; font-size:13.5px; }
+        .aix-table th, .aix-table td { padding:10px 12px; border-bottom:1px solid var(--border-subtle, #e2e8f0); text-align:left; vertical-align:middle; }
+        .aix-table th { font-weight:600; color:var(--text-muted, #475569); background:var(--surface-muted, #f8fafc); white-space:nowrap; }
+        .aix-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:10px; }
+        .aix-filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+        .aix-filters select, .aix-filters input { padding:7px 10px; border:1px solid var(--border-subtle, #cbd5e1); border-radius:8px; font-size:13.5px; background:var(--surface-card, #fff); color:var(--text-primary, #0f172a); }
+        .aix-progress-bar { height:10px; border-radius:999px; background:#e2e8f0; overflow:hidden; margin-top:8px; }
+        .aix-progress-fill { height:100%; background:#16a34a; transition:width .3s ease; }
+        .aix-events { max-height:200px; overflow-y:auto; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.5px; background:#0f172a; color:#e2e8f0; padding:10px 12px; border-radius:10px; line-height:1.5; }
+        .aix-modal-backdrop { position:fixed; inset:0; background:rgba(15,23,42,.55); display:none; align-items:center; justify-content:center; z-index:1200; padding:16px; }
+        .aix-modal-backdrop.is-open { display:flex; }
+        .aix-modal { background:var(--surface-card, #fff); color:var(--text-primary, #0f172a); border-radius:14px; max-width:820px; width:100%; max-height:85vh; overflow-y:auto; padding:20px 24px; box-shadow:0 20px 45px rgba(15,23,42,.25); }
+        .aix-sample-box { border:1px solid var(--border-subtle, #e2e8f0); border-radius:10px; padding:10px 12px; margin-bottom:8px; background:var(--surface-muted, #f8fafc); }
+        .aix-actions-cell { display:flex; gap:6px; flex-wrap:wrap; }
+        .aix-toast { position:fixed; bottom:20px; right:20px; background:#0f172a; color:#fff; padding:10px 16px; border-radius:10px; font-size:13.5px; box-shadow:0 10px 30px rgba(0,0,0,.22); display:none; z-index:1300; }
+        .aix-toast.is-show { display:block; }
+    </style>
+</head>
+<body class="admin-dashboard-page">
+<div th:replace="~{fragments/header :: header}"></div>
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main id="main-content" class="content workspace-content admin-ai-cache-page" data-admin-ai-indexing>
+        <section class="aic-hero">
+            <div>
+                <p class="eyebrow">LOCAL RAG PIPELINE · 4-TIER HYBRID EXTRACTION &amp; LOCAL OCR</p>
+                <h1>Quản trị Lập chỉ mục Tài liệu AI</h1>
+                <p class="aic-subtitle">Theo dõi trực tiếp trạng thái lập chỉ mục PUBLISHED, phục hồi PDF scan bằng Tesseract cục bộ (CPU), kiểm tra chất lượng nội dung trích xuất, tái lập chỉ mục thông minh mà không làm mất chunks hiện có.</p>
+            </div>
+            <div class="aic-hero-actions">
+                <button type="button" class="btn btn-secondary" data-aix-action="refresh">Làm mới</button>
+                <button type="button" class="btn btn-primary" data-aix-action="reindex-failed">Re-index tất cả lỗi / chưa lập chỉ mục</button>
+                <button type="button" class="btn btn-primary" data-aix-action="backfill-embeddings">Backfill Embedding cục bộ</button>
+                <button type="button" class="btn btn-secondary" data-aix-action="run-rag-eval">Đánh giá RAG (Live Eval)</button>
+                <button type="button" class="btn btn-secondary" data-aix-action="pause" data-aix-pause-btn>Tạm dừng</button>
+                <button type="button" class="btn btn-secondary" data-aix-action="resume" data-aix-resume-btn style="display:none;">Tiếp tục</button>
+                <a class="btn btn-secondary" href="/api/admin/indexing/export?format=json" download>Xuất JSON</a>
+                <a class="btn btn-secondary" href="/api/admin/indexing/export?format=csv" download>Xuất CSV</a>
+            </div>
+        </section>
+
+        <!-- KPI Summary -->
+        <section class="aic-kpi-grid" aria-label="Tổng quan chỉ số lập chỉ mục">
+            <article class="aic-kpi-card is-success">
+                <span class="aic-kpi-label">Tỷ lệ READY (PUBLISHED)</span>
+                <strong class="aic-kpi-val" data-aix="readyRate">—</strong>
+                <div class="aix-progress-bar"><div class="aix-progress-fill" data-aix="readyBar" style="width:0%"></div></div>
+                <small data-aix="readyFraction">READY: — / —</small>
+            </article>
+            <article class="aic-kpi-card is-accent">
+                <span class="aic-kpi-label">Tổng Chunks &amp; Embeddings</span>
+                <strong class="aic-kpi-val" data-aix="totalChunks">—</strong>
+                <small data-aix="embeddingSummary">Vectors: — · Model: —</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Phục hồi bằng OCR cục bộ</span>
+                <strong class="aic-kpi-val" data-aix="ocrRecovered">—</strong>
+                <small data-aix="ocrStatus">Tesseract OCR: Đang kiểm tra…</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Chưa READY / Lỗi / Hàng chờ</span>
+                <strong class="aic-kpi-val" data-aix="notReady">—</strong>
+                <small data-aix="queueBreakdown">Lỗi: — · Chưa xếp hàng: — · Hàng chờ: —</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Trùng lặp &amp; Tài nguyên JVM</span>
+                <strong class="aic-kpi-val" data-aix="dupGroups">—</strong>
+                <small data-aix="jvmInfo">JVM RAM: — · SSE: Đang kết nối…</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Trạng thái Worker &amp; Pipeline</span>
+                <strong class="aic-kpi-val" data-aix="workerState">RUNNING</strong>
+                <small data-aix="errorSummary">Nhóm lỗi: —</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Hybrid Search, RRF &amp; Rerank</span>
+                <strong class="aic-kpi-val" data-aix="ragPipelineState">HYBRID + RRF</strong>
+                <small data-aix="ragOpsSummary">Corrective: — · No-Evidence: — · Agent Tools: —</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Cache Hit Rate &amp; Độ trễ</span>
+                <strong class="aic-kpi-val" data-aix="cacheHitRate">—</strong>
+                <small data-aix="latencySummary">Cache rows: — · P95: — ms</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">CPU, RAM &amp; GPU VRAM</span>
+                <strong class="aic-kpi-val" data-aix="gpuSummary">—</strong>
+                <small data-aix="cpuRamSummary">CPU: — · RAM: —</small>
+            </article>
+        </section>
+
+        <!-- Live SSE Event Stream -->
+        <section class="aic-panel" aria-label="Nhật ký tiến trình real-time">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Tiến trình Lập chỉ mục Trực tiếp (SSE)</h2>
+                    <p>Hiển thị thời gian thực từng tài liệu đang xử lý, số trang OCR và kết quả kiểm chứng.</p>
+                </div>
+                <span class="aix-badge is-processing" data-aix="sseBadge">SSE: Đang kết nối</span>
+            </div>
+            <div class="aix-events" data-aix="eventLog">Chưa có sự kiện mới trong phiên này.</div>
+        </section>
+
+        <!-- Document Indexing Table -->
+        <section class="aic-panel" aria-label="Danh sách tài liệu PUBLISHED và trạng thái chỉ mục">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Danh sách Tài liệu PUBLISHED</h2>
+                    <p>Ưu tiên hiển thị các tài liệu chưa READY lên đầu danh sách để dễ kiểm tra và xử lý.</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" data-aix-action="reindex-selected">Re-index mục đã chọn</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-aix-action="force-ocr-selected">Force OCR mục đã chọn</button>
+                </div>
+            </div>
+
+            <div class="aix-toolbar">
+                <div class="aix-filters">
+                    <select data-aix-filter="status" aria-label="Lọc trạng thái">
+                        <option value="ALL">Tất cả trạng thái</option>
+                        <option value="NOT_READY">Chưa READY (Lỗi + Chưa lập chỉ mục)</option>
+                        <option value="READY">READY</option>
+                        <option value="INDEX_FAILED">INDEX_FAILED</option>
+                        <option value="NOT_INDEXED">NOT_INDEXED</option>
+                        <option value="QUEUED">QUEUED</option>
+                        <option value="PROCESSING">PROCESSING</option>
+                        <option value="OCR">Đã dùng OCR</option>
+                    </select>
+                    <select data-aix-filter="error" aria-label="Lọc mã lỗi">
+                        <option value="ALL">Tất cả mã lỗi</option>
+                        <option value="PASSWORD_PROTECTED">PASSWORD_PROTECTED</option>
+                        <option value="PDF_SCAN_ONLY">PDF_SCAN_ONLY</option>
+                        <option value="EXTRACTION_FAILED">EXTRACTION_FAILED</option>
+                        <option value="EMPTY_CONTENT">EMPTY_CONTENT</option>
+                        <option value="FILE_TOO_LARGE">FILE_TOO_LARGE</option>
+                        <option value="FILE_NOT_FOUND">FILE_NOT_FOUND</option>
+                        <option value="CORRUPTED_FILE">CORRUPTED_FILE</option>
+                        <option value="UNSUPPORTED_FORMAT">UNSUPPORTED_FORMAT</option>
+                        <option value="EMBEDDING_FAILED">EMBEDDING_FAILED</option>
+                        <option value="INDEX_TIMEOUT">INDEX_TIMEOUT</option>
+                    </select>
+                    <input type="search" data-aix-filter="q" placeholder="Tìm ID, tiêu đề, tên file, mã lỗi…" aria-label="Tìm kiếm tài liệu">
+                </div>
+                <div class="aix-filters">
+                    <span data-aix="pagingInfo" style="font-size:13px;color:#475569;">0 tài liệu</span>
+                    <button type="button" class="btn btn-secondary btn-sm" data-aix-page="prev">← Trước</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-aix-page="next">Sau →</button>
+                </div>
+            </div>
+
+            <div class="aix-table-wrap">
+                <table class="aix-table">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" data-aix-select-all aria-label="Chọn tất cả"></th>
+                            <th>ID</th>
+                            <th>Tài liệu &amp; Tệp</th>
+                            <th>Dung lượng</th>
+                            <th>Trạng thái</th>
+                            <th>Mã lỗi / Khuyến nghị</th>
+                            <th>Chunks / OCR</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody data-aix="tableBody">
+                        <tr><td colspan="8">Đang tải dữ liệu…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- Quality Inspection Modal -->
+<div class="aix-modal-backdrop" data-aix-modal role="dialog" aria-modal="true" aria-labelledby="aixModalTitle">
+    <div class="aix-modal">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h2 id="aixModalTitle" style="margin:0;">Kiểm tra chất lượng nội dung trích xuất</h2>
+            <button type="button" class="btn btn-secondary btn-sm" data-aix-close-modal>Đóng</button>
+        </div>
+        <div data-aix-modal-body>Đang tải…</div>
+    </div>
+</div>
+
+<div class="aix-toast" data-aix-toast role="status" aria-live="polite"></div>
+<script type="module" th:src="@{/js/modules/admin-ai-indexing.js(v='1.0')}"></script>
+</body>
+</html>

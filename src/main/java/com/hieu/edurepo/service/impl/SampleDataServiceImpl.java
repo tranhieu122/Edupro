@@ -307,6 +307,8 @@ public class SampleDataServiceImpl implements SampleDataService {
     private final Clock clock;
     private final ZoneId appZoneId;
     private final ZoneId storageZoneId;
+    @Autowired
+    private com.hieu.edurepo.service.FileStorageService fileStorageService;
     @Autowired(required = false)
     private Environment environment;
 
@@ -1027,7 +1029,11 @@ public class SampleDataServiceImpl implements SampleDataService {
         ver.setFilePath(doc.getFilePath() != null ? doc.getFilePath() : "sample/dummy.pdf");
         ver.setFileType(doc.getFileType());
         ver.setFileSize(doc.getFileSize());
-        ver.setChecksum(sha256Hex(doc.getTitle() + "-v" + versionNumber));
+        // Versions refer to the stored bytes, including sample workflow documents.
+        // Never fabricate an integrity checksum from document metadata.
+        if (doc.getFilePath() != null) {
+            ver.setChecksum(fileStorageService.checksum(doc.getFilePath()));
+        }
         ver.setChangeNote(note);
         ver.setCurrentVersion(current);
         ver.setCreatedBy(creator);

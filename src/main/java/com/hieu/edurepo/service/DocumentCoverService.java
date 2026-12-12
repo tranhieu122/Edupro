@@ -262,12 +262,28 @@ public class DocumentCoverService implements AutoCloseable {
     }
 
     private BufferedImage resize(BufferedImage source, int width, int height) {
+        BufferedImage current = source;
+        int curW = current.getWidth();
+        int curH = current.getHeight();
+        // Multi-step progressive downscale preserves crisp text & cover edges when shrinking >2x
+        while (curW / 2 > width && curH / 2 > height) {
+            curW = Math.max(width, curW / 2);
+            curH = Math.max(height, curH / 2);
+            current = drawScaled(current, curW, curH);
+        }
+        return drawScaled(current, width, height);
+    }
+
+    private BufferedImage drawScaled(BufferedImage source, int width, int height) {
         BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = result.createGraphics();
         try {
             graphics.setColor(java.awt.Color.WHITE);
             graphics.fillRect(0, 0, width, height);
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            graphics.setRenderingHint(RenderingHints.KEY_COLOR_RENDERING, RenderingHints.VALUE_COLOR_RENDER_QUALITY);
             graphics.drawImage(source, 0, 0, width, height, null);
         } finally { graphics.dispose(); }
         return result;

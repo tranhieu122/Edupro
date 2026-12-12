@@ -12,9 +12,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Chatbot học liệu | EduRepo</title>
 <link rel="icon" th:href="@{/favicon.ico}">
-<link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
-<link rel="stylesheet" th:href="@{/css/assistant.css(v='6.3')}">
-<link rel="stylesheet" th:href="@{/css/components/assistant-ux-6.css(v='6.0')}">
+<link rel="stylesheet" th:href="@{/css/style.css(v='12.6')}">
+<link rel="stylesheet" th:href="@{/css/assistant.css(v='6.9')}">
+<link rel="stylesheet" th:href="@{/css/components/assistant-ux-6.css(v='6.4')}">
 <meta name="csrf-token" th:content="${_csrf.token}">
 <meta name="csrf-header" th:content="${_csrf.headerName}">
 </head>
@@ -90,16 +90,6 @@
                 <span id="chat-topbar-title" class="edurepo-chat-topbar-title">EduRepo AI</span>
                 <span id="chat-topbar-scope" class="edurepo-chat-topbar-scope">Kho học liệu EduRepo</span>
             </div>
-        </div>
-        <div class="edurepo-chat-topbar-right">
-            <button id="topbar-new-session" type="button" class="edurepo-topbar-new-btn"
-                    title="Tạo cuộc trò chuyện mới" aria-label="Tạo cuộc trò chuyện mới">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                <span>Mới</span>
-            </button>
         </div>
     </header>
 
@@ -315,6 +305,6 @@
 
 <noscript>Trang chatbot cần JavaScript để gửi câu hỏi. Bạn vẫn có thể đọc và tải tài liệu trong kho học liệu.</noscript>
 <script type="module" th:src="@{/js/main.js(v='11.0')}"></script>
-<script type="module" th:src="@{/js/assistant.js(v='7.4')}"></script>
+<script type="module" th:src="@{/js/assistant.js(v='8.3')}"></script>
 </body>
 </html>

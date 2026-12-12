@@ -148,6 +148,25 @@ public class AiCacheMetrics {
         return computeSummary(missLatenciesMs);
     }
 
+    /** Real-time snapshot of Exact &amp; Semantic Cache hit rates for Memory Agent 7.0 analytics. */
+    public java.util.Map<String, Object> snapshot() {
+        double exactHits = exactHitCounter.count();
+        double semanticHits = semanticHitCounter.count();
+        double totalHits = hitCounter.count();
+        double totalMisses = missCounter.count();
+        double totalLookups = totalHits + totalMisses;
+        double exactRate = totalLookups <= 0.0 ? 0.0 : Math.round((exactHits * 1000.0) / totalLookups) / 10.0;
+        double semanticRate = totalLookups <= 0.0 ? 0.0 : Math.round((semanticHits * 1000.0) / totalLookups) / 10.0;
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("exactHits", (long) exactHits);
+        out.put("semanticHits", (long) semanticHits);
+        out.put("totalHits", (long) totalHits);
+        out.put("totalMisses", (long) totalMisses);
+        out.put("exactHitRatePercent", exactRate);
+        out.put("semanticHitRatePercent", semanticRate);
+        return out;
+    }
+
     public record LatencySummary(double avgMs, long p50Ms, long p95Ms, long p99Ms, int sampleCount) {}
 
     private void pushLatency(ConcurrentLinkedDeque<Long> deque, long ms) {

@@ -54,7 +54,7 @@ public class MultiIntentClassifier {
     private static final Pattern DOCUMENT_EXPLAIN = Pattern.compile(
             "(giai thich tai lieu|tom tat tai lieu|tai lieu nay noi gi|chuong \\d|muc \\d|trang \\d|giai thich doan|explain this document|summarize this)");
     private static final Pattern DOCUMENT_SEARCH = Pattern.compile(
-            "(tim tai lieu|co tai lieu nao|tai lieu ve|giao trinh|bai giang|slide|ebook|pdf ve|danh sach tai lieu|search document)");
+            "(tim tai lieu|co tai lieu nao|tai lieu ve|de xuat tai lieu|goi y tai lieu|de xuat hoc lieu|goi y hoc lieu|tai lieu hoc|giao trinh|bai giang|slide|ebook|pdf ve|danh sach tai lieu|search document|recommend (books?|documents?))");
     private static final Pattern SCIENTIFIC_RESEARCH = Pattern.compile(
             "(nghien cuu khoa hoc|luan van|luan an|bai bao khoa hoc|paper|ieee|springer|acm|doi|phuong phap nghien cuu|literature review|benchmark|thuc nghiem)");
     private static final Pattern VIETNAMESE_DIACRITICS = Pattern.compile("[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]", Pattern.CASE_INSENSITIVE);

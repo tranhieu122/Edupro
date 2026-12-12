@@ -190,4 +190,92 @@ class AdminWebResearchServiceTest {
                 "Bạn có thể học qua [W1](https://cs50.harvard.edu/python/).", java.util.List.of(source), java.util.List.of());
         assertTrue(answer.contains("Tài liệu trực tuyến về CS50 Python"));
     }
+
+    @Test
+    void geminiKeyPoolEnablesAdminWebSearchWithoutOpenAiKeyAndEnforcesAdminRbac() {
+        UserRepository users = mock(UserRepository.class);
+        var admin = new com.hieu.edurepo.entity.User();
+        var adminRole = new com.hieu.edurepo.entity.Role();
+        adminRole.setName(com.hieu.edurepo.enums.RoleName.ADMIN);
+        admin.setRoles(java.util.Set.of(adminRole));
+        when(users.findById(1L)).thenReturn(Optional.of(admin));
+
+        var normalUser = new com.hieu.edurepo.entity.User();
+        var userRole = new com.hieu.edurepo.entity.Role();
+        userRole.setName(com.hieu.edurepo.enums.RoleName.USER);
+        normalUser.setRoles(java.util.Set.of(userRole));
+        when(users.findById(2L)).thenReturn(Optional.of(normalUser));
+
+        AssistantProperties props = new AssistantProperties();
+        props.setOpenAiApiKey("");
+        props.setGeminiApiKey("gem-key-1");
+        props.setGeminiApiKeys("gem-key-2,gem-key-3");
+        props.setGeminiModel("gemini-3.5-flash-lite");
+
+        var service = new AdminWebResearchService(users, props, JsonMapper.builder().build());
+        assertEquals(3, props.getGeminiKeyPool().size());
+        assertTrue(service.useGeminiForWebResearch());
+        assertEquals("gemini-3.5-flash-lite", service.activeModel());
+        assertTrue(service.availableTo(1L), "ADMIN must be able to use Internet search with Gemini keys alone");
+        assertFalse(service.availableTo(2L), "Non-ADMIN USER must remain strictly blocked from Internet search");
+        assertTrue(service.availableInternalTo(2L));
+    }
+
+    @Test
+    void resolveGeminiNativeEndpointNormalizesOpenAiCompatBaseUrlAndRejectsUnsafeHost() {
+        var nonStream = AdminWebResearchService.resolveGeminiNativeEndpoint(
+                "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite", false);
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+                nonStream.toString());
+
+        var stream = AdminWebResearchService.resolveGeminiNativeEndpoint(
+                "https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-3.5-flash-lite", true);
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+                stream.toString());
+
+        assertThrows(AssistantFailure.class, () -> AdminWebResearchService.resolveGeminiNativeEndpoint(
+                "https://evil.example/v1beta", "gemini-3.5-flash-lite", false));
+    }
+
+    @Test
+    void parseGeminiGroundingResponseExtractsVerifiedHttpsSourcesAndStripsUnsafeUrls() {
+        String payload = """
+                {
+                  "candidates": [{
+                    "content": { "parts": [{ "text": "Spring Boot 3.4 hỗ trợ Java 21. Xem thêm https://evil.example/unverified" }] },
+                    "groundingMetadata": {
+                      "groundingChunks": [
+                        { "web": { "uri": "https://spring.io/projects/spring-boot?utm_source=test", "title": "Spring Boot Official" } },
+                        { "web": { "uri": "http://insecure.example/page", "title": "Insecure" } },
+                        { "web": { "uri": "https://127.0.0.1/admin", "title": "Loopback" } }
+                      ]
+                    }
+                  }]
+                }
+                """;
+        var res = AdminWebResearchService.parseGeminiGroundingResponse(JsonMapper.builder().build().readTree(payload), 6);
+        assertEquals(1, res.resources().size());
+        assertEquals("https://spring.io/projects/spring-boot", res.resources().getFirst().url());
+        assertEquals("Spring Boot Official", res.resources().getFirst().title());
+        assertFalse(res.answer().contains("evil.example"));
+        assertTrue(res.answer().contains("[Spring Boot Official](https://spring.io/projects/spring-boot)"));
+    }
+
+    @Test
+    void parsesWikipediaAndOpenAlexPublicKnowledgeResponsesSafely() {
+        var mapper = JsonMapper.builder().build();
+        var wikiJson = mapper.readTree("""
+                ["Java", ["Java (ngôn ngữ lập trình)", "Unsafe"], ["Ngôn ngữ hướng đối tượng", "bad"], ["https://vi.wikipedia.org/wiki/Java", "http://127.0.0.1/bad"]]
+                """);
+        var wikiHits = AdminWebResearchService.parseWikipediaOpenSearch(wikiJson);
+        assertEquals(1, wikiHits.size());
+        assertEquals("https://vi.wikipedia.org/wiki/Java", wikiHits.getFirst().url());
+
+        var oaJson = mapper.readTree("""
+                {"results":[{"title":"Spring Boot Microservices","doi":"https://doi.org/10.1000/test","publication_year":2025,"primary_location":{"landing_page_url":"https://arxiv.org/abs/2501.00001","source":{"display_name":"arXiv"}}}]}
+                """);
+        var oaHits = AdminWebResearchService.parseOpenAlexWorks(oaJson);
+        assertEquals(1, oaHits.size());
+        assertEquals("https://arxiv.org/abs/2501.00001", oaHits.getFirst().url());
+    }
 }

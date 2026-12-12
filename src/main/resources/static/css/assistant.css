@@ -3363,9 +3363,11 @@ body.edurepo-assistant-page { background: var(--edurepo-soft); color: var(--edur
 }
 
 /* Keep the chat scrollbars quiet without removing scrolling or its thumb. */
-body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edurepo-messages-container, .edurepo-canvas-content, textarea#question) {
-    scrollbar-width: thin;
-    scrollbar-color: #aeb8c8 transparent;
+@supports not selector(::-webkit-scrollbar) {
+    body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edurepo-messages-container, .edurepo-canvas-content, textarea#question) {
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+    }
 }
 
 body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edurepo-messages-container, .edurepo-canvas-content, textarea#question)::-webkit-scrollbar {
@@ -3379,11 +3381,17 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
 
 body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edurepo-messages-container, .edurepo-canvas-content, textarea#question)::-webkit-scrollbar-thumb {
     border-radius: 999px;
-    background: #aeb8c8;
+    background: #cbd5e1;
+}
+
+body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edurepo-messages-container, .edurepo-canvas-content, textarea#question)::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
 }
 
 body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edurepo-messages-container, .edurepo-canvas-content, textarea#question)::-webkit-scrollbar-button {
     display: none;
+    width: 0;
+    height: 0;
 }
 
 
@@ -3413,10 +3421,12 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     outline-offset: 2px;
 }
 
-/* Give paragraphs and lists the same reading measure in wide conversations. */
+/* Let rich cards, tables, charts & code blocks use the full reading column width;
+   prose line length stays capped on > p and > ul/ol > li below. */
 .assistant-message:not([data-role="USER"]) .assistant-msg-body {
     box-sizing: border-box;
-    max-width: 820px;
+    max-width: 100%;
+    width: 100%;
 }
 
 .assistant-message:not([data-role="USER"]) .assistant-msg-body > p {
@@ -3721,8 +3731,10 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     border-color: #5073e0; background: #eef3ff;
 }
 .assistant-hybrid-library-card img {
-    width: 104px; height: 140px; flex: 0 0 104px; object-fit: cover;
-    border-radius: .5rem; background: #e8eef9;
+    width: 128px; height: 174px; flex: 0 0 128px; object-fit: cover;
+    border-radius: .55rem; background: #ffffff;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.22);
 }
 .assistant-hybrid-library-details { display: grid; gap: .45rem; min-width: 0; }
 .assistant-hybrid-library-details strong { line-height: 1.4; overflow-wrap: anywhere; }
@@ -4205,31 +4217,29 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
  * Smart Grid Layout, Skeleton + Fade-In, Accessible Image Lightbox)
  * ============================================================================ */
 
-/* 1. Expanded Modern Desktop Viewport (1040px - 1120px) */
+/* 1. Expanded Modern Desktop Viewport (full-width scroll area, balanced 1080px track) */
 @media (min-width: 1200px) {
-    .edurepo-messages-container,
     .edurepo-composer-wrapper,
     .edurepo-welcome-block {
-        max-width: 1120px !important;
+        max-width: 1080px !important;
     }
 }
 
 @media (min-width: 960px) and (max-width: 1199px) {
-    .edurepo-messages-container,
     .edurepo-composer-wrapper,
     .edurepo-welcome-block {
         max-width: 960px !important;
     }
 }
 
-/* Keep prose lines comfortably readable while letting cards, grids, tables & images expand */
+/* Keep prose lines comfortably readable while letting tables & cards fill 100% */
 .assistant-msg-body > p,
 .assistant-msg-body > ul > li,
 .assistant-msg-body > ol > li {
-    max-width: 82ch;
+    max-width: 90ch;
 }
 
-.assistant-msg-body img:not(.assistant-web-resource-image img) {
+.assistant-msg-body img:not(.assistant-web-resource-image img):not(.at-doc-cover):not(.document-cover-image) {
     max-width: min(900px, 100%);
     height: auto;
     border-radius: 14px;
@@ -4241,7 +4251,7 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
-.assistant-msg-body img:not(.assistant-web-resource-image img):hover {
+.assistant-msg-body img:not(.assistant-web-resource-image img):not(.at-doc-cover):not(.document-cover-image):hover {
     transform: translateY(-2px);
     box-shadow: 0 14px 30px -12px rgba(37, 99, 235, 0.25);
 }
@@ -4256,7 +4266,7 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
 .assistant-web-resources h4 {
     margin: 1.15rem 0 0.75rem;
     font-size: 0.98rem;
-    font-weight: 750;
+    font-weight: 700;
     letter-spacing: -0.01em;
     color: #0f172a;
 }
@@ -4264,8 +4274,9 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
 .assistant-web-resource-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+    gap: 1.1rem;
     width: 100%;
+    align-items: stretch;
 }
 
 /* 2 cards -> 2 columns for books, courses, internal, or visual-grid */
@@ -4276,15 +4287,16 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* 3+ cards -> responsive 2-3 columns for books, courses, internal, visual-grid */
+/* 3+ cards -> clean 3-column editorial gallery on desktop */
 .assistant-web-resource-grid[data-card-count="3plus"][data-grid-kind="book"],
 .assistant-web-resource-grid[data-card-count="3plus"][data-grid-kind="course"],
 .assistant-web-resource-grid[data-card-count="3plus"][data-grid-kind="internal"],
 .assistant-web-resource-grid[data-card-count="3plus"][data-grid-kind="visual-grid"] {
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
 }
 
 /* 3. Base Upgraded Card & Smooth Hover Elevation */
+a.assistant-web-resource-card,
 .assistant-web-resource-card {
     display: grid;
     grid-template-columns: 124px minmax(0, 1fr);
@@ -4295,31 +4307,38 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     border: 1px solid #e2e8f0;
     border-radius: 16px;
     background: #ffffff;
+    color: #0f172a;
+    text-decoration: none !important;
     box-shadow: 0 2px 10px -6px rgba(15, 23, 42, 0.1);
     transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
     max-width: 100%;
     overflow: hidden;
+    box-sizing: border-box;
 }
 
+a.assistant-web-resource-card:hover,
+a.assistant-web-resource-card:focus-visible,
 .assistant-web-resource-card:hover,
 .assistant-web-resource-card:focus-visible {
     transform: translateY(-2px);
     border-color: #93c5fd;
-    background: #fcfdff;
-    box-shadow: 0 14px 30px -14px rgba(37, 99, 235, 0.28);
+    background: #ffffff;
+    text-decoration: none !important;
+    box-shadow: 0 14px 30px -14px rgba(37, 99, 235, 0.24), 0 4px 12px -6px rgba(15, 23, 42, 0.1);
 }
 
-/* 4. Upgraded Image Container (124px logo on desktop, 2:3 book cover, 16:9 course thumbnail) */
+/* 4. Upgraded Image Container (144px logo on desktop, 3:4 book cover, 16:9 course thumbnail) */
 .assistant-web-resource-image {
-    width: 124px;
-    height: 124px;
+    width: 144px;
+    height: 144px;
     border-radius: 14px;
     border: 1px solid #e2e8f0;
     background: linear-gradient(145deg, #f8fafc 0%, #eff6ff 100%);
     position: relative;
     overflow: hidden;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
 }
 
@@ -4339,11 +4358,11 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
 }
 
 .assistant-web-resource-image img {
-    width: 76px;
-    height: 76px;
+    width: 96px;
+    height: 96px;
     object-fit: contain;
     opacity: 0;
-    transition: opacity 240ms ease, transform 220ms ease;
+    transition: opacity 240ms ease, transform 220ms ease, box-shadow 220ms ease;
 }
 
 .assistant-web-resource-image.is-img-loaded img {
@@ -4351,14 +4370,14 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
 }
 
 .assistant-web-resource-card:hover .assistant-web-resource-image img {
-    transform: scale(1.04);
+    transform: translateY(-2px) scale(1.03);
 }
 
 /* Zoom trigger button on hover */
 .assistant-img-zoom-btn {
     position: absolute;
-    right: 6px;
-    bottom: 6px;
+    right: 8px;
+    bottom: 8px;
     z-index: 3;
     width: 28px;
     height: 28px;
@@ -4384,43 +4403,95 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     background: rgba(37, 99, 235, 0.92);
 }
 
-/* Variant A: Book Card (2:3 book cover ratio) */
-.assistant-web-resource-card[data-card-variant="book"] {
-    grid-template-columns: 128px minmax(0, 1fr);
+/* Variant A & C: Book & Internal EduRepo Document Cards — Tactile 3D Book on Soft Slate Pedestal */
+.assistant-web-resource-card[data-card-variant="book"],
+.assistant-web-resource-card[data-card-variant="internal"] {
+    grid-template-columns: 198px minmax(0, 1fr);
+    padding: 0;
+    gap: 0;
+    align-items: stretch;
 }
 
-.assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image {
-    width: 128px;
+.assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image,
+.assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image {
+    width: 198px;
     height: auto;
-    aspect-ratio: 2 / 3;
-    border-radius: 12px;
-    box-shadow: 0 8px 18px -10px rgba(15, 23, 42, 0.35);
+    min-height: 248px;
+    padding: 18px;
+    box-sizing: border-box;
+    border: 0;
+    border-right: 1px solid #e2e8f0;
+    border-radius: 0;
+    background: linear-gradient(180deg, #f1f5f9 0%, #e6edf7 100%);
+    box-shadow: none;
 }
 
-.assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image.has-book-cover img {
-    width: 100%;
-    height: 100%;
+.assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image img,
+.assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image img {
+    width: 154px;
+    height: 210px;
     object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    box-shadow:
+        -3px 0 0 rgba(15, 23, 42, 0.06) inset,
+        0 14px 26px -8px rgba(15, 23, 42, 0.28),
+        0 3px 8px -2px rgba(15, 23, 42, 0.12);
+    filter: contrast(1.06) saturate(1.08);
+    image-rendering: -webkit-optimize-contrast;
 }
 
-/* Multi-column Book Card -> vertical showcase */
+.assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-body,
+.assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 16px 18px;
+    min-width: 0;
+}
+
+/* Multi-column (2 or 3+) Book & Internal EduRepo Cards -> Editorial Vertical Showcase */
 .assistant-web-resource-grid[data-card-count="2"] .assistant-web-resource-card[data-card-variant="book"],
-.assistant-web-resource-grid[data-card-count="3plus"] .assistant-web-resource-card[data-card-variant="book"] {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
+.assistant-web-resource-grid[data-card-count="3plus"] .assistant-web-resource-card[data-card-variant="book"],
+.assistant-web-resource-grid[data-card-count="2"] .assistant-web-resource-card[data-card-variant="internal"],
+.assistant-web-resource-grid[data-card-count="3plus"] .assistant-web-resource-card[data-card-variant="internal"] {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    gap: 0;
+    height: 100%;
 }
 
 .assistant-web-resource-grid[data-card-count="2"] .assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image,
-.assistant-web-resource-grid[data-card-count="3plus"] .assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image {
-    width: 150px;
-    margin: 0 auto 4px;
+.assistant-web-resource-grid[data-card-count="3plus"] .assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image,
+.assistant-web-resource-grid[data-card-count="2"] .assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image,
+.assistant-web-resource-grid[data-card-count="3plus"] .assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image {
+    width: 100%;
+    height: 268px;
+    min-height: 268px;
+    padding: 20px;
+    margin: 0;
+    border-right: 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.assistant-web-resource-grid[data-card-count="2"] .assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image img,
+.assistant-web-resource-grid[data-card-count="3plus"] .assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image img,
+.assistant-web-resource-grid[data-card-count="2"] .assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image img,
+.assistant-web-resource-grid[data-card-count="3plus"] .assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image img {
+    width: 168px;
+    height: 228px;
 }
 
 /* Variant B: Course / Video Card (16:9 widescreen thumbnail on top) */
 .assistant-web-resource-card[data-card-variant="course"] {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
     padding: 0;
     gap: 0;
+    height: 100%;
 }
 
 .assistant-web-resource-card[data-card-variant="course"] .assistant-web-resource-image {
@@ -4446,43 +4517,76 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
 }
 
 .assistant-web-resource-card[data-card-variant="course"] .assistant-web-resource-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
     padding: 14px 16px 16px;
 }
 
-/* Variant C: Internal EduRepo Document Card (3:4 cover) */
-.assistant-web-resource-card[data-card-variant="internal"] {
-    grid-template-columns: 118px minmax(0, 1fr);
+/* Badges, Typography & CTA Button Polish */
+.assistant-web-resource-card .assistant-resource-origin-internal {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    padding: 2px 9px;
+    font-size: 0.72rem;
+    font-weight: 700;
 }
 
-.assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image {
-    width: 118px;
-    height: auto;
-    aspect-ratio: 3 / 4;
-    border-radius: 12px;
-}
-
-.assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-/* Typography & CTA polish */
-.assistant-web-resource-title {
-    font-size: 1.02rem;
-    line-height: 1.38;
-    font-weight: 750;
+.assistant-web-resource-card .assistant-web-resource-title {
+    font-size: 0.96rem;
+    line-height: 1.42;
+    font-weight: 700;
     color: #0f172a;
+    text-decoration: none !important;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
 }
 
-.assistant-web-resource-description {
-    font-size: 0.9rem;
-    line-height: 1.52;
+.assistant-web-resource-card:hover .assistant-web-resource-title {
+    color: #1d4ed8;
+    text-decoration: none !important;
+}
+
+.assistant-web-resource-card .assistant-web-resource-subtitle {
+    font-size: 0.81rem;
+    line-height: 1.4;
+    font-weight: 500;
     color: #475569;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.assistant-web-resource-card .assistant-web-resource-stats {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #e9eef5;
+    border-radius: 8px;
+    padding: 5px 9px;
+    line-height: 1.45;
+}
+
+.assistant-web-resource-card .assistant-web-resource-description {
+    font-size: 0.83rem;
+    line-height: 1.5;
+    color: #475569;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
 }
 
 .assistant-web-resource-footer {
-    margin-top: 8px;
+    margin-top: auto;
+    padding-top: 8px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -4494,23 +4598,29 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     display: none;
 }
 
-.assistant-web-resource-action {
+.assistant-web-resource-card .assistant-web-resource-action {
     display: inline-flex;
     align-items: center;
-    padding: 0;
-    border-radius: 0;
-    background: transparent;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
     color: #1d4ed8;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     font-weight: 600;
-    transition: color 150ms ease;
+    text-decoration: none !important;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    box-sizing: border-box;
 }
 
 .assistant-web-resource-card:hover .assistant-web-resource-action {
-    background: transparent;
-    color: #1e40af;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+    text-decoration: none !important;
 }
 
 /* 5. Accessible Image Lightbox */
@@ -4644,16 +4754,16 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
 
 /* 6. Responsive Breakpoints (1024px, 768px, 390px) */
 @media (max-width: 1024px) {
-    .assistant-web-resource-card {
+    .assistant-web-resource-card:not([data-card-variant="book"]):not([data-card-variant="internal"]):not([data-card-variant="course"]) {
         grid-template-columns: 96px minmax(0, 1fr);
         column-gap: 14px;
         padding: 14px;
     }
-    .assistant-web-resource-image {
+    .assistant-web-resource-card:not([data-card-variant="book"]):not([data-card-variant="internal"]):not([data-card-variant="course"]) .assistant-web-resource-image {
         width: 96px;
         height: 96px;
     }
-    .assistant-web-resource-image img {
+    .assistant-web-resource-card:not([data-card-variant="book"]):not([data-card-variant="internal"]):not([data-card-variant="course"]) .assistant-web-resource-image img {
         width: 60px;
         height: 60px;
     }
@@ -4665,22 +4775,39 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     .assistant-web-resource-grid[data-card-count="3plus"][data-grid-kind] {
         grid-template-columns: minmax(0, 1fr) !important;
     }
-    .assistant-web-resource-card,
-    .assistant-web-resource-card[data-card-variant="book"],
-    .assistant-web-resource-card[data-card-variant="internal"] {
+    .assistant-web-resource-card:not([data-card-variant="book"]):not([data-card-variant="internal"]):not([data-card-variant="course"]) {
         grid-template-columns: 80px minmax(0, 1fr);
         column-gap: 12px;
         padding: 12px;
     }
-    .assistant-web-resource-image,
-    .assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image,
-    .assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image {
+    .assistant-web-resource-card:not([data-card-variant="book"]):not([data-card-variant="internal"]):not([data-card-variant="course"]) .assistant-web-resource-image {
         width: 80px;
         height: 80px;
     }
-    .assistant-web-resource-image img {
+    .assistant-web-resource-card:not([data-card-variant="book"]):not([data-card-variant="internal"]):not([data-card-variant="course"]) .assistant-web-resource-image img {
         width: 48px;
         height: 48px;
+    }
+    .assistant-web-resource-grid .assistant-web-resource-card[data-card-variant="book"],
+    .assistant-web-resource-grid .assistant-web-resource-card[data-card-variant="internal"] {
+        display: grid;
+        grid-template-columns: 126px minmax(0, 1fr);
+        padding: 0;
+        gap: 0;
+    }
+    .assistant-web-resource-grid .assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image,
+    .assistant-web-resource-grid .assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image {
+        width: 126px;
+        height: auto;
+        min-height: 162px;
+        padding: 14px;
+        border-right: 1px solid #e2e8f0;
+        border-bottom: 0;
+    }
+    .assistant-web-resource-grid .assistant-web-resource-card[data-card-variant="book"] .assistant-web-resource-image img,
+    .assistant-web-resource-grid .assistant-web-resource-card[data-card-variant="internal"] .assistant-web-resource-image img {
+        width: 94px;
+        height: 128px;
     }
 }
 
@@ -5182,11 +5309,12 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     align-items: flex-start;
 }
 .assistant-upload-card-cover {
-    width: 84px;
-    height: 112px;
+    width: 116px;
+    height: 156px;
     object-fit: cover;
     border-radius: 10px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.22);
     background: #f8fafc;
     flex-shrink: 0;
 }
@@ -5562,4 +5690,87 @@ body.edurepo-assistant-page :is(.edurepo-session-list, .edurepo-doc-list, .edure
     border-radius: 10px !important;
     font-size: 0.82rem !important;
     font-weight: 650 !important;
+}
+
+/* ===== AI Agent & Intelligent Tool Calling 6.0 Execution Trace ===== */
+.agent6-trace {
+    margin: 0 0 10px;
+    border: 1px solid #dbeafe;
+    border-radius: 10px;
+    background: #f8fbff;
+    font-size: 12.5px;
+    color: #1e293b;
+}
+
+.agent6-trace-summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 7px 12px;
+    font-weight: 650;
+    color: #1d4ed8;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    user-select: none;
+}
+
+.agent6-trace-summary::-webkit-details-marker {
+    display: none;
+}
+
+.agent6-trace-summary::before {
+    content: "▸";
+    display: inline-block;
+    transition: transform 0.16s ease;
+}
+
+.agent6-trace[open] > .agent6-trace-summary::before {
+    transform: rotate(90deg);
+}
+
+.agent6-trace-list,
+.agent6-live-trace {
+    margin: 0;
+    padding: 4px 12px 10px;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.agent6-live-trace {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.agent6-trace-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #334155;
+}
+
+.agent6-step-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: #2563eb;
+}
+
+.agent6-trace-step.is-done .agent6-step-dot {
+    background: #10b981;
+}
+
+.agent6-trace-step.is-warn .agent6-step-dot {
+    background: #f59e0b;
+}
+
+.agent6-trace-step.is-error .agent6-step-dot {
+    background: #dc2626;
 }

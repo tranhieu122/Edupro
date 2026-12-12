@@ -20,6 +20,10 @@ public interface BookmarkRepository extends JpaRepository<Bookmark, Long> {
     @Query("select b from Bookmark b join fetch b.document d left join fetch d.category "
             + "where b.user.id = :userId order by b.createdAt desc")
     List<Bookmark> findDetailedByUserId(@Param("userId") Long userId);
+    @Query("select b.document.category.id from Bookmark b "
+            + "where b.user.id = :userId and b.document.category is not null "
+            + "group by b.document.category.id order by max(b.createdAt) desc")
+    List<Long> findCategoryIdsByUserId(@Param("userId") Long userId);
     void deleteByDocumentId(Long documentId);
     void deleteByUserId(Long userId);
 }

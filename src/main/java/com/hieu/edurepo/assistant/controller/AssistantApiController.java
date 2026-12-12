@@ -67,6 +67,12 @@ public class AssistantApiController {
     private final AssistantRequestCancellation cancellation = new AssistantRequestCancellation();
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private WebSearchResilience webSearchResilience;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.agent.BoundedAgentOrchestrator agentOrchestrator;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.agent.AgentToolRegistry agentToolRegistry;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.learning.FeedbackLearningService feedbackLearningService;
     public AssistantApiController(ConversationService conversations,AssistantIndexService indexes,AssistantProperties properties,AssistantStore store,FileStorageService storage,PrivateChatService privateChat,GlobalChatService globalChat,DocumentRetrievalService retrieval,CatalogSearchService catalogSearchService,AuditLogService auditLogs,AdminAssistantQueryService adminInventoryService,AssistantVisionService visionService){
         this.conversations=conversations;this.indexes=indexes;this.properties=properties;this.store=store;this.storage=storage;this.privateChat=privateChat;this.globalChat=globalChat;this.retrieval=retrieval;this.catalogSearchService=catalogSearchService;this.auditLogs=auditLogs;this.adminInventoryService=adminInventoryService;this.visionService=visionService;
     }
@@ -409,9 +415,24 @@ public class AssistantApiController {
     }
     @PostMapping("/api/assistant/messages/{id}/feedback")
     public void feedback(@AuthenticationPrincipal CustomUserPrincipal p,@PathVariable String id,@RequestBody @Valid Feedback request){
-        conversations.feedback(owner(p),id,request.rating());
+        long uid = owner(p);
+        conversations.feedback(uid,id,request.rating());
         auditLogs.record(AuditAction.ASSISTANT_FEEDBACK_SUBMITTED,AuditTargetType.ASSISTANT_MESSAGE,null,
             "Đã ghi nhận feedback chatbot: "+request.rating(),AuditResult.SUCCESS);
+        if (feedbackLearningService != null) {
+            try {
+                boolean isUp = request.rating() != null && request.rating().toString().toUpperCase(java.util.Locale.ROOT).contains("UP");
+                var sigType = isUp
+                        ? com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.FeedbackSignalType.THUMBS_UP
+                        : com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.FeedbackSignalType.THUMBS_DOWN;
+                java.util.Set<RoleName> roles = p.getAuthorities().stream()
+                        .map(a -> a.getAuthority().replace("ROLE_", ""))
+                        .map(r -> { try { return RoleName.valueOf(r); } catch (Exception e) { return RoleName.USER; } })
+                        .collect(java.util.stream.Collectors.toSet());
+                feedbackLearningService.processFeedback(new com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.FeedbackSubmission(
+                        id, uid, roles, sigType, "", null, null, "CHAT_FEEDBACK", false, 0.5, "PUBLISHED"));
+            } catch (Exception ignored) {}
+        }
     }
     @GetMapping("/api/assistant/documents/{id}/index-status")
     public IndexStatus indexStatus(@PathVariable long id){return indexes.status(id);}
@@ -448,6 +469,88 @@ public class AssistantApiController {
             @RequestBody(required = false) com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryApiRequest request) {
         long ownerId = owner(p);
         return appendInventorySessionIfPaged(ownerId, request, adminInventoryService.queryMyDocuments(ownerId, request));
+    }
+
+    public record AgentConfirmRequest(
+            @NotBlank @Size(max = 120) String confirmationToken,
+            @NotBlank @Size(max = 80) String toolId,
+            Map<String, Object> arguments
+    ) {}
+
+    /**
+     * Role-filtered discovery of Agent 6.0 tools authorized for the currently authenticated user.
+     * Unauthorized tools (e.g. search_internet for non-Admin) are completely omitted.
+     */
+    @GetMapping("/api/assistant/agent/tools")
+    public Map<String, Object> listAuthorizedAgentTools(@AuthenticationPrincipal CustomUserPrincipal p) {
+        long actorId = owner(p);
+        Set<RoleName> roles = resolvePrincipalRoles();
+        boolean isAdmin = roles.contains(RoleName.ADMIN);
+        if (agentToolRegistry == null) {
+            return Map.of("enabled", false, "tools", List.of());
+        }
+        var tools = agentToolRegistry.discoverToolsFor(roles, isAdmin).stream().map(m -> Map.<String, Object>of(
+                "toolId", m.toolId(),
+                "name", m.name(),
+                "labelVi", m.friendlyLabelVi(),
+                "category", m.category(),
+                "riskLevel", m.riskLevel().name(),
+                "readOnly", m.readOnly(),
+                "requiresConfirmation", m.requiresConfirmation()
+        )).toList();
+        return Map.of("enabled", properties.isAgentEnabled(), "actorRef",
+                com.hieu.edurepo.assistant.retrieval.AssistantMonitoringService.safeId(Long.toString(actorId)),
+                "tools", tools);
+    }
+
+    /**
+     * Human-in-the-loop confirmation endpoint for medium/high-risk Agent 6.0 tools.
+     * Re-verifies Spring Security authentication, RBAC, token signature, expiry, parameter digest, and single-use idempotency.
+     */
+    @PostMapping("/api/assistant/agent/confirm")
+    public ResponseEntity<Map<String, Object>> confirmAgentAction(
+            @AuthenticationPrincipal CustomUserPrincipal p,
+            @RequestBody @Valid AgentConfirmRequest req) {
+        long actorId = owner(p);
+        if (agentOrchestrator == null || !properties.isAgentEnabled()) {
+            throw new AssistantFailure(503, "AGENT_DISABLED", "AI Agent 6.0 hiện đang tắt.");
+        }
+        Set<RoleName> roles = resolvePrincipalRoles();
+        boolean isAdmin = roles.contains(RoleName.ADMIN);
+        var res = agentOrchestrator.confirmPendingAction(
+                actorId, roles, isAdmin, req.confirmationToken(), req.toolId(), req.arguments());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("toolId", res.toolId());
+        body.put("status", res.status().name());
+        body.put("success", res.isSuccess());
+        body.put("errorCode", res.errorCode());
+        body.put("data", res.data());
+        body.put("executionTimeMs", res.executionTimeMs());
+        if (res.status() == com.hieu.edurepo.assistant.agent.AgentModels.ToolStatus.DENIED) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+        }
+        if (!res.isSuccess()) {
+            return ResponseEntity.badRequest().body(body);
+        }
+        return ResponseEntity.ok(body);
+    }
+
+    private Set<RoleName> resolvePrincipalRoles() {
+        Set<RoleName> roles = EnumSet.noneOf(RoleName.class);
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getAuthorities() != null) {
+            for (var a : auth.getAuthorities()) {
+                switch (a.getAuthority()) {
+                    case "ROLE_ADMIN" -> roles.add(RoleName.ADMIN);
+                    case "ROLE_REVIEWER" -> roles.add(RoleName.REVIEWER);
+                    case "ROLE_SUBMITTER" -> roles.add(RoleName.SUBMITTER);
+                    case "ROLE_USER" -> roles.add(RoleName.USER);
+                    default -> {}
+                }
+            }
+        }
+        if (roles.isEmpty()) roles.add(RoleName.USER);
+        return roles;
     }
 
     private com.hieu.edurepo.assistant.dto.AdminInventoryDtos.InventoryQueryResponse appendInventorySessionIfPaged(

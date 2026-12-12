@@ -15,7 +15,14 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class ConversationalQueryResolver {
-    public record Resolution(String question, String clarification, boolean followUp) {}
+    public record Resolution(String question, String clarification, boolean followUp, boolean topicSwitched, String activeTopic) {
+        public Resolution(String question, String clarification, boolean followUp) {
+            this(question, clarification, followUp, false, null);
+        }
+    }
+
+    private static final Pattern ASPECT_FOLLOWUP = Pattern.compile(
+            "(?iuU)^(?:còn|con|thế còn|the con|vậy còn|vay con|còn về|con ve|còn phần|con phan|về phần|ve phan|what about|how about)\\s+(.+?)(?:\\s+(?:thì sao|thi sao|thì thế nào|thi the nao|như thế nào|nhu the nao|ra sao))?[?.!]*$");
 
     private static final Pattern MARKS = Pattern.compile("\\p{M}+");
     private static final Pattern VI_REFERENCE = Pattern.compile(
@@ -71,7 +78,16 @@ public class ConversationalQueryResolver {
             return new Resolution("", null, false);
         }
         String original = question.strip();
-        if (!isFollowUp(original)) return new Resolution(original, null, false);
+        if (!isFollowUp(original)) {
+            String newSubject = subject(original);
+            String priorSubject = (recentQuestions != null && !recentQuestions.isEmpty())
+                    ? findRecentSubject(recentQuestions) : null;
+            boolean switched = newSubject != null && priorSubject != null
+                    && !fold(newSubject).equals(fold(priorSubject))
+                    && !fold(newSubject).contains(fold(priorSubject))
+                    && !fold(priorSubject).contains(fold(newSubject));
+            return new Resolution(original, null, false, switched, newSubject);
+        }
         if (recentQuestions == null || recentQuestions.isEmpty()) {
             return new Resolution(null, "Bạn muốn hỏi thêm về chủ đề nào?", true);
         }
@@ -81,6 +97,19 @@ public class ConversationalQueryResolver {
             return new Resolution(original, null, true);
         if (LEARNING_CONTINUATION.matcher(original).find())
             return new Resolution(original, null, true);
+
+        // Aspect follow-up ("Còn phần bảo mật thì sao?", "What about security?")
+        Matcher aspectMatcher = ASPECT_FOLLOWUP.matcher(original);
+        if (aspectMatcher.matches()) {
+            String aspect = aspectMatcher.group(1).strip()
+                    .replaceFirst("(?iuU)^(?:phần|phan|về|ve|mảng|mang)\\s+", "").strip();
+            String baseSubject = findRecentSubject(recentQuestions);
+            if (baseSubject != null && !aspect.isBlank()
+                    && !fold(aspect).contains(fold(baseSubject))) {
+                String resolvedAspect = "Phần " + aspect + " trong " + baseSubject + " hoạt động như thế nào?";
+                return new Resolution(resolvedAspect, null, true, false, baseSubject + " - " + aspect);
+            }
+        }
 
         String prior = recentQuestions.getFirst();
         if (fold(original).startsWith("trong so do")
@@ -112,14 +141,19 @@ public class ConversationalQueryResolver {
         if (subject == null) {
             return new Resolution(null, "Bạn muốn hỏi thêm về chủ đề nào?", true);
         }
+        String recentAspect = findRecentAspect(recentQuestions);
+        String contextualSubject = (recentAspect != null && !fold(subject).contains(fold(recentAspect)))
+                ? recentAspect + " trong " + subject
+                : subject;
 
         String resolved;
         if (REFERENCE.matcher(original).find()) {
             resolved = REFERENCE.matcher(original).replaceFirst(Matcher.quoteReplacement(subject));
         } else {
-            resolved = original + " về " + subject;
+            String cleanOrig = original.replaceAll("[.]+$", "").strip();
+            resolved = cleanOrig + " về " + contextualSubject;
         }
-        return new Resolution(resolved, null, true);
+        return new Resolution(resolved, null, true, false, contextualSubject);
     }
 
     public boolean isFollowUp(String question) {
@@ -131,11 +165,27 @@ public class ConversationalQueryResolver {
                 || EN_REFERENCE.matcher(clean).find()
                 || CHOICE_FOLLOWUP.matcher(clean).find()
                 || CHOICE_FOLLOWUP.matcher(folded).find()
+                || ASPECT_FOLLOWUP.matcher(clean).matches()
+                || ASPECT_FOLLOWUP.matcher(folded).matches()
                 || CONTINUATION.matcher(clean).find()
                 || CONTINUATION.matcher(folded).find()
                 || RESOURCE_CONTINUATION.matcher(clean).find()
                 || LEARNING_CONTINUATION.matcher(clean).find()
                 || clean.matches("(?iuU)^(?:trong (?:các|những) tài liệu vừa (?:giới thiệu|nêu)|trong số (?:các|những) (?:tài liệu|nguồn|khóa học) (?:trên|đó)).*");
+    }
+
+    private String findRecentAspect(List<String> recentQuestions) {
+        if (recentQuestions == null || recentQuestions.isEmpty()) return null;
+        String latest = recentQuestions.getFirst();
+        if (latest == null) return null;
+        Matcher m = ASPECT_FOLLOWUP.matcher(latest.strip());
+        if (m.matches()) {
+            String aspect = m.group(1).strip().replaceFirst("(?iuU)^(?:phần|phan|về|ve)\\s+", "").strip();
+            if (aspect.length() >= 2 && aspect.length() <= 60) {
+                return aspect;
+            }
+        }
+        return null;
     }
 
     private String findRecentSubject(List<String> recentQuestions) {

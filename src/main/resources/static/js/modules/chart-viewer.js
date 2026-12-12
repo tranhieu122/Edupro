@@ -106,8 +106,10 @@ export const attachChartViewer = ({ chart, host, title, getRows, getStats }) => 
         target.replaceChildren(...stats.map((stat) => {
             const item = document.createElement('div');
             item.className = 'chart-viewer-stat';
+            if (stat.tone) item.dataset.tone = String(stat.tone);
             const labelEl = document.createElement('span');
             labelEl.textContent = String(stat.label ?? '');
+            labelEl.title = String(stat.label ?? '');
             const valueEl = document.createElement('strong');
             valueEl.textContent = String(stat.formatted ?? formatStat(stat.value));
             item.append(labelEl, valueEl);

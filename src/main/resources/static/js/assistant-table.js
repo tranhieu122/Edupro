@@ -1017,6 +1017,90 @@ export function registerTableDiagramBridge(bridge) {
     tableDiagramBridge = bridge;
 }
 
+function resolveDocumentCoverFromHref(href) {
+    const raw = String(href || '').trim();
+    let m = raw.match(/^\/(?:view|repository)\/(\d+)(?:[/?#].*)?$/);
+    if (m) return { href: raw, coverUrl: `/repository/${m[1]}/cover`, docId: m[1] };
+    m = raw.match(/^\/documents\/(\d+)(?:\/(?:view|edit)?)?(?:[?#].*)?$/);
+    if (m) return { href: raw, coverUrl: `/documents/${m[1]}/cover`, docId: m[1] };
+    m = raw.match(/^\/reviews\/(\d+)(?:[/?#].*)?$/);
+    if (m) return { href: raw, coverUrl: `/reviews/${m[1]}/cover`, docId: m[1] };
+    return null;
+}
+
+function getElHref(el) {
+    if (!el) return '';
+    if (typeof el.getAttribute === 'function') return el.getAttribute('href') || '';
+    if (el.attributes && el.attributes.href) return el.attributes.href;
+    return el.href || '';
+}
+
+function getElTag(el) {
+    return String(el?.tagName || el?.tag || '').toLowerCase();
+}
+
+function findFirstDocumentLink(node) {
+    if (!node) return null;
+    if (getElTag(node) === 'a') {
+        const cls = String(node.className || '');
+        if (!cls.includes('assistant-resource-citation')) {
+            const resolved = resolveDocumentCoverFromHref(getElHref(node));
+            if (resolved) return resolved;
+        }
+    }
+    const kids = node.childNodes ? Array.from(node.childNodes) : (node.children ? Array.from(node.children) : []);
+    for (const child of kids) {
+        const found = findFirstDocumentLink(child);
+        if (found) return found;
+    }
+    return null;
+}
+
+function enhanceDocumentCell(doc, td, addClassFn) {
+    const docLink = findFirstDocumentLink(td);
+    if (!docLink) return false;
+    const kids = td.childNodes ? Array.from(td.childNodes) : (td.children ? Array.from(td.children) : []);
+    if (kids.some(c => getElTag(c) === 'img' || String(c.className || '').includes('at-doc-cell'))) return false;
+
+    const wrap = doc.createElement('div');
+    wrap.className = 'at-doc-cell';
+
+    const coverLink = doc.createElement('a');
+    coverLink.className = 'at-doc-cover-link';
+    coverLink.setAttribute('href', docLink.href);
+    coverLink.setAttribute('tabindex', '-1');
+    coverLink.setAttribute('aria-hidden', 'true');
+
+    const img = doc.createElement('img');
+    img.className = 'at-doc-cover document-cover-image';
+    img.setAttribute('src', docLink.coverUrl);
+    img.setAttribute('alt', '');
+    img.setAttribute('loading', 'lazy');
+    img.setAttribute('decoding', 'async');
+    if (typeof img.addEventListener === 'function') {
+        img.addEventListener('error', () => {
+            coverLink.hidden = true;
+        });
+    }
+    coverLink.append(img);
+
+    const info = doc.createElement('div');
+    info.className = 'at-doc-info';
+    if (typeof td.replaceChildren === 'function') {
+        for (const node of kids) info.append(node);
+        wrap.append(coverLink, info);
+        td.replaceChildren(wrap);
+    } else {
+        if (Array.isArray(td.children)) td.children.length = 0;
+        for (const node of kids) info.append(node);
+        wrap.append(coverLink, info);
+        td.append(wrap);
+    }
+    if (typeof addClassFn === 'function') addClassFn(td, 'is-doc-cell');
+    else td.className = td.className ? `${td.className} is-doc-cell` : 'is-doc-cell';
+    return true;
+}
+
 /**
  * Unified Enhanced Table Renderer 2.0 (DOM-only, zero innerHTML, XSS-safe).
  */
@@ -1589,6 +1673,8 @@ export function renderEnhancedTable(doc, options) {
 
             if (typeof renderCellContent === 'function') {
                 renderCellContent(td, cellToken);
+                // Auto-display book cover thumbnail when cell links to an EduRepo document
+                enhanceDocumentCell(doc, td, addClass);
                 // Enhance plain status cell without disturbing links/citations (HTMLCollection-safe!)
                 const childArr = td.children ? Array.from(td.children) : [];
                 if (statusMeta && (childArr.length === 0 || childArr.every(c => c.tag === '#text'))) {

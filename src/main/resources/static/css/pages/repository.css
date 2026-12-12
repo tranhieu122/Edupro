@@ -2291,17 +2291,18 @@ white-space: {
     flex-direction: column;
     height: 100%;
     border: 1px solid #d1d7dc;
-    border-radius: 8px;
+    border-radius: 12px;
     background: #ffffff;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
     overflow: hidden;
 }
 
-.edurepo-doc-card.coursera-doc-card.repo-coursera-card:hover {
+.edurepo-doc-card.coursera-doc-card.repo-coursera-card:hover,
+.edurepo-doc-card.coursera-doc-card.repo-coursera-card:focus-within {
     border-color: #0056d2;
-    box-shadow: 0 8px 24px rgba(0, 86, 210, 0.12);
-    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(0, 86, 210, 0.14);
+    transform: translateY(-3px);
 }
 
 .repo-coursera-card .doc-card-cover {

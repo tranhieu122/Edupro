@@ -39,9 +39,12 @@
    1. Layout & Collapsible Desktop Sidebar 2.0 (276px <-> 0px)
    ========================================================================== */
 .assistant-layout.edurepo-assistant-layout {
-    grid-template-columns: 276px minmax(0, 1fr);
+    grid-template-columns: 244px minmax(0, 1fr);
     transition: grid-template-columns var(--er-chat-dur-med) var(--er-chat-ease);
     background: var(--er-chat-bg);
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+    text-rendering: optimizeLegibility;
 }
 
 .assistant-layout.edurepo-assistant-layout.is-sidebar-collapsed {
@@ -368,20 +371,87 @@
 /* ==========================================================================
    4. Generous Message Canvas, Typography Overhaul & Clean User/AI Distinction
    ========================================================================== */
-.edurepo-assistant-layout .edurepo-chat-column {
-    max-width: min(100%, 940px);
+.edurepo-assistant-layout .edurepo-canvas-content {
+    padding: 0;
+}
+
+.edurepo-assistant-layout .edurepo-chat-workspace {
+    max-width: none;
     width: 100%;
-    margin: 0 auto;
+}
+
+.edurepo-assistant-layout .edurepo-chat-workspace.is-document-picker-visible {
+    padding: 16px 20px 0;
+    box-sizing: border-box;
+}
+
+.edurepo-assistant-layout .edurepo-chat-column {
+    max-width: none;
+    width: 100%;
+    margin: 0;
 }
 
 .edurepo-assistant-layout.is-sidebar-collapsed .edurepo-chat-column {
-    max-width: min(100%, 1080px);
+    max-width: none;
 }
 
 .edurepo-assistant-layout .edurepo-messages-container {
-    padding: 20px 24px 28px;
+    max-width: none !important;
+    width: 100%;
+    margin: 0;
+    padding: 20px clamp(20px, 2.5vw, 36px) 28px;
+    box-sizing: border-box;
     scroll-behavior: auto;
     overscroll-behavior: contain;
+}
+
+.edurepo-assistant-layout .edurepo-messages-container > .assistant-message,
+.edurepo-assistant-layout .edurepo-messages-container > .assistant-session-loading {
+    width: 100%;
+    max-width: min(100%, 1080px);
+    margin-inline: auto;
+    align-self: center;
+    box-sizing: border-box;
+}
+
+.edurepo-assistant-layout.is-sidebar-collapsed .edurepo-messages-container > .assistant-message {
+    max-width: min(100%, 1180px);
+}
+
+.edurepo-assistant-layout .assistant-message:not([data-role="USER"]) .assistant-msg-body {
+    max-width: 100%;
+    width: 100%;
+}
+
+/* Flush table card inside workspace (eliminates double border & nested vertical scrollbar) */
+.edurepo-assistant-layout .assistant-table-card .assistant-table-wrap {
+    margin: 0;
+    border: 0;
+    border-radius: 0 0 14px 14px;
+    box-shadow: none;
+    max-height: none;
+    overflow-y: visible;
+    overflow-x: auto;
+    scrollbar-width: auto;
+}
+
+.edurepo-assistant-layout .assistant-table-card.is-expanded .assistant-table-wrap,
+.edurepo-assistant-layout .assistant-table-card.is-in-modal .assistant-table-wrap {
+    overflow-y: auto;
+}
+
+/* Crisp typography override (wins over assistant.css td font-weight: 400) */
+.edurepo-assistant-layout .assistant-msg-body .assistant-smart-table tbody td {
+    color: #0f172a;
+    font-weight: 500;
+    font-size: 0.92rem;
+    vertical-align: middle;
+}
+
+.edurepo-assistant-layout .assistant-msg-body .assistant-smart-table tbody td.at-col-numeric,
+.edurepo-assistant-layout .assistant-msg-body .assistant-smart-table tfoot td {
+    font-weight: 600;
+    color: #0f172a;
 }
 
 .edurepo-assistant-layout .assistant-message[data-role="USER"] {
@@ -390,11 +460,17 @@
     border: 0;
     box-shadow: none;
     padding: 0;
-    max-width: 100%;
+    max-width: min(100%, 1080px);
     width: 100%;
+    margin-inline: auto;
+    align-self: center;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+}
+
+.edurepo-assistant-layout.is-sidebar-collapsed .assistant-message[data-role="USER"] {
+    max-width: min(100%, 1180px);
 }
 
 .edurepo-assistant-layout .assistant-message[data-role="USER"] > h3 {
@@ -660,18 +736,26 @@
    7. Advanced Input Composer 6.0 (Spacious, Smooth Auto-grow, Zero Thrashing)
    ========================================================================== */
 .edurepo-assistant-layout .edurepo-composer-wrapper {
-    padding: 10px 24px 18px;
+    max-width: min(100%, 1080px) !important;
+    width: 100%;
+    margin-inline: auto;
+    padding: 10px clamp(20px, 2.5vw, 36px) 18px;
+    box-sizing: border-box;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #ffffff 28%);
+}
+
+.edurepo-assistant-layout.is-sidebar-collapsed .edurepo-composer-wrapper {
+    max-width: min(100%, 1180px) !important;
 }
 
 .edurepo-assistant-layout .edurepo-capsule-input-box {
     display: flex;
     align-items: flex-end;
-    gap: 8px;
-    min-height: 54px;
+    gap: 10px;
+    min-height: 60px;
     height: auto;
     max-height: none;
-    padding: 8px 10px 8px 12px;
+    padding: 10px 12px 10px 14px;
     border-radius: var(--er-chat-radius-composer);
     border: 1.5px solid var(--er-chat-border-strong);
     background: var(--er-chat-surface-elevated);

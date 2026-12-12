@@ -1114,6 +1114,12 @@ public class ConversationService {
             return createDirectAnswer(s, request, index, mcpDirect.answer(), mcpDirect.code());
         }
 
+        // 0.2. Chào hỏi / xã giao thông thường -> trả lời tức thì, không tìm tài liệu hay gọi LLM
+        var smallTalk = AssistantUtilityService.matchSmallTalk(request.question(), ChatScope.DOCUMENT);
+        if (smallTalk.isPresent()) {
+            return createDirectAnswer(s, request, index, smallTalk.get().text(), smallTalk.get().code());
+        }
+
         // 0.5. Nếu là câu hỏi trạng thái nghiệp vụ cá nhân (trạng thái duyệt tài liệu, đơn xin quyền đăng bài)
         if (routing.intent().isUserWorkflowStatus() && toolRegistry != null) {
             String answer = toolRegistry.formatDirectWorkflowAnswer(owner, routing.params());

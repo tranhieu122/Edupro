@@ -67,5 +67,49 @@ class AssistantUtilityServiceTest {
         assertEquals("WEATHER_UNAVAILABLE", failed.answer("thời tiết Hà Nội").orElseThrow().code());
     }
 
+    @Test
+    void repliesToGreetingsAndSmallTalkDirectlyWithoutTouchingDocuments() {
+        var service = new AssistantUtilityService(new ObjectMapper(), FIXED, uri -> { throw new AssertionError("No network expected"); });
+
+        for (String greeting : java.util.List.of(
+                "Hello", "hi!", "Hey", "Xin chào", "Chào bạn", "chao edurepo ai",
+                "Chào buổi sáng!", "Good morning", "Hế lô", "Alo", "Bạn khỏe không?", "How are you?")) {
+            var res = service.answer(greeting);
+            assertTrue(res.isPresent(), "Expected greeting match for: " + greeting);
+            assertEquals("SMALL_TALK_GREETING", res.get().code(), "Wrong code for: " + greeting);
+            assertEquals("CONVERSATIONAL", res.get().source());
+        }
+
+        assertEquals("SMALL_TALK_IDENTITY", service.answer("Bạn là ai?").orElseThrow().code());
+        assertEquals("SMALL_TALK_IDENTITY", service.answer("Bạn làm được gì?").orElseThrow().code());
+        assertEquals("SMALL_TALK_THANKS", service.answer("Cảm ơn bạn nhiều!").orElseThrow().code());
+        assertEquals("SMALL_TALK_THANKS", service.answer("Thanks").orElseThrow().code());
+        assertEquals("SMALL_TALK_FAREWELL", service.answer("Tạm biệt nhé").orElseThrow().code());
+        assertEquals("SMALL_TALK_FAREWELL", service.answer("Bye bye").orElseThrow().code());
+        assertEquals("SMALL_TALK_THANKS", service.answer("Hiểu rồi, cảm ơn").orElseThrow().code());
+        assertEquals("SMALL_TALK_ACK", service.answer("Hiểu rồi").orElseThrow().code());
+        assertEquals("SMALL_TALK_ACK", service.answer("Ok").orElseThrow().code());
+
+        // Document-scoped greeting should mention the current document cleanly
+        var docGreeting = AssistantUtilityService.matchSmallTalk("Hello", com.hieu.edurepo.assistant.model.ChatScope.DOCUMENT);
+        assertTrue(docGreeting.isPresent());
+        assertTrue(docGreeting.get().text().contains("tài liệu này"));
+
+        // Must NOT swallow real knowledge/catalog questions that merely contain greeting words
+        for (String realQuestion : java.util.List.of(
+                "Hello World trong Python là gì?",
+                "Gói tin hello trong giao thức OSPF hoạt động thế nào?",
+                "Viết chương trình Hello World bằng Java",
+                "Chào bạn, tìm tài liệu về Spring Boot giúp tôi",
+                "Xin chào, hãy tóm tắt chương 1",
+                "Cảm ơn bạn, hãy giải thích thêm về Dependency Injection",
+                "Ok giải thích tiếp phần bảo mật",
+                "EduRepo là gì?",
+                "Test phần mềm là gì?")) {
+            assertTrue(AssistantUtilityService.matchSmallTalk(realQuestion).isEmpty(),
+                    "Must not classify real question as small talk: " + realQuestion);
+        }
+    }
+
     private static byte[] bytes(String value) { return value.getBytes(java.nio.charset.StandardCharsets.UTF_8); }
 }

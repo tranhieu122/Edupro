@@ -79,6 +79,42 @@ public class GlobalChatService {
     private com.hieu.edurepo.assistant.memory.AiMemoryRetrievalMetricRepository memoryMetricRepository;
     private com.hieu.edurepo.assistant.mentor.MentorChatOrchestrator mentorChatOrchestrator;
     private com.hieu.edurepo.moderation.ContentModerationService contentModerationService;
+    private com.hieu.edurepo.assistant.orchestration.MultiIntentClassifier multiIntentClassifier =
+            new com.hieu.edurepo.assistant.orchestration.MultiIntentClassifier();
+    private com.hieu.edurepo.assistant.agent.BoundedAgentOrchestrator agentOrchestrator;
+    private com.hieu.edurepo.assistant.retrieval.SelfRagEvaluator selfRagEvaluator =
+            new com.hieu.edurepo.assistant.retrieval.SelfRagEvaluator();
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.reflection.ReflectionAgentService reflectionAgent;
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.knowledge.KnowledgeAgentService knowledgeAgentService;
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.selfhealing.SelfHealingAgentService selfHealingAgentService;
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.learning.AdaptiveLearningOrchestratorService adaptiveLearningService;
+    private final com.github.benmanes.caffeine.cache.Cache<String, List<com.hieu.edurepo.assistant.dto.DocumentCardDto>> recentSessionDocuments =
+            com.github.benmanes.caffeine.cache.Caffeine.newBuilder()
+                    .maximumSize(500)
+                    .expireAfterWrite(java.time.Duration.ofMinutes(30))
+                    .build();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSelfRagEvaluator(com.hieu.edurepo.assistant.retrieval.SelfRagEvaluator selfRagEvaluator) {
+        if (selfRagEvaluator != null) this.selfRagEvaluator = selfRagEvaluator;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAgentOrchestrator(com.hieu.edurepo.assistant.agent.BoundedAgentOrchestrator agentOrchestrator) {
+        this.agentOrchestrator = agentOrchestrator;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setMultiIntentClassifier(com.hieu.edurepo.assistant.orchestration.MultiIntentClassifier classifier) {
+        if (classifier != null) this.multiIntentClassifier = classifier;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setMentorChatOrchestrator(com.hieu.edurepo.assistant.mentor.MentorChatOrchestrator mentorChatOrchestrator) {
@@ -133,6 +169,24 @@ public class GlobalChatService {
     @org.springframework.beans.factory.annotation.Autowired
     public void setConversationalResolver(ConversationalQueryResolver resolver) {
         this.conversationalResolver = resolver;
+    }
+
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setKnowledgeAgentService(com.hieu.edurepo.assistant.knowledge.KnowledgeAgentService knowledgeAgentService) {
+        this.knowledgeAgentService = knowledgeAgentService;
+    }
+
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSelfHealingAgentService(com.hieu.edurepo.assistant.selfhealing.SelfHealingAgentService selfHealingAgentService) {
+        this.selfHealingAgentService = selfHealingAgentService;
+    }
+
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAdaptiveLearningService(com.hieu.edurepo.assistant.learning.AdaptiveLearningOrchestratorService adaptiveLearningService) {
+        this.adaptiveLearningService = adaptiveLearningService;
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -322,10 +376,83 @@ public class GlobalChatService {
             }
         }
 
-        var resolution = conversationalResolver.resolve(original,
-                conversationalResolver.isFollowUp(original) && owner > 0 && request.sessionId() != null
-                        && !request.sessionId().isBlank()
-                        ? conversations.globalQuestions(owner, request.sessionId(), request.clientMessageId()) : List.of());
+        // ---- Direct Conversational Greeting / Small-Talk Fast Path (Zero RAG, Zero Cache, Zero LLM) ----
+        var smallTalk = AssistantUtilityService.matchSmallTalk(original, ChatScope.GLOBAL);
+        if (smallTalk.isPresent()) {
+            var reply = smallTalk.get();
+            listener.onStage("DONE", "Hoàn tất", 100);
+            GlobalAnswer greetingAnswer = new GlobalAnswer(
+                    reply.text(), "ANSWER", List.of(), reply.code(),
+                    true, "SMALL_TALK", reply.source(), reply.text(),
+                    List.of(), 0, "local-conversational", "SIMPLE", "small_talk", true, 1.0, ChatScope.GLOBAL.name()
+            );
+            return persistDirect(owner, request, greetingAnswer);
+        }
+
+        // ---- Bounded, Permission-Aware AI Agent & Intelligent Tool Calling 6.0 ----
+        boolean isAdminPrecheck = isCurrentUserAdmin(owner);
+        if (agentOrchestrator != null) {
+            List<com.hieu.edurepo.assistant.dto.DocumentCardDto> priorDocs = recallSessionDocuments(owner, request.sessionId());
+            var agentOutcome = agentOrchestrator.execute(
+                    owner,
+                    resolveCurrentRoles(owner, isAdminPrecheck),
+                    isAdminPrecheck,
+                    request.sessionId(),
+                    MDC.get("requestId"),
+                    request.clientMessageId(),
+                    original,
+                    request.documentId(),
+                    priorDocs,
+                    listener
+            );
+            if (agentOutcome.handled()) {
+                String ansStatus = switch (agentOutcome.finalState()) {
+                    case FAILED, TIMED_OUT -> "ERROR";
+                    case CANCELLED -> "CANCELLED";
+                    default -> "ANSWER";
+                };
+                boolean success = agentOutcome.finalState() != com.hieu.edurepo.assistant.agent.AgentModels.AgentState.FAILED
+                        && agentOutcome.finalState() != com.hieu.edurepo.assistant.agent.AgentModels.AgentState.TIMED_OUT
+                        && agentOutcome.finalState() != com.hieu.edurepo.assistant.agent.AgentModels.AgentState.CANCELLED;
+                GlobalAnswer agentAnswer = new GlobalAnswer(
+                        agentOutcome.answerMarkdown(),
+                        ansStatus,
+                        List.of(),
+                        agentOutcome.code(),
+                        success,
+                        agentOutcome.intent(),
+                        agentOutcome.source(),
+                        agentOutcome.answerMarkdown(),
+                        agentOutcome.documents(),
+                        agentOutcome.documents().size(),
+                        "agent6:" + agentOutcome.mode().name(),
+                        "AGENTIC",
+                        "agent6:" + agentOutcome.finalState().name(),
+                        true,
+                        agentOutcome.finalState() == com.hieu.edurepo.assistant.agent.AgentModels.AgentState.COMPLETED ? 0.98 : 0.85,
+                        ChatScope.GLOBAL.name()
+                );
+                GlobalAnswer persisted = persistDirect(owner, request, agentAnswer);
+                if (agentOutcome.documents() != null && !agentOutcome.documents().isEmpty()) {
+                    rememberSessionDocuments(owner, persisted.sessionId() != null ? persisted.sessionId() : request.sessionId(),
+                            agentOutcome.documents());
+                }
+                return persisted;
+            }
+        }
+
+        List<String> recentQuestionTexts = List.of();
+        if (owner > 0 && request.sessionId() != null && !request.sessionId().isBlank()) {
+            if (conversationalResolver.isFollowUp(original)) {
+                recentQuestionTexts = conversations.globalQuestions(owner, request.sessionId(), request.clientMessageId());
+            } else if (!recentTurns.isEmpty()) {
+                recentQuestionTexts = recentTurns.stream()
+                        .map(ConversationService.GlobalTurn::userQuestion)
+                        .filter(q -> q != null && !q.isBlank())
+                        .toList();
+            }
+        }
+        var resolution = conversationalResolver.resolve(original, recentQuestionTexts);
         if (resolution.clarification() != null) {
             String id = owner > 0 ? conversations.saveStandaloneGlobal(owner, request.sessionId(),
                     request.clientMessageId(), original, resolution.clarification(), "CLARIFY") : null;
@@ -333,6 +460,7 @@ public class GlobalChatService {
                     .withSessionId(id);
         }
         final String question = resolution.question();
+        final boolean topicSwitched = resolution.topicSwitched();
         if (resolution.followUp() && owner > 0 && request.sessionId() != null
                 && webResearch != null && webResearch.availableInternalTo(owner)) {
             String previousResearch = conversations.latestGlobalResearchAnswer(owner, request.sessionId());
@@ -435,7 +563,7 @@ public class GlobalChatService {
                     }
                     GlobalAnswer generated = executeUncachedPipeline(
                             owner, request, original, question, researchIntent,
-                            explicitWebOnly, explicitHybrid, explicitResearch, automaticResearch, listener);
+                            explicitWebOnly, explicitHybrid, explicitResearch, automaticResearch, topicSwitched, listener);
                     long genMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs);
                     aiResponseCache.store(lookupReq, cacheOutcome, generated, genMs);
                     aiResponseCache.recordMissEvent(cacheOutcome, genMs, !"DATABASE".equals(generated.source()));
@@ -466,7 +594,7 @@ public class GlobalChatService {
 
         return executeUncachedPipeline(
                 owner, request, original, question, researchIntent,
-                explicitWebOnly, explicitHybrid, explicitResearch, automaticResearch, listener);
+                explicitWebOnly, explicitHybrid, explicitResearch, automaticResearch, topicSwitched, listener);
     }
 
     private String assembleBudgetedMemoryForRag(
@@ -579,6 +707,42 @@ public class GlobalChatService {
         return (webResearch != null && webResearch.availableTo(owner)) ? "ADMIN" : "USER";
     }
 
+    private Set<com.hieu.edurepo.enums.RoleName> resolveCurrentRoles(long owner, boolean isAdmin) {
+        Set<com.hieu.edurepo.enums.RoleName> roles = EnumSet.noneOf(com.hieu.edurepo.enums.RoleName.class);
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getAuthorities() != null) {
+            for (var a : auth.getAuthorities()) {
+                switch (a.getAuthority()) {
+                    case "ROLE_ADMIN" -> roles.add(com.hieu.edurepo.enums.RoleName.ADMIN);
+                    case "ROLE_REVIEWER" -> roles.add(com.hieu.edurepo.enums.RoleName.REVIEWER);
+                    case "ROLE_SUBMITTER" -> roles.add(com.hieu.edurepo.enums.RoleName.SUBMITTER);
+                    case "ROLE_USER" -> roles.add(com.hieu.edurepo.enums.RoleName.USER);
+                    default -> {}
+                }
+            }
+        }
+        if (isAdmin) roles.add(com.hieu.edurepo.enums.RoleName.ADMIN);
+        if (roles.isEmpty() && owner > 0) roles.add(com.hieu.edurepo.enums.RoleName.USER);
+        return roles;
+    }
+
+    private void rememberSessionDocuments(long owner, String sessionId, List<com.hieu.edurepo.assistant.dto.DocumentCardDto> docs) {
+        if (owner <= 0 || docs == null || docs.isEmpty()) return;
+        String sid = (sessionId == null || sessionId.isBlank()) ? "_default" : sessionId.strip();
+        List<com.hieu.edurepo.assistant.dto.DocumentCardDto> copy = List.copyOf(docs.stream().limit(20).toList());
+        recentSessionDocuments.put(owner + ":" + sid, copy);
+        if (!"_default".equals(sid)) {
+            recentSessionDocuments.put(owner + ":_default", copy);
+        }
+    }
+
+    private List<com.hieu.edurepo.assistant.dto.DocumentCardDto> recallSessionDocuments(long owner, String sessionId) {
+        if (owner <= 0) return List.of();
+        String sid = (sessionId == null || sessionId.isBlank()) ? "_default" : sessionId.strip();
+        List<com.hieu.edurepo.assistant.dto.DocumentCardDto> found = recentSessionDocuments.getIfPresent(owner + ":" + sid);
+        return found != null ? found : List.of();
+    }
+
     private boolean isCurrentUserAdmin(long owner) {
         var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getAuthorities() != null) {
@@ -599,6 +763,7 @@ public class GlobalChatService {
             boolean explicitHybrid,
             boolean explicitResearch,
             boolean automaticResearch,
+            boolean topicSwitched,
             AdminWebResearchService.StreamListener listener
     ) {
         AssistantFailure webResearchFailure = null;
@@ -785,6 +950,19 @@ public class GlobalChatService {
         String stage = "internal_limit";
         long ragStartedNanos = System.nanoTime();
         long stageStartedNanos = ragStartedNanos;
+        final var actorRolesForRag = resolveCurrentRoles(owner, false);
+        final var adaptiveComplexity = classifyAdaptiveComplexity(question);
+        final String adaptiveLang = "en".equals(TextLanguage.detect(question)) ? "en" : "vi";
+        com.hieu.edurepo.assistant.learning.AdaptiveLearningOrchestratorService.SyncTurnGuidance adaptiveGuidance = null;
+        if (adaptiveLearningService != null) {
+            try {
+                adaptiveGuidance = adaptiveLearningService.prepareSyncGuidance(
+                        question, routing.intent().name(), adaptiveComplexity, adaptiveLang,
+                        owner, actorRolesForRag, List.of("rag.retrieve"), correlationId);
+            } catch (RuntimeException ex) {
+                log.debug("Adaptive sync guidance skipped: {}", ex.getMessage());
+            }
+        }
         try (var _ = queryRecovery != null ? queryRecovery.openBudget()
                 : com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget.inactiveScope()) {
             conversations.consumeStandalone(owner);
@@ -817,6 +995,7 @@ public class GlobalChatService {
                     initialContext.retrievalMode(), retrievalMs, firstContext.chunks().size(), firstContext.retrievalMode());
             if (firstContext.chunks().isEmpty()) {
                 log.info("Assistant adaptive final: requestId={} status=NO_EVIDENCE reason={}", correlationId, recovery.reason());
+                reportNoEvidenceSignals(owner, question, adaptiveLang, adaptiveComplexity, adaptiveGuidance, retrievalMs);
                 String noEvidence = "Tôi chưa tìm thấy đủ thông tin về " + original + " trong các tài liệu hiện có.";
                 return new GlobalAnswer(
                         noEvidence,
@@ -828,9 +1007,13 @@ public class GlobalChatService {
             stage = "provider";
             com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget.checkActive();
             stageStartedNanos = System.nanoTime();
-            final String shortTermHistory = buildCompactHistoryForRag(owner, request.sessionId());
-            final String memoryEnhancedHistory = assembleBudgetedMemoryForRag(
-                    owner, request, question, shortTermHistory, firstContext.text(), listener);
+            // Do not pull unrelated prior conversation history when the user switched topics
+            final String shortTermHistory = topicSwitched ? "" : buildCompactHistoryForRag(owner, request.sessionId());
+            final var multiIntent = multiIntentClassifier != null
+                    ? multiIntentClassifier.classify(question, false) : null;
+            final String memoryEnhancedHistory = topicSwitched
+                    ? shortTermHistory
+                    : assembleBudgetedMemoryForRag(owner, request, question, shortTermHistory, firstContext.text(), listener);
             listener.onStage("MEMORY_LOADED", "Đã nạp ngữ cảnh hội thoại và bộ nhớ học tập", firstContext.chunks().size());
             listener.onStage("GENERATING", "Đang tổng hợp và truyền phát câu trả lời…", firstContext.chunks().size());
             var generated = AssistantToolRegistry.withOwner(owner, () -> {
@@ -895,18 +1078,28 @@ public class GlobalChatService {
 
             stage = "citation_validation";
             stageStartedNanos = System.nanoTime();
-            CitationValidationService.Validated validated;
+            var answerValidator = new GroundedAnswerValidator(citations);
+            List<String> traceSubQueries = context.trace() != null ? context.trace().subQueries() : List.of();
+            GroundedAnswerValidator.VerificationReport verification;
             try {
-                validated = new GroundedAnswerValidator(citations).validate(generated, context.chunks());
+                verification = answerValidator.verify(question, generated, context.chunks(), traceSubQueries);
             } catch (AssistantFailure citationFailure) {
+                monitoring.recordAnswerVerification(false, false, 1);
                 if (!"INVALID_CITATION".equals(citationFailure.code)) throw citationFailure;
                 log.warn("Assistant citation format rejected; retrying once: requestId={} clientRef={}",
                         correlationId, AssistantMonitoringService.safeId(request.clientMessageId()));
                 if (queryRecovery != null) queryRecovery.validate(context);
                 generated = AssistantToolRegistry.withOwner(owner,
                         () -> provider.generate(question, citations.repairInstruction(), context.text()));
-                validated = new GroundedAnswerValidator(citations).validate(generated, context.chunks());
+                verification = answerValidator.verify(question, generated, context.chunks(), traceSubQueries);
             }
+            monitoring.recordAnswerVerification(verification.passed(), verification.citationValid(), verification.warnings().size());
+            if (!verification.warnings().isEmpty()) {
+                log.info("Assistant answer verification diagnostics: requestId={} passed={} grounding={} numericOk={} subQueryCov={} warnings={}",
+                        correlationId, verification.passed(), verification.lexicalGroundedness(),
+                        verification.numericConsistent(), verification.subQueryCoverage(), verification.warnings().size());
+            }
+            CitationValidationService.Validated validated = verification.validated();
             List<Source> sources = new ArrayList<>();
             if (queryRecovery != null) queryRecovery.validate(context);
             for (int number : validated.sourceNumbers()) {
@@ -965,12 +1158,75 @@ public class GlobalChatService {
             }
             String retrievalCode="KEYWORD_FALLBACK".equals(context.retrievalMode())
                 ?"KEYWORD_FALLBACK":context.partial()?"PARTIAL_CONTEXT":null;
+            // Self-RAG bounded post-generation reflection check (0 extra LLM calls; never loops).
+            // Prevents unsupported / insufficient / contradictory outputs from entering Shared Semantic Cache.
+            if (selfRagEvaluator != null) {
+                var reflection = selfRagEvaluator.evaluate(question, context.chunks(), answer);
+                log.info("Assistant self_rag: requestId={} verdict={} isRel={} isSup={} isUse={} citations={} contradiction={}",
+                        correlationId, reflection.verdict(), reflection.isRelScore(), reflection.isSupScore(),
+                        reflection.isUseScore(), reflection.citationMarkersFound(), reflection.contradictionDetected());
+                if (reflection.verdict() == com.hieu.edurepo.assistant.retrieval.SelfRagEvaluator.ReflectionVerdict.UNSUPPORTED) {
+                    retrievalCode = "SELF_RAG_UNSUPPORTED";
+                } else if (reflection.verdict() == com.hieu.edurepo.assistant.retrieval.SelfRagEvaluator.ReflectionVerdict.INSUFFICIENT_CONTEXT) {
+                    retrievalCode = "SELF_RAG_INSUFFICIENT";
+                } else if (reflection.verdict() == com.hieu.edurepo.assistant.retrieval.SelfRagEvaluator.ReflectionVerdict.CONTRADICTORY) {
+                    retrievalCode = "SELF_RAG_CONTRADICTORY";
+                }
+            }
+            // Agent 7.0 – Phase 01: Intelligent Reflection Agent post-generation audit & bounded self-revision
+            boolean reflectionSecurityBlocked = false;
+            if (reflectionAgent != null) {
+                var actorRoles = actorRolesForRag;
+                boolean actorIsAdmin = actorRoles != null && actorRoles.contains(com.hieu.edurepo.enums.RoleName.ADMIN);
+                var refInput = com.hieu.edurepo.assistant.reflection.ReflectionResult.ReflectionInput
+                        .builder(question, answer, com.hieu.edurepo.assistant.reflection.ReflectionResult.ReflectionFlowType.RAG_QA)
+                        .evidenceChunks(context.chunks())
+                        .validDocumentIds(retrievedDocumentIds == null ? Set.of() : Set.copyOf(retrievedDocumentIds))
+                        .actor(actorRoles, actorIsAdmin)
+                        .modelVersion(generated.provider())
+                        .build();
+                var refOut = reflectionAgent.reflect(refInput);
+                answer = refOut.finalAnswer();
+                if (refOut.securityBlocked()) {
+                    reflectionSecurityBlocked = true;
+                    retrievalCode = "REFLECTION_SECURITY_BLOCK";
+                }
+                if (knowledgeAgentService != null) {
+                    try {
+                        knowledgeAgentService.ingestReflectionSignal(refInput, refOut);
+                    } catch (RuntimeException ex) {
+                        log.debug("Knowledge reflection signal skipped: {}", ex.getMessage());
+                    }
+                }
+            }
+            // Agent 8.0 – Phase 08: Async non-blocking Experience & Adaptive RAG feedback loop
+            recordAdaptiveRagTurnAsync(owner, actorRolesForRag, question, routing.intent().name(),
+                    adaptiveLang, adaptiveComplexity, adaptiveGuidance, context.chunks().size(),
+                    sources.size(), generated.confidence(), generated.provider(),
+                    retrievalCode, reflectionSecurityBlocked,
+                    java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - ragStartedNanos));
             List<com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock> proactiveBlocks =
                     (owner > 0 && mentorChatOrchestrator != null)
                             ? mentorChatOrchestrator.observeAndSuggestProactively(owner, persistedSessionId, original)
                             : List.of();
+            List<com.hieu.edurepo.assistant.dto.DocumentCardDto> multiIntentDocs = List.of();
+            if (multiIntent != null && catalogSearchService != null
+                    && multiIntent.allIntents().contains(com.hieu.edurepo.assistant.orchestration.EnhancedIntent.DOCUMENT_SEARCH)
+                    && !multiIntent.secondaryIntents().isEmpty()) {
+                try {
+                    String kw = publicStudyKeyword(question, routing.params().keyword());
+                    var docRes = catalogSearchService.search(
+                            new DocumentSearchRequest(kw, CatalogSortType.BEST, 4, null, null),
+                            "MULTI_INTENT_RECOMMEND", request.clientMessageId());
+                    if (docRes != null && docRes.documents() != null && !docRes.documents().isEmpty()) {
+                        multiIntentDocs = docRes.documents();
+                    }
+                } catch (RuntimeException ignored) {
+                    // Best-effort secondary intent enrichment; never fail grounded RAG answer
+                }
+            }
             return new GlobalAnswer(answer, "ANSWER", List.copyOf(sources), retrievalCode,
-                    true, routing.intent().name(), generated.provider(), answer, List.of(), 0,
+                    true, routing.intent().name(), generated.provider(), answer, multiIntentDocs, multiIntentDocs.size(),
                     generated.provider(), generated.difficulty(), generated.routeReason(), true, generated.confidence(),
                     ChatScope.GLOBAL.name()).withSessionId(persistedSessionId).withStructuredBlocks(proactiveBlocks);
         } catch (AssistantFailure e) {
@@ -979,11 +1235,151 @@ public class GlobalChatService {
             log.warn("Assistant failure: requestId={} clientMessageId={} stage={} code={} status={} stageDurationMs={} totalDurationMs={} causeType={} fallback=none",
                     correlationId, AssistantMonitoringService.safeId(request.clientMessageId()), stage, e.code, e.status, stageDurationMs, totalDurationMs,
                     e.getCause() == null ? e.getClass().getSimpleName() : e.getCause().getClass().getSimpleName());
+            reportChatFailureToSelfHealing(stage, e, correlationId, owner);
             return new GlobalAnswer(
                     failureMessage(stage, e), "ERROR", List.of(), e.code,
                     false, routing.intent().name(), "RAG", failureMessage(stage, e), List.of(), 0
             );
         }
+    }
+
+    private static com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.QueryComplexity classifyAdaptiveComplexity(String question) {
+        if (question == null || question.isBlank()) {
+            return com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.QueryComplexity.SIMPLE;
+        }
+        int len = question.strip().length();
+        String lower = question.toLowerCase(Locale.ROOT);
+        boolean multiHop = lower.contains("so sánh") || lower.contains("compare")
+                || lower.contains("khác nhau") || lower.contains("phân tích")
+                || lower.contains("kiến trúc") || len > 140;
+        if (multiHop) return com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.QueryComplexity.COMPLEX_MULTI_HOP;
+        return len > 55
+                ? com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.QueryComplexity.MODERATE
+                : com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.QueryComplexity.SIMPLE;
+    }
+
+    private void reportNoEvidenceSignals(
+            long owner,
+            String question,
+            String lang,
+            com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.QueryComplexity complexity,
+            com.hieu.edurepo.assistant.learning.AdaptiveLearningOrchestratorService.SyncTurnGuidance guidance,
+            long latencyMs
+    ) {
+        if (knowledgeAgentService != null) {
+            try {
+                var sig = new com.hieu.edurepo.assistant.knowledge.KnowledgeModels.KnowledgeSignal(
+                        "chat_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10),
+                        "RAG_EMPTY",
+                        owner,
+                        question,
+                        lang,
+                        com.hieu.edurepo.assistant.knowledge.KnowledgeModels.SkillLevel.GENERAL,
+                        false, null, null,
+                        0, 0, 0.0,
+                        false, true, true, true,
+                        false, true, true, false, false, false,
+                        java.time.Instant.now().toString());
+                knowledgeAgentService.ingestSignal(sig);
+            } catch (RuntimeException ex) {
+                log.debug("Knowledge no-evidence signal skipped: {}", ex.getMessage());
+            }
+        }
+        if (adaptiveLearningService != null) {
+            try {
+                String strategyId = (guidance != null && guidance.ragStrategy() != null && guidance.ragStrategy().activeProfile() != null)
+                        ? guidance.ragStrategy().activeProfile().strategyVersionId() : "baseline-v1";
+                var ragOutcome = new com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.RagRetrievalOutcome(
+                        strategyId, complexity, lang, 0.0, false, false, latencyMs, 0,
+                        java.time.Instant.now().toString());
+                adaptiveLearningService.recordTurnOutcomeAsync(null, ragOutcome);
+            } catch (RuntimeException ex) {
+                log.debug("Adaptive no-evidence outcome skipped: {}", ex.getMessage());
+            }
+        }
+    }
+
+    private void recordAdaptiveRagTurnAsync(
+            long owner,
+            Set<com.hieu.edurepo.enums.RoleName> actorRoles,
+            String question,
+            String intent,
+            String lang,
+            com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.QueryComplexity complexity,
+            com.hieu.edurepo.assistant.learning.AdaptiveLearningOrchestratorService.SyncTurnGuidance guidance,
+            int chunksReturned,
+            int citationCount,
+            double confidence,
+            String modelVersion,
+            String retrievalCode,
+            boolean securityBlocked,
+            long totalDurationMs
+    ) {
+        if (adaptiveLearningService == null || securityBlocked) return;
+        try {
+            boolean grounded = !"SELF_RAG_UNSUPPORTED".equals(retrievalCode)
+                    && !"SELF_RAG_CONTRADICTORY".equals(retrievalCode);
+            boolean citationValid = citationCount > 0;
+            double evidenceScore = Math.max(0.0, Math.min(1.0,
+                    confidence > 0.0 ? confidence : (chunksReturned > 0 ? 0.72 : 0.0)));
+            String strategyId = (guidance != null && guidance.ragStrategy() != null && guidance.ragStrategy().activeProfile() != null)
+                    ? guidance.ragStrategy().activeProfile().strategyVersionId() : "baseline-v1";
+            var expReq = new com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.ExperienceWriteRequest(
+                    "GLOBAL_RAG_QA",
+                    intent,
+                    com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.ExperienceScope.USER_PRIVATE,
+                    com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.ExperienceTier.SHORT_TERM,
+                    owner,
+                    actorRoles,
+                    question,
+                    strategyId,
+                    List.of("rag.retrieve", "ollama.generate"),
+                    grounded ? "GROUNDED_ANSWER" : ("WEAK_GROUNDING:" + retrievalCode),
+                    grounded && citationValid,
+                    evidenceScore,
+                    totalDurationMs,
+                    null,
+                    modelVersion == null ? "edurepo-qwen35:2b" : modelVersion
+            );
+            var ragOutcome = new com.hieu.edurepo.assistant.learning.AdaptiveLearningModels.RagRetrievalOutcome(
+                    strategyId, complexity, lang, evidenceScore, citationValid, grounded,
+                    totalDurationMs, chunksReturned, java.time.Instant.now().toString());
+            adaptiveLearningService.recordTurnOutcomeAsync(expReq, ragOutcome);
+        } catch (RuntimeException ex) {
+            log.debug("Adaptive learning async recording skipped: {}", ex.getMessage());
+        }
+    }
+
+    private void reportChatFailureToSelfHealing(String stage, AssistantFailure failure, String correlationId, long owner) {
+        if (selfHealingAgentService == null || failure == null) return;
+        if ("CANCELLED".equals(failure.code) || failure.status < 500) return;
+        final String sourceComponent = "provider".equals(stage) ? "OLLAMA" : "RAG";
+        final String affectedResource = "provider".equals(stage) ? "ollama:chat" : "rag:global";
+        final String errorCode = failure.code == null || failure.code.isBlank() ? "CHAT_FAILURE" : failure.code;
+        final String msg = failure.getMessage() == null ? "Lỗi luồng hỏi đáp RAG" : failure.getMessage();
+        var signal = new com.hieu.edurepo.assistant.selfhealing.SelfHealingModels.IncidentSignal(
+                sourceComponent,
+                errorCode,
+                msg,
+                affectedResource,
+                null, null, null, null,
+                "chat-user-" + owner,
+                Set.of(com.hieu.edurepo.enums.RoleName.USER),
+                true,
+                2,
+                1.0,
+                1.0,
+                Map.of("stage", stage == null ? "unknown" : stage, "requestId", correlationId == null ? "" : correlationId),
+                java.time.Instant.now().toString()
+        );
+        // Dispatch off the user-facing HTTP thread so Self-Healing never adds latency to error responses
+        Thread.ofVirtual().name("self-heal-chat-signal").start(() -> {
+            try {
+                selfHealingAgentService.reportAndHandle(signal, false, false);
+            } catch (RuntimeException ex) {
+                log.debug("Self-Healing chat failure signal ignored: {}", ex.getMessage());
+            }
+        });
     }
 
     private static String formatRemainingRestriction(long totalSeconds) {
@@ -1222,10 +1618,10 @@ public class GlobalChatService {
         return switch (failure.code) {
             case "WEB_SEARCH_MODEL_NOT_FOUND" -> "model tìm kiếm AI chưa khả dụng";
             case "WEB_SEARCH_UNSUPPORTED" -> "model chưa hỗ trợ tìm kiếm Internet";
-            case "PROVIDER_AUTH", "PROVIDER_FORBIDDEN" -> "lỗi xác thực hoặc quyền truy cập OpenAI";
-            case "PROVIDER_QUOTA" -> "tài khoản OpenAI đã hết hạn mức";
+            case "PROVIDER_AUTH", "PROVIDER_FORBIDDEN" -> "lỗi xác thực hoặc quyền truy cập nhà cung cấp AI";
+            case "PROVIDER_QUOTA" -> "tài khoản AI đã hết hạn mức";
             case "PROVIDER_RATE_LIMIT", "WEB_SEARCH_BUSY" -> "dịch vụ AI đang quá tải hoặc giới hạn tốc độ";
-            case "PROVIDER_TIMEOUT" -> "quá thời gian phản hồi từ OpenAI";
+            case "PROVIDER_TIMEOUT" -> "quá thời gian phản hồi từ dịch vụ AI";
             case "PROVIDER_NETWORK_ERROR" -> "lỗi kết nối mạng đến dịch vụ AI";
             case "WEB_SEARCH_CIRCUIT_OPEN" -> "hệ thống đang tạm ngắt tìm kiếm Internet do lỗi liên tiếp";
             default -> "dịch vụ tìm kiếm AI tạm thời gián đoạn";
@@ -1302,11 +1698,19 @@ public class GlobalChatService {
     }
 
     private GlobalAnswer persistCatalog(long owner, Ask request, GlobalAnswer answer) {
-        return answer.withSessionId(persistGlobalExchange(owner, request, answer.answer(), answer.code()));
+        String sid = persistGlobalExchange(owner, request, answer.answer(), answer.code());
+        if (answer.documents() != null && !answer.documents().isEmpty()) {
+            rememberSessionDocuments(owner, sid != null ? sid : request.sessionId(), answer.documents());
+        }
+        return answer.withSessionId(sid);
     }
 
     private GlobalAnswer persistDirect(long owner, Ask request, GlobalAnswer answer) {
         if (!answer.success()) return answer;
-        return answer.withSessionId(persistGlobalExchange(owner, request, answer.answer(), answer.code()));
+        String sid = persistGlobalExchange(owner, request, answer.answer(), answer.code());
+        if (answer.documents() != null && !answer.documents().isEmpty()) {
+            rememberSessionDocuments(owner, sid != null ? sid : request.sessionId(), answer.documents());
+        }
+        return answer.withSessionId(sid);
     }
 }

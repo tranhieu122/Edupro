@@ -6,6 +6,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -39,7 +40,21 @@ public final class DocumentTextExtractor {
             this(page,section,text,-1,-1,null,null,null,null,page==null?"UNKNOWN":"PAGE",null,null,null,List.of());
         }
     }
+    public record PageExtraction(String text, List<TextSpan> spans) {
+        public static PageExtraction empty() {
+            return new PageExtraction("", List.of());
+        }
+    }
     public record Extracted(List<Block> blocks, boolean partial) {}
+
+    public static PageExtraction extractSinglePdfPage(PDDocument pdf, int page, double pageWidth, double pageHeight) throws IOException {
+        var stripper = new PositionAwarePdfStripper(pageWidth, pageHeight);
+        stripper.setStartPage(page);
+        stripper.setEndPage(page);
+        stripper.getText(pdf);
+        var pageContent = stripper.build();
+        return new PageExtraction(pageContent.text(), pageContent.spans());
+    }
     public static Extracted extract(Path path, String name, int maxPages, int maxChars) throws IOException {
         // Hàm này không được nhận URL hoặc path từ client; caller chỉ truyền file
         // đã được FileStorageService kiểm tra và resolve trong vùng upload.
@@ -49,9 +64,13 @@ public final class DocumentTextExtractor {
         String extension=name.toLowerCase(Locale.ROOT);
         if(extension.endsWith(".pdf")) {
             try(var pdf=Loader.loadPDF(path.toFile())) {
-                if(pdf.isEncrypted()) throw new IOException("ENCRYPTED");
-                if(pdf.getNumberOfPages()>maxPages) partial=true;
-                for(int page=1;page<=Math.min(pdf.getNumberOfPages(),maxPages);page++) {
+                if(pdf.isEncrypted()) {
+                    throw new IOException("ENCRYPTED");
+                }
+                int pageCount=pdf.getNumberOfPages();
+                int processPages=Math.min(pageCount,maxPages);
+                if(pageCount>maxPages) partial=true;
+                for(int page=1;page<=processPages;page++) {
                     PDPage pdPage=pdf.getPage(page-1);
                     PDRectangle cropBox=pdPage.getCropBox();
                     int rotation=Math.floorMod(pdPage.getRotation(),360);
@@ -401,8 +420,13 @@ public final class DocumentTextExtractor {
             }
         } catch(Exception e) {
             String code=e.getMessage();
-            Set<String> safe=Set.of("ENCRYPTED","TOO_MANY_PAGES","TEXT_LIMIT","UNSUPPORTED_FORMAT","NO_TEXT_OCR_REQUIRED");
-            try {Files.writeString(Path.of(args[2]),safe.contains(code==null?"":code)?code:"INVALID_FILE");}
+            Set<String> safe=Set.of(
+                "ENCRYPTED","PASSWORD_PROTECTED","TOO_MANY_PAGES","TEXT_LIMIT",
+                "UNSUPPORTED_FORMAT","NO_TEXT_OCR_REQUIRED","PDF_SCAN_ONLY",
+                "EMPTY_CONTENT","CORRUPTED_FILE","EXTRACTION_FAILED","FILE_TOO_LARGE","FILE_NOT_FOUND"
+            );
+            String mapped=safe.contains(code==null?"":code)?code:"EXTRACTION_FAILED";
+            try {Files.writeString(Path.of(args[2]),mapped);}
             catch(IOException ignored) {}
             System.exit(2);
         }

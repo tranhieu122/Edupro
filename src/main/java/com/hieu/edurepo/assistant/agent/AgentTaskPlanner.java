@@ -1,0 +1,640 @@
+package com.hieu.edurepo.assistant.agent;
+
+import com.hieu.edurepo.assistant.agent.AgentModels.*;
+import com.hieu.edurepo.assistant.config.AssistantProperties;
+import com.hieu.edurepo.assistant.dto.DocumentCardDto;
+import com.hieu.edurepo.assistant.service.QueryNormalizationService;
+import org.springframework.stereotype.Component;
+
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Deterministic Execution Mode Selector (Modes 0–6) and Dependency-Aware DAG Task Planner
+ * for EduRepo AI Agent 6.0.
+ *
+ * <p>Runs 100% locally (0 OpenAI calls) and validates every generated plan for cycle-freedom,
+ * missing dependencies, duplicate step IDs, step budget caps, and forbidden tool rejection.</p>
+ */
+@Component
+public class AgentTaskPlanner {
+
+    private static final Pattern HOUR_RANGE_PATTERN = Pattern.compile(
+            "(?i)(?:tu|from)\\s+(\\d{1,2})\\s*(?:h|gio|:00)?\\s*(?:den|toi|to|-)\\s*(\\d{1,2})\\s*(?:h|gio|:00)?");
+    private static final Pattern TOP_N_PATTERN = Pattern.compile(
+            "(?i)(?:top|tim|liet ke|cho toi|goi y|xem)?\\s*\\b(\\d{1,2})\\s+(?:tai lieu|hoc lieu|documents?|bai|giao trinh)\\b");
+    private static final Pattern QUOTED_TITLE = Pattern.compile("[\"“'`]([^\"”'`]{2,180})[\"”'`]");
+    private static final Pattern STATS_NUMBERS = Pattern.compile("-?\\d+(?:[.,]\\d+)?");
+    private static final Pattern MULTI_OP_ARITHMETIC = Pattern.compile(
+            "^[0-9.,+\\-*/×÷%^()\\s]+$");
+
+    private final AgentPermissionGuard permissionGuard;
+    private final AssistantProperties properties;
+
+    public AgentTaskPlanner(AgentPermissionGuard permissionGuard, AssistantProperties properties) {
+        this.permissionGuard = permissionGuard;
+        this.properties = properties;
+    }
+
+    public record PlanValidation(boolean valid, List<String> errors) {
+        public static PlanValidation ok() { return new PlanValidation(true, List.of()); }
+        public static PlanValidation fail(List<String> errors) { return new PlanValidation(false, List.copyOf(errors)); }
+    }
+
+    public record PlanningOutcome(
+            TaskPlan plan,
+            boolean blocked,
+            String blockCode,
+            String blockMessageVi,
+            String clarificationMessageVi
+    ) {
+        public static PlanningOutcome planned(TaskPlan plan) {
+            return new PlanningOutcome(plan, false, null, null, null);
+        }
+
+        public static PlanningOutcome blocked(String taskId, String code, String messageVi) {
+            TaskPlan empty = new TaskPlan(taskId, ExecutionMode.MODE_0_DIRECT, List.of(), 0, 0, code, messageVi);
+            return new PlanningOutcome(empty, true, code, messageVi, null);
+        }
+
+        public static PlanningOutcome clarify(String taskId, String intent, String messageVi) {
+            TaskPlan empty = new TaskPlan(taskId, ExecutionMode.MODE_6_CLARIFICATION, List.of(), 0, 0, intent, messageVi);
+            return new PlanningOutcome(empty, false, null, null, messageVi);
+        }
+
+        public static PlanningOutcome passThroughToRag(String taskId, String rationale) {
+            TaskPlan empty = new TaskPlan(taskId, ExecutionMode.MODE_2_STANDARD_RAG, List.of(), 0, 1, "STANDARD_RAG", rationale);
+            return new PlanningOutcome(empty, false, null, null, null);
+        }
+    }
+
+    /**
+     * Selects the optimal Execution Mode (0..6) and builds a validated dependency-aware {@link TaskPlan}.
+     */
+    public PlanningOutcome plan(String rawQuestion,
+                                boolean isAdmin,
+                                Long scopedDocumentId,
+                                List<DocumentCardDto> priorSessionDocuments) {
+        String taskId = "agt_" + UUID.randomUUID().toString().substring(0, 10);
+        if (rawQuestion == null || rawQuestion.isBlank()) {
+            return PlanningOutcome.passThroughToRag(taskId, "empty_question");
+        }
+        String original = rawQuestion.strip();
+        String folded = QueryNormalizationService.fold(original);
+        int maxTools = Math.max(1, Math.min(8, properties.getAgentMaxToolCalls()));
+
+        // 0. Unconditional Forbidden Action Guard (auto-approve/reject/publish, bulk delete, role change, arbitrary SQL/shell/code)
+        var forbidden = permissionGuard.inspectForbiddenAction(original);
+        if (forbidden.forbidden()) {
+            return PlanningOutcome.blocked(taskId, forbidden.category(), forbidden.messageVi());
+        }
+
+        // 1. Explicit Internet search by non-Admin -> route explicitly to search_internet so Backend Permission Guard denies cleanly
+        boolean explicitWebAsk = isExplicitInternetSearchRequest(folded);
+        if (explicitWebAsk && !isAdmin) {
+            TaskStep step = new TaskStep("step_web", AgentDeterministicTools.TOOL_SEARCH_INTERNET,
+                    Map.of("query", truncate(original, 220)), List.of(), 5_000L, false);
+            return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_3_SINGLE_TOOL,
+                    List.of(step), maxTools, 0, "ADMIN_WEB_SEARCH_CHECK",
+                    "Non-admin explicit internet search must be evaluated by AgentPermissionGuard"));
+        }
+        // Admin web search continues seamlessly through existing AdminWebResearchService streaming pipeline
+        if (explicitWebAsk) {
+            return PlanningOutcome.passThroughToRag(taskId, "admin_web_research_pipeline");
+        }
+
+        // 2. Document-scoped chat (when scopedDocumentId != null) -> keep Advanced RAG 5.0 intact unless explicitly local calc/diagram
+        if (scopedDocumentId != null && scopedDocumentId > 0) {
+            if (isDiagramRequest(folded)) {
+                return buildDiagramPlan(taskId, folded, maxTools);
+            }
+            Optional<PlanningOutcome> calc = tryBuildCalculationPlan(taskId, original, folded, maxTools);
+            if (calc.isPresent()) return calc.get();
+            return PlanningOutcome.passThroughToRag(taskId, "scoped_document_rag");
+        }
+
+        // 3. Verified Mermaid Diagram templates (Mode 1 Local Tool, 0 OpenAI calls)
+        if (properties.isLocalToolExecutionEnabled() && isDiagramRequest(folded)) {
+            return buildDiagramPlan(taskId, folded, maxTools);
+        }
+
+        // 4. Deterministic Local Calculation & Descriptive Statistics (Mode 1 Local Tool, 0 OpenAI calls)
+        if (properties.isLocalToolExecutionEnabled()) {
+            Optional<PlanningOutcome> calcPlan = tryBuildCalculationPlan(taskId, original, folded, maxTools);
+            if (calcPlan.isPresent()) {
+                return calcPlan.get();
+            }
+        }
+
+        // 5. Follow-up visualization or comparison on prior turn's documents (Scenario 10)
+        if (isFollowUpChartOrCompare(folded)) {
+            List<DocumentCardDto> prior = priorSessionDocuments == null ? List.of() : priorSessionDocuments;
+            if (prior.isEmpty()) {
+                return PlanningOutcome.clarify(taskId, "FOLLOWUP_CLARIFICATION",
+                        "Mình chưa thấy danh sách tài liệu nào từ lượt tìm kiếm trước trong phiên này. "
+                                + "Bạn hãy nêu chủ đề tài liệu (ví dụ: *\"Tìm 5 tài liệu Spring Boot có lượt tải cao nhất và vẽ biểu đồ\"*) để mình truy xuất và dựng biểu đồ từ dữ liệu thực tế nhé.");
+            }
+            return buildFollowUpVisualizationPlan(taskId, folded, prior, maxTools);
+        }
+
+        // 6. Time-bounded real statistics query (Scenario 1: "Có bao nhiêu lượt tải từ 8 giờ đến 12 giờ hôm nay?")
+        if (isTimeBoundedStatsRequest(folded)) {
+            return buildTimeBoundedStatsPlan(taskId, folded, maxTools);
+        }
+
+        // 7. Submit Document Draft Preview with Human-in-the-loop Confirmation Gate (Scenario 5)
+        if (isSubmissionDraftRequest(folded)) {
+            return buildSubmissionDraftPlan(taskId, original, folded, maxTools);
+        }
+
+        // 8. Personal Learning Profile + Recommended Next Documents (Scenario 4)
+        if (isLearningProfileRecommendationRequest(folded)) {
+            return buildLearningProfilePlan(taskId, original, folded, maxTools);
+        }
+
+        // 9. Multi-tool Document Search + Compare + Chart / Export (Scenario 3, Mode 4 Multi-Tool)
+        if (properties.isMultiToolExecutionEnabled() && isMultiToolCatalogWorkflow(folded)) {
+            return buildMultiToolCatalogPlan(taskId, original, folded, maxTools);
+        }
+
+        // 10. All other queries (standard RAG content Q&A, simple catalog, HRAM, greetings, mentor) pass through unchanged!
+        return PlanningOutcome.passThroughToRag(taskId, "preserve_existing_rag5_and_cache_pipeline");
+    }
+
+    /** Validates a TaskPlan DAG: max step budget, no duplicate IDs, valid dependencies, acyclic, no forbidden tools. */
+    public PlanValidation validatePlan(TaskPlan plan) {
+        if (plan == null) {
+            return PlanValidation.fail(List.of("TaskPlan is null."));
+        }
+        List<String> errors = new ArrayList<>();
+        List<TaskStep> steps = plan.steps() == null ? List.of() : plan.steps();
+        if (steps.size() > Math.max(1, plan.maxToolCalls()) && !steps.isEmpty()) {
+            errors.add("Plan exceeds maxToolCalls (" + steps.size() + " > " + plan.maxToolCalls() + ").");
+        }
+
+        Map<String, TaskStep> byId = new LinkedHashMap<>();
+        for (TaskStep s : steps) {
+            if (s.stepId() == null || s.stepId().isBlank()) {
+                errors.add("Step has blank stepId.");
+                continue;
+            }
+            if (byId.putIfAbsent(s.stepId(), s) != null) {
+                errors.add("Duplicate stepId: " + s.stepId());
+            }
+            if (s.toolId() == null || s.toolId().isBlank()) {
+                errors.add("Step " + s.stepId() + " has blank toolId.");
+            } else if (AgentPermissionGuard.FORBIDDEN_TOOL_IDS.contains(s.toolId())) {
+                errors.add("Step " + s.stepId() + " references forbidden tool: " + s.toolId());
+            }
+        }
+
+        // Check dependency existence
+        for (TaskStep s : steps) {
+            if (s.dependencies() == null) continue;
+            for (String dep : s.dependencies()) {
+                if (!byId.containsKey(dep)) {
+                    errors.add("Step " + s.stepId() + " depends on missing step: " + dep);
+                }
+                if (Objects.equals(dep, s.stepId())) {
+                    errors.add("Step " + s.stepId() + " cannot depend on itself.");
+                }
+            }
+        }
+
+        // Kahn's topological cycle detection
+        if (errors.isEmpty() && !steps.isEmpty()) {
+            Map<String, Integer> inDegree = new HashMap<>();
+            Map<String, List<String>> adj = new HashMap<>();
+            for (TaskStep s : steps) {
+                inDegree.put(s.stepId(), s.dependencies() == null ? 0 : s.dependencies().size());
+                adj.put(s.stepId(), new ArrayList<>());
+            }
+            for (TaskStep s : steps) {
+                if (s.dependencies() != null) {
+                    for (String dep : s.dependencies()) {
+                        adj.get(dep).add(s.stepId());
+                    }
+                }
+            }
+            Deque<String> queue = new ArrayDeque<>();
+            for (var e : inDegree.entrySet()) {
+                if (e.getValue() == 0) queue.add(e.getKey());
+            }
+            int visited = 0;
+            while (!queue.isEmpty()) {
+                String cur = queue.poll();
+                visited++;
+                for (String nxt : adj.getOrDefault(cur, List.of())) {
+                    int deg = inDegree.get(nxt) - 1;
+                    inDegree.put(nxt, deg);
+                    if (deg == 0) queue.add(nxt);
+                }
+            }
+            if (visited < steps.size()) {
+                errors.add("TaskPlan contains circular step dependencies.");
+            }
+        }
+        return errors.isEmpty() ? PlanValidation.ok() : PlanValidation.fail(errors);
+    }
+
+    private PlanningOutcome buildDiagramPlan(String taskId, String folded, int maxTools) {
+        String template = "document_review_workflow";
+        if (folded.contains("rag")) {
+            template = "rag_architecture";
+        } else if (folded.contains("agent") || folded.contains("tool calling")) {
+            template = "agent_architecture";
+        } else if (folded.contains("submitter") || folded.contains("dang ky quyen")) {
+            template = "submitter_onboarding";
+        }
+        TaskStep step = new TaskStep("step_diagram", AgentDeterministicTools.TOOL_BUILD_DIAGRAM_TEMPLATE,
+                Map.of("template", template), List.of(), 2_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_1_LOCAL_TOOL,
+                List.of(step), maxTools, 0, "VERIFIED_DIAGRAM", "Local verified EduRepo Mermaid template"));
+    }
+
+    private Optional<PlanningOutcome> tryBuildCalculationPlan(String taskId, String original, String folded, int maxTools) {
+        // Descriptive statistics request (mean, median, stddev, variance)
+        boolean asksStats = (folded.contains("trung binh") || folded.contains("trung vi")
+                || folded.contains("do lech chuan") || folded.contains("phuong sai")
+                || folded.contains("mean") || folded.contains("median") || folded.contains("stddev"))
+                && !folded.contains("tai lieu") && !folded.contains("danh gia");
+        if (asksStats) {
+            List<Double> nums = extractNumbers(original);
+            if (nums.size() >= 2) {
+                TaskStep step = new TaskStep("step_calc_stats", AgentDeterministicTools.TOOL_CALCULATE_EXPRESSION,
+                        Map.of("mode", "statistics", "values", nums), List.of(), 2_000L, false);
+                return Optional.of(PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_1_LOCAL_TOOL,
+                        List.of(step), maxTools, 0, "LOCAL_STATISTICS", "Deterministic descriptive statistics")));
+            }
+        }
+
+        // Complex multi-operator or parenthesized arithmetic expression
+        String cleaned = original.strip()
+                .replaceAll("[?？!！]+$", "")
+                .replaceFirst("(?iu)^(?:tính|hãy tính|tinh|hay tinh|calculate|compute|kết quả|ket qua)\\s+", "")
+                .replaceFirst("(?iu)\\s*(?:bằng bao nhiêu|bang bao nhieu|là bao nhiêu|la bao nhieu|bằng mấy|bang may)$", "")
+                .strip();
+        if (cleaned.endsWith("=")) cleaned = cleaned.substring(0, cleaned.length() - 1).strip();
+        boolean hasParenthesesOrPower = cleaned.contains("(") || cleaned.contains("^");
+        int opCount = countOperators(cleaned);
+        if ((hasParenthesesOrPower || opCount >= 2) && MULTI_OP_ARITHMETIC.matcher(cleaned).matches()
+                && cleaned.matches(".*\\d.*")) {
+            TaskStep step = new TaskStep("step_calc", AgentDeterministicTools.TOOL_CALCULATE_EXPRESSION,
+                    Map.of("mode", "arithmetic", "expression", cleaned), List.of(), 1_500L, false);
+            return Optional.of(PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_1_LOCAL_TOOL,
+                    List.of(step), maxTools, 0, "LOCAL_CALCULATION", "Deterministic multi-operator BigDecimal math")));
+        }
+        return Optional.empty();
+    }
+
+    private PlanningOutcome buildTimeBoundedStatsPlan(String taskId, String folded, int maxTools) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        String metric = (folded.contains("luot xem") || folded.contains("xem") && !folded.contains("tai"))
+                ? "views" : "downloads";
+        args.put("metric", metric);
+
+        Matcher hm = HOUR_RANGE_PATTERN.matcher(folded);
+        if (hm.find()) {
+            int startH = Integer.parseInt(hm.group(1));
+            int endH = Integer.parseInt(hm.group(2));
+            args.put("period", "custom_hours");
+            args.put("startHour", startH);
+            args.put("endHour", endH);
+        } else if (folded.contains("hom qua") || folded.contains("yesterday")) {
+            args.put("period", "yesterday");
+        } else if (folded.contains("tuan nay") || folded.contains("this week")) {
+            args.put("period", "this_week");
+        } else if (folded.contains("thang nay") || folded.contains("this month")) {
+            args.put("period", "this_month");
+        } else if (folded.contains("nam nay") || folded.contains("this year")) {
+            args.put("period", "this_year");
+        } else if (folded.contains("hom nay") || folded.contains("today")) {
+            args.put("period", "today");
+        } else {
+            args.put("period", "all_time");
+        }
+
+        TaskStep step = new TaskStep("step_stats", AgentDeterministicTools.TOOL_GET_DOCUMENT_STATISTICS,
+                args, List.of(), 4_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_3_SINGLE_TOOL,
+                List.of(step), maxTools, 0, "TIME_BOUNDED_STATISTICS", "Real MySQL time-bounded statistics"));
+    }
+
+    private PlanningOutcome buildSubmissionDraftPlan(String taskId, String original, String folded, int maxTools) {
+        String title = "";
+        Matcher qm = QUOTED_TITLE.matcher(original);
+        if (qm.find()) {
+            title = qm.group(1).strip();
+        } else {
+            // Try extracting after "tiêu đề" / "tên" / "về"
+            Matcher tm = Pattern.compile("(?iu)(?:tiêu đề|tieu de|tên tài liệu|ten tai lieu|nộp tài liệu)\\s*:?\\s*(.{3,160})$")
+                    .matcher(original);
+            if (tm.find()) {
+                title = tm.group(1).replaceAll("[.?!]+$", "").strip();
+            }
+        }
+        if (title.isBlank() || title.length() < 3) {
+            return PlanningOutcome.clarify(taskId, "SUBMISSION_TITLE_REQUIRED",
+                    "Để tạo bản nháp nộp tài liệu an toàn (có bước xác nhận trước khi gửi), vui lòng cho biết **tiêu đề tài liệu** trong dấu ngoặc kép (ví dụ: *\"Tạo bản nháp nộp tài liệu \\\"Giáo trình Spring Boot 3\\\"\"*).");
+        }
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("title", truncate(title, 180));
+        args.put("category", "Học liệu chuyên ngành");
+        args.put("description", "Bản nháp được chuẩn bị qua AI Agent 6.0 (yêu cầu người dùng xác nhận và kiểm duyệt thủ công).");
+        TaskStep step = new TaskStep("step_submit_preview", AgentDeterministicTools.TOOL_SUBMIT_DOCUMENT_PREVIEW,
+                args, List.of(), 3_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_3_SINGLE_TOOL,
+                List.of(step), maxTools, 0, "SUBMISSION_DRAFT_PREVIEW",
+                "High-risk submission preview requiring confirmation gate"));
+    }
+
+    private PlanningOutcome buildLearningProfilePlan(String taskId, String original, String folded, int maxTools) {
+        TaskStep profileStep = new TaskStep("step_profile", AgentDeterministicTools.TOOL_GET_LEARNING_PROFILE,
+                Map.of(), List.of(), 3_000L, false);
+        Map<String, Object> recArgs = new LinkedHashMap<>();
+        String topic = extractTopicAfterKeywords(original);
+        if (!topic.isBlank()) {
+            recArgs.put("topic", topic);
+        }
+        recArgs.put("limit", 5);
+        TaskStep recStep = new TaskStep("step_recommend", AgentDeterministicTools.TOOL_RECOMMEND_DOCUMENTS,
+                recArgs, List.of(), 4_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_4_MULTI_TOOL,
+                List.of(profileStep, recStep), maxTools, 0, "PERSONALIZED_LEARNING_NEXT_STEP",
+                "Parallel learning profile lookup + catalog recommendation"));
+    }
+
+    private PlanningOutcome buildMultiToolCatalogPlan(String taskId, String original, String folded, int maxTools) {
+        int limit = 5;
+        Matcher lm = TOP_N_PATTERN.matcher(folded);
+        if (lm.find()) {
+            try {
+                limit = Math.max(1, Math.min(20, Integer.parseInt(lm.group(1))));
+            } catch (NumberFormatException ignored) {}
+        }
+
+        String sortBy = "relevance";
+        String chartMetric = "downloadCount";
+        if (folded.contains("luot tai") || folded.contains("tai nhieu") || folded.contains("download")) {
+            sortBy = "downloads";
+            chartMetric = "downloadCount";
+        } else if (folded.contains("danh gia") || folded.contains("rating") || folded.contains("sao")) {
+            sortBy = "rating";
+            chartMetric = "averageRating";
+        } else if (folded.contains("luot xem") || folded.contains("xem nhieu") || folded.contains("view")) {
+            sortBy = "views";
+            chartMetric = "viewCount";
+        } else if (folded.contains("moi nhat") || folded.contains("gan day") || folded.contains("newest")) {
+            sortBy = "newest";
+        }
+
+        String keyword = extractCatalogTopic(original);
+        Map<String, Object> searchArgs = new LinkedHashMap<>();
+        if (!keyword.isBlank()) searchArgs.put("keyword", truncate(keyword, 140));
+        searchArgs.put("sortBy", sortBy);
+        searchArgs.put("limit", limit);
+
+        List<TaskStep> steps = new ArrayList<>();
+        steps.add(new TaskStep("step_search", AgentDeterministicTools.TOOL_SEARCH_DOCUMENTS,
+                searchArgs, List.of(), 4_000L, false));
+
+        boolean wantsCompare = folded.contains("so sanh") || folded.contains("bang so sanh") || folded.contains("compare");
+        boolean wantsChart = folded.contains("bieu do") || folded.contains("ve bieu do") || folded.contains("chart")
+                || folded.contains("truc quan");
+        boolean wantsCsv = folded.contains("csv");
+        boolean wantsJson = folded.contains("json");
+
+        if (wantsCompare) {
+            steps.add(new TaskStep("step_compare", AgentDeterministicTools.TOOL_COMPARE_DOCUMENTS,
+                    Map.of("sourceStepId", "step_search", "columns", selectComparisonColumns(folded)),
+                    List.of("step_search"), 3_000L, false));
+        }
+        if (wantsChart) {
+            String chartType = detectChartType(folded);
+            String title = keyword.isBlank()
+                    ? "Biểu đồ " + metricLabelVi(chartMetric) + " các tài liệu nổi bật"
+                    : "Biểu đồ " + metricLabelVi(chartMetric) + " — " + keyword;
+            steps.add(new TaskStep("step_chart", AgentDeterministicTools.TOOL_BUILD_CHART_DATA,
+                    Map.of("sourceStepId", "step_search", "chartType", chartType, "metric", chartMetric, "title", truncate(title, 120)),
+                    List.of("step_search"), 2_000L, true));
+        }
+        if (wantsCsv || wantsJson) {
+            steps.add(new TaskStep("step_export", AgentDeterministicTools.TOOL_EXPORT_REPORT,
+                    Map.of("sourceStepId", "step_search", "format", wantsCsv ? "csv" : "json"),
+                    List.of("step_search"), 2_000L, true));
+        }
+
+        ExecutionMode mode = steps.size() >= 3 ? ExecutionMode.MODE_5_BOUNDED_AGENTIC : ExecutionMode.MODE_4_MULTI_TOOL;
+        return PlanningOutcome.planned(new TaskPlan(taskId, mode, steps, maxTools, 0,
+                "MULTI_TOOL_CATALOG_ANALYSIS", "Search documents then run compare/chart steps in parallel"));
+    }
+
+    private PlanningOutcome buildFollowUpVisualizationPlan(String taskId, String folded,
+                                                           List<DocumentCardDto> prior, int maxTools) {
+        String metric = folded.contains("luot xem") ? "viewCount"
+                : folded.contains("danh gia") || folded.contains("sao") ? "averageRating" : "downloadCount";
+        List<String> labels = new ArrayList<>();
+        List<Double> values = new ArrayList<>();
+        List<Long> docIds = new ArrayList<>();
+        for (DocumentCardDto d : prior.stream().limit(10).toList()) {
+            labels.add(d.title() != null ? d.title() : ("Tài liệu #" + d.id()));
+            double val = switch (metric) {
+                case "viewCount" -> d.viewCount() != null ? d.viewCount().doubleValue() : 0.0;
+                case "averageRating" -> d.averageRating() != null ? d.averageRating() : 0.0;
+                default -> d.downloadCount() != null ? d.downloadCount().doubleValue() : 0.0;
+            };
+            values.add(val);
+            if (d.id() != null) docIds.add(d.id());
+        }
+
+        List<TaskStep> steps = new ArrayList<>();
+        boolean wantsChart = folded.contains("bieu do") || folded.contains("chart") || folded.contains("ve ");
+        boolean wantsCompare = folded.contains("so sanh") || folded.contains("bang");
+        if (wantsChart || !wantsCompare) {
+            steps.add(new TaskStep("step_chart", AgentDeterministicTools.TOOL_BUILD_CHART_DATA,
+                    Map.of(
+                            "chartType", detectChartType(folded),
+                            "metric", metric,
+                            "title", "Biểu đồ " + metricLabelVi(metric) + " các tài liệu vừa tra cứu",
+                            "labels", labels,
+                            "values", values
+                    ), List.of(), 2_000L, false));
+        }
+        if (wantsCompare && !docIds.isEmpty()) {
+            steps.add(new TaskStep("step_compare", AgentDeterministicTools.TOOL_COMPARE_DOCUMENTS,
+                    Map.of("documentIds", docIds, "columns", selectComparisonColumns(folded)),
+                    List.of(), 3_000L, true));
+        }
+        if (steps.isEmpty()) {
+            return PlanningOutcome.clarify(taskId, "FOLLOWUP_VISUALIZATION",
+                    "Không tìm thấy mã tài liệu hợp lệ từ lượt trước để so sánh. Bạn vui lòng tìm kiếm tài liệu trước rồi yêu cầu so sánh nhé.");
+        }
+        ExecutionMode mode = steps.size() > 1 ? ExecutionMode.MODE_4_MULTI_TOOL : ExecutionMode.MODE_3_SINGLE_TOOL;
+        return PlanningOutcome.planned(new TaskPlan(taskId, mode, steps, maxTools, 0,
+                "FOLLOWUP_VISUALIZATION", "Visualize/compare verified documents from previous turn"));
+    }
+
+    private static boolean isExplicitInternetSearchRequest(String folded) {
+        return folded.contains("tim tren internet") || folded.contains("tim kiem internet")
+                || folded.contains("search internet") || folded.contains("search the web")
+                || folded.contains("tim tren mang") || folded.contains("tim tren google")
+                || folded.contains("tim tren web") || folded.contains("tra cuu internet")
+                || folded.contains("web search");
+    }
+
+    private static boolean isDiagramRequest(String folded) {
+        boolean asksDiagram = folded.contains("so do") || folded.contains("flowchart") || folded.contains("mermaid")
+                || folded.contains("diagram");
+        if (!asksDiagram) return false;
+        return folded.contains("kiem duyet") || folded.contains("duyet tai lieu") || folded.contains("quy trinh")
+                || folded.contains("rag") || folded.contains("agent") || folded.contains("submitter")
+                || folded.contains("edurepo");
+    }
+
+    private static boolean isTimeBoundedStatsRequest(String folded) {
+        boolean asksCount = folded.contains("bao nhieu") || folded.contains("thong ke")
+                || folded.contains("tong so") || folded.contains("so luot");
+        boolean asksMetric = folded.contains("luot tai") || folded.contains("luot xem") || folded.contains("download");
+        boolean hasTimeWindow = HOUR_RANGE_PATTERN.matcher(folded).find()
+                || folded.contains("hom nay") || folded.contains("hom qua")
+                || folded.contains("tuan nay") || folded.contains("thang nay")
+                || folded.contains("nam nay") || folded.contains("today") || folded.contains("yesterday");
+        return asksCount && asksMetric && hasTimeWindow;
+    }
+
+    private static boolean isSubmissionDraftRequest(String folded) {
+        return (folded.contains("ban nhap") && (folded.contains("nop tai lieu") || folded.contains("dang tai") || folded.contains("tai lieu")))
+                || (folded.contains("nop tai lieu moi") && !folded.contains("quy trinh") && !folded.contains("huong dan") && !folded.contains("so do"));
+    }
+
+    private static boolean isLearningProfileRecommendationRequest(String folded) {
+        boolean mentionsProfile = folded.contains("ho so hoc tap") || folded.contains("learning profile")
+                || folded.contains("lo trinh cua toi");
+        boolean asksNext = folded.contains("nen hoc") || folded.contains("tiep theo")
+                || folded.contains("de xuat") || folded.contains("goi y") || folded.contains("xem ho so");
+        return mentionsProfile && asksNext;
+    }
+
+    private static boolean isFollowUpChartOrCompare(String folded) {
+        // Explicit new search requests ("Tìm 5 tài liệu ... so sánh chúng và vẽ biểu đồ") belong to multi-tool workflow
+        boolean startsNewSearch = folded.contains("tim ") || folded.contains("top ") || folded.contains("liet ke")
+                || TOP_N_PATTERN.matcher(folded).find();
+        if (startsNewSearch) return false;
+        boolean asksVizOrCompare = folded.contains("bieu do") || folded.contains("ve chart")
+                || folded.contains("so sanh");
+        boolean refersPrior = folded.contains("cua chung") || folded.contains("cac tai lieu do")
+                || folded.contains("cac tai lieu nay") || folded.contains("vua tim")
+                || folded.contains("vua roi") || folded.contains("o tren")
+                || folded.matches(".*\\bchung\\b.*");
+        return asksVizOrCompare && refersPrior;
+    }
+
+    private static boolean isMultiToolCatalogWorkflow(String folded) {
+        boolean mentionsCatalog = folded.contains("tai lieu") || folded.contains("hoc lieu") || folded.contains("giao trinh");
+        boolean asksCompareOrChart = folded.contains("bieu do") || folded.contains("chart")
+                || (folded.contains("so sanh") && (folded.contains("tim") || folded.contains("top")
+                || folded.contains("luot tai") || folded.contains("danh gia") || folded.contains("luot xem")));
+        return mentionsCatalog && asksCompareOrChart;
+    }
+
+    private static List<String> selectComparisonColumns(String folded) {
+        if (folded == null || folded.isBlank()) {
+            return List.of("downloads", "rating");
+        }
+        boolean wantsFull = folded.contains("day du") || folded.contains("chi tiet")
+                || folded.contains("tat ca") || folded.contains("toan bo")
+                || folded.contains("full") || folded.contains("all columns");
+        if (wantsFull) {
+            return List.of("category", "downloads", "views", "rating", "publishedAt");
+        }
+        List<String> cols = new ArrayList<>();
+        if (folded.contains("danh muc") || folded.contains("bo mon") || folded.contains("chuyen nganh")
+                || folded.contains("khoa ") || folded.contains("mon hoc")) {
+            cols.add("category");
+        }
+        if (folded.contains("tac gia") || folded.contains("author")) {
+            cols.add("author");
+        }
+        if (folded.contains("luot tai") || folded.contains("tai nhieu") || folded.contains("pho bien")
+                || folded.contains("download")) {
+            cols.add("downloads");
+        }
+        if (folded.contains("luot xem") || folded.contains("xem nhieu") || folded.contains("view")) {
+            cols.add("views");
+        }
+        if (folded.contains("danh gia") || folded.contains("rating") || folded.contains("sao")
+                || folded.contains("chat luong") || folded.contains("tot nhat")) {
+            cols.add("rating");
+        }
+        if (folded.contains("moi nhat") || folded.contains("xuat ban") || folded.contains("gan day")
+                || folded.contains("ngay dang") || folded.contains("newest")) {
+            cols.add("publishedAt");
+        }
+        if (cols.isEmpty()) {
+            return List.of("downloads", "rating");
+        }
+        return cols;
+    }
+
+    private static String detectChartType(String folded) {
+        if (folded.contains("tron") || folded.contains("pie")) return "pie";
+        if (folded.contains("donut")) return "donut";
+        if (folded.contains("duong") || folded.contains("line") || folded.contains("xu huong")) return "line";
+        if (folded.contains("ngang") || folded.contains("horizontal")) return "horizontal_bar";
+        return "bar";
+    }
+
+    private static String metricLabelVi(String metric) {
+        return switch (metric) {
+            case "viewCount" -> "lượt xem";
+            case "averageRating" -> "điểm đánh giá";
+            default -> "lượt tải";
+        };
+    }
+
+    private static String extractCatalogTopic(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        // Strip leading command verbs and trailing compare/chart clauses
+        String s = raw.strip()
+                .replaceAll("(?iu)^(?:hãy|hay|giúp tôi|giup toi|cho tôi|cho toi)?\\s*(?:tìm|tim|liệt kê|liet ke|top|xem)?\\s*(?:top\\s+)?\\d{0,2}\\s*(?:tài liệu|tai lieu|học liệu|hoc lieu|giáo trình|giao trinh)?\\s*(?:về|ve|chủ đề|chu de)?\\s*", "")
+                .replaceAll("(?iu)(?:,\\s*|\\s+(?:và|va|rồi|roi|kèm|kem)\\s+|\\s+)(?:có lượt tải|co luot tai|được tải|duoc tai|có đánh giá|co danh gia|được đánh giá|duoc danh gia|có lượt xem|co luot xem|cao nhất|cao nhat|nhiều nhất|nhieu nhat|mới nhất|moi nhat|so sánh|so sanh|vẽ biểu đồ|ve bieu do|biểu đồ|bieu do|xuất csv|xuat csv|xuất json|xuat json).*$", "")
+                .replaceAll("[.,;?!]+$", "")
+                .strip();
+        if (s.length() > 80) s = s.substring(0, 80).strip();
+        return s;
+    }
+
+    private static String extractTopicAfterKeywords(String raw) {
+        Matcher m = Pattern.compile("(?iu)(?:về|ve|chủ đề|chu de|môn|mon)\\s+([\\p{L}\\p{N}\\s+#.-]{2,60}?)(?:[,?.!]|$)")
+                .matcher(raw == null ? "" : raw);
+        return m.find() ? m.group(1).strip() : "";
+    }
+
+    private static List<Double> extractNumbers(String text) {
+        List<Double> nums = new ArrayList<>();
+        Matcher m = STATS_NUMBERS.matcher(text == null ? "" : text);
+        while (m.find() && nums.size() < 500) {
+            try {
+                nums.add(Double.parseDouble(m.group().replace(',', '.')));
+            } catch (NumberFormatException ignored) {}
+        }
+        return nums;
+    }
+
+    private static int countOperators(String expr) {
+        int count = 0;
+        for (int i = 0; i < expr.length(); i++) {
+            char c = expr.charAt(i);
+            if (c == '+' || c == '-' || c == '*' || c == '/' || c == '×' || c == '÷' || c == '^' || c == '%') {
+                if (i > 0) count++;
+            }
+        }
+        return count;
+    }
+
+    private static String truncate(String s, int max) {
+        if (s == null) return "";
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+}

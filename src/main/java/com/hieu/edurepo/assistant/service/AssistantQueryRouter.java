@@ -350,6 +350,14 @@ public class AssistantQueryRouter {
                 || norm.contains("it xem nhat")
                 || norm.contains("it tai nhat")
                 || norm.contains("danh gia thap nhat");
+        boolean isAnalyticalMultiTask = (norm.contains("so sanh") || norm.contains("giai thich") || norm.contains("phan tich")
+                || norm.contains("hoat dong nhu the nao") || norm.contains("hoat dong the nao")
+                || norm.contains("tai sao") || norm.contains("vi sao"))
+                && (norm.contains("vi du") || norm.contains("cach hoat dong") || norm.contains("giai thich")
+                || norm.contains("so sanh") || norm.contains("khac nhau"));
+        if (isAnalyticalMultiTask && !norm.matches(".*\\b(bao nhieu|tong so|so luong)\\s+tai\\s+lieu\\b.*")) {
+            return false;
+        }
         boolean isContentOrTranslationQuestion = norm.contains("dich ")
                 || norm.contains("dich sang")
                 || norm.contains("translate")
@@ -367,6 +375,8 @@ public class AssistantQueryRouter {
         if (isContentOrTranslationQuestion && !explicitCatalogAction && !explicitCatalogRanking) {
             return false;
         }
+        boolean mentionsRepositoryEntity = norm.matches(
+                ".*\\b(tai lieu|hoc lieu|kho|kho tai lieu|website|edurepo|giao trinh|bai giang|de thi|de cuong|danh muc|bo mon|khoa)\\b.*");
         return explicitCatalogAction
                 || explicitCatalogRanking
                 || norm.contains("nhung tai lieu")
@@ -380,8 +390,7 @@ public class AssistantQueryRouter {
                 || norm.contains("tai lieu duoc danh gia cao")
                 || (norm.contains("top ") && norm.contains("tai lieu"))
                 || (norm.contains("hot") && (norm.contains("website") || norm.contains("tai lieu") || norm.contains("kho")))
-                || norm.contains("hien co")
-                || norm.contains("dang co")
+                || ((norm.contains("hien co") || norm.contains("dang co")) && mentionsRepositoryEntity)
                 || (norm.contains("co san") && norm.matches(".*\\b(tai lieu|hoc lieu|kho tai lieu)\\b.*"))
                 || norm.contains("trong kho")
                 || norm.contains("tren website")

@@ -4,7 +4,11 @@ import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.dto.AssistantData.GlobalAnswer;
 import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.hieu.edurepo.assistant.model.ChatScope;
+import com.hieu.edurepo.assistant.provider.ChatGenerationProvider;
+import com.hieu.edurepo.assistant.retrieval.HybridPdfOcrExtractor;
+import com.hieu.edurepo.assistant.retrieval.MultimodalDocumentAnalyzer;
 import com.hieu.edurepo.assistant.security.ModelText;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -42,6 +46,10 @@ public class AssistantVisionService {
     private final ObjectMapper json;
     private final Semaphore slots;
     private volatile HttpClient httpClient;
+    @Autowired(required = false)
+    private HybridPdfOcrExtractor localOcrExtractor;
+    @Autowired(required = false)
+    private ChatGenerationProvider localChatProvider;
 
     public AssistantVisionService(AssistantProperties properties,
                                   ConversationService conversations,
@@ -59,7 +67,9 @@ public class AssistantVisionService {
         }
         String apiKey = properties.getActiveChatApiKey();
         String model = properties.getActiveChatModel();
-        if (apiKey == null || apiKey.isBlank() || model == null || model.isBlank()) {
+        boolean forceLocalMode = "LOCAL".equalsIgnoreCase(properties.getProcessingMode())
+                || apiKey == null || apiKey.isBlank() || model == null || model.isBlank();
+        if (forceLocalMode && (localOcrExtractor == null || !localOcrExtractor.isOcrAvailable())) {
             throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED",
                     "Chưa cấu hình AI provider để phân tích hình ảnh.");
         }
@@ -101,7 +111,14 @@ public class AssistantVisionService {
             throw new AssistantFailure(429, "PROVIDER_BUSY", "Trợ lý AI đang bận. Vui lòng thử lại sau.");
         }
         try {
-            String answer = callVisionModel(apiKey, model, mimeType, bytes, effectiveQuestion);
+            String providerUsed = "openai";
+            String answer;
+            if (forceLocalMode) {
+                providerUsed = "local-multimodal-ocr";
+                answer = runLocalMultimodalVisionFallback(bytes, effectiveQuestion);
+            } else {
+                answer = callVisionModel(apiKey, model, mimeType, bytes, effectiveQuestion);
+            }
             String savedQuestion = question.isBlank()
                     ? "[Ảnh chụp màn hình] " + DEFAULT_PROMPT
                     : "[Ảnh chụp màn hình] " + question;
@@ -116,13 +133,48 @@ public class AssistantVisionService {
             }
             return new GlobalAnswer(
                     answer, "ANSWER", List.of(), "VISION_IMAGE", true,
-                    "VISION_IMAGE", "openai", answer, List.of(), 0,
-                    "openai", "VISION", "image_paste", true, 1.0,
+                    "VISION_IMAGE", providerUsed, answer, List.of(), 0,
+                    providerUsed, "VISION", forceLocalMode ? "local_multimodal_ocr" : "image_paste", true, 1.0,
                     ChatScope.GLOBAL.name(), persistedSessionId, null
             );
         } finally {
             slots.release();
         }
+    }
+
+    private String runLocalMultimodalVisionFallback(byte[] imageBytes, String effectiveQuestion) {
+        String ocrText = localOcrExtractor != null ? localOcrExtractor.ocrImageBytes(imageBytes) : "";
+        if (ocrText == null || ocrText.isBlank()) {
+            return "Không nhận diện được chữ rõ ràng trong ảnh bằng bộ OCR cục bộ (Tesseract). "
+                    + "Bạn vui lòng chụp ảnh rõ nét hơn hoặc nhập trực tiếp nội dung câu hỏi.";
+        }
+        List<String> tables = MultimodalDocumentAnalyzer.extractStructuredTables(ocrText);
+        StringBuilder structuredPrompt = new StringBuilder();
+        structuredPrompt.append("Nội dung trích xuất từ hình ảnh bằng OCR cục bộ:\n").append(ocrText);
+        if (!tables.isEmpty()) {
+            structuredPrompt.append("\n\nBảng biểu nhận diện được:\n").append(String.join("\n\n", tables));
+        }
+        if (localChatProvider != null) {
+            try {
+                var resp = localChatProvider.generate(
+                        effectiveQuestion,
+                        "",
+                        structuredPrompt.toString()
+                );
+                if (resp != null && "ANSWER".equalsIgnoreCase(resp.status())
+                        && resp.answer() != null && !resp.answer().isBlank()) {
+                    return resp.answer();
+                }
+            } catch (Exception ex) {
+                log.debug("Local multimodal chat synthesis fell back to OCR excerpt: {}", ex.getClass().getSimpleName());
+            }
+        }
+        StringBuilder fallback = new StringBuilder("### Nội dung trích xuất từ hình ảnh (Local Multimodal OCR)\n\n");
+        fallback.append(ocrText);
+        if (!tables.isEmpty()) {
+            fallback.append("\n\n#### Bảng biểu phát hiện\n").append(String.join("\n\n", tables));
+        }
+        return fallback.toString();
     }
 
     static String detectImageMime(byte[] bytes, String declaredContentType) {

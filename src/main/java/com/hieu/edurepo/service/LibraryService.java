@@ -131,6 +131,9 @@ public interface LibraryService {
      */
     long collectionSize(Long collectionId);
 
+    /** Counts nonempty collections belonging to this owner in one query. */
+    java.util.Map<Long, Long> collectionSizes(Long ownerId);
+
     /**
      * Gợi ý tài liệu liên quan dựa trên tài liệu đang xem.
      * Dùng danh mục, loại tài nguyên và lịch sử xem để gợi ý phù hợp.

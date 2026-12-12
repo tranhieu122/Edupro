@@ -3,9 +3,9 @@
 import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, prepareStreamingMarkdown, renderDocumentCards, renderMarkdown, renderMermaidDiagrams } from './assistant-markdown.js?v=5.3';
 import { CHAT_SCOPES, isDocumentScope, numericDocumentId, requiresDocumentSession, resolveChatScope, scopeDescription } from './assistant-scope.js';
 import { Toast } from './modules/toast.js?v=1.1';
-import { mountAssistantVoice } from './assistant-voice.js?v=13';
+import { mountAssistantVoice } from './assistant-voice.js?v=21.0';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
-import { downloadTextFile, formatSingleAnswerExport, printExportDocument, slugifyFilename, stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
+import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
 import { renderStructuredBlocks } from './assistant-mentor.js?v=1.0';
 
 const $ = id => document.getElementById(id);
@@ -42,6 +42,83 @@ function notifyToast(type, message) {
 function formatElapsedSeconds(ms) {
     const secs = Math.max(0.1, ms / 1000);
     return secs.toFixed(1).replace('.', ',') + 's';
+}
+
+function isAgentTraceStage(stage) {
+    if (!stage || typeof stage !== 'string') return false;
+    return stage === 'TASK_STARTED'
+        || stage === 'PLAN_CREATED'
+        || stage.startsWith('TOOL_STARTED:')
+        || stage.startsWith('TOOL_COMPLETED:')
+        || stage.startsWith('TOOL_FAILED:')
+        || stage === 'CONFIRMATION_REQUIRED'
+        || stage === 'RESULT_VALIDATED'
+        || stage === 'TASK_COMPLETED'
+        || stage === 'TASK_BLOCKED'
+        || stage === 'TASK_CANCELLED';
+}
+
+function agentStageStateClass(stage) {
+    if (!stage) return 'is-running';
+    if (stage.startsWith('TOOL_COMPLETED:') || stage === 'TASK_COMPLETED' || stage === 'RESULT_VALIDATED') return 'is-done';
+    if (stage.startsWith('TOOL_FAILED:') || stage === 'TASK_BLOCKED') return 'is-error';
+    if (stage === 'CONFIRMATION_REQUIRED' || stage === 'TASK_CANCELLED') return 'is-warn';
+    return 'is-running';
+}
+
+function renderLiveAgentTrace(container, events) {
+    if (!container || !events || !events.length) return;
+    let host = container.querySelector('.agent6-live-trace');
+    if (!host) {
+        host = document.createElement('ol');
+        host.className = 'agent6-live-trace';
+        host.setAttribute('aria-label', 'Tiến trình thực thi công cụ AI Agent');
+        container.append(host);
+    }
+    host.replaceChildren();
+    events.slice(-6).forEach(ev => {
+        const li = document.createElement('li');
+        li.className = 'agent6-trace-step ' + agentStageStateClass(ev.stage);
+        const dot = document.createElement('span');
+        dot.className = 'agent6-step-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        const txt = document.createElement('span');
+        txt.textContent = ev.message;
+        li.append(dot, txt);
+        host.append(li);
+    });
+}
+
+function buildAgentTraceDetails(events) {
+    const details = document.createElement('details');
+    details.className = 'agent6-trace';
+    const summary = document.createElement('summary');
+    summary.className = 'agent6-trace-summary';
+    const toolCount = events.filter(e => e.stage && e.stage.startsWith('TOOL_COMPLETED:')).length;
+    const hasBlocked = events.some(e => e.stage === 'TASK_BLOCKED');
+    const hasConfirm = events.some(e => e.stage === 'CONFIRMATION_REQUIRED');
+    summary.textContent = hasBlocked
+        ? 'AI Agent 6.0 · Đã chặn theo chính sách bảo mật (' + events.length + ' bước)'
+        : hasConfirm
+            ? 'AI Agent 6.0 · Đang chờ xác nhận người dùng (' + events.length + ' bước)'
+            : 'AI Agent 6.0 · Tiến trình xử lý (' + (toolCount > 0 ? toolCount + ' công cụ' : events.length + ' bước') + ')';
+    details.append(summary);
+
+    const list = document.createElement('ol');
+    list.className = 'agent6-trace-list';
+    events.forEach(ev => {
+        const li = document.createElement('li');
+        li.className = 'agent6-trace-step ' + agentStageStateClass(ev.stage);
+        const dot = document.createElement('span');
+        dot.className = 'agent6-step-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        const txt = document.createElement('span');
+        txt.textContent = ev.message;
+        li.append(dot, txt);
+        list.append(li);
+    });
+    details.append(list);
+    return details;
 }
 
 function updateLiveProcessStatus(phase, mode = 'running') {
@@ -108,6 +185,7 @@ function stopActiveGeneration() {
         activeRequestController = null;
     }
     finishLiveProcess(false, 'Đã dừng tạo câu trả lời');
+    document.dispatchEvent(new CustomEvent('edurepo:voice-cancelled', { detail: { scope: 'workspace' } }));
     notifyToast('info', 'Đã dừng tạo câu trả lời. Bạn có thể gửi câu hỏi tiếp theo.');
 }
 
@@ -1321,31 +1399,7 @@ function appendMessageActions(article, message) {
         actions.append(speakBtn);
     }
 
-    // 4. Xuất câu trả lời sang tệp Markdown (.md — 100% cục bộ, 0 OpenAI call)
-    if (typeof formatSingleAnswerExport === 'function' && typeof downloadTextFile === 'function') {
-        const exportBtn = document.createElement('button');
-        exportBtn.type = 'button';
-        exportBtn.className = 'assistant-message-action';
-        exportBtn.title = 'Tải câu trả lời dạng Markdown (.md)';
-        exportBtn.setAttribute('aria-label', 'Xuất câu trả lời Markdown');
-        exportBtn.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>Xuất .md</span>';
-        exportBtn.addEventListener('click', () => {
-            const mdOut = formatSingleAnswerExport({
-                title: session?.title || 'Cau tra loi EduRepo AI',
-                question: questionText,
-                answer: message.content || '',
-                sources: message.sources || [],
-            });
-            const slug = typeof slugifyFilename === 'function'
-                ? slugifyFilename(session?.title || questionText || 'edurepo-answer')
-                : 'edurepo-answer';
-            downloadTextFile(mdOut, `${slug}.md`, 'text/markdown;charset=utf-8');
-            notifyToast('success', 'Đã tải xuống tệp Markdown (.md).');
-        });
-        actions.append(exportBtn);
-    }
-
-    // 5. Tạo lại câu trả lời (chỉ khi người dùng chủ động bấm trên câu trả lời mới nhất)
+    // 4. Tạo lại câu trả lời (chỉ khi người dùng chủ động bấm trên câu trả lời mới nhất)
     if (message.showFollowUps && questionText && message.status !== 'ERROR') {
         const regenBtn = document.createElement('button');
         regenBtn.type = 'button';
@@ -1699,10 +1753,12 @@ function renderWebResourceCards(body, content) {
             : 'assistant-resource-origin assistant-resource-origin-internet';
         originBadge.textContent = resource.internal ? 'EduRepo' : 'Internet';
         badgesRow.append(originBadge);
-        const type = document.createElement('span');
-        type.className = 'assistant-resource-type';
-        type.textContent = TYPE_LABELS[resolvedType] || 'Trang web';
-        badgesRow.append(type);
+        if (!resource.internal) {
+            const type = document.createElement('span');
+            type.className = 'assistant-resource-type';
+            type.textContent = TYPE_LABELS[resolvedType] || 'Trang web';
+            badgesRow.append(type);
+        }
         if (resource.level) {
             const lvl = document.createElement('span');
             lvl.className = 'assistant-resource-pill';
@@ -1875,6 +1931,10 @@ function renderMessage(message, fragment) {
     const body = document.createElement('div');
     body.className = 'assistant-msg-body';
     article.append(body);
+
+    if (message.role !== 'USER' && Array.isArray(message.agentTrace) && message.agentTrace.length > 0) {
+        article.insertBefore(buildAgentTraceDetails(message.agentTrace), body);
+    }
 
     if (message.role === 'USER') {
         lastUserQuestionText = message.content || '';
@@ -2439,7 +2499,15 @@ async function sendQuestion(question, clientMessageId) {
             renderMessage(botMsg, $('messages'));
             syncConversationToolbar();
             finishLiveProcess(answer.status !== 'ERROR');
-            if (answer.status !== 'ERROR') document.dispatchEvent(new CustomEvent('edurepo:voice-answer', { detail: { scope: 'workspace', text: answer.answer } }));
+            if (answer.status !== 'ERROR') {
+                document.dispatchEvent(new CustomEvent('edurepo:voice-answer', {
+                    detail: { scope: 'workspace', text: answer.answer, messageId: answer.id || clientMessageId }
+                }));
+            } else {
+                document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+                    detail: { scope: 'workspace', code: answer.code || 'AI_ERROR', message: answer.answer || 'Không xử lý được yêu cầu.' }
+                }));
+            }
             resetComposerIfEmpty();
             updateSendBtnState();
             if (answer.autoPublished) {
@@ -2479,6 +2547,15 @@ async function sendQuestion(question, clientMessageId) {
             } else {
                 showError(error);
             }
+            document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+                detail: {
+                    scope: 'workspace',
+                    code: error?.status === 401 ? 'HTTP_401' : (error?.status === 504 ? 'TIMEOUT' : (error?.code || 'AI_ERROR')),
+                    isAuth: error?.status === 401 || error?.status === 403,
+                    isOffline: error instanceof TypeError && navigator.onLine === false,
+                    message: error?.message || 'Không xử lý được câu hỏi với tài liệu tải lên.'
+                }
+            }));
             // Giữ lại nội dung câu hỏi trong ô nhập để người dùng không bị mất (Requirement 4)
             restoreQuestionIfEmpty(question);
             updateSendBtnState();
@@ -2507,6 +2584,7 @@ async function sendQuestion(question, clientMessageId) {
             const currentGen = generation;
             const activeGlobalSessionId = session?.scopeType === 'GLOBAL_CORPUS' ? session.id : null;
             const streamTarget = loadingMsg.querySelector('div');
+            const agentTraceEvents = [];
             let renderScheduled = false;
             const flushStreamRender = () => {
                 renderScheduled = false;
@@ -2522,6 +2600,24 @@ async function sendQuestion(question, clientMessageId) {
                     if (currentGen !== generation || !statusPayload?.message) return;
                     state(statusPayload.message);
                     updateLiveProcessStatus(statusPayload.message, 'running');
+                    if (isAgentTraceStage(statusPayload.stage)) {
+                        agentTraceEvents.push({
+                            stage: String(statusPayload.stage),
+                            message: String(statusPayload.message),
+                            sourceCount: Number(statusPayload.sourceCount || 0)
+                        });
+                        if (streamTarget && !streamedText) {
+                            renderLiveAgentTrace(streamTarget, agentTraceEvents);
+                        }
+                    }
+                    document.dispatchEvent(new CustomEvent('edurepo:voice-stage', {
+                        detail: {
+                            scope: 'workspace',
+                            stage: statusPayload.stage || 'THINKING',
+                            message: statusPayload.message,
+                            sourceCount: statusPayload.sourceCount || 0
+                        }
+                    }));
                     if (streamTarget && !streamedText) {
                         const statusNote = streamTarget.querySelector('p');
                         if (statusNote) statusNote.textContent = statusPayload.message;
@@ -2530,6 +2626,9 @@ async function sendQuestion(question, clientMessageId) {
                 deltaChunk => {
                     if (currentGen !== generation || !deltaChunk) return;
                     streamedText += deltaChunk;
+                    document.dispatchEvent(new CustomEvent('edurepo:voice-delta', {
+                        detail: { scope: 'workspace', delta: deltaChunk }
+                    }));
                     if (streamTarget && !renderScheduled) {
                         renderScheduled = true;
                         if (typeof requestAnimationFrame === 'function') {
@@ -2569,6 +2668,7 @@ async function sendQuestion(question, clientMessageId) {
                 cacheMeta: answer.cacheMeta || null,
                 memoryRecall: answer.memoryRecall || null,
                 structuredBlocks: answer.structuredBlocks || [],
+                agentTrace: agentTraceEvents.slice(),
                 questionText: question,
                 showFollowUps: answer.status !== 'ERROR'
                     && answer.code !== 'CHATBOT_INSULT_WARNING'
@@ -2580,7 +2680,15 @@ async function sendQuestion(question, clientMessageId) {
             renderMessage(botMsg, $('messages'));
             syncConversationToolbar();
             finishLiveProcess(answer.status !== 'ERROR');
-            if (answer.status !== 'ERROR') document.dispatchEvent(new CustomEvent('edurepo:voice-answer', { detail: { scope: 'workspace', text: answer.answer } }));
+            if (answer.status !== 'ERROR') {
+                document.dispatchEvent(new CustomEvent('edurepo:voice-answer', {
+                    detail: { scope: 'workspace', text: answer.answer, messageId: answer.id || clientMessageId }
+                }));
+            } else {
+                document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+                    detail: { scope: 'workspace', code: answer.code || 'AI_ERROR', message: answer.answer || 'Không xử lý được yêu cầu.' }
+                }));
+            }
             resetComposerIfEmpty();
             updateSendBtnState();
             if (answer.status === 'ERROR') restoreQuestionIfEmpty(question);
@@ -2609,6 +2717,15 @@ async function sendQuestion(question, clientMessageId) {
             }
             finishLiveProcess(false);
             showError(error);
+            document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+                detail: {
+                    scope: 'workspace',
+                    code: error?.status === 401 ? 'HTTP_401' : (error?.status === 504 ? 'TIMEOUT' : (error?.code || 'AI_ERROR')),
+                    isAuth: error?.status === 401 || error?.status === 403,
+                    isOffline: error instanceof TypeError && navigator.onLine === false,
+                    message: error?.message || 'Không nhận được phản hồi từ EduRepo AI.'
+                }
+            }));
             restoreQuestionIfEmpty(question);
             updateSendBtnState();
         }
@@ -2639,6 +2756,13 @@ async function sendQuestion(question, clientMessageId) {
                 const phaseLabel = pending.code === 'GENERATING' ? 'Đang tạo câu trả lời…' : 'Đang phân tích tài liệu…';
                 state(phaseLabel);
                 updateLiveProcessStatus(phaseLabel, 'running');
+                document.dispatchEvent(new CustomEvent('edurepo:voice-stage', {
+                    detail: {
+                        scope: 'workspace',
+                        stage: pending.code === 'GENERATING' ? 'GENERATING' : 'RETRIEVING',
+                        message: phaseLabel
+                    }
+                }));
             }
         } catch (_) {}
         finally { polling = false; }
@@ -2661,7 +2785,15 @@ async function sendQuestion(question, clientMessageId) {
             updateSendBtnState();
             await loadMessages(true, true);
             finishLiveProcess(answer.status !== 'FAILED');
-            if (answer.status === 'COMPLETED') document.dispatchEvent(new CustomEvent('edurepo:voice-answer', { detail: { scope: 'workspace', text: answer.answer } }));
+            if (answer.status === 'COMPLETED') {
+                document.dispatchEvent(new CustomEvent('edurepo:voice-answer', {
+                    detail: { scope: 'workspace', text: answer.answer, messageId: answer.id || clientMessageId }
+                }));
+            } else if (answer.status === 'FAILED') {
+                document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+                    detail: { scope: 'workspace', code: answer.code || 'AI_FAILED', message: answer.answer || 'Không xử lý được câu hỏi.' }
+                }));
+            }
             if (answer.status === 'FAILED') restoreQuestionIfEmpty(question);
             state(answer.status === 'FAILED' ? answer.answer : 'Đã trả lời. Chọn trích dẫn để xem nguồn.', answer.status === 'FAILED');
         }
@@ -2672,6 +2804,15 @@ async function sendQuestion(question, clientMessageId) {
         }
         finishLiveProcess(false);
         showError(error);
+        document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+            detail: {
+                scope: 'workspace',
+                code: error?.status === 401 ? 'HTTP_401' : (error?.status === 504 ? 'TIMEOUT' : (error?.code || 'AI_ERROR')),
+                isAuth: error?.status === 401 || error?.status === 403,
+                isOffline: error instanceof TypeError && navigator.onLine === false,
+                message: error?.message || 'Không nhận được phản hồi từ máy chủ.'
+            }
+        }));
         // Giữ lại nội dung câu hỏi để người dùng không mất (Requirement 4)
         restoreQuestionIfEmpty(question);
         updateSendBtnState();
@@ -2753,9 +2894,17 @@ if (typeof mountAssistantVoice === 'function') {
         form: $('question-form'),
         scope: 'workspace',
         getLatestAnswer: () => {
-            const answers = $('messages')?.querySelectorAll('.assistant-msg.assistant .assistant-answer-text, .assistant-msg--assistant .assistant-msg-body');
+            const answers = $('messages')?.querySelectorAll(
+                'article.assistant-message[data-role="ASSISTANT"] .assistant-msg-body, article.assistant-message[data-role="MODEL"] .assistant-msg-body'
+            );
             return answers?.length ? answers[answers.length - 1].textContent || '' : '';
-        }
+        },
+        getConversationHistory: () => renderedConversationMessages.map((m, idx) => ({
+            id: m.id || `hist-${idx}`,
+            role: m.role,
+            content: m.content || ''
+        })),
+        cancelActiveRequest: () => stopActiveGeneration()
     });
 }
 
@@ -3704,7 +3853,7 @@ function closeAssistantImageLightbox() {
 
 document.addEventListener('click', (ev) => {
     const img = ev.target instanceof HTMLImageElement ? ev.target : null;
-    if (!img || !img.closest('.assistant-msg-body') || img.closest('.assistant-web-resource-card')) return;
+    if (!img || !img.closest('.assistant-msg-body') || img.closest('.assistant-web-resource-card') || img.closest('.at-doc-cover-link')) return;
     if (!img.hidden && img.src) {
         openAssistantImageLightbox(img.src, img.alt || 'Hình ảnh minh họa', 'EduRepo AI');
     }

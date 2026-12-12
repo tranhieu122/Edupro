@@ -288,8 +288,9 @@ public class LibraryController {
     private void addLibraryModel(Model model, Long userId) {
         var collections = libraryService.collections(userId);
         Map<Long, Long> collectionSizes = new LinkedHashMap<>();
+        var sizesByCollection = collections.isEmpty() ? Map.<Long, Long>of() : libraryService.collectionSizes(userId);
         collections.forEach(collection -> collectionSizes.put(collection.getId(),
-                libraryService.collectionSize(collection.getId())));
+                sizesByCollection.getOrDefault(collection.getId(), 0L)));
         var bookmarks = libraryService.bookmarks(userId);
         model.addAttribute("bookmarks", bookmarks);
         addCategoryChart(model, bookmarks, item -> item.getDocument());

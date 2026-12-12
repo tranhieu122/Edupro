@@ -84,6 +84,47 @@ export function initAdminAiCache() {
         setKpi("expiredEntries", fmtNum(k.expiredEntries));
         setKpi("invalidatedEntries", fmtNum(k.invalidatedEntries));
 
+        // Advanced RAG 5.0 online operational telemetry (strictly real runtime counters)
+        const r5 = data.rag5 || {};
+        const setRag5 = (key, val) => {
+            const el = root.querySelector(`[data-rag5="${key}"]`);
+            if (el) el.textContent = val;
+        };
+        const strat = r5.strategyDistribution || {};
+        const evid = r5.evidenceDistribution || {};
+        setRag5("totalTraces", fmtNum(r5.totalRagTraces || 0));
+        setRag5("strategySplit", `Fast: ${fmtNum(strat.LEVEL_1_FAST_RAG || 0)} · Std: ${fmtNum(strat.LEVEL_2_STANDARD_HYBRID || 0)} · Multi: ${fmtNum(strat.LEVEL_3_MULTI_STEP || 0)}`);
+        setRag5("avgSelectedChunks", Number(r5.avgSelectedChunks || 0).toFixed(2));
+        setRag5("correctiveRate", `${Number(r5.correctiveRatePercent || 0).toFixed(1)}%`);
+        setRag5("correctiveSub", `Kích hoạt: ${fmtNum(r5.correctiveTriggeredCount || 0)} · Phục hồi: ${fmtNum(r5.correctiveRecoveredCount || 0)}`);
+        setRag5("noEvidenceRate", `${Number(r5.noEvidenceRatePercent || 0).toFixed(1)}%`);
+        setRag5("evidenceSub", `Đủ: ${fmtNum(evid.SUFFICIENT_EVIDENCE || 0)} · Thiếu: ${fmtNum(evid.NO_EVIDENCE || 0)} · Mâu thuẫn: ${fmtNum(evid.CONFLICTING_EVIDENCE || 0)}`);
+        setRag5("compressionSaved", fmtNum(r5.compressionTokensSavedTotal || 0));
+        setRag5("rerankLatency", `Rerank TB: ${Number(r5.avgRerankLatencyMs || 0).toFixed(1)} ms (0 API call)`);
+        setRag5("citationValidity", `${Number(r5.citationValidityPercent ?? 100).toFixed(1)}%`);
+        setRag5("verificationSub", `Đạt kiểm định: ${Number(r5.verificationPassRatePercent ?? 100).toFixed(1)}% (${fmtNum(r5.verificationTotal || 0)} lượt)`);
+
+        // AI Agent & Intelligent Tool Calling 6.0 online operational telemetry
+        const a6 = data.agent6 || {};
+        const setA6 = (key, val) => {
+            const el = root.querySelector(`[data-agent6="${key}"]`);
+            if (el) el.textContent = val;
+        };
+        const a6Modes = a6.modeDistribution || {};
+        const multiTotal = Number(a6Modes.MODE_4_MULTI_TOOL || 0) + Number(a6Modes.MODE_5_BOUNDED_AGENTIC || 0);
+        setA6("totalTasks", fmtNum(a6.totalTasks || 0));
+        setA6("modeSplit", `Local: ${fmtNum(a6Modes.MODE_1_LOCAL_TOOL || 0)} · Single: ${fmtNum(a6Modes.MODE_3_SINGLE_TOOL || 0)} · Multi: ${fmtNum(multiTotal)}`);
+        setA6("completionRate", `${Number(a6.taskCompletionRatePercent ?? 100).toFixed(1)}%`);
+        setA6("stateSplit", `Xong: ${fmtNum(a6.completedTasks || 0)} · Một phần: ${fmtNum(a6.partialTasks || 0)} · Lỗi: ${fmtNum(a6.failedTasks || 0)}`);
+        setA6("toolCalls", fmtNum(a6.totalToolCalls || 0));
+        setA6("toolSuccessSub", `Thành công: ${Number(a6.toolSuccessRatePercent ?? 100).toFixed(1)}% · TB: ${Number(a6.avgToolCallsPerTask || 0).toFixed(2)} tool/task`);
+        setA6("toolCacheRate", `${Number(a6.toolCacheHitRatePercent || 0).toFixed(1)}%`);
+        setA6("toolCacheSub", `Hits: ${fmtNum(a6.toolCacheHits || 0)} · Công cụ đăng ký: ${fmtNum(a6.registeredToolsCount || 0)}`);
+        setA6("blockedOrDenied", fmtNum(Number(a6.blockedTasks || 0) + Number(a6.toolDenialCount || 0)));
+        setA6("securitySub", `Xác nhận: ${fmtNum(a6.confirmationTriggered || 0)} · Chống trùng: ${fmtNum(a6.duplicatePrevented || 0)}`);
+        setA6("avgTaskLatency", `${Number(a6.avgTaskLatencyMs || 0).toFixed(1)} ms`);
+        setA6("avgToolLatency", `Tool TB: ${Number(a6.avgToolLatencyMs || 0).toFixed(1)} ms (0đ LLM local)`);
+
         // Populate runtime config form
         if (configForm) {
             configForm.enabled.checked = !!cfg.enabled;

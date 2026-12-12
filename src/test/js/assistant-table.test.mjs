@@ -406,3 +406,31 @@ test('buildTableFromTemplate and stripVietnameseDiacritics work reliably with ze
     ], { localizeHeaders: true });
     assert.deepEqual(tbl.headers, ['Tháng', 'Trọng tâm', 'Thời lượng', 'Kết quả hướng tới']);
 });
+
+test('document links in Markdown tables auto-render book cover thumbnails with error fallback and clean raw export', () => {
+    const md = [
+        '| Tài liệu | Lượt tải |',
+        '| :--- | ---: |',
+        '| [Giáo trình Think Java](/view/331) | 231 |',
+        '| [Tài liệu cá nhân](/documents/42) | 12 |',
+        '| [Nguồn ngoài](https://example.com/book) | 5 |',
+    ].join('\n');
+    const host = fakeDoc.createElement('div');
+    renderMarkdown(fakeDoc, host, md, new Set(), () => {});
+    const all = flatten(host);
+    const covers = all.filter(e => e.tag === 'img' && String(e.className || '').includes('at-doc-cover'));
+    assert.equal(covers.length, 2, 'only internal EduRepo document links render cover thumbnails');
+    assert.equal(covers[0].attributes.src, '/repository/331/cover');
+    assert.equal(covers[1].attributes.src, '/documents/42/cover');
+    // Error fallback hides cover link gracefully
+    const firstCoverLink = covers[0].parentNode;
+    assert.equal(firstCoverLink.hidden, false);
+    covers[0].events.error();
+    assert.equal(firstCoverLink.hidden, true);
+    // Document cell wraps link inside .at-doc-info while keeping original raw value for export
+    const firstTd = all.find(e => e.tag === 'td' && String(e.className || '').includes('is-doc-cell'));
+    assert.equal(firstTd.attributes['data-raw-value'], '[Giáo trình Think Java](/view/331)');
+    const infoLink = flatten(firstTd).find(e => e.tag === 'a' && e.attributes.href === '/view/331' && !String(e.className || '').includes('at-doc-cover-link'));
+    assert.ok(infoLink);
+    assert.equal(flatten(infoLink).map(e => e.textContent).join(''), 'Giáo trình Think Java');
+});

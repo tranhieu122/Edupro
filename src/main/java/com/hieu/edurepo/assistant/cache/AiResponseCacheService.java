@@ -114,6 +114,9 @@ public class AiResponseCacheService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.hieu.edurepo.assistant.memory.AiMemoryProperties memoryProperties;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.security.agent.SecurityAgentService securityAgent;
+
     private volatile Cache<String, CachedPayload> l1Cache;
     private final AtomicBoolean semanticIndexHydrated = new AtomicBoolean(false);
 
@@ -334,6 +337,12 @@ public class AiResponseCacheService {
                         answer != null ? answer.intent() : "UNKNOWN",
                         priorLookup.constraints() != null ? priorLookup.constraints().topic() : null,
                         priorLookup.eligibility().accessScope(), null, generationLatencyMs, 0, 0, true);
+                return;
+            }
+            if (securityAgent != null && answer != null
+                    && !securityAgent.validateCacheWrite("cache-write", writeCheck.accessScope(),
+                    answer.answer(), req.hasPrivateAttachment())) {
+                metrics.recordRejected("WRITE", "SECURITY_AGENT_DLP_BLOCK");
                 return;
             }
 
@@ -676,6 +685,12 @@ public class AiResponseCacheService {
             metrics.recordPermissionDenied(payload.cacheId(), payload.accessScope());
             recordEventSafely(AiResponseCacheEventEntity.EVENT_PERMISSION_DENIED, payload.cacheId(),
                     payload.intent(), payload.topic(), payload.accessScope(), null, 0L, 0, 0, false);
+            return false;
+        }
+        if (securityAgent != null && !securityAgent.validateCacheRead(
+                "cache-read-" + payload.cacheId(), payload.accessScope(), null, 0L,
+                isAdmin, payload.referencedDocumentIds(), payload.answerMarkdown())) {
+            metrics.recordPermissionDenied(payload.cacheId(), "SECURITY_AGENT_CACHE_REVOKED");
             return false;
         }
         // Check version stamps

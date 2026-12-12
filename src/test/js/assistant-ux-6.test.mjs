@@ -55,7 +55,7 @@ test('UX/UI 6.0 Workspace & Script Contract: topbar, sidebar 30-day group, IME g
     assert.ok(js.includes('composerImeComposing'), 'Explicit Vietnamese IME composition guard implemented');
     assert.ok(js.includes('event.keyCode !== 229'), 'Windows Chrome/Edge IME keyCode 229 guard implemented');
     assert.ok(js.includes('is-user-actions'), 'User message Copy/Edit actions implemented');
-    assert.ok(js.includes('formatSingleAnswerExport'), 'Assistant local Markdown export button wired');
+    assert.ok(!js.includes('Xuất .md'), 'Markdown export action button removed from assistant toolbar');
     assert.ok(js.includes('edurepo-ai-thinking'), 'Modern AI thinking indicator implemented');
     assert.ok(js.includes('lightboxPrevOverflow'), 'Image Lightbox locks and restores body overflow');
 });

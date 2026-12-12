@@ -162,12 +162,19 @@ public class LibraryServiceImpl implements LibraryService {
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.Map<Long, Long> collectionSizes(Long ownerId) {
+        if (ownerId == null) return java.util.Map.of();
+        return itemRepository.countByOwnerId(ownerId).stream().collect(java.util.stream.Collectors.toMap(
+                CollectionItemRepository.CollectionSize::getCollectionId,
+                CollectionItemRepository.CollectionSize::getItemCount));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Document> recommend(Long userId, Document currentDocument, int limit) {
         LinkedHashSet<Long> categoryIds = new LinkedHashSet<>();
         if (userId != null) {
-            bookmarks(userId).stream().map(Bookmark::getDocument).map(Document::getCategory)
-                    .filter(category -> category != null).map(category -> category.getId())
-                    .forEach(categoryIds::add);
+            categoryIds.addAll(bookmarkRepository.findCategoryIdsByUserId(userId));
         }
         if (currentDocument != null && currentDocument.getCategory() != null) {
             categoryIds.add(currentDocument.getCategory().getId());

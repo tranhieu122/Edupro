@@ -112,6 +112,15 @@ public class AssistantToolRegistry {
     private final AssistantProperties properties;
     private final ObjectMapper json;
     private final TransactionTemplate readOnlyTx;
+    private final ExecutorService toolExecutor = new ThreadPoolExecutor(
+            2, 4, 30L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(32),
+            Thread.ofPlatform().daemon().name("edurepo-legacy-tool-", 0).factory(),
+            new ThreadPoolExecutor.AbortPolicy());
+
+    @jakarta.annotation.PreDestroy
+    void shutdownExecutor() {
+        toolExecutor.shutdownNow();
+    }
 
     public AssistantToolRegistry(DocumentRepository documentRepository,
                                  DocumentReviewRepository reviewRepository,
@@ -286,9 +295,9 @@ public class AssistantToolRegistry {
         }
 
         int timeoutSec = Math.max(1, properties.getToolTimeoutSeconds());
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        Future<Map<String, Object>> future = null;
         try {
-            Future<Map<String, Object>> future = executor.submit(() -> {
+            future = toolExecutor.submit(() -> {
                 if (readOnlyTx != null) {
                     Map<String, Object> result = readOnlyTx.execute(status -> dispatch(ownerId, safeName, args));
                     return result != null ? result : Map.of("error", "TOOL_EMPTY");
@@ -316,7 +325,15 @@ public class AssistantToolRegistry {
                     AssistantMonitoringService.safeId(MDC.get("requestId")), AssistantMonitoringService.safeId(Long.toString(ownerId)),
                     safeName, !payload.containsKey("error"), serialized.length(), ms);
             return new ToolExecutionResult(safeName, serialized, !payload.containsKey("error"), ms);
+        } catch (RejectedExecutionException e) {
+            long ms = elapsedMs(started);
+            log.warn("Assistant tool queue saturated: requestId={} ownerId={} tool={} durationMs={}",
+                    MDC.get("requestId"), ownerId, safeName, ms);
+            return new ToolExecutionResult(safeName,
+                    "{\"error\":\"TOOL_BUSY\",\"message\":\"Hệ thống tra cứu đang bận, vui lòng thử lại sau giây lát.\"}",
+                    false, ms);
         } catch (TimeoutException e) {
+            if (future != null) future.cancel(true);
             long ms = elapsedMs(started);
             log.warn("Assistant tool timeout: requestId={} ownerId={} tool={} timeoutSeconds={} durationMs={}",
                     MDC.get("requestId"), ownerId, safeName, timeoutSec, ms);
@@ -332,6 +349,7 @@ public class AssistantToolRegistry {
                     "{\"error\":\"TOOL_EXECUTION_FAILED\",\"message\":\"Không thể lấy dữ liệu công cụ lúc này.\"}",
                     false, ms);
         } catch (InterruptedException e) {
+            if (future != null) future.cancel(true);
             Thread.currentThread().interrupt();
             long ms = elapsedMs(started);
             return new ToolExecutionResult(safeName,
@@ -342,8 +360,6 @@ public class AssistantToolRegistry {
             return new ToolExecutionResult(safeName,
                     "{\"error\":\"TOOL_ERROR\",\"message\":\"Không thể xử lý kết quả công cụ.\"}",
                     false, ms);
-        } finally {
-            executor.shutdownNow();
         }
     }
 

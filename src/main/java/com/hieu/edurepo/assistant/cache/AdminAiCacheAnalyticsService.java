@@ -33,6 +33,9 @@ public class AdminAiCacheAnalyticsService {
     @Autowired(required = false) private AiMemoryFeedbackRepository memoryFeedbackRepository;
     @Autowired(required = false) private AiMemoryInvalidationRepository memoryInvalidationRepository;
     @Autowired(required = false) private SemanticKnowledgeRepository semanticKnowledgeRepository;
+    @Autowired(required = false) private com.hieu.edurepo.assistant.retrieval.AssistantMonitoringService monitoringService;
+    @Autowired(required = false) private com.hieu.edurepo.assistant.agent.AgentToolResultCache agentToolResultCache;
+    @Autowired(required = false) private com.hieu.edurepo.assistant.agent.AgentToolRegistry agentToolRegistry;
 
     public AdminAiCacheAnalyticsService(
             AiResponseCacheRepository cacheRepository,
@@ -297,6 +300,19 @@ public class AdminAiCacheAnalyticsService {
         result.put("charts", charts);
         result.put("config", config);
         result.put("memory", buildMemoryMetrics(totalSavedEntries, from, to));
+        result.put("rag5", monitoringService != null
+                ? monitoringService.rag5Snapshot()
+                : com.hieu.edurepo.assistant.retrieval.AssistantMonitoringService.noop().rag5Snapshot());
+        Map<String, Object> agent6Snap = new LinkedHashMap<>(monitoringService != null
+                ? monitoringService.agent6Snapshot()
+                : com.hieu.edurepo.assistant.retrieval.AssistantMonitoringService.noop().agent6Snapshot());
+        if (agentToolResultCache != null) {
+            agent6Snap.put("toolCache", agentToolResultCache.snapshot());
+        }
+        if (agentToolRegistry != null) {
+            agent6Snap.put("registeredToolsCount", agentToolRegistry.size());
+        }
+        result.put("agent6", agent6Snap);
         return result;
     }
 

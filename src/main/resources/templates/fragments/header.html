@@ -195,63 +195,6 @@
                         <div class="assistant-popover-messages" data-assistant-widget-messages aria-live="polite"
                             role="log" aria-label="Lịch sử tin nhắn"></div>
 
-                        <!-- Gợi ý câu hỏi chuẩn ChatGPT với icons -->
-                        <div class="chatgpt-action-suggestions" data-assistant-suggestions>
-                            <button type="button" class="chatgpt-suggestion-btn"
-                                data-suggestion="Gợi ý cho tôi các tài liệu học tập nổi bật nhất trong hệ thống.">
-                                <span class="chatgpt-sugg-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                                        <polyline points="21 15 16 10 5 21"></polyline>
-                                    </svg>
-                                </span>
-                                <span class="chatgpt-sugg-text">Gợi ý học liệu nổi bật</span>
-                            </button>
-                            <button type="button" class="chatgpt-suggestion-btn"
-                                data-suggestion="Giải thích cho tôi các khái niệm và thuật ngữ chuyên ngành một cách dễ hiểu.">
-                                <span class="chatgpt-sugg-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M12 20h9"></path>
-                                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                                    </svg>
-                                </span>
-                                <span class="chatgpt-sugg-text">Giải thích khái niệm & thuật ngữ</span>
-                            </button>
-                            <button type="button" class="chatgpt-suggestion-btn"
-                                data-suggestion="Tìm kiếm thông tin và tổng hợp kiến thức liên quan trong hệ thống.">
-                                <span class="chatgpt-sugg-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="10"></circle>
-                                        <line x1="2" y1="12" x2="22" y2="12"></line>
-                                        <path
-                                            d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-                                        </path>
-                                    </svg>
-                                </span>
-                                <span class="chatgpt-sugg-text">Tìm kiếm & đối chiếu nguồn</span>
-                            </button>
-                            <button type="button" class="chatgpt-suggestion-btn" sec:authorize="hasRole('ADMIN')"
-                                data-suggestion="Thống kê tài liệu theo trạng thái">
-                                <span class="chatgpt-sugg-text">Thống kê tài liệu theo trạng thái</span>
-                            </button>
-                            <button type="button" class="chatgpt-suggestion-btn" sec:authorize="hasRole('ADMIN')"
-                                data-suggestion="Tôi đã đăng tải những tài liệu nào?">
-                                <span class="chatgpt-sugg-text">Tài liệu tôi đã đăng</span>
-                            </button>
-                            <button type="button" class="chatgpt-suggestion-btn" sec:authorize="hasRole('ADMIN')"
-                                data-suggestion="Liệt kê tài liệu đang chờ duyệt">
-                                <span class="chatgpt-sugg-text">Tài liệu đang chờ duyệt</span>
-                            </button>
-                            <button type="button" class="chatgpt-suggestion-btn" sec:authorize="hasRole('ADMIN')"
-                                data-suggestion="Liệt kê tài liệu bị từ chối trong 30 ngày qua">
-                                <span class="chatgpt-sugg-text">Tài liệu bị từ chối gần đây</span>
-                            </button>
-                        </div>
-
                         <!-- Nút cuộn xuống tin nhắn mới nhất -->
                         <button type="button" class="assistant-new-msg-pill" data-assistant-scroll-bottom hidden
                             aria-label="Cuộn xuống tin nhắn mới nhất">
@@ -311,7 +254,7 @@
 
         <button class="nav-backdrop" type="button" aria-label="Đóng menu" data-nav-backdrop></button>
         <script type="module" th:src="@{/js/main.js(v='11.1')}"></script>
-<script type="module" th:src="@{/js/assistant-widget.js(v='6.0')}"></script>
+<script type="module" th:src="@{/js/assistant-widget.js(v='7.0')}"></script>
     </header>
 </body>
 

@@ -156,8 +156,12 @@ public class AiCacheEligibilityPolicy {
         String code = answer.code() == null ? "" : answer.code().toUpperCase(Locale.ROOT);
         if (code.contains("ERROR") || code.contains("NO_EVIDENCE") || code.contains("DENIED")
                 || code.contains("REFUSED") || code.contains("TIMEOUT") || code.contains("FALLBACK_EMPTY")
+                || code.contains("SELF_RAG_UNSUPPORTED") || code.contains("SELF_RAG_INSUFFICIENT")
+                || code.contains("SELF_RAG_CONTRADICTORY") || code.contains("INSUFFICIENT_CONTEXT")
+                || code.contains("UNSUPPORTED")
                 || code.contains("USER_WORKFLOW") || code.contains("OPERATIONAL")
-                || code.contains("ADMIN_") || code.contains("CATALOG_") || code.contains("MCP_")) {
+                || code.contains("ADMIN_") || code.contains("CATALOG_") || code.contains("MCP_")
+                || code.contains("SMALL_TALK")) {
             return EligibilityResult.reject("NON_CACHEABLE_CODE:" + code);
         }
         String text = answer.answer();

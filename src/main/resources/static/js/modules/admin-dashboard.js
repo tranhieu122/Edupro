@@ -543,153 +543,216 @@ async function createDashboardECharts(root, initial = {}) {
                 }
             },
             legend: {
-                bottom: 2,
+                bottom: 0,
                 left: 'center',
                 icon: 'circle',
                 itemWidth: 8,
                 itemHeight: 8,
-                itemGap: 22,
+                itemGap: 24,
                 textStyle: { color: '#334155', fontFamily, fontSize: 12, fontWeight: 600 }
             },
-            grid: { left: 12, right: 28, top: 42, bottom: 42, containLabel: true },
+            grid: { left: 14, right: 26, top: 38, bottom: 42, containLabel: true },
             xAxis: {
                 type: 'category',
                 boundaryGap: isBar,
                 data: months,
-                axisLabel: { color: '#475569', fontWeight: 600, fontFamily, fontSize: 12, margin: 12 },
+                axisLabel: { color: '#64748b', fontWeight: 600, fontFamily, fontSize: 11.5, margin: 12 },
                 axisLine: { lineStyle: { color: '#e2e8f0', width: 1 } },
-                axisTick: { show: true, alignWithLabel: true, length: 4, lineStyle: { color: '#cbd5e1' } },
-                splitLine: { show: !isBar, lineStyle: { color: '#f1f5f9', width: 1, type: 'dashed' } }
+                axisTick: { show: false },
+                splitLine: { show: false }
             },
             yAxis: {
                 type: 'value',
-                splitNumber: 5,
+                splitNumber: 4,
+                max: (val) => {
+                    if (!val.max || val.max <= 0) return 10;
+                    const padded = val.max * 1.18;
+                    if (padded >= 1000) return Math.ceil(padded / 5000) * 5000;
+                    return Math.ceil(padded / 10) * 10;
+                },
                 axisLabel: {
                     color: '#64748b',
                     fontFamily,
-                    fontSize: 11.5,
+                    fontSize: 11,
                     margin: 12,
                     formatter: (val) => (val >= 1000 ? `${val / 1000}k` : String(val))
                 },
                 axisLine: { show: false },
                 axisTick: { show: false },
-                splitLine: { lineStyle: { color: '#eef2f6', width: 1, type: 'dashed' } }
+                splitLine: { lineStyle: { color: '#f1f5f9', width: 1, type: 'dashed' } }
             },
-            series: [
-                isBar
-                    ? {
-                        name: 'Lượt xem',
-                        type: 'bar',
-                        barMaxWidth: 26,
-                        barGap: '24%',
-                        itemStyle: { color: indigoGrad, borderRadius: [8, 8, 2, 2], shadowColor: 'rgba(79, 70, 229, 0.22)', shadowBlur: 10, shadowOffsetY: 4 },
-                        label: { show: true, position: 'top', distance: 6, color: '#4338ca', fontFamily, fontSize: 11, fontWeight: 700, formatter: (p) => formatCompact(p.value) },
-                        emphasis: { focus: 'series', itemStyle: { shadowBlur: 16, shadowColor: 'rgba(79, 70, 229, 0.36)' } },
-                        data: viewsSeries
-                    }
-                    : {
-                        name: 'Lượt xem',
-                        type: 'line',
-                        smooth: 0.42,
-                        showSymbol: true,
-                        symbol: 'circle',
-                        symbolSize: 8,
-                        itemStyle: { color: '#ffffff', borderColor: '#4f46e5', borderWidth: 2.5 },
-                        label: {
-                            show: true,
-                            position: 'top',
-                            distance: 8,
-                            color: '#4338ca',
-                            fontFamily,
-                            fontSize: 11,
-                            fontWeight: 700,
-                            formatter: (p) => formatCompact(p.value)
-                        },
-                        emphasis: {
-                            focus: 'series',
-                            scale: 1.4,
+            series: (() => {
+                const maxViews = Math.max(0, ...viewsSeries);
+                const peakViewIdx = maxViews > 0 ? viewsSeries.indexOf(maxViews) : -1;
+                const viewsDataRich = viewsSeries.map((val, idx) => (
+                    !isBar && idx === peakViewIdx && hasPeakViews
+                        ? {
+                            value: val,
+                            symbolSize: 10,
                             itemStyle: {
                                 color: '#4f46e5',
                                 borderColor: '#ffffff',
-                                borderWidth: 2.5,
+                                borderWidth: 3,
                                 shadowBlur: 12,
                                 shadowColor: 'rgba(79, 70, 229, 0.45)'
+                            },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 10,
+                                formatter: () => formatCompact(val),
+                                color: '#3730a3',
+                                fontFamily,
+                                fontSize: 11.5,
+                                fontWeight: 800,
+                                backgroundColor: '#eef2ff',
+                                borderColor: '#c7d2fe',
+                                borderWidth: 1,
+                                borderRadius: 6,
+                                padding: [3, 7]
                             }
+                        }
+                        : val
+                ));
+                return [
+                    isBar
+                        ? {
+                            name: 'Lượt xem',
+                            type: 'bar',
+                            barMaxWidth: 26,
+                            barGap: '24%',
+                            itemStyle: { color: indigoGrad, borderRadius: [8, 8, 2, 2], shadowColor: 'rgba(79, 70, 229, 0.18)', shadowBlur: 8, shadowOffsetY: 3 },
+                            label: { show: true, position: 'top', distance: 6, color: '#4338ca', fontFamily, fontSize: 11, fontWeight: 700, formatter: (p) => formatCompact(p.value) },
+                            labelLayout: { hideOverlap: true },
+                            emphasis: { focus: 'series', itemStyle: { shadowBlur: 14, shadowColor: 'rgba(79, 70, 229, 0.32)' } },
+                            data: viewsSeries
+                        }
+                        : {
+                            name: 'Lượt xem',
+                            type: 'line',
+                            smooth: 0.38,
+                            showSymbol: true,
+                            symbol: 'circle',
+                            symbolSize: 7,
+                            itemStyle: { color: '#ffffff', borderColor: '#4f46e5', borderWidth: 2.5 },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 9,
+                                color: '#4338ca',
+                                fontFamily,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                textBorderColor: '#ffffff',
+                                textBorderWidth: 3,
+                                formatter: (p) => formatCompact(p.value)
+                            },
+                            labelLayout: { hideOverlap: true },
+                            emphasis: {
+                                focus: 'series',
+                                scale: 1.35,
+                                itemStyle: {
+                                    color: '#4f46e5',
+                                    borderColor: '#ffffff',
+                                    borderWidth: 2.5,
+                                    shadowBlur: 12,
+                                    shadowColor: 'rgba(79, 70, 229, 0.45)'
+                                }
+                            },
+                            lineStyle: { width: 2.75, color: '#4f46e5', cap: 'round', join: 'round' },
+                            areaStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: 'rgba(79, 70, 229, 0.16)' },
+                                    { offset: 0.78, color: 'rgba(79, 70, 229, 0.03)' },
+                                    { offset: 1, color: 'rgba(79, 70, 229, 0.0)' }
+                                ])
+                            },
+                            markLine: hasPeakViews ? {
+                                silent: true,
+                                symbol: 'none',
+                                lineStyle: { color: 'rgba(99, 102, 241, 0.35)', type: 'dashed', width: 1.2 },
+                                label: {
+                                    position: 'insideStartTop',
+                                    distance: [6, 5],
+                                    color: '#4f46e5',
+                                    fontFamily,
+                                    fontSize: 10.5,
+                                    fontWeight: 700,
+                                    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                                    borderColor: 'rgba(99, 102, 241, 0.25)',
+                                    borderWidth: 1,
+                                    borderRadius: 6,
+                                    padding: [2, 6],
+                                    formatter: (p) => `TB xem: ${formatCompact(p.value)}`
+                                },
+                                data: [{ type: 'average', name: 'Trung bình' }]
+                            } : undefined,
+                            data: viewsDataRich
                         },
-                        lineStyle: { width: 3, color: '#4f46e5', cap: 'round', join: 'round', shadowColor: 'rgba(79, 70, 229, 0.2)', shadowBlur: 8, shadowOffsetY: 4 },
-                        areaStyle: {
-                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                                { offset: 0, color: 'rgba(99, 102, 241, 0.24)' },
-                                { offset: 0.78, color: 'rgba(99, 102, 241, 0.04)' },
-                                { offset: 1, color: 'rgba(99, 102, 241, 0.0)' }
-                            ])
-                        },
-                        markPoint: hasPeakViews ? {
-                            symbol: 'pin',
-                            symbolSize: 38,
-                            itemStyle: { color: '#4f46e5', shadowBlur: 10, shadowColor: 'rgba(79, 70, 229, 0.35)' },
-                            label: { color: '#ffffff', fontSize: 10, fontWeight: 700, formatter: (p) => formatCompact(p.value) },
-                            data: [{ type: 'max', name: 'Cao nhất' }]
-                        } : undefined,
-                        markLine: hasPeakViews ? {
-                            silent: true,
-                            symbol: 'none',
-                            lineStyle: { color: 'rgba(99, 102, 241, 0.36)', type: 'dashed', width: 1.2 },
-                            label: { position: 'insideEndTop', color: '#4f46e5', fontSize: 10.5, fontWeight: 700, formatter: (p) => `TB: ${formatCompact(p.value)}` },
-                            data: [{ type: 'average', name: 'Trung bình' }]
-                        } : undefined,
-                        data: viewsSeries
-                    },
-                isBar
-                    ? {
-                        name: 'Lượt tải',
-                        type: 'bar',
-                        barMaxWidth: 26,
-                        itemStyle: { color: emeraldGrad, borderRadius: [8, 8, 2, 2], shadowColor: 'rgba(16, 185, 129, 0.22)', shadowBlur: 10, shadowOffsetY: 4 },
-                        label: { show: true, position: 'top', distance: 6, color: '#047857', fontFamily, fontSize: 11, fontWeight: 700, formatter: (p) => formatCompact(p.value) },
-                        emphasis: { focus: 'series', itemStyle: { shadowBlur: 16, shadowColor: 'rgba(16, 185, 129, 0.36)' } },
-                        data: downloadsSeries
-                    }
-                    : {
-                        name: 'Lượt tải',
-                        type: 'line',
-                        smooth: 0.42,
-                        showSymbol: true,
-                        symbol: 'circle',
-                        symbolSize: 8,
-                        itemStyle: { color: '#ffffff', borderColor: '#10b981', borderWidth: 2.5 },
-                        label: {
-                            show: true,
-                            position: 'top',
-                            distance: 8,
-                            color: '#047857',
-                            fontFamily,
-                            fontSize: 11,
-                            fontWeight: 700,
-                            formatter: (p) => formatCompact(p.value)
-                        },
-                        emphasis: {
-                            focus: 'series',
-                            scale: 1.4,
-                            itemStyle: {
-                                color: '#10b981',
-                                borderColor: '#ffffff',
-                                borderWidth: 2.5,
-                                shadowBlur: 12,
-                                shadowColor: 'rgba(16, 185, 129, 0.45)'
-                            }
-                        },
-                        lineStyle: { width: 3, color: '#10b981', cap: 'round', join: 'round', shadowColor: 'rgba(16, 185, 129, 0.2)', shadowBlur: 8, shadowOffsetY: 4 },
-                        areaStyle: {
-                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                                { offset: 0, color: 'rgba(16, 185, 129, 0.2)' },
-                                { offset: 0.78, color: 'rgba(16, 185, 129, 0.03)' },
-                                { offset: 1, color: 'rgba(16, 185, 129, 0.0)' }
-                            ])
-                        },
-                        data: downloadsSeries
-                    }
-            ]
+                    isBar
+                        ? {
+                            name: 'Lượt tải',
+                            type: 'bar',
+                            barMaxWidth: 26,
+                            itemStyle: { color: emeraldGrad, borderRadius: [8, 8, 2, 2], shadowColor: 'rgba(16, 185, 129, 0.18)', shadowBlur: 8, shadowOffsetY: 3 },
+                            label: { show: true, position: 'top', distance: 6, color: '#047857', fontFamily, fontSize: 11, fontWeight: 700, formatter: (p) => formatCompact(p.value) },
+                            labelLayout: { hideOverlap: true },
+                            emphasis: { focus: 'series', itemStyle: { shadowBlur: 14, shadowColor: 'rgba(16, 185, 129, 0.32)' } },
+                            data: downloadsSeries
+                        }
+                        : {
+                            name: 'Lượt tải',
+                            type: 'line',
+                            smooth: 0.38,
+                            showSymbol: true,
+                            symbol: 'circle',
+                            symbolSize: 7,
+                            itemStyle: { color: '#ffffff', borderColor: '#10b981', borderWidth: 2.5 },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 8,
+                                color: '#047857',
+                                fontFamily,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                textBorderColor: '#ffffff',
+                                textBorderWidth: 3,
+                                // Hide labels where lines are tightly packed (< 16% of peak) to prevent overlap; full values always show on hover
+                                formatter: (p) => {
+                                    const idx = p.dataIndex ?? 0;
+                                    const v = Number(viewsSeries[idx] ?? 0);
+                                    const d = Number(p.value ?? 0);
+                                    if (maxViews > 0 && Math.abs(v - d) < maxViews * 0.16 && idx !== downloadsSeries.length - 1) {
+                                        return '';
+                                    }
+                                    return formatCompact(d);
+                                }
+                            },
+                            labelLayout: { hideOverlap: true },
+                            emphasis: {
+                                focus: 'series',
+                                scale: 1.35,
+                                itemStyle: {
+                                    color: '#10b981',
+                                    borderColor: '#ffffff',
+                                    borderWidth: 2.5,
+                                    shadowBlur: 12,
+                                    shadowColor: 'rgba(16, 185, 129, 0.45)'
+                                }
+                            },
+                            lineStyle: { width: 2.75, color: '#10b981', cap: 'round', join: 'round' },
+                            areaStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: 'rgba(16, 185, 129, 0.14)' },
+                                    { offset: 0.78, color: 'rgba(16, 185, 129, 0.02)' },
+                                    { offset: 1, color: 'rgba(16, 185, 129, 0.0)' }
+                                ])
+                            },
+                            data: downloadsSeries
+                        }
+                ];
+            })()
         }, true);
         overviewEl._chartViewerRefreshStats?.();
     };
@@ -730,8 +793,9 @@ async function createDashboardECharts(root, initial = {}) {
             getRows: () => {
                 const option = overviewChart.getOption();
                 const labels = option.xAxis?.[0]?.data || [];
-                const views = option.series?.find((item) => item.name === 'Lượt xem')?.data || [];
-                const downloads = option.series?.find((item) => item.name === 'Lượt tải')?.data || [];
+                const numVal = (d) => (d && typeof d === 'object' ? Number(d.value ?? 0) : Number(d ?? 0));
+                const views = (option.series?.find((item) => item.name === 'Lượt xem')?.data || []).map(numVal);
+                const downloads = (option.series?.find((item) => item.name === 'Lượt tải')?.data || []).map(numVal);
                 return labels.map((label, index) => ({
                     'Thời gian': label,
                     'Lượt xem': views[index] ?? 0,
@@ -740,18 +804,27 @@ async function createDashboardECharts(root, initial = {}) {
             },
             getStats: () => {
                 const option = overviewChart.getOption();
-                const views = option.series?.find((item) => item.name === 'Lượt xem')?.data || [];
-                const downloads = option.series?.find((item) => item.name === 'Lượt tải')?.data || [];
-                const totalViews = views.reduce((sum, value) => sum + Number(value || 0), 0);
-                const totalDownloads = downloads.reduce((sum, value) => sum + Number(value || 0), 0);
-                const growth = (values) => values.length > 1 && Number(values[0]) > 0
-                    ? `${((Number(values.at(-1)) - Number(values[0])) / Number(values[0]) * 100).toFixed(1).replace('.', ',')}%`
-                    : '—';
+                const numVal = (d) => (d && typeof d === 'object' ? Number(d.value ?? 0) : Number(d ?? 0));
+                const views = (option.series?.find((item) => item.name === 'Lượt xem')?.data || []).map(numVal);
+                const downloads = (option.series?.find((item) => item.name === 'Lượt tải')?.data || []).map(numVal);
+                const totalViews = views.reduce((sum, value) => sum + value, 0);
+                const totalDownloads = downloads.reduce((sum, value) => sum + value, 0);
+                const growthInfo = (values) => {
+                    if (values.length <= 1 || Number(values[0]) <= 0) return { formatted: '—', tone: '' };
+                    const pct = ((Number(values.at(-1)) - Number(values[0])) / Number(values[0])) * 100;
+                    const sign = pct > 0 ? '+' : '';
+                    return {
+                        formatted: `${sign}${pct.toFixed(1).replace('.', ',')}%`,
+                        tone: pct > 0 ? 'positive' : (pct < 0 ? 'negative' : '')
+                    };
+                };
+                const viewGrowth = growthInfo(views);
+                const dlGrowth = growthInfo(downloads);
                 return [
-                    { label: 'Tổng lượt xem', value: totalViews, formatted: formatChartNumber(totalViews) },
-                    { label: 'Tổng lượt tải', value: totalDownloads, formatted: formatChartNumber(totalDownloads) },
-                    { label: 'Tăng trưởng xem', formatted: growth(views) },
-                    { label: 'Tăng trưởng tải', formatted: growth(downloads) }
+                    { label: 'Tổng lượt xem', value: totalViews, formatted: formatChartNumber(totalViews), tone: 'views' },
+                    { label: 'Tổng lượt tải', value: totalDownloads, formatted: formatChartNumber(totalDownloads), tone: 'downloads' },
+                    { label: 'Tăng trưởng xem', formatted: viewGrowth.formatted, tone: viewGrowth.tone },
+                    { label: 'Tăng trưởng tải', formatted: dlGrowth.formatted, tone: dlGrowth.tone }
                 ];
             }
         });

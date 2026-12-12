@@ -121,6 +121,39 @@ public class AssistantProperties {
     private String localEmbeddingExpectedSha256 = "";
     private int circuitBreakerFailureThreshold = 4;
     private int circuitBreakerOpenSeconds = 45;
+    // Advanced RAG 5.0 Feature Flags & Bounded Controls
+    private boolean adaptiveRetrievalEnabled = true;
+    private boolean queryDecompositionEnabled = true;
+    private boolean rrfEnabled = true;
+    private int rrfK = 60;
+    private boolean localRerankingEnabled = true;
+    private boolean correctiveRetrievalEnabled = true;
+    private int maxCorrectiveAttempts = 1;
+    private boolean contextCompressionEnabled = true;
+    private boolean answerVerificationEnabled = true;
+    private boolean incrementalIndexingEnabled = true;
+    private boolean parentChildExpansionEnabled = true;
+    private int maxSubQueries = 4;
+    // AI Agent & Intelligent Tool Calling 6.0 Feature Flags (never disables mandatory security checks)
+    private boolean agentEnabled = true;
+    private boolean toolCallingEnabled = true;
+    private boolean localToolExecutionEnabled = true;
+    private boolean multiToolExecutionEnabled = true;
+    private boolean parallelExecutionEnabled = true;
+    private boolean toolResultCacheEnabled = true;
+    private boolean confirmationGateEnabled = true;
+    private boolean agentExecutionTraceEnabled = true;
+    private int agentMaxToolCalls = 6;
+    private int agentMaxPlanningIterations = 3;
+    // Local AI Training & Ollama Multi-Model Routing (Giai đoạn 8-10)
+    private boolean ollamaEnabled = false;
+    private String ollamaBaseUrl = "http://127.0.0.1:11434";
+    private String ollamaEduRepoModel = "edurepo-ai:v1";
+    private String ollamaGeneralModel = "qwen3.5:4b";
+    private String ollamaEmbeddingModel = "nomic-embed-text:latest";
+    private int ollamaTimeoutSeconds = 45;
+    private boolean ollamaFallbackToOpenAi = true;
+    private String localTrainerDir = "local-trainer";
     private Mcp mcp = new Mcp();
 
     public static class Mcp {
@@ -582,7 +615,7 @@ public class AssistantProperties {
     public void setEmbeddingProviderMode(String value) {
         if (value == null || value.isBlank()) { this.embeddingProviderMode = "LOCAL"; return; }
         String norm = value.strip().toUpperCase(Locale.ROOT);
-        this.embeddingProviderMode = ("LOCAL".equals(norm) || "HYBRID".equals(norm) || "OPENAI".equals(norm)) ? norm : "LOCAL";
+        this.embeddingProviderMode = ("LOCAL".equals(norm) || "HYBRID".equals(norm) || "OPENAI".equals(norm) || "OLLAMA".equals(norm)) ? norm : "LOCAL";
     }
     public boolean isLocalEmbeddingEnabled() { return localEmbeddingEnabled; }
     public void setLocalEmbeddingEnabled(boolean value) { this.localEmbeddingEnabled = value; }
@@ -598,4 +631,77 @@ public class AssistantProperties {
     public void setCircuitBreakerFailureThreshold(int value) { this.circuitBreakerFailureThreshold = Math.max(1, Math.min(20, value)); }
     public int getCircuitBreakerOpenSeconds() { return circuitBreakerOpenSeconds; }
     public void setCircuitBreakerOpenSeconds(int value) { this.circuitBreakerOpenSeconds = Math.max(5, Math.min(600, value)); }
+
+    public boolean isAdaptiveRetrievalEnabled() { return adaptiveRetrievalEnabled; }
+    public void setAdaptiveRetrievalEnabled(boolean adaptiveRetrievalEnabled) { this.adaptiveRetrievalEnabled = adaptiveRetrievalEnabled; }
+    public boolean isQueryDecompositionEnabled() { return queryDecompositionEnabled; }
+    public void setQueryDecompositionEnabled(boolean queryDecompositionEnabled) { this.queryDecompositionEnabled = queryDecompositionEnabled; }
+    public boolean isRrfEnabled() { return rrfEnabled; }
+    public void setRrfEnabled(boolean rrfEnabled) { this.rrfEnabled = rrfEnabled; }
+    public int getRrfK() { return rrfK; }
+    public void setRrfK(int rrfK) { this.rrfK = Math.max(1, Math.min(200, rrfK)); }
+    public boolean isLocalRerankingEnabled() { return localRerankingEnabled; }
+    public void setLocalRerankingEnabled(boolean localRerankingEnabled) { this.localRerankingEnabled = localRerankingEnabled; }
+    public boolean isCorrectiveRetrievalEnabled() { return correctiveRetrievalEnabled; }
+    public void setCorrectiveRetrievalEnabled(boolean correctiveRetrievalEnabled) { this.correctiveRetrievalEnabled = correctiveRetrievalEnabled; }
+    public int getMaxCorrectiveAttempts() { return maxCorrectiveAttempts; }
+    public void setMaxCorrectiveAttempts(int maxCorrectiveAttempts) { this.maxCorrectiveAttempts = Math.max(0, Math.min(2, maxCorrectiveAttempts)); }
+    public boolean isContextCompressionEnabled() { return contextCompressionEnabled; }
+    public void setContextCompressionEnabled(boolean contextCompressionEnabled) { this.contextCompressionEnabled = contextCompressionEnabled; }
+    public boolean isAnswerVerificationEnabled() { return answerVerificationEnabled; }
+    public void setAnswerVerificationEnabled(boolean answerVerificationEnabled) { this.answerVerificationEnabled = answerVerificationEnabled; }
+    public boolean isIncrementalIndexingEnabled() { return incrementalIndexingEnabled; }
+    public void setIncrementalIndexingEnabled(boolean incrementalIndexingEnabled) { this.incrementalIndexingEnabled = incrementalIndexingEnabled; }
+    public boolean isParentChildExpansionEnabled() { return parentChildExpansionEnabled; }
+    public void setParentChildExpansionEnabled(boolean parentChildExpansionEnabled) { this.parentChildExpansionEnabled = parentChildExpansionEnabled; }
+    public int getMaxSubQueries() { return maxSubQueries; }
+    public void setMaxSubQueries(int maxSubQueries) { this.maxSubQueries = Math.max(1, Math.min(4, maxSubQueries)); }
+
+    public boolean isAgentEnabled() { return agentEnabled; }
+    public void setAgentEnabled(boolean agentEnabled) { this.agentEnabled = agentEnabled; }
+    public boolean isToolCallingEnabled() { return toolCallingEnabled; }
+    public void setToolCallingEnabled(boolean toolCallingEnabled) { this.toolCallingEnabled = toolCallingEnabled; }
+    public boolean isLocalToolExecutionEnabled() { return localToolExecutionEnabled; }
+    public void setLocalToolExecutionEnabled(boolean localToolExecutionEnabled) { this.localToolExecutionEnabled = localToolExecutionEnabled; }
+    public boolean isMultiToolExecutionEnabled() { return multiToolExecutionEnabled; }
+    public void setMultiToolExecutionEnabled(boolean multiToolExecutionEnabled) { this.multiToolExecutionEnabled = multiToolExecutionEnabled; }
+    public boolean isParallelExecutionEnabled() { return parallelExecutionEnabled; }
+    public void setParallelExecutionEnabled(boolean parallelExecutionEnabled) { this.parallelExecutionEnabled = parallelExecutionEnabled; }
+    public boolean isToolResultCacheEnabled() { return toolResultCacheEnabled; }
+    public void setToolResultCacheEnabled(boolean toolResultCacheEnabled) { this.toolResultCacheEnabled = toolResultCacheEnabled; }
+    public boolean isConfirmationGateEnabled() { return confirmationGateEnabled; }
+    public void setConfirmationGateEnabled(boolean confirmationGateEnabled) { this.confirmationGateEnabled = confirmationGateEnabled; }
+    public boolean isAgentExecutionTraceEnabled() { return agentExecutionTraceEnabled; }
+    public void setAgentExecutionTraceEnabled(boolean agentExecutionTraceEnabled) { this.agentExecutionTraceEnabled = agentExecutionTraceEnabled; }
+    public int getAgentMaxToolCalls() { return agentMaxToolCalls; }
+    public void setAgentMaxToolCalls(int agentMaxToolCalls) { this.agentMaxToolCalls = Math.max(1, Math.min(10, agentMaxToolCalls)); }
+    public int getAgentMaxPlanningIterations() { return agentMaxPlanningIterations; }
+    public void setAgentMaxPlanningIterations(int agentMaxPlanningIterations) { this.agentMaxPlanningIterations = Math.max(1, Math.min(5, agentMaxPlanningIterations)); }
+
+    public boolean isOllamaEnabled() { return ollamaEnabled; }
+    public void setOllamaEnabled(boolean ollamaEnabled) { this.ollamaEnabled = ollamaEnabled; }
+    public String getOllamaBaseUrl() { return ollamaBaseUrl; }
+    public void setOllamaBaseUrl(String ollamaBaseUrl) {
+        if (ollamaBaseUrl != null && !ollamaBaseUrl.isBlank()) this.ollamaBaseUrl = ollamaBaseUrl.strip();
+    }
+    public String getOllamaEduRepoModel() { return ollamaEduRepoModel; }
+    public void setOllamaEduRepoModel(String ollamaEduRepoModel) {
+        if (ollamaEduRepoModel != null && !ollamaEduRepoModel.isBlank()) this.ollamaEduRepoModel = ollamaEduRepoModel.strip();
+    }
+    public String getOllamaGeneralModel() { return ollamaGeneralModel; }
+    public void setOllamaGeneralModel(String ollamaGeneralModel) {
+        if (ollamaGeneralModel != null && !ollamaGeneralModel.isBlank()) this.ollamaGeneralModel = ollamaGeneralModel.strip();
+    }
+    public String getOllamaEmbeddingModel() { return ollamaEmbeddingModel; }
+    public void setOllamaEmbeddingModel(String ollamaEmbeddingModel) {
+        if (ollamaEmbeddingModel != null && !ollamaEmbeddingModel.isBlank()) this.ollamaEmbeddingModel = ollamaEmbeddingModel.strip();
+    }
+    public int getOllamaTimeoutSeconds() { return ollamaTimeoutSeconds; }
+    public void setOllamaTimeoutSeconds(int ollamaTimeoutSeconds) { this.ollamaTimeoutSeconds = Math.max(5, Math.min(180, ollamaTimeoutSeconds)); }
+    public boolean isOllamaFallbackToOpenAi() { return ollamaFallbackToOpenAi; }
+    public void setOllamaFallbackToOpenAi(boolean ollamaFallbackToOpenAi) { this.ollamaFallbackToOpenAi = ollamaFallbackToOpenAi; }
+    public String getLocalTrainerDir() { return localTrainerDir; }
+    public void setLocalTrainerDir(String localTrainerDir) {
+        if (localTrainerDir != null && !localTrainerDir.isBlank()) this.localTrainerDir = localTrainerDir.strip();
+    }
 }

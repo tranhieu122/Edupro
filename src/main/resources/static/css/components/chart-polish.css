@@ -44,11 +44,31 @@
 /* --------------------------------------------------------------------------
    2. Chart Viewer Toolbar & Summary Stat Pills
    -------------------------------------------------------------------------- */
+.dashboard-echarts-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+}
+
+.dashboard-echarts-card-head > span {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    white-space: nowrap;
+}
+
 .chart-viewer-toolbar {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: 6px;
 }
 
 .chart-viewer-toolbar button,
@@ -56,17 +76,19 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.3rem;
-    min-height: 32px;
-    padding: 0.32rem 0.68rem;
-    border: 1px solid rgba(203, 213, 225, 0.85);
-    border-radius: 10px;
-    background: rgba(248, 250, 252, 0.9);
-    color: #334155;
-    font-size: 0.78rem;
-    font-weight: 650;
+    gap: 5px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 0.76rem;
+    font-weight: 600;
     line-height: 1;
     cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     transition:
         background-color var(--chart-dur-fast) var(--chart-ease),
         border-color var(--chart-dur-fast) var(--chart-ease),
@@ -75,18 +97,35 @@
         box-shadow var(--chart-dur-fast) var(--chart-ease);
 }
 
+/* Override global `.dashboard-echarts-card-head span` so toolbar labels NEVER render double nested pills */
+.dashboard-echarts-card-head .chart-viewer-toolbar button span,
+.chart-viewer-toolbar button span,
+.chart-viewer-header-btn span {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: 1;
+    box-shadow: none;
+}
+
 .chart-viewer-toolbar button:hover,
 .chart-viewer-header-btn:hover {
-    border-color: rgba(99, 102, 241, 0.42);
-    background: rgba(238, 242, 255, 0.92);
+    border-color: #c7d2fe;
+    background: #eef2ff;
     color: var(--chart-accent-deep);
     transform: translateY(-1px);
-    box-shadow: 0 6px 14px -8px rgba(79, 70, 229, 0.42);
+    box-shadow: 0 4px 10px -6px rgba(79, 70, 229, 0.35);
 }
 
 .chart-viewer-toolbar button:active,
 .chart-viewer-header-btn:active {
-    transform: translateY(0) scale(0.97);
+    transform: translateY(0) scale(0.98);
     box-shadow: none;
 }
 
@@ -105,9 +144,15 @@
 
 .chart-viewer-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 0.6rem;
-    margin: 0.65rem 0 0.9rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 4px 0 14px;
+}
+
+@media (max-width: 720px) {
+    .chart-viewer-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .chart-viewer-stats[hidden] {
@@ -115,30 +160,59 @@
 }
 
 .chart-viewer-stat {
-    padding: 0.62rem 0.85rem;
-    border: 1px solid rgba(226, 232, 240, 0.9);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 10px 14px;
+    border: 1px solid #e2e8f0;
     border-radius: 12px;
-    background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+    background: #f8fafc;
+    min-width: 0;
     transition: border-color var(--chart-dur-fast) ease, background-color var(--chart-dur-fast) ease;
 }
 
 .chart-viewer-stat:hover {
-    border-color: rgba(99, 102, 241, 0.25);
-    background: #f8faff;
+    border-color: #cbd5e1;
+    background: #ffffff;
 }
 
 .chart-viewer-stat span {
+    display: block;
     color: #64748b;
     font-size: 0.72rem;
-    font-weight: 650;
+    font-weight: 600;
     letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .chart-viewer-stat strong {
+    display: block;
+    margin-top: 0;
     color: #0f172a;
-    font-size: 1.05rem;
-    font-weight: 800;
+    font-size: 1.15rem;
+    font-weight: 750;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
+}
+
+.chart-viewer-stat[data-tone="positive"] strong {
+    color: #059669;
+}
+
+.chart-viewer-stat[data-tone="negative"] strong {
+    color: #dc2626;
+}
+
+.chart-viewer-stat[data-tone="views"] {
+    border-left: 3px solid #4f46e5;
+}
+
+.chart-viewer-stat[data-tone="downloads"] {
+    border-left: 3px solid #10b981;
 }
 
 /* --------------------------------------------------------------------------

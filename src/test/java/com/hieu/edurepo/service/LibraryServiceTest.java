@@ -134,6 +134,34 @@ class LibraryServiceTest {
         verify(fixture.documentRepository).findRecommendedByCategories(eq(List.of(3L)), eq(11L), any());
     }
 
+    @Test
+    void recommendationsReadCategoryIdsWithoutLoadingBookmarkedDocuments() {
+        Fixture fixture = new Fixture();
+        when(fixture.bookmarkRepository.findCategoryIdsByUserId(7L)).thenReturn(List.of(3L, 5L));
+        Document current = fixture.document(DocumentStatus.PUBLISHED);
+        Category category = new Category();
+        category.setId(3L);
+        current.setCategory(category);
+
+        fixture.service.recommend(7L, current, 4);
+
+        verify(fixture.bookmarkRepository, never()).findDetailedByUserId(any());
+        verify(fixture.documentRepository).findRecommendedByCategories(eq(List.of(3L, 5L)), eq(11L), any());
+    }
+
+    @Test
+    void collectionCountsUseOwnerScopeAndSkipNullOwner() {
+        Fixture fixture = new Fixture();
+        var row = mock(CollectionItemRepository.CollectionSize.class);
+        when(row.getCollectionId()).thenReturn(10L);
+        when(row.getItemCount()).thenReturn(3L);
+        when(fixture.itemRepository.countByOwnerId(7L)).thenReturn(List.of(row));
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.Map.of(10L, 3L), fixture.service.collectionSizes(7L));
+        assertTrue(fixture.service.collectionSizes(null).isEmpty());
+        verify(fixture.itemRepository, never()).countByOwnerId(null);
+        verify(fixture.itemRepository, never()).countByCollectionId(any());
+    }
+
     private static class Fixture {
         final BookmarkRepository bookmarkRepository = mock(BookmarkRepository.class);
         final DocumentCollectionRepository collectionRepository = mock(DocumentCollectionRepository.class);

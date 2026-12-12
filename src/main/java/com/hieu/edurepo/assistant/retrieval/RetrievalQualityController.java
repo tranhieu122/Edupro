@@ -93,18 +93,20 @@ public class RetrievalQualityController {
             CandidateChunk c = item.chunk();
 
             String hash = c.textHash() != null && !c.textHash().isBlank() ? c.textHash() : c.chunkId();
-            if (!seenHashes.add(hash)) continue;
+            if (seenHashes.contains(hash)) continue;
 
             String prefix = normalizedPrefix(c.content());
-            if (!prefix.isEmpty() && !seenPrefixes.add(prefix)) continue;
+            if (!prefix.isEmpty() && seenPrefixes.contains(prefix)) continue;
 
             int docUses = perDocCount.getOrDefault(c.documentId(), 0);
             if (docUses >= p.maxChunksPerDocument()) continue;
 
-            if (usedTokens + item.estimatedTokens() > p.maxTokenBudget() && !selected.isEmpty()) {
+            if (item.estimatedTokens() > p.maxTokenBudget() - usedTokens) {
                 continue;
             }
 
+            seenHashes.add(hash);
+            if (!prefix.isEmpty()) seenPrefixes.add(prefix);
             perDocCount.put(c.documentId(), docUses + 1);
             usedTokens += item.estimatedTokens();
             selected.add(item);

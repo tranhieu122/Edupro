@@ -668,10 +668,19 @@ export function renderDocumentCards(document, container, documents, message = ''
     section.className = 'assistant-document-results';
     section.setAttribute('aria-label', 'Kết quả tài liệu');
     if (message) {
-        const intro = document.createElement('p');
-        intro.className = 'assistant-document-results-intro';
-        intro.textContent = message;
-        section.append(intro);
+        const isRichMarkdown = /(?:^|\n)\s*(?:#{1,6}\s|```|\|[^\n]+\||[-*]\s)/.test(message)
+            || message.includes('```chart') || message.includes('```diagram');
+        if (isRichMarkdown) {
+            const richIntro = document.createElement('div');
+            richIntro.className = 'assistant-document-results-rich-intro';
+            renderMarkdown(document, richIntro, message, new Set(), () => {});
+            section.append(richIntro);
+        } else {
+            const intro = document.createElement('p');
+            intro.className = 'assistant-document-results-intro';
+            intro.textContent = message;
+            section.append(intro);
+        }
     }
     const list = document.createElement('div');
     list.className = 'assistant-document-results-list';

@@ -6,7 +6,7 @@ import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDia
 import { readAssistantResponse, requestWithFreshSession } from './assistant-widget-response.js';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
-import { mountAssistantVoice } from './assistant-voice.js?v=13';
+import { mountAssistantVoice } from './assistant-voice.js?v=21.0';
 import { Toast } from './modules/toast.js?v=1.1';
 
 (() => {
@@ -50,8 +50,30 @@ import { Toast } from './modules/toast.js?v=1.1';
         form,
         scope: 'widget',
         getLatestAnswer: () => {
-            const answers = messagesContainer?.querySelectorAll('.chatgpt-message-assistant .chatgpt-msg-content');
+            const answers = messagesContainer?.querySelectorAll('.assistant-msg-bot .chatgpt-msg-content, .chatgpt-message-assistant .chatgpt-msg-content');
             return answers?.length ? answers[answers.length - 1].textContent || '' : '';
+        },
+        getConversationHistory: () => {
+            if (!messagesContainer) return [];
+            const items = [];
+            messagesContainer.querySelectorAll('.assistant-msg-user, .assistant-msg-bot').forEach((node, idx) => {
+                const isUser = node.classList.contains('assistant-msg-user');
+                const contentEl = isUser ? node : (node.querySelector('.chatgpt-msg-content') || node);
+                const text = (contentEl.textContent || '').trim();
+                if (text) items.push({ id: `widget-${idx}`, role: isUser ? 'USER' : 'ASSISTANT', content: text });
+            });
+            return items;
+        },
+        cancelActiveRequest: () => {
+            if (activeCancelId) {
+                const { token, header } = getCsrf();
+                const headers = {};
+                if (token && header) headers[header] = token;
+                void fetch(`/api/assistant/requests/${encodeURIComponent(activeCancelId)}/cancel`, {
+                    method: 'POST', credentials: 'same-origin', cache: 'no-store', headers
+                }).catch(() => {});
+            }
+            activeChatController?.abort('user-stop');
         }
     });
 
@@ -484,7 +506,15 @@ import { Toast } from './modules/toast.js?v=1.1';
                 if (answerData.sessionId && lastClientMsgId) {
                     void attachPersistedWidgetActions(answerWrapper, answerData.sessionId, lastClientMsgId);
                 }
-                if (answerData.status !== 'ERROR') document.dispatchEvent(new CustomEvent('edurepo:voice-answer', { detail: { scope: 'widget', text: answerData.answer } }));
+                if (answerData.status !== 'ERROR') {
+                    document.dispatchEvent(new CustomEvent('edurepo:voice-answer', {
+                        detail: { scope: 'widget', text: answerData.answer, messageId: answerData.id || lastClientMsgId }
+                    }));
+                } else {
+                    document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+                        detail: { scope: 'widget', code: answerData.code || 'AI_ERROR', message: answerData.answer || 'Không xử lý được yêu cầu.' }
+                    }));
+                }
                 setStatus(answerData.status === 'ERROR' ? answerData.answer : '', answerData.status === 'ERROR' ? 'error' : 'normal');
                 if (answerData.status === 'ERROR' && !questionTextarea.value.trim()) questionTextarea.value = question;
                 messageCount++;
@@ -497,11 +527,28 @@ import { Toast } from './modules/toast.js?v=1.1';
             typingEl.remove();
             if (error.isCancelled) {
                 setStatus('Đã dừng phản hồi. Bạn có thể hỏi lại.', 'normal');
+                document.dispatchEvent(new CustomEvent('edurepo:voice-cancelled', { detail: { scope: 'widget' } }));
                 return;
             }
             setStatus('', 'normal');
             if (!questionTextarea.value.trim()) questionTextarea.value = question;
             const canRetry = retryCount < 1;
+            const voiceErrMsg = error.isAuth
+                ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+                : (error.isTimeout || error.status === 504)
+                    ? 'Hệ thống xử lý quá lâu. Vui lòng thử lại sau.'
+                    : error.status === 429
+                        ? 'Hệ thống AI đang tạm thời đạt giới hạn yêu cầu. Vui lòng đợi giây lát rồi thử lại.'
+                        : (error instanceof TypeError ? 'Mất kết nối. Hãy kiểm tra mạng rồi thử lại.' : (error.message || 'Không nhận được phản hồi.'));
+            document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+                detail: {
+                    scope: 'widget',
+                    code: error.isAuth ? 'HTTP_401' : ((error.isTimeout || error.status === 504) ? 'TIMEOUT' : (error.status === 429 ? 'RATE_LIMIT' : 'AI_ERROR')),
+                    isAuth: Boolean(error.isAuth),
+                    isOffline: error instanceof TypeError && navigator.onLine === false,
+                    message: voiceErrMsg
+                }
+            }));
             if (error.isAuth) {
                 appendErrorCard('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', () => { window.location.href = '/login'; });
             } else if (error.isTimeout || error.status === 504) {

@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Trung tâm Huấn luyện AI cục bộ (QLoRA &amp; Ollama) dành cho Quản trị viên EduRepo.">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <title>EduRepo AI Training Center | Quản trị</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+</head>
+<body class="admin-dashboard-page">
+<div th:replace="~{fragments/header :: header}"></div>
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main id="main-content" class="content workspace-content admin-ai-cache-page" data-admin-ai-training>
+        <section class="aic-hero">
+            <div>
+                <p class="eyebrow">LOCAL AI TRAINING SYSTEM · QLORA 4-BIT &amp; OLLAMA</p>
+                <h1>EduRepo AI Training Center</h1>
+                <p class="aic-subtitle">Giám sát phần cứng GPU RTX 2050, duyệt tập dữ liệu Continuous Learning, huấn luyện QLoRA an toàn (khóa 1 job GPU), so sánh benchmark trước/sau và quản lý phiên bản model Ollama.</p>
+            </div>
+            <div class="aic-hero-actions">
+                <button type="button" class="btn btn-secondary" data-ait-action="refresh">Làm mới</button>
+                <button type="button" class="btn btn-secondary" data-ait-job="check_env">Kiểm tra CUDA</button>
+                <button type="button" class="btn btn-danger-soft" data-ait-action="stop">Dừng huấn luyện an toàn</button>
+            </div>
+        </section>
+
+        <!-- Hardware, Mode & Active Model Telemetry -->
+        <section class="aic-kpi-grid" aria-label="Thông số phần cứng GPU và Model hoạt động">
+            <article class="aic-kpi-card is-accent">
+                <span class="aic-kpi-label">GPU &amp; Nhiệt độ</span>
+                <strong class="aic-kpi-val" data-ait="gpuName">—</strong>
+                <small data-ait="gpuDriver">Driver: — · Nhiệt độ: —°C</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">VRAM (Đã dùng / Tổng)</span>
+                <strong class="aic-kpi-val" data-ait="vramUsage">—</strong>
+                <small data-ait="vramFree">Trống: — MB</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">RAM Hệ thống / JVM</span>
+                <strong class="aic-kpi-val" data-ait="ramUsage">—</strong>
+                <small data-ait="jvmUsage">JVM: — MB</small>
+            </article>
+            <article class="aic-kpi-card is-success">
+                <span class="aic-kpi-label">Model EduRepo Đang Kích Hoạt</span>
+                <strong class="aic-kpi-val" data-ait="activeModel">—</strong>
+                <small data-ait="ollamaHealth">Ollama: Đang kiểm tra…</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Trạng thái Job GPU</span>
+                <strong class="aic-kpi-val" data-ait="jobStatus">IDLE</strong>
+                <small data-ait="jobDetail">Chưa có tác vụ chạy</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Chế độ Định tuyến AI</span>
+                <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;" role="group" aria-label="Chọn chế độ xử lý AI">
+                    <button type="button" class="aic-pill" data-ait-mode="LOCAL">LOCAL</button>
+                    <button type="button" class="aic-pill" data-ait-mode="HYBRID">HYBRID</button>
+                    <button type="button" class="aic-pill" data-ait-mode="ADVANCED">ADVANCED</button>
+                </div>
+                <small data-ait="modeNote">LOCAL = tuyệt đối không gọi API trả phí</small>
+            </article>
+        </section>
+
+        <!-- EduRepo Agent 7.0 – Phase 06: Intelligent Task Scheduler Panel -->
+        <section class="aic-panel" aria-label="Intelligent Task Scheduler 7.0">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Intelligent Task Scheduler (Agent 7.0 – Phase 06)</h2>
+                    <p>Bộ điều phối nhiệm vụ trung tâm cho toàn hệ thống AI: hàng đợi 5 mức ưu tiên P0–P4 + Priority Aging, User-First ưu tiên chatbot, quản lý GPU RTX 2050 4 GB tập trung, phụ thuộc DAG chống vòng lặp, Circuit Breaker, Retry Exponential Backoff, Backpressure và chống thực thi trùng lặp.</p>
+                </div>
+                <div class="aic-hero-actions" style="flex-wrap:wrap;">
+                    <span class="aic-pill" style="background:#dcfce7;color:#166534;" data-sched="statusBadge">ACTIVE</span>
+                    <button type="button" class="btn btn-danger-soft btn-sm" data-sched-action="toggleQueue">Tạm dừng hàng đợi nền</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sched-range="day">Ngày</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sched-range="week">Tuần</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sched-range="month">Tháng</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sched-range="year">Năm</button>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px;">
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Tổng / Đang chạy / Chờ</small>
+                    <strong data-sched="totalRunQueue">0 / 0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Chờ tài nguyên / Chờ duyệt</small>
+                    <strong data-sched="waitResApp">0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Hoàn thành / Lỗi / Retry / Hủy</small>
+                    <strong data-sched="doneFailRetryCanc">0 / 0 / 0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Chờ TB (P95) / Chạy TB</small>
+                    <strong data-sched="latencies">0ms (0ms) / 0ms</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Tỷ lệ hoàn thành / Timeout</small>
+                    <strong data-sched="rates">100% / 0%</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Hoãn do tải / Tránh trùng lặp</small>
+                    <strong data-sched="deferredDedup">0 / 0</strong>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;" data-sched-queue-pills></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px;">
+                <div>
+                    <h3 style="font-size:14px;margin:0 0 8px;">Nhiệm vụ Điều phối Thực tế (<span data-sched="chartRangeLabel">Ngày</span>)</h3>
+                    <div id="aitSchedTasksChart" style="height:210px;width:100%;"></div>
+                </div>
+                <div>
+                    <h3 style="font-size:14px;margin:0 0 8px;">Phân bổ theo Mức Ưu tiên (P0–P4) &amp; Agent</h3>
+                    <div id="aitSchedDistChart" style="height:210px;width:100%;"></div>
+                </div>
+            </div>
+            <div style="margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                    <h3 style="font-size:14px;margin:0;">Bảng Nhiệm vụ Chi tiết</h3>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <input type="text" placeholder="Tìm theo Task ID, tên, loại…" data-sched-search style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;min-width:190px;">
+                        <select data-sched-filter-agent style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;">
+                            <option value="">Tất cả Agent</option>
+                            <option value="CHAT_AGENT">CHAT_AGENT</option>
+                            <option value="RAG_AGENT">RAG_AGENT</option>
+                            <option value="REFLECTION_AGENT">REFLECTION_AGENT</option>
+                            <option value="TOOL_AGENT">TOOL_AGENT</option>
+                            <option value="NIGHT_AGENT">NIGHT_AGENT</option>
+                        </select>
+                        <select data-sched-filter-status style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="QUEUED">QUEUED</option>
+                            <option value="RUNNING">RUNNING</option>
+                            <option value="WAITING_FOR_RESOURCES">WAITING_FOR_RESOURCES</option>
+                            <option value="WAITING_FOR_DEPENDENCIES">WAITING_FOR_DEPENDENCIES</option>
+                            <option value="WAITING_FOR_APPROVAL">WAITING_FOR_APPROVAL</option>
+                            <option value="PAUSED">PAUSED</option>
+                            <option value="COMPLETED">COMPLETED</option>
+                            <option value="FAILED">FAILED</option>
+                            <option value="RETRYING">RETRYING</option>
+                            <option value="TIMED_OUT">TIMED_OUT</option>
+                            <option value="CANCELLED">CANCELLED</option>
+                            <option value="INTERRUPTED">INTERRUPTED</option>
+                        </select>
+                        <select data-sched-filter-priority style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;">
+                            <option value="">Tất cả ưu tiên</option>
+                            <option value="P0_CRITICAL">P0_CRITICAL</option>
+                            <option value="P1_HIGH">P1_HIGH</option>
+                            <option value="P2_NORMAL">P2_NORMAL</option>
+                            <option value="P3_LOW">P3_LOW</option>
+                            <option value="P4_BACKGROUND">P4_BACKGROUND</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-sm" data-sched-action="search">Tìm</button>
+                    </div>
+                </div>
+                <div class="aic-table-wrap">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Task ID / Tên / Agent</th>
+                            <th>Ưu tiên &amp; Tài nguyên</th>
+                            <th>Trạng thái &amp; Tiến độ</th>
+                            <th>Chờ / Chạy / Retry</th>
+                            <th>Trì hoãn / Kết quả</th>
+                            <th>Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody data-sched-tasks-body>
+                        <tr><td colspan="6" class="aic-empty">Chưa có nhiệm vụ nào trong hàng đợi Scheduler.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div data-sched-detail-box style="display:none;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-top:8px;font-size:12px;">
+                <strong data-sched-detail-title>Chi tiết nhiệm vụ</strong>
+                <pre data-sched-detail-body style="margin:6px 0 0;white-space:pre-wrap;font-family:monospace;"></pre>
+            </div>
+        </section>
+
+        <!-- EduRepo Agent 7.0 – Phase 05: Intelligent Knowledge Gap Detection Panel -->
+        <section class="aic-panel" aria-label="Intelligent Knowledge Agent 7.0">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Intelligent Knowledge Agent (Agent 7.0 – Phase 05)</h2>
+                    <p>Phát hiện 10 dạng khoảng trống kiến thức, phân biệt lỗi kỹ thuật RAG (chuyển Maintenance Agent) với thiếu học liệu thực sự, gom nhóm chủ đề thông minh, phân tích nhu cầu chống spam, xếp hạng ưu tiên 6 tiêu chí, Bản đồ tri thức (Knowledge Map) &amp; tự động kiểm chứng sau công bố.</p>
+                </div>
+                <div class="aic-hero-actions" style="flex-wrap:wrap;">
+                    <span class="aic-pill" style="background:#e0f2fe;color:#0369a1;" data-kg="statusBadge">SẴN SÀNG PHÂN TÍCH</span>
+                    <button type="button" class="btn btn-primary btn-sm" data-kg-action="analyze">Chạy phân tích ngay</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-kg-action="verify">Chạy kiểm chứng lại</button>
+                    <a class="btn btn-secondary btn-sm" href="/api/admin/knowledge-agent/export" target="_blank" rel="noopener">Xuất báo cáo (.md)</a>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;">
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Chủ đề / Độ bao phủ toàn kho</small>
+                    <strong data-kg="topicsCoverage">0 · 0/100</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Tổng khoảng trống / Mới (24h)</small>
+                    <strong data-kg="totalNewGaps">0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Nghiêm trọng / Đã giải quyết</small>
+                    <strong data-kg="critResolvedGaps">0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Đề xuất bổ sung / Tỷ lệ giải quyết</small>
+                    <strong data-kg="recsResRate">0 · 0%</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Kiểm chứng gần nhất</small>
+                    <strong data-kg="lastVerified">Chưa chạy</strong>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px;">
+                <div>
+                    <h3 style="font-size:14px;margin:0 0 8px;">Độ bao phủ theo Chuyên ngành &amp; Phân bố Ưu tiên</h3>
+                    <div id="aitKgCoverageChart" style="height:220px;width:100%;"></div>
+                </div>
+                <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                        <h3 style="font-size:14px;margin:0;">Nhu cầu Học tập (<span data-kg="demandRangeLabel">Tuần</span>)</h3>
+                        <div style="display:flex;gap:4px;">
+                            <button type="button" class="btn btn-secondary btn-sm" data-kg-range="day">Ngày</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-kg-range="week">Tuần</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-kg-range="month">Tháng</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-kg-range="quarter">Quý</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-kg-range="year">Năm</button>
+                        </div>
+                    </div>
+                    <div id="aitKgDemandChart" style="height:220px;width:100%;"></div>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px;">
+                <div>
+                    <h3 style="font-size:14px;margin:0 0 8px;">Knowledge Heatmap (Độ bao phủ theo Chủ đề)</h3>
+                    <div id="aitKgHeatmapChart" style="height:240px;width:100%;"></div>
+                </div>
+                <div>
+                    <h3 style="font-size:14px;margin:0 0 8px;">Knowledge Map (Chuỗi Kiến thức Tiên quyết)</h3>
+                    <div id="aitKgMapChart" style="height:240px;width:100%;"></div>
+                </div>
+            </div>
+            <div style="margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                    <h3 style="font-size:14px;margin:0;">Danh sách Khoảng trống Kiến thức &amp; Đề xuất Bổ sung</h3>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <select data-kg-filter-domain style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;">
+                            <option value="">Tất cả chuyên ngành</option>
+                            <option value="Công nghệ phần mềm">Công nghệ phần mềm</option>
+                            <option value="Trí tuệ nhân tạo">Trí tuệ nhân tạo</option>
+                            <option value="Khoa học máy tính">Khoa học máy tính</option>
+                            <option value="Ngôn ngữ Anh">Ngôn ngữ Anh</option>
+                        </select>
+                        <select data-kg-filter-priority style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;">
+                            <option value="">Tất cả mức ưu tiên</option>
+                            <option value="CRITICAL">CRITICAL</option>
+                            <option value="HIGH">HIGH</option>
+                            <option value="MEDIUM">MEDIUM</option>
+                            <option value="LOW">LOW</option>
+                            <option value="MONITORING">MONITORING</option>
+                        </select>
+                        <select data-kg-filter-status style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="DETECTED">DETECTED</option>
+                            <option value="CONFIRMED">CONFIRMED</option>
+                            <option value="IN_PROGRESS">IN_PROGRESS</option>
+                            <option value="PARTIALLY_RESOLVED">PARTIALLY_RESOLVED</option>
+                            <option value="RESOLVED">RESOLVED</option>
+                            <option value="REOPENED">REOPENED</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="aic-table-wrap">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Chủ đề / Chuyên ngành</th>
+                            <th>Loại khoảng trống</th>
+                            <th>Ưu tiên / Bao phủ</th>
+                            <th>Nguyên nhân &amp; Đề xuất</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody data-kg-gaps-body>
+                        <tr><td colspan="6" class="aic-empty">Chưa có khoảng trống kiến thức nào được phát hiện.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <details>
+                <summary style="cursor:pointer;font-weight:600;font-size:13px;color:#1e3a8a;">Top 10 Chủ đề Nhu cầu Cao &amp; Tăng trưởng Nhanh</summary>
+                <div class="aic-table-wrap" style="margin-top:8px;">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Chủ đề</th>
+                            <th>Chuyên ngành</th>
+                            <th>Tổng lượt hỏi</th>
+                            <th>Người dùng duy nhất</th>
+                            <th>Tăng trưởng (%)</th>
+                            <th>Điểm nhu cầu</th>
+                        </tr>
+                        </thead>
+                        <tbody data-kg-demand-body>
+                        <tr><td colspan="6" class="aic-empty">Chưa có dữ liệu nhu cầu học tập.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+
+        <!-- EduRepo Agent 7.0 – Phase 04: Intelligent Maintenance Agent Panel -->
+        <section class="aic-panel" aria-label="Intelligent Maintenance Agent 7.0">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Intelligent Maintenance Agent (Agent 7.0 – Phase 04)</h2>
+                    <p>Giám sát sức khỏe 9 nhóm thành phần (RAG, Tài liệu, Chunk, Embedding, MySQL, Bộ nhớ, Cache, Ollama &amp; Tài nguyên), tính điểm Health Score thực tế kèm độ bao phủ, phân tích log thông minh, Dry Run an toàn và kiểm chứng Reflection.</p>
+                </div>
+                <div class="aic-hero-actions" style="flex-wrap:wrap;">
+                    <span class="aic-pill" style="background:#e2e8f0;color:#334155;" data-maint="gradeBadge">CHƯA THU THẬP</span>
+                    <button type="button" class="btn btn-secondary btn-sm" data-maint-action="quick">Kiểm tra nhanh</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-maint-action="full">Kiểm tra toàn diện</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-maint-action="run">Chạy bảo trì ngay</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-maint-action="dryRun">Dry Run</button>
+                    <button type="button" class="btn btn-danger-soft btn-sm" data-maint-action="togglePause">Tạm dừng bảo trì</button>
+                    <a class="btn btn-secondary btn-sm" href="/api/admin/maintenance/export" target="_blank" rel="noopener">Xuất báo cáo (.md)</a>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-bottom:12px;">
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">System Health Score</small>
+                    <strong data-maint="healthScore">— / 100</strong>
+                    <small style="color:#64748b;display:block;" data-maint="coverage">Bao phủ: 0%</small>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">MySQL / Ollama</small>
+                    <strong data-maint="dbOllama">— / —</strong>
+                    <small style="color:#64748b;display:block;" data-maint="nextSchedule">Lịch: —</small>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">CPU / RAM / JVM Heap</small>
+                    <strong data-maint="cpuRamHeap">—</strong>
+                    <small style="color:#64748b;display:block;" data-maint="gpuVramDisk">GPU/VRAM/Disk: —</small>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Đã kiểm tra (TL / Chunk / Emb)</small>
+                    <strong data-maint="checkedCounts">0 / 0 / 0</strong>
+                    <small style="color:#64748b;display:block;" data-maint="lastRun">Bảo trì gần nhất: Chưa chạy</small>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Lỗi tồn tại / Đã xử lý</small>
+                    <strong data-maint="errorsCount">0 / 0</strong>
+                    <small style="color:#64748b;display:block;" data-maint="tasksCount">Chờ duyệt: 0 · Đang chạy: 0</small>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;" data-maint-component-pills></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px;">
+                <div>
+                    <h3 style="font-size:14px;margin:0 0 8px;">System Health Score &amp; Tỷ lệ Lập chỉ mục theo thời gian</h3>
+                    <div id="aitMaintHealthChart" style="height:220px;width:100%;"></div>
+                </div>
+                <div>
+                    <h3 style="font-size:14px;margin:0 0 8px;">Giám sát Tài nguyên Thực tế (CPU / RAM / GPU / VRAM)</h3>
+                    <div id="aitMaintResourceChart" style="height:220px;width:100%;"></div>
+                </div>
+            </div>
+            <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                    <h3 style="font-size:14px;margin:0;">Nhiệm vụ Bảo trì Thực tế (<span data-maint="taskChartRangeLabel">Ngày (24h)</span>)</h3>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="btn btn-secondary btn-sm" data-maint-range="day">Ngày</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-maint-range="week">Tuần</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-maint-range="month">Tháng</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-maint-range="year">Năm</button>
+                    </div>
+                </div>
+                <div id="aitMaintTasksChart" style="height:200px;width:100%;"></div>
+            </div>
+            <div style="margin-bottom:12px;">
+                <h3 style="font-size:14px;margin:0 0 8px;">Chi tiết Lỗi Phát hiện &amp; Đề xuất Khắc phục</h3>
+                <div class="aic-table-wrap">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Mức độ</th>
+                            <th>Thành phần</th>
+                            <th>Loại lỗi / Đối tượng</th>
+                            <th>Mô tả thực tế</th>
+                            <th>Đề xuất khắc phục</th>
+                        </tr>
+                        </thead>
+                        <tbody data-maint-findings-body>
+                        <tr><td colspan="5" class="aic-empty">Chưa có dữ liệu kiểm tra hoặc chưa phát hiện lỗi nào.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <details>
+                <summary style="cursor:pointer;font-weight:600;font-size:13px;color:#1e3a8a;">Lịch sử Đợt Bảo trì &amp; Nhóm Lỗi Log Thông minh</summary>
+                <div class="aic-table-wrap" style="margin-top:8px;">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Mã đợt / Chế độ</th>
+                            <th>Điểm Trước → Sau</th>
+                            <th>Trạng thái</th>
+                            <th>Kiểm chứng Reflection</th>
+                            <th>Thời lượng</th>
+                            <th>Thời điểm (UTC)</th>
+                        </tr>
+                        </thead>
+                        <tbody data-maint-history-body>
+                        <tr><td colspan="6" class="aic-empty">Chưa có đợt bảo trì nào trong lịch sử.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+
+        <!-- EduRepo Agent 7.0 – Phase 03: Intelligent Memory Agent Panel -->
+        <section class="aic-panel" aria-label="Intelligent Memory Agent 7.0">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Intelligent Memory Agent (Agent 7.0 – Phase 03)</h2>
+                    <p>Hệ thống bộ nhớ đa tầng có kiểm soát (Working, Short-Term, Long-Term, Episodic, Semantic, Procedural, Shared Agent &amp; Hybrid Cache), xếp hạng 6 nhân tố, đối chiếu xung đột với MySQL thực tế, vòng đời 7 trạng thái và cách ly RBAC bắt buộc.</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <span class="aic-pill" style="background:#dcfce7;color:#166534;border:1px solid #86efac;" data-mem="statusBadge">ĐANG HOẠT ĐỘNG</span>
+                    <button type="button" class="btn btn-secondary btn-sm" data-mem-action="audit">Kiểm tra bộ nhớ</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-mem-action="consolidate">Củng cố bộ nhớ ngay</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-mem-range="day">Ngày</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-mem-range="week">Tuần</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-mem-range="month">Tháng</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-mem-range="year">Năm</button>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;">
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Tổng bản ghi / Dung lượng</small>
+                    <strong data-mem="totalAndSize">0 · 0 KB</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Exact / Semantic Cache Hit</small>
+                    <strong data-mem="cacheHitRates">0% / 0%</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Truy xuất thành công / Độ trễ TB</small>
+                    <strong data-mem="retrievalPerf">100% · 0 ms</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Tái sử dụng kinh nghiệm</small>
+                    <strong data-mem="experienceReuse">0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Lỗi thời / Xung đột</small>
+                    <strong data-mem="staleConflicted">0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Đã củng cố / Chặn bảo mật</small>
+                    <strong data-mem="consolidatedSecurity">0 / 0</strong>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;" data-mem-type-pills></div>
+            <div style="margin-bottom:14px;">
+                <h3 style="font-size:14px;margin:0 0 8px;">Biểu đồ Hoạt động Bộ nhớ Thực tế (<span data-mem="chartRangeLabel">Ngày (24h)</span>)</h3>
+                <div id="aitMemoryChart" style="height:220px;width:100%;"></div>
+            </div>
+            <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+                    <h3 style="font-size:14px;margin:0;">Tra cứu &amp; Quản trị Bản ghi Bộ nhớ</h3>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <input type="text" placeholder="Tìm theo chủ đề, nội dung, nguồn…" data-mem-search style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;min-width:210px;">
+                        <select data-mem-type-filter style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;">
+                            <option value="">Tất cả loại bộ nhớ</option>
+                            <option value="LONG_TERM">LONG_TERM</option>
+                            <option value="SEMANTIC">SEMANTIC</option>
+                            <option value="SHARED_AGENT">SHARED_AGENT</option>
+                            <option value="EPISODIC">EPISODIC</option>
+                            <option value="PROCEDURAL">PROCEDURAL</option>
+                            <option value="SHORT_TERM">SHORT_TERM</option>
+                            <option value="WORKING">WORKING</option>
+                        </select>
+                        <select data-mem-status-filter style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="VERIFIED">VERIFIED</option>
+                            <option value="ACTIVE">ACTIVE</option>
+                            <option value="STALE">STALE</option>
+                            <option value="CONFLICTED">CONFLICTED</option>
+                            <option value="QUARANTINED">QUARANTINED</option>
+                            <option value="ARCHIVED">ARCHIVED</option>
+                            <option value="EXPIRED">EXPIRED</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-sm" data-mem-action="search">Tìm kiếm</button>
+                    </div>
+                </div>
+                <div class="aic-table-wrap">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Mã / Loại</th>
+                            <th>Phạm vi</th>
+                            <th>Chủ đề &amp; Nội dung</th>
+                            <th>Độ tin cậy / Dùng</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody data-mem-records-body>
+                        <tr><td colspan="6" class="aic-empty">Chưa có bản ghi bộ nhớ dài hạn nào.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <details>
+                <summary style="cursor:pointer;font-weight:600;font-size:13px;color:#1e3a8a;">Lịch sử Bảo trì Bộ nhớ &amp; Quy trình Chuẩn (Procedural Playbooks)</summary>
+                <div class="aic-table-wrap" style="margin-top:8px;">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Thời gian (UTC)</th>
+                            <th>Quét</th>
+                            <th>Gộp trùng</th>
+                            <th>Hết hạn / Lỗi thời</th>
+                            <th>Xung đột đã xử lý</th>
+                            <th>Củng cố kinh nghiệm</th>
+                            <th>Ghi chú</th>
+                        </tr>
+                        </thead>
+                        <tbody data-mem-maint-body>
+                        <tr><td colspan="7" class="aic-empty">Chưa có chu kỳ bảo trì bộ nhớ nào.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+
+        <!-- EduRepo Agent 7.0 – Phase 02: Intelligent Security Agent Panel -->
+        <section class="aic-panel" aria-label="Intelligent Security Agent 7.0">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Intelligent Security Agent (Agent 7.0 – Phase 02)</h2>
+                    <p>Lớp bảo mật tập trung bắt buộc độc lập với LLM: kiểm soát RBAC theo vai trò &amp; tài liệu, Tool Permission Registry 4 mức, chống Prompt Injection đa kênh, chống rò rỉ dữ liệu &amp; Cache Isolation, và hàng chờ phê duyệt con người (Human-in-the-Loop).</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <span class="aic-pill" style="background:#dcfce7;color:#166534;border:1px solid #86efac;" data-sec="statusBadge">ĐANG BẢO VỆ BẮT BUỘC</span>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sec-range="day">Ngày</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sec-range="week">Tuần</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sec-range="month">Tháng</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sec-range="year">Năm</button>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:14px;">
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Đã kiểm tra</small>
+                    <strong data-sec="totalChecked">0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Được phép / Bị chặn</small>
+                    <strong data-sec="allowedBlocked">0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Prompt Injection</small>
+                    <strong data-sec="promptInjection">0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Gọi công cụ vượt quyền</small>
+                    <strong data-sec="unauthorizedTools">0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Nguy cơ rò rỉ dữ liệu</small>
+                    <strong data-sec="dataLeakage">0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Chờ phê duyệt (HITL)</small>
+                    <strong data-sec="pendingApprovalsCount">0</strong>
+                </div>
+            </div>
+            <div style="margin-bottom:14px;">
+                <h3 style="font-size:14px;margin:0 0 8px;">Biểu đồ Sự kiện Bảo mật Thực tế (<span data-sec="chartRangeLabel">Ngày</span>)</h3>
+                <div id="aitSecurityChart" style="height:220px;width:100%;"></div>
+            </div>
+            <div style="margin-bottom:14px;">
+                <h3 style="font-size:14px;margin:0 0 8px;">Hành động Rủi ro Cao Chờ Quản trị viên Phê duyệt (Human-in-the-Loop)</h3>
+                <div class="aic-table-wrap">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Mã</th>
+                            <th>Agent đề xuất</th>
+                            <th>Hành động</th>
+                            <th>Đối tượng &amp; Lý do</th>
+                            <th>Rủi ro</th>
+                            <th>Hết hạn</th>
+                            <th>Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody data-sec-approvals-body>
+                        <tr><td colspan="7" class="aic-empty">Không có hành động nào đang chờ phê duyệt.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div style="margin-bottom:14px;">
+                <h3 style="font-size:14px;margin:0 0 8px;">Nhật ký Kiểm toán Bảo mật (Security Audit Log — Đã lọc PII/Secret)</h3>
+                <div class="aic-table-wrap">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Thời gian (UTC)</th>
+                            <th>Agent / Vai trò</th>
+                            <th>Công cụ</th>
+                            <th>Quyết định</th>
+                            <th>Rủi ro</th>
+                            <th>Lý do</th>
+                        </tr>
+                        </thead>
+                        <tbody data-sec-audit-body>
+                        <tr><td colspan="6" class="aic-empty">Chưa có sự kiện kiểm toán bảo mật.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <details>
+                <summary style="cursor:pointer;font-weight:600;font-size:13px;color:#1e3a8a;">Ma trận Công cụ &amp; Quyền hạn từng Agent (Tool Permission Registry)</summary>
+                <div class="aic-table-wrap" style="margin-top:8px;">
+                    <table class="aic-table">
+                        <thead>
+                        <tr>
+                            <th>Tool ID</th>
+                            <th>Mức quyền</th>
+                            <th>Agents được phép</th>
+                            <th>Vai trò được phép</th>
+                            <th>Rủi ro</th>
+                        </tr>
+                        </thead>
+                        <tbody data-sec-policies-body>
+                        <tr><td colspan="5" class="aic-empty">Đang tải ma trận phân quyền…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+
+        <!-- EduRepo Agent 7.0 – Phase 01: Intelligent Reflection Agent Panel -->
+        <section class="aic-panel" aria-label="Intelligent Reflection Agent 7.0">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Intelligent Reflection Agent (Agent 7.0 – Phase 01)</h2>
+                    <p>Tự kiểm tra 10 tiêu chí, chấm điểm chất lượng 0–100 (chỉ số nội bộ), phát hiện lỗi trích dẫn/số liệu/RBAC và tự sửa lỗi có giới hạn (tối đa 2 vòng) trước khi trả lời người dùng.</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <label class="aic-toggle" style="margin:0;padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
+                        <input type="checkbox" data-ref-toggle>
+                        <span data-ref="statusLabel">Đang tải…</span>
+                    </label>
+                    <select data-ref-mode aria-label="Chế độ Reflection" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+                        <option value="AUTO">AUTO (Thích ứng)</option>
+                        <option value="LIGHT">LIGHT (Java xác định)</option>
+                        <option value="STANDARD">STANDARD (Java + LLM khi cần)</option>
+                        <option value="DEEP">DEEP (Kiểm chứng sâu)</option>
+                        <option value="OFF">OFF (Chỉ giữ RBAC bắt buộc)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:14px;">
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Đã kiểm tra</small>
+                    <strong data-ref="totalChecked">0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Đạt yêu cầu (≥80)</small>
+                    <strong data-ref="passedCount">0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Sửa thành công</small>
+                    <strong data-ref="revisedSuccessCount">0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Lỗi trích dẫn / Số liệu / RBAC</small>
+                    <strong data-ref="errorBreakdown">0 / 0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Điểm chất lượng TB</small>
+                    <strong data-ref="avgScore">0.0 / 100</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Thời gian kiểm tra TB</small>
+                    <strong data-ref="avgDurationMs">0.0 ms</strong>
+                </div>
+            </div>
+            <div style="margin-bottom:14px;">
+                <h3 style="font-size:14px;margin:0 0 8px;">Biểu đồ Điểm chất lượng Trước &amp; Sau khi sửa (dữ liệu thực tế)</h3>
+                <div id="aitReflectionChart" style="height:220px;width:100%;"></div>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>Thời gian (UTC)</th>
+                        <th>Luồng / Chế độ</th>
+                        <th>Loại lỗi</th>
+                        <th>Chiến lược sửa</th>
+                        <th>Điểm (Trước → Sau)</th>
+                        <th>Số vòng / ms</th>
+                        <th>Kết quả</th>
+                    </tr>
+                    </thead>
+                    <tbody data-ref-history-body>
+                    <tr><td colspan="7" class="aic-empty">Chưa có bản ghi hoạt động Reflection Agent.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- EduRepo Agent 8.0 – Phase 08: Adaptive Learning & Continuous Improvement Dashboard (§13) -->
+        <section class="aic-panel" aria-label="Adaptive Learning Dashboard Agent 8.0">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Adaptive Learning &amp; Continuous Improvement (Agent 8.0 — Phase 08)</h2>
+                    <p>Giám sát bộ nhớ kinh nghiệm dài hạn, Failure Memory (Phase 07), Adaptive RAG (giữ trần ≤ 10 chunk &amp; rollback tức thời), Feedback Learning chống poisoning, Dataset Candidate cách ly và Model Registry có phê duyệt Admin.</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <span class="aic-pill" data-al="activeModelBadge">Model: edurepo-qwen35:2b</span>
+                    <button type="button" class="btn btn-primary btn-sm" data-al-action="runNight">Chạy chu kỳ học thích nghi</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-al-action="buildDataset">Đóng gói Dataset 80/10/10</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-al-action="rollbackRag">Rollback Adaptive RAG</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-al-action="rollbackModel">Rollback Model Registry</button>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:12px;">
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Kinh nghiệm (Tổng / Thành công / Thất bại)</small>
+                    <strong data-al="expCounts">0 / 0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Lỗi ghi nhớ / Tái phát / Phục hồi</small>
+                    <strong data-al="failMetrics">0 / 0% / 0%</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Phản hồi (+ / - / Chặn spam)</small>
+                    <strong data-al="fbCounts">0 / 0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Adaptive RAG / Công cụ ổn định</small>
+                    <strong data-al="ragToolSummary">Baseline / 100%</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Dataset ứng viên (Chờ / Duyệt / Loại)</small>
+                    <strong data-al="dsCounts">0 / 0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Khoảng trống tri thức / Phần cứng</small>
+                    <strong data-al="gapHwSummary">0 / —</strong>
+                </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+                <button type="button" class="btn btn-secondary btn-sm" data-al-range="day">Ngày</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-al-range="week">Tuần</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-al-range="month">Tháng</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-al-range="year">Năm</button>
+            </div>
+            <div class="aic-charts-grid" style="margin-bottom:12px;">
+                <div class="aic-chart-card">
+                    <h3>Xu hướng Học tập, Phản hồi &amp; Lỗi theo thời gian</h3>
+                    <div class="aic-chart-box" id="aitLearningTrendChart"></div>
+                </div>
+                <div class="aic-chart-card">
+                    <h3>Hiệu quả Chiến lược RAG &amp; Công cụ (Tỷ lệ thành công %)</h3>
+                    <div class="aic-chart-box" id="aitLearningToolChart"></div>
+                </div>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>Ứng viên Dataset &amp; Nhóm</th>
+                        <th>Nguồn &amp; Điểm chất lượng</th>
+                        <th>Trạng thái / Phân tập</th>
+                        <th>Nội dung tóm lược</th>
+                        <th>Phê duyệt Admin</th>
+                    </tr>
+                    </thead>
+                    <tbody data-al-candidates-body>
+                    <tr><td colspan="5" class="aic-empty">Chưa có ứng viên Dataset nào đang chờ duyệt.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- EduRepo Agent 7.0 – Phase 07: Intelligent Self-Healing Agent (§28, §29) -->
+        <section class="aic-panel" aria-label="Intelligent Self-Healing Agent">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Intelligent Self-Healing Agent (Phase 07 — Tự phát hiện &amp; Phục hồi An toàn)</h2>
+                    <p>Phát hiện sự cố có ngưỡng xác nhận, gộp lỗi dây chuyền, phân tích nguyên nhân gốc bằng bằng chứng, thực thi 20 Recovery Playbook đã phê duyệt qua Task Scheduler, kiểm chứng độc lập &amp; Rollback an toàn. Không bao giờ chạy SQL hoặc lệnh shell tùy ý.</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <span class="aic-pill" data-sh="statusBadge">Đang tải…</span>
+                    <select class="btn btn-secondary btn-sm" data-sh-mode-select aria-label="Cấp độ tự phục hồi">
+                        <option value="LEVEL_0_MONITOR_ONLY">LEVEL 0 — Monitor Only (Canary)</option>
+                        <option value="LEVEL_1_SAFE_AUTO_RECOVERY">LEVEL 1 — Safe Auto Recovery</option>
+                        <option value="LEVEL_2_CONTROLLED_RECOVERY">LEVEL 2 — Controlled Recovery</option>
+                        <option value="LEVEL_3_APPROVAL_REQUIRED">LEVEL 3 — Approval Required</option>
+                    </select>
+                    <button type="button" class="btn btn-primary btn-sm" data-sh-action="scan">Kiểm tra sự cố ngay</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sh-action="togglePause">Tạm dừng tự phục hồi</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-sh-action="export">Xuất báo cáo</button>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Tổng / Đang mở / Đang xử lý</small>
+                    <strong data-sh="countsMain">0 / 0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Tự phục hồi / Thủ công / 1 phần</small>
+                    <strong data-sh="countsResolved">0 / 0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Chờ duyệt / Cần thủ công / Tái phát</small>
+                    <strong data-sh="countsAttention">0 / 0 / 0</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Tỷ lệ phục hồi / Tự động</small>
+                    <strong data-sh="rates">0% / 0%</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">MTTD / MTTR</small>
+                    <strong data-sh="mttdMttr">0ms / 0ms</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Playbooks / Rollback / Circuit Breaker</small>
+                    <strong data-sh="playbooksCb">20 / 0 / 0</strong>
+                </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+                <button type="button" class="btn btn-secondary btn-sm" data-sh-range="day">Ngày</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-sh-range="week">Tuần</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-sh-range="month">Tháng</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-sh-range="year">Năm</button>
+            </div>
+            <div class="aic-charts-grid" style="margin-bottom:12px;">
+                <div class="aic-chart-card">
+                    <h3>Xu hướng sự cố &amp; Phục hồi theo thời gian</h3>
+                    <div class="aic-chart-box" id="aitSelfHealingTrendChart"></div>
+                </div>
+                <div class="aic-chart-card">
+                    <h3>Phân bố sự cố theo mức độ nghiêm trọng (P0–P3)</h3>
+                    <div class="aic-chart-box" id="aitSelfHealingSevChart"></div>
+                </div>
+            </div>
+            <div data-sh-detail-box style="display:none;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:12px;">
+                <strong data-sh-detail-title style="display:block;margin-bottom:6px;"></strong>
+                <pre data-sh-detail-body style="margin:0;white-space:pre-wrap;font-size:12px;max-height:220px;overflow:auto;"></pre>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>Sự cố &amp; Mức độ</th>
+                        <th>Loại &amp; Trạng thái</th>
+                        <th>Nguyên nhân gốc (RCA)</th>
+                        <th>Playbook &amp; Kiểm chứng</th>
+                        <th>Thao tác an toàn</th>
+                    </tr>
+                    </thead>
+                    <tbody data-sh-incidents-body>
+                    <tr><td colspan="5" class="aic-empty">Chưa ghi nhận sự cố nào.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Autonomous Night Agent Control & Morning Digest -->
+        <section class="aic-panel" aria-label="Agent Tự động hóa chạy nền xuyên đêm">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Agent Tự động hóa Xuyên Đêm (Autonomous Night Agent)</h2>
+                    <p>Tự động chạy khi bạn ngủ (mặc định 02:00 hằng đêm): sơ duyệt hàng chờ kiểm duyệt, phát hiện trùng tiêu đề, bổ sung tóm tắt/từ khóa còn thiếu và lập Báo cáo sáng.</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <label class="aic-toggle" style="margin:0;padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
+                        <input type="checkbox" data-ana-toggle>
+                        <span data-ana="toggleLabel">Đang tải…</span>
+                    </label>
+                    <button type="button" class="btn btn-primary btn-sm" data-ana-action="run-now">Chạy Agent ngay</button>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px;">
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Lịch chạy tự động</small>
+                    <strong data-ana="cron">0 0 2 * * *</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Lần chạy gần nhất</small>
+                    <strong data-ana="lastRunTime">Chưa chạy</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Self-Healing RAG / Sơ duyệt</small>
+                    <strong data-ana="lastRunStats">—</strong>
+                </div>
+                <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                    <small style="color:#64748b;display:block;">Agent Reflection (Tự đánh giá)</small>
+                    <strong data-ana="reflectionStatus">—</strong>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
+                <input type="text" data-ana-goal-input placeholder="Mục tiêu (để trống = Kiểm tra và tự bảo trì toàn bộ kho học liệu EduRepo)" style="flex:1;min-width:260px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+            </div>
+            <div style="padding:12px 14px;border:1px solid #dbeafe;border-radius:10px;background:#eff6ff;margin-bottom:12px;">
+                <strong style="display:block;margin-bottom:4px;color:#1e3a8a;">Báo cáo sáng &amp; Chu trình 8 giai đoạn (Goal → Reporting)</strong>
+                <p data-ana="morningSummary" style="margin:0;color:#1e293b;line-height:1.5;">Chưa có báo cáo nào. Bấm "Chạy Agent ngay" để chạy chu kỳ đầu tiên.</p>
+                <div data-ana="planSteps" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+                <div data-ana="adminRecommendations" style="margin-top:8px;font-size:13px;color:#0f172a;"></div>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>Thời điểm</th>
+                        <th>Nguồn kích hoạt</th>
+                        <th>Sơ duyệt</th>
+                        <th>Bổ sung metadata</th>
+                        <th>Thời lượng</th>
+                        <th>Tóm tắt</th>
+                    </tr>
+                    </thead>
+                    <tbody data-ana-history-body>
+                    <tr><td colspan="6" class="aic-empty">Chưa có lịch sử chạy Agent tự động.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Training Configuration & Launch Controls (Strictly whitelisted parameters, zero shell input) -->
+        <section class="aic-panel" aria-label="Cấu hình và khởi động huấn luyện QLoRA">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Cấu hình &amp; Khởi động Huấn luyện QLoRA (4-bit NF4)</h2>
+                    <p>Chạy ở tiến trình nền không chặn HTTP. Hệ thống khóa tối đa 1 GPU job tại một thời điểm và tự động giải phóng VRAM Ollama trước khi train.</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" data-ait-job="rebuild_dataset">Tạo lại Dataset 80/10/10</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-ait-job="smoke_train">Chạy Smoke Test</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-ait-job="train_v1">Huấn luyện QLoRA</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-ait-job="evaluate">Đánh giá Benchmark</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-ait-job="publish_ollama">Xuất GGUF &amp; Đăng ký Ollama</button>
+                </div>
+            </div>
+            <form class="aic-config-grid" data-ait-train-form>
+                <label class="aic-field">
+                    <span>Phiên bản Model (version)</span>
+                    <input type="text" name="version" value="v1" pattern="[A-Za-z0-9._-]{2,24}" required>
+                </label>
+                <label class="aic-field">
+                    <span>Base Model (Whitelist RTX 2050)</span>
+                    <select name="baseModel">
+                        <option value="Qwen/Qwen2.5-1.5B-Instruct">Qwen/Qwen2.5-1.5B-Instruct (Ổn định, 100% GPU)</option>
+                        <option value="Qwen/Qwen3.5-2B">Qwen/Qwen3.5-2B (Thế hệ mới 3.5)</option>
+                        <option value="Qwen/Qwen3.5-0.8B">Qwen/Qwen3.5-0.8B (Siêu nhẹ 3.5)</option>
+                        <option value="Qwen/Qwen2.5-0.5B-Instruct">Qwen/Qwen2.5-0.5B-Instruct (Dự phòng nhẹ VRAM)</option>
+                    </select>
+                </label>
+                <label class="aic-field">
+                    <span>Số Epochs (1–10)</span>
+                    <input type="number" name="epochs" min="1" max="10" value="3">
+                </label>
+                <label class="aic-field">
+                    <span>Max Sequence Length (256–512)</span>
+                    <input type="number" name="maxSeqLength" min="256" max="512" step="64" value="512">
+                </label>
+                <label class="aic-field">
+                    <span>LoRA Rank (r)</span>
+                    <select name="loraR">
+                        <option value="4">4 (Tiết kiệm VRAM)</option>
+                        <option value="8" selected>8 (Cân bằng)</option>
+                        <option value="16">16 (Cao hơn)</option>
+                    </select>
+                </label>
+                <label class="aic-field">
+                    <span>Learning Rate</span>
+                    <input type="number" name="learningRate" step="0.00005" min="0.00001" max="0.001" value="0.0002">
+                </label>
+                <label class="aic-toggle">
+                    <input type="checkbox" name="resume">
+                    <span>Tiếp tục từ checkpoint gần nhất (Resume)</span>
+                </label>
+            </form>
+            <p class="aic-subtitle" data-ait="feedbackBanner" role="status" aria-live="polite" style="margin-top:8px;"></p>
+        </section>
+
+        <!-- Loss Chart & Live Logs -->
+        <section class="aic-charts-grid" aria-label="Biểu đồ Loss và Nhật ký huấn luyện trực tiếp">
+            <div class="aic-chart-card">
+                <h3>Biểu đồ Training Loss &amp; Validation Loss</h3>
+                <div class="aic-chart-box" id="aitLossChart"></div>
+            </div>
+            <div class="aic-chart-card">
+                <h3>Nhật ký tiến trình trực tiếp (Live Logs)</h3>
+                <pre data-ait="liveLogs" style="height:260px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;font-size:12px;line-height:1.45;margin:0;">Chưa có log huấn luyện trong phiên này.</pre>
+            </div>
+        </section>
+
+        <!-- Benchmark Comparison (Base vs Fine-Tuned) -->
+        <section class="aic-panel" aria-label="Kết quả Benchmark trước và sau huấn luyện">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>So sánh Benchmark (Model Gốc vs Model Sau Huấn Luyện)</h2>
+                    <p>Đo lường độc lập trên tập test cố định và 8 kịch bản kiểm thử đặc biệt (tiếng Việt, đa ý định, nối tiếp, mơ hồ, phân quyền Admin, prompt injection, bảo mật dữ liệu riêng tư).</p>
+                </div>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>Phiên bản</th>
+                        <th>Intent F1 (Base → FT)</th>
+                        <th>JSON Valid (Base → FT)</th>
+                        <th>Tool Acc (Base → FT)</th>
+                        <th>Security Refusal (Base → FT)</th>
+                        <th>Special Tests</th>
+                        <th>Tốc độ / Peak VRAM</th>
+                        <th>Kết luận</th>
+                    </tr>
+                    </thead>
+                    <tbody data-ait-benchmarks-body>
+                    <tr><td colspan="8" class="aic-empty">Chưa có báo cáo benchmark.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Model Versions & Activate / Rollback -->
+        <section class="aic-panel" aria-label="Quản lý phiên bản Model và Rollback">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Quản lý Phiên bản Model &amp; Kích hoạt / Rollback</h2>
+                    <p>Model mới chỉ được kích hoạt khi Admin xác nhận sau đánh giá. Có thể rollback tức thời về phiên bản trước đó.</p>
+                </div>
+                <div class="aic-hero-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" data-ait-action="rollback">Rollback phiên bản trước</button>
+                </div>
+            </div>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>Thư mục / Phiên bản</th>
+                        <th>Base Model</th>
+                        <th>Loại</th>
+                        <th>Train / Eval Loss</th>
+                        <th>Peak VRAM</th>
+                        <th>Thời gian</th>
+                        <th>Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody data-ait-versions-body>
+                    <tr><td colspan="7" class="aic-empty">Đang tải danh sách phiên bản…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Continuous Learning Dataset Review Queue -->
+        <section class="aic-panel" aria-label="Hàng đợi kiểm duyệt dữ liệu Continuous Learning">
+            <div class="aic-panel-head">
+                <div>
+                    <h2>Continuous Learning — Hàng đợi Kiểm duyệt Mẫu Huấn luyện</h2>
+                    <p data-ait="datasetSummary">Đang tải thống kê tập dữ liệu…</p>
+                </div>
+            </div>
+            <form class="aic-config-grid" data-ait-sample-form style="margin-bottom:14px;padding:12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;">
+                <label class="aic-field">
+                    <span>Nhóm năng lực</span>
+                    <select name="category">
+                        <option value="edurepo_workflow">Nghiệp vụ EduRepo</option>
+                        <option value="intent_classification">Intent Classification (JSON)</option>
+                        <option value="query_rewriting">Query Rewriting (JSON)</option>
+                        <option value="document_intelligence">Document Intelligence (JSON)</option>
+                        <option value="agent_tool_selection">Agent Tool Selection (JSON)</option>
+                        <option value="grounded_answering">Grounded Answering</option>
+                        <option value="security_refusal">Security / RBAC Refusal</option>
+                    </select>
+                </label>
+                <label class="aic-field" style="grid-column:1 / -1;">
+                    <span>Câu hỏi người dùng (không chứa PII / mật khẩu / API key)</span>
+                    <input type="text" name="userPrompt" placeholder="VD: Quy trình yêu cầu chỉnh sửa tài liệu trong EduRepo hoạt động thế nào?" required>
+                </label>
+                <label class="aic-field" style="grid-column:1 / -1;">
+                    <span>Câu trả lời chuẩn đã kiểm chứng</span>
+                    <textarea name="assistantAnswer" rows="2" placeholder="Nhập câu trả lời chuẩn để đưa vào hàng đợi kiểm duyệt…" required></textarea>
+                </label>
+                <div>
+                    <button type="submit" class="btn btn-primary btn-sm">+ Thêm vào hàng đợi kiểm duyệt</button>
+                </div>
+            </form>
+            <div class="aic-table-wrap">
+                <table class="aic-table">
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nhóm</th>
+                        <th>Câu hỏi</th>
+                        <th>Câu trả lời chuẩn</th>
+                        <th>Trạng thái</th>
+                        <th>Duyệt</th>
+                    </tr>
+                    </thead>
+                    <tbody data-ait-queue-body>
+                    <tr><td colspan="6" class="aic-empty">Chưa có mẫu nào trong hàng đợi kiểm duyệt.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+<script th:src="@{/js/vendor/echarts-6.1.0.min.js}"></script>
+<script type="module" th:src="@{/js/modules/admin-ai-training.js(v='2.2')}"></script>
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

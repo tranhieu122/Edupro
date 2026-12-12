@@ -103,6 +103,74 @@
             <article class="aic-kpi-card"><span class="aic-kpi-label">Mục bị vô hiệu hóa</span><strong class="aic-kpi-val" data-kpi="invalidatedEntries">0</strong><small>Do tài liệu đổi hoặc Admin hủy</small></article>
         </section>
 
+        <!-- Advanced RAG 5.0 Online Operational Telemetry (Admin Only — separate from offline evaluation) -->
+        <section class="aic-kpi-grid" style="margin-bottom: 16px;" aria-label="Giám sát vận hành Advanced RAG 5.0">
+            <article class="aic-kpi-card is-accent">
+                <span class="aic-kpi-label">Advanced RAG 5.0 Traces</span>
+                <strong class="aic-kpi-val" data-rag5="totalTraces">0</strong>
+                <small data-rag5="strategySplit">Fast: 0 · Std: 0 · Multi: 0</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Chunk chọn TB / câu hỏi</span>
+                <strong class="aic-kpi-val" data-rag5="avgSelectedChunks">0.0</strong>
+                <small>Giới hạn mặc định tối đa 10 chunks</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Corrective Retrieval</span>
+                <strong class="aic-kpi-val" data-rag5="correctiveRate">0%</strong>
+                <small data-rag5="correctiveSub">Kích hoạt: 0 · Phục hồi: 0</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Tỷ lệ NO_EVIDENCE (Online)</span>
+                <strong class="aic-kpi-val" data-rag5="noEvidenceRate">0%</strong>
+                <small data-rag5="evidenceSub">Đủ: 0 · Thiếu: 0 · Mâu thuẫn: 0</small>
+            </article>
+            <article class="aic-kpi-card is-success">
+                <span class="aic-kpi-label">Token nén Context tiết kiệm</span>
+                <strong class="aic-kpi-val" data-rag5="compressionSaved">0</strong>
+                <small data-rag5="rerankLatency">Rerank TB: 0 ms (0 API call)</small>
+            </article>
+            <article class="aic-kpi-card is-success">
+                <span class="aic-kpi-label">Kiểm định Citation &amp; Answer</span>
+                <strong class="aic-kpi-val" data-rag5="citationValidity">100%</strong>
+                <small data-rag5="verificationSub">Đạt kiểm định: 100% (0 lượt)</small>
+            </article>
+        </section>
+
+        <!-- AI Agent & Intelligent Tool Calling 6.0 Operational Telemetry -->
+        <section class="aic-kpi-grid" aria-label="Giám sát AI Agent 6.0 trực tuyến" style="margin-top: 12px;">
+            <article class="aic-kpi-card is-accent">
+                <span class="aic-kpi-label">AI Agent 6.0 · Tác vụ (Online)</span>
+                <strong class="aic-kpi-val" data-agent6="totalTasks">0</strong>
+                <small data-agent6="modeSplit">Local: 0 · Single: 0 · Multi: 0</small>
+            </article>
+            <article class="aic-kpi-card is-success">
+                <span class="aic-kpi-label">Tỷ lệ hoàn thành Agent</span>
+                <strong class="aic-kpi-val" data-agent6="completionRate">100%</strong>
+                <small data-agent6="stateSplit">Xong: 0 · Một phần: 0 · Lỗi: 0</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Công cụ đã gọi / Thành công</span>
+                <strong class="aic-kpi-val" data-agent6="toolCalls">0</strong>
+                <small data-agent6="toolSuccessSub">Thành công: 100% · TB: 0.0 tool/task</small>
+            </article>
+            <article class="aic-kpi-card is-success">
+                <span class="aic-kpi-label">Tool Result Cache Hit</span>
+                <strong class="aic-kpi-val" data-agent6="toolCacheRate">0%</strong>
+                <small data-agent6="toolCacheSub">Hits: 0 · Công cụ đăng ký: 0</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Bảo mật &amp; Confirmation Gate</span>
+                <strong class="aic-kpi-val" data-agent6="blockedOrDenied">0</strong>
+                <small data-agent6="securitySub">Xác nhận: 0 · Chống trùng: 0</small>
+            </article>
+            <article class="aic-kpi-card">
+                <span class="aic-kpi-label">Độ trễ TB Agent / Tool</span>
+                <strong class="aic-kpi-val" data-agent6="avgTaskLatency">0 ms</strong>
+                <small data-agent6="avgToolLatency">Tool TB: 0 ms (0đ LLM local)</small>
+            </article>
+        </section>
+
         <!-- 10 Interactive Apache ECharts Analytics Charts -->
         <section class="aic-charts-grid" aria-label="Biểu đồ phân tích bộ nhớ AI">
             <div class="aic-chart-card"><h3>1. Cache Hit vs Cache Miss theo thời gian</h3><div class="aic-chart-box" id="aicChartHitMiss"></div></div>

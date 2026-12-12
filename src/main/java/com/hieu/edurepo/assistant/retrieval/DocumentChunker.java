@@ -23,6 +23,7 @@ public class DocumentChunker {
     static final Set<String> VALID_LOCATION_TYPES = Set.of("PAGE", "PARAGRAPH", "LINE", "SECTION", "UNKNOWN");
     private static final Pattern CJK_RUNS = Pattern.compile("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}]+");
     private static final Pattern NON_ALNUM = Pattern.compile("[^\\p{L}\\p{N}]+");
+    private static final Pattern TECH_SPECIAL_TOKENS = Pattern.compile("(?i)(?:@[A-Za-z_][A-Za-z0-9_]*|(?:^|(?<=\\s|\\(|\\[|,))(?:c\\+\\+|c#|\\.net)(?=$|[\\s,.;:?!)/\\]]))");
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
     private static final JsonMapper BOX_MAPPER = JsonMapper.builder().build();
     private final AssistantProperties properties;
@@ -64,6 +65,7 @@ public class DocumentChunker {
         }
 
         var result = new ArrayList<Chunk>(maybe.get().chunks().size());
+        var seenHashes = new HashSet<String>();
         for (var sc : maybe.get().chunks()) {
             int bIdx = sc.blockIndex();
             if (bIdx < 0 || bIdx >= blocks.size()) continue;
@@ -82,6 +84,9 @@ public class DocumentChunker {
             String part = raw.substring(leading, trailing);
             if (part.isEmpty()) continue;
 
+            String contentHash = hash(part);
+            if (!seenHashes.add(contentHash)) continue;
+
             int exactStart = localStart + leading;
             int exactEnd = localStart + trailing;
             String locationType = VALID_LOCATION_TYPES.contains(block.locationType()) ? block.locationType() : "UNKNOWN";
@@ -95,7 +100,7 @@ public class DocumentChunker {
                     UUID.randomUUID().toString(), indexId, result.size(), block.page(), section, part,
                     blockOffsets[bIdx] + exactStart, blockOffsets[bIdx] + exactEnd,
                     block.paragraphNumber(), block.tableIndex(), startLine, endLine, locationType,
-                    hash(part), block.pageWidth(), block.pageHeight(), boxesJson
+                    contentHash, block.pageWidth(), block.pageHeight(), boxesJson
             ));
         }
         return result;
@@ -105,6 +110,7 @@ public class DocumentChunker {
         int limit=Math.max(200,properties.getChunkChars());
         int overlap=Math.max(0,Math.min(properties.getOverlapChars(),limit/3));
         var result=new ArrayList<Chunk>();
+        var seenHashes=new HashSet<String>();
         long fallbackBlockOffset=0;
         for(var block:extracted.blocks()) {
             String text=block.text();
@@ -113,9 +119,7 @@ public class DocumentChunker {
             for(int start=0;start<text.length();) {
                 int end=Math.min(text.length(),start+limit);
                 if(end<text.length()) {
-                    int boundary=text.lastIndexOf('\n',end);
-                    if(boundary<start+limit/2) boundary=text.lastIndexOf(' ',end);
-                    if(boundary>start+limit/2) end=boundary;
+                    end = chooseStructureAwareBoundary(text, start, end, limit);
                     if(end>start && Character.isHighSurrogate(text.charAt(end-1))) end--;
                 }
                 String raw=text.substring(start,end);
@@ -124,14 +128,17 @@ public class DocumentChunker {
                 while(trailing>leading && Character.isWhitespace(raw.charAt(trailing-1))) trailing--;
                 String part=raw.substring(leading,trailing);
                 if(!part.isEmpty()) {
-                    int localStart=start+leading,localEnd=start+trailing;
-                    Integer startLine=block.startLine()==null?null:block.startLine()+lineBreaks(text,0,localStart);
-                    Integer endLine=startLine==null?null:startLine+lineBreaks(text,localStart,localEnd);
-                    List<HighlightBox> boxes=extractHighlightBoxes(block,localStart,localEnd);
-                    String boxesJson=boxes.isEmpty()?null:serializeBoxes(boxes);
-                    result.add(new Chunk(UUID.randomUUID().toString(),indexId,result.size(),block.page(),block.section(),part,
-                        blockOffset+localStart,blockOffset+localEnd,block.paragraphNumber(),block.tableIndex(),
-                        startLine,endLine,locationType,hash(part),block.pageWidth(),block.pageHeight(),boxesJson));
+                    String contentHash=hash(part);
+                    if(seenHashes.add(contentHash)) {
+                        int localStart=start+leading,localEnd=start+trailing;
+                        Integer startLine=block.startLine()==null?null:block.startLine()+lineBreaks(text,0,localStart);
+                        Integer endLine=startLine==null?null:startLine+lineBreaks(text,localStart,localEnd);
+                        List<HighlightBox> boxes=extractHighlightBoxes(block,localStart,localEnd);
+                        String boxesJson=boxes.isEmpty()?null:serializeBoxes(boxes);
+                        result.add(new Chunk(UUID.randomUUID().toString(),indexId,result.size(),block.page(),block.section(),part,
+                            blockOffset+localStart,blockOffset+localEnd,block.paragraphNumber(),block.tableIndex(),
+                            startLine,endLine,locationType,contentHash,block.pageWidth(),block.pageHeight(),boxesJson));
+                    }
                 }
                 if(end==text.length()) break;
                 start=Math.max(start+1,end-overlap);
@@ -140,6 +147,74 @@ public class DocumentChunker {
             fallbackBlockOffset=blockOffset+text.length()+2;
         }
         return result;
+    }
+
+    /**
+     * Structure-aware split boundary selector for Java chunking fallback.
+     * Avoids cutting inside fenced code blocks, Markdown tables, or mid-sentence while
+     * preserving exact raw offsets for citation verification and PDF highlight boxes.
+     */
+    static int chooseStructureAwareBoundary(String text, int start, int targetEnd, int limit) {
+        int minBoundary = start + Math.max(40, limit / 2);
+        // 1. Protect open fenced code block (``` ... ```): if targetEnd falls inside a fence,
+        // prefer cutting right before the fence opener (if past minBoundary) or right after its closer (if within +30% limit).
+        String slice = text.substring(start, targetEnd);
+        int fenceCount = 0;
+        int lastFenceRel = -1;
+        int idx = 0;
+        while ((idx = slice.indexOf("```", idx)) >= 0) {
+            fenceCount++;
+            lastFenceRel = idx;
+            idx += 3;
+        }
+        if ((fenceCount & 1) == 1 && lastFenceRel >= 0) {
+            int fenceAbs = start + lastFenceRel;
+            if (fenceAbs > minBoundary) {
+                return fenceAbs;
+            }
+            int closingRel = text.indexOf("```", targetEnd);
+            if (closingRel > targetEnd && closingRel + 3 - start <= (int) (limit * 1.35)) {
+                int afterFence = text.indexOf('\n', closingRel + 3);
+                return afterFence > 0 ? afterFence + 1 : Math.min(text.length(), closingRel + 3);
+            }
+        }
+        // 2. Prefer paragraph break (\n\n)
+        int para = text.lastIndexOf("\n\n", targetEnd);
+        if (para >= minBoundary) {
+            return para + 2;
+        }
+        // 3. Avoid cutting inside a Markdown table line (starts with '|'): back up to previous non-table line if possible
+        int lineStart = text.lastIndexOf('\n', Math.max(start, targetEnd - 1));
+        if (lineStart >= minBoundary) {
+            String trailingLine = text.substring(lineStart + 1, targetEnd).stripLeading();
+            if (trailingLine.startsWith("|")) {
+                int tableTop = lineStart;
+                while (tableTop > minBoundary) {
+                    int prevNl = text.lastIndexOf('\n', tableTop - 1);
+                    String prevLine = prevNl >= start ? text.substring(prevNl + 1, tableTop).stripLeading() : "";
+                    if (!prevLine.startsWith("|")) break;
+                    tableTop = prevNl;
+                }
+                if (tableTop >= minBoundary) return tableTop;
+            }
+        }
+        // 4. Prefer sentence boundary (. / ! / ? followed by whitespace)
+        for (int i = targetEnd - 1; i >= minBoundary; i--) {
+            char c = text.charAt(i);
+            if ((c == '.' || c == '!' || c == '?') && i + 1 < text.length() && Character.isWhitespace(text.charAt(i + 1))) {
+                // Avoid splitting inside decimal/version numbers like 3.5 or 25.0
+                if (c == '.' && i > start && Character.isDigit(text.charAt(i - 1)) && i + 1 < text.length() && Character.isDigit(text.charAt(i + 1))) {
+                    continue;
+                }
+                return i + 1;
+            }
+        }
+        // 5. Fallback to newline, then space
+        int nl = text.lastIndexOf('\n', targetEnd);
+        if (nl >= minBoundary) return nl;
+        int sp = text.lastIndexOf(' ', targetEnd);
+        if (sp >= minBoundary) return sp;
+        return targetEnd;
     }
     private static final Set<String> STOP=Set.of("và","là","của","có","cho","với","trong","những","các","một","này","đó","thì","ở","được","tôi","hãy","về","the","a","an","is","of","to","and","thế","nào","gì","không","bạn");
     private static final Set<String> FOLDED_STOP=STOP.stream().map(DocumentChunker::fold).collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -213,13 +288,14 @@ public class DocumentChunker {
 
     static String canonicalTopicQuery(String question) {
         if (question == null || question.isBlank()) return question;
-        String normalized = " " + NON_ALNUM.matcher(fold(question.toLowerCase(Locale.ROOT)))
+        String preNormalized = new com.hieu.edurepo.assistant.service.QueryNormalizationService().normalize(question).normalizedQuery();
+        String normalized = " " + NON_ALNUM.matcher(fold(preNormalized.toLowerCase(Locale.ROOT)))
                 .replaceAll(" ").strip() + " ";
         String canonical = normalized;
         for (var entry : TOPIC_PARAPHRASES.entrySet()) {
             canonical = canonical.replace(" " + entry.getKey() + " ", " " + entry.getValue() + " ");
         }
-        return canonical.equals(normalized) ? question : canonical.strip();
+        return canonical.equals(normalized) ? preNormalized : canonical.strip();
     }
 
     /**
@@ -252,6 +328,18 @@ public class DocumentChunker {
         while(runs.find()) {
             int[] points=runs.group().codePoints().toArray();
             for(int i=0;i+1<points.length;i++) terms.add(new String(points,i,2));
+        }
+        // Preserve exact special technical tokens (C++, C#, .NET, @Annotations) that NON_ALNUM strips.
+        var special = TECH_SPECIAL_TOKENS.matcher(normalized);
+        while (special.find()) {
+            String tok = fold(special.group().toLowerCase(Locale.ROOT)).strip();
+            if (tok.equals("c++")) { terms.add("c++"); terms.add("cpp"); }
+            else if (tok.equals("c#")) { terms.add("c#"); terms.add("csharp"); }
+            else if (tok.equals(".net")) { terms.add(".net"); terms.add("dotnet"); }
+            else if (tok.startsWith("@") && tok.length() >= 3 && tok.length() <= 64) {
+                terms.add(tok);
+                terms.add(tok.substring(1));
+            }
         }
         for(String term:NON_ALNUM.split(normalized.toLowerCase(Locale.ROOT))) {
             String folded=fold(term);

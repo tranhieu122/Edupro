@@ -1,5 +1,6 @@
 package com.hieu.edurepo.assistant.service;
 
+import com.hieu.edurepo.assistant.model.ChatScope;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -36,6 +37,27 @@ public class AssistantUtilityService {
     private static final Pattern MATH = Pattern.compile("^" + NUMBER + "\\s*(\\+|\\-|\\*|×|x|/|÷|%|cộng|trừ|nhân|chia)\\s*" + NUMBER + "(%?)$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern WEATHER = Pattern.compile("^(?:thời tiết|dự báo thời tiết|weather)(?:\\s+(?:ở|tại|in))?\\s*(.*)$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("HH:mm, EEEE dd/MM/yyyy", Locale.forLanguageTag("vi-VN"));
+    private static final String ADDRESSEE = "(?:\\s+(?:ban|em|anh|chi|ad|admin|bot|ai|edurepo|edurepo\\s+ai|tro\\s+ly|cau|may|bro|nha|nhe|a|oi|nhi|there|everyone|all))*";
+    private static final Pattern SMALL_TALK_GREETING = Pattern.compile(
+            "^(?:hello+|helo+|hillo+|hi+|hey+|yo+|halo+|he\\s*lo+|h[eê]\\s*l[oô]+|xin\\s+chao|chao(?:\\s+buoi\\s+(?:sang|trua|chieu|toi))?|good\\s+(?:morning|afternoon|evening)|chao\\s+mung)"
+                    + ADDRESSEE + "$");
+    private static final Pattern SMALL_TALK_CHECKIN = Pattern.compile(
+            "^(?:(?:(?:hello+|hi+|hey+|xin\\s+chao|chao|alo+|a\\s*lo+)" + ADDRESSEE + "\\s+)?"
+                    + "(?:ban\\s+khoe\\s+khong|khoe\\s+khong|co\\s+ai\\s+o\\s+do\\s+khong|co\\s+ai\\s+khong|ban\\s+co\\s+do\\s+khong|how\\s+are\\s+you|how\\s+r\\s+u|whats\\s+up|what\\s+is\\s+up|sup)"
+                    + "|alo+|a\\s*lo+|alo\\s+123|test|testing)$");
+    private static final Pattern SMALL_TALK_IDENTITY = Pattern.compile(
+            "^(?:ban\\s+la\\s+ai|may\\s+la\\s+ai|ai\\s+day|ai\\s+vay|ban\\s+ten\\s+(?:la\\s+)?gi|ten\\s+ban\\s+la\\s+gi|who\\s+are\\s+you|what\\s+is\\s+your\\s+name"
+                    + "|ban\\s+(?:co\\s+the\\s+)?(?:giup|lam)\\s+(?:duoc\\s+)?gi(?:\\s+cho\\s+(?:toi|minh))?"
+                    + "|what\\s+can\\s+you\\s+do|help\\s+me|giup\\s+(?:toi|minh)\\s+voi)$");
+    private static final Pattern SMALL_TALK_THANKS = Pattern.compile(
+            "^(?:(?:ok|oke|okay|okie|vang|da|(?:(?:toi|minh)\\s+)?hieu\\s+roi)\\s+)?(?:cam\\s+on|thank(?:s|\\s+you)?|thx|tks|ty)"
+                    + "(?:\\s+(?:ban|bot|ai|edurepo|tro\\s+ly|nhieu|rat\\s+nhieu|nha|nhe|a|so\\s+much|a\\s+lot|very\\s+much))*$");
+    private static final Pattern SMALL_TALK_FAREWELL = Pattern.compile(
+            "^(?:tam\\s+biet|chao\\s+tam\\s+biet|bye(?:\\s+bye)?|byebye|goodbye|good\\s+bye|hen\\s+gap\\s+lai|see\\s+you(?:\\s+(?:later|soon))?|chuc\\s+ngu\\s+ngon|good\\s+night)"
+                    + ADDRESSEE + "$");
+    private static final Pattern SMALL_TALK_ACK = Pattern.compile(
+            "^(?:ok|oke|okay|okie|okey|vang|da\\s+vang|on\\s+roi|duoc\\s+roi|(?:toi\\s+|minh\\s+)?hieu\\s+roi|ro\\s+roi|hay\\s+qua|tuyet\\s+voi|tot\\s+qua|nice|great|cool|got\\s+it|awesome)"
+                    + "(?:\\s+(?:ban|nha|nhe|a|luon))*$");
     private final Clock clock;
     private final ObjectMapper json;
     private final WeatherTransport transport;
@@ -51,7 +73,76 @@ public class AssistantUtilityService {
         this.transport = transport;
     }
 
+    /**
+     * Detects standalone conversational greetings / small talk so they never trigger
+     * document RAG retrieval or waste LLM calls. Strictly anchored so real questions
+     * (e.g. "Hello World trong Python là gì?" or "Chào bạn, tìm tài liệu Java") never match.
+     */
+    public static Optional<Answer> matchSmallTalk(String raw) {
+        return matchSmallTalk(raw, ChatScope.GLOBAL);
+    }
+
+    public static Optional<Answer> matchSmallTalk(String raw, ChatScope scope) {
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        String trimmed = raw.strip();
+        if (trimmed.length() > 80) {
+            return Optional.empty();
+        }
+        String folded = AssistantQueryRouter.removeDiacritics(trimmed.toLowerCase(Locale.ROOT))
+                .replaceAll("[^a-z0-9\\s]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if (folded.isEmpty()) {
+            return Optional.empty();
+        }
+        boolean inDocument = scope == ChatScope.DOCUMENT || scope == ChatScope.PRIVATE_FILE;
+
+        if (SMALL_TALK_GREETING.matcher(folded).matches()) {
+            String reply = inDocument
+                    ? "Xin chào! Mình là **EduRepo AI**. Bạn muốn mình tóm tắt, giải thích hay tra cứu phần nào trong tài liệu này?"
+                    : "Xin chào! Mình là **EduRepo AI**, trợ lý học tập và tra cứu học liệu của bạn. Bạn cần tìm tài liệu, tóm tắt nội dung hay giải đáp kiến thức nào hôm nay?";
+            return Optional.of(new Answer(reply, "SMALL_TALK_GREETING", "CONVERSATIONAL"));
+        }
+        if (SMALL_TALK_CHECKIN.matcher(folded).matches()) {
+            String reply = inDocument
+                    ? "Chào bạn! Mình luôn sẵn sàng hỗ trợ. Bạn muốn hỏi nội dung nào trong tài liệu này?"
+                    : "Chào bạn! Mình luôn sẵn sàng hỗ trợ đây. Bạn cần tìm tài liệu hay giải đáp kiến thức nào?";
+            return Optional.of(new Answer(reply, "SMALL_TALK_GREETING", "CONVERSATIONAL"));
+        }
+        if (SMALL_TALK_IDENTITY.matcher(folded).matches()) {
+            String reply = inDocument
+                    ? "Mình là **EduRepo AI**, trợ lý học liệu thông minh của EduRepo. Với tài liệu này, mình có thể giúp bạn tóm tắt nội dung chính, giải thích khái niệm khó hoặc trả lời câu hỏi dựa trên tài liệu. Bạn muốn bắt đầu từ phần nào?"
+                    : "Mình là **EduRepo AI**, trợ lý học liệu thông minh của hệ thống EduRepo. Mình có thể giúp bạn tìm kiếm tài liệu trong kho, tóm tắt bài giảng và giải đáp các câu hỏi học tập. Bạn muốn bắt đầu với chủ đề nào?";
+            return Optional.of(new Answer(reply, "SMALL_TALK_IDENTITY", "CONVERSATIONAL"));
+        }
+        if (SMALL_TALK_THANKS.matcher(folded).matches()) {
+            return Optional.of(new Answer(
+                    "Không có gì đâu! Nếu bạn cần tìm thêm tài liệu hay giải đáp câu hỏi nào khác, cứ nhắn mình nhé.",
+                    "SMALL_TALK_THANKS",
+                    "CONVERSATIONAL"));
+        }
+        if (SMALL_TALK_FAREWELL.matcher(folded).matches()) {
+            return Optional.of(new Answer(
+                    "Tạm biệt bạn! Chúc bạn học tập hiệu quả. Hẹn gặp lại khi bạn cần hỗ trợ nhé!",
+                    "SMALL_TALK_FAREWELL",
+                    "CONVERSATIONAL"));
+        }
+        if (SMALL_TALK_ACK.matcher(folded).matches()) {
+            return Optional.of(new Answer(
+                    "Rất vui vì đã giúp được bạn! Bạn có muốn hỏi thêm nội dung nào khác không?",
+                    "SMALL_TALK_ACK",
+                    "CONVERSATIONAL"));
+        }
+        return Optional.empty();
+    }
+
     public Optional<Answer> answer(String raw) {
+        Optional<Answer> smallTalk = matchSmallTalk(raw, ChatScope.GLOBAL);
+        if (smallTalk.isPresent()) {
+            return smallTalk;
+        }
         String question = raw.strip().replaceAll("[?？!！.。]+$", "").strip();
         String lower = question.toLowerCase(Locale.ROOT);
         if (lower.matches("^(?:bây giờ|hiện tại|hôm nay)?\\s*(?:là\\s*)?(?:mấy giờ|giờ mấy|ngày mấy|ngày bao nhiêu|ngày gì|thứ mấy|ngày giờ|ngày tháng năm)(?:\\s+(?:rồi|vậy|hôm nay|hiện tại|ở việt nam))?$")

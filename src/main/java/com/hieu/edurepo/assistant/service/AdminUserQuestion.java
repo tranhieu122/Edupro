@@ -30,8 +30,13 @@ public record AdminUserQuestion(String tool, Map<String, Object> arguments, Set<
             + "cau\\s+truc\\s+du\\s+lieu|giai\\s+thuat|thuat\\s+toan|co\\s+so\\s+du\\s+lieu|mang\\s+may\\s+tinh|"
             + "he\\s+dieu\\s+hanh|kien\\s+truc\\s+may\\s+tinh|tri\\s+tue\\s+nhan\\s+tao|hoc\\s+may)\\b");
     private static final Pattern KNOWLEDGE_PHRASE = Pattern.compile(
-            "\\b(?:co\\s+vai\\s+tro\\s+gi|dong\\s+vai\\s+tro\\s+gi|vai\\s+tro\\s+cua\\s+(?:tang|lop|thanh\\s+phan)|"
-            + "co\\s+quyen\\s+gi\\s+trong|co\\s+san\\s+(?:nhung|cac)?\\s*(?:phuong\\s+thuc|ham|thu\\s+vien|annotation|lop|method))\\b");
+            "\\b(?:co\\s+vai\\s+tro\\s+gi|dong\\s+vai\\s+tro\\s+gi|vai\\s+tro\\s+cua\\s+(?:tang|lop|thanh\\s+phan|may\\s+chu|embedded|server|filter|controller|service|repository|di|ioc|bean|jvm|servlet|index|cache)|"
+            + "co\\s+quyen\\s+gi\\s+trong|co\\s+san\\s+(?:nhung|cac)?\\s*(?:phuong\\s+thuc|ham|thu\\s+vien|annotation|lop|method|may\\s+chu|tinh\\s+nang)|"
+            + "trong\\s+(?:ung\\s+dung\\s+java|ung\\s+dung\\s+web|spring(?:\\s+boot|\\s+security|\\s+mvc)?|co\\s+so\\s+du\\s+lieu|he\\s+quan\\s+tri|mysql|postgresql|oracle|sql\\s+server|"
+            + "quy\\s+trinh\\s+phat\\s+trien\\s+phan\\s+mem|quy\\s+trinh\\s+code\\s+review|software\\s+development|git|github|pull\\s+request|linux|unix|he\\s+dieu\\s+hanh|rbac\\s+cua))\\b");
+    private static final Pattern EXPLICIT_EDUREPO_SYSTEM_SCOPE = Pattern.compile(
+            "\\b(?:edurepo|submitter|nguoi\\s+dong\\s+gop|rubric|tai\\s+khoan\\s+(?:id|#|[a-z0-9_@.-]+\\s+(?:bi\\s+khoa|hoat\\s+dong|trang\\s+thai|co\\s+vai\\s+tro|co\\s+quyen))|"
+            + "(?:trong|tren|cua)\\s+he\\s+thong\\s+(?:nay|hien|edurepo)|he\\s+thong\\s+hien\\s+co|duyet\\s+tai\\s+lieu|duyet\\s+bai)\\b");
     private static final Pattern NEXT_PAGE = Pattern.compile("\\b(trang tiep theo|trang ke tiep|next page)\\b");
     private static final String ROLE_NAME = "(?:" + String.join("|", Arrays.stream(RoleName.values())
             .map(role -> role.name().toLowerCase(Locale.ROOT)).toList())
@@ -72,8 +77,16 @@ public record AdminUserQuestion(String tool, Map<String, Object> arguments, Set<
         String q = Normalizer.normalize(raw.strip().toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "").replace('đ', 'd').replaceAll("\\s+", " ");
         if (DOCUMENT_QUERY.matcher(q).find()) return Optional.empty();
+        boolean explicitEduRepoScope = EXPLICIT_EDUREPO_SYSTEM_SCOPE.matcher(q).find();
+        if (!explicitEduRepoScope && KNOWLEDGE_PHRASE.matcher(q).find()) {
+            return Optional.empty();
+        }
         boolean mentionsEduRepoAdminScope = q.contains("edurepo")
                 || q.matches(".*\\b(submitter|reviewer|admin|nguoi kiem duyet|nguoi dong gop|tai khoan|nguoi dung|username|accounts?|rubric)\\b.*");
+        if (!explicitEduRepoScope && ACADEMIC_KNOWLEDGE_SUBJECT.matcher(q).find()
+                && !q.matches(".*\\b(tai khoan|username|accounts?)\\b.*")) {
+            return Optional.empty();
+        }
         if (!mentionsEduRepoAdminScope
                 && (KNOWLEDGE_PHRASE.matcher(q).find()
                 || (ACADEMIC_KNOWLEDGE_SUBJECT.matcher(q).find()

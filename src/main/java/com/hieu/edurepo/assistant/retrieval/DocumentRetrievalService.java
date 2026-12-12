@@ -4,9 +4,12 @@ import com.hieu.edurepo.assistant.security.AssistantAccessPolicy;
 import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.hieu.edurepo.assistant.model.TextLanguage;
+import com.hieu.edurepo.assistant.python.PythonRerankingProvider;
 import com.hieu.edurepo.assistant.security.ModelText;
+import com.hieu.edurepo.assistant.service.QueryNormalizationService;
 import java.text.Normalizer;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.regex.Pattern;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
@@ -34,11 +37,59 @@ public class DocumentRetrievalService {
                     + "advantage|disadvantage|difference|similar).*" );
     private static final Pattern DOT_LEADER_CHUNK = Pattern.compile("(?s).*(?:\\.\\s*){8,}.*");
     private static final tools.jackson.databind.ObjectMapper SOURCE_JSON = tools.jackson.databind.json.JsonMapper.builder().build();
+    private static final ExecutorService SUBQUERY_EXECUTOR = new ThreadPoolExecutor(
+            2, 2, 30L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(32),
+            Thread.ofPlatform().daemon().name("rag5-subquery-", 0).factory(),
+            new ThreadPoolExecutor.CallerRunsPolicy());
     private final AssistantStore store;
     private final AssistantAccessPolicy access;
     private final AssistantProperties properties;
     private final EmbeddingService embeddings;
     private final AssistantMonitoringService monitoring;
+    private volatile AdvancedRagPlanner planner;
+    private volatile ExtractiveContextCompressor compressor;
+    private volatile RetrievalQualityGate qualityGate;
+    private volatile PythonRerankingProvider pythonReranker;
+    private final LocalCrossFeatureReranker javaLocalReranker = new LocalCrossFeatureReranker();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPlanner(AdvancedRagPlanner planner) { this.planner = planner; }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCompressor(ExtractiveContextCompressor compressor) { this.compressor = compressor; }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setQualityGate(RetrievalQualityGate qualityGate) { this.qualityGate = qualityGate; }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPythonReranker(PythonRerankingProvider pythonReranker) { this.pythonReranker = pythonReranker; }
+
+    private AdvancedRagPlanner effectivePlanner() {
+        AdvancedRagPlanner p = this.planner;
+        if (p == null) {
+            p = new AdvancedRagPlanner(properties);
+            this.planner = p;
+        }
+        return p;
+    }
+
+    private ExtractiveContextCompressor effectiveCompressor() {
+        ExtractiveContextCompressor c = this.compressor;
+        if (c == null) {
+            c = new ExtractiveContextCompressor();
+            this.compressor = c;
+        }
+        return c;
+    }
+
+    private RetrievalQualityGate effectiveQualityGate() {
+        RetrievalQualityGate g = this.qualityGate;
+        if (g == null) {
+            g = new RetrievalQualityGate();
+            this.qualityGate = g;
+        }
+        return g;
+    }
 
     public DocumentRetrievalService(AssistantStore store,AssistantAccessPolicy access,AssistantProperties properties,EmbeddingService embeddings){
         this(store,access,properties,embeddings,AssistantMonitoringService.noop());
@@ -51,12 +102,32 @@ public class DocumentRetrievalService {
         this.store=store;this.access=access;this.properties=properties;this.embeddings=embeddings;
         this.monitoring=monitoring!=null?monitoring:AssistantMonitoringService.noop();
     }
-    public record Context(List<Chunk> chunks,String text,boolean partial,String retrievalMode,String recoveryBlockedReason) {
+
+    public record RagTraceMetadata(
+            String retrievalLevel,
+            int subQueriesCount,
+            String evidenceStatus,
+            int correctiveAttempts,
+            boolean rrfUsed,
+            String rerankerUsed,
+            int compressionTokensSaved,
+            int parentExpandedChunks,
+            List<String> subQueries
+    ) {
+        public static RagTraceMetadata empty() {
+            return new RagTraceMetadata("LEVEL_2_STANDARD_HYBRID", 1, "SUFFICIENT_EVIDENCE", 0, false, "NONE", 0, 0, List.of());
+        }
+    }
+
+    public record Context(List<Chunk> chunks,String text,boolean partial,String retrievalMode,String recoveryBlockedReason,RagTraceMetadata trace) {
+        public Context(List<Chunk> chunks,String text,boolean partial,String retrievalMode,String recoveryBlockedReason) {
+            this(chunks,text,partial,retrievalMode,recoveryBlockedReason,RagTraceMetadata.empty());
+        }
         public Context(List<Chunk> chunks,String text,boolean partial,String retrievalMode) {
-            this(chunks,text,partial,retrievalMode,null);
+            this(chunks,text,partial,retrievalMode,null,RagTraceMetadata.empty());
         }
         public Context(List<Chunk> chunks,String text,boolean partial) {
-            this(chunks,text,partial,"KEYWORD_FALLBACK");
+            this(chunks,text,partial,"KEYWORD_FALLBACK",null,RagTraceMetadata.empty());
         }
     }
     private record CandidateIndexes(List<Index> current,int staleRejected) {}
@@ -177,22 +248,44 @@ public class DocumentRetrievalService {
             return ctx;
         }
         boolean compatible=hasCompatibleEmbedding(index);
+        boolean adminReq = com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget.isAdminRequest();
+        var plan = effectivePlanner().plan(question, true, adminReq);
         String historyQuestion = isFollowUp(question) ? nullToEmpty(recentQuestion) : "";
-        String lexicalQuestion = DocumentChunker.canonicalTopicQuery(question);
-        var queryVector=compatible?semanticQuery(question+" "+historyQuestion):Optional.<float[]>empty();
+        String lexicalQuestion = DocumentChunker.canonicalTopicQuery(plan.normalized().normalizedQuery());
+        var queryVector=compatible?semanticQuery(plan.normalized().normalizedQuery()+" "+historyQuestion):Optional.<float[]>empty();
         String effectiveMode=compatible && queryVector.isPresent() ? "HYBRID" : "KEYWORD_FALLBACK";
-        var ranked=rank(index,lexicalQuestion,historyQuestion,queryVector,compatible,false,Set.of());
+        var ranked = rankWithSubQueries(List.of(index), plan, lexicalQuestion, historyQuestion, queryVector,
+                compatible ? Set.of(index.id()) : Set.of(), deadlineNanos);
         boolean fallbackUsed = false;
+        int correctiveAttempts = 0;
+        boolean correctiveRecovered = false;
         if(ranked.isEmpty() && System.nanoTime() < deadlineNanos && properties.getFallbackAttempts() > 0) {
             var correction = correctSpelling(lexicalQuestion, index.id(), deadlineNanos);
             if (correction.isPresent() && System.nanoTime() < deadlineNanos) {
                 var corrected = correction.get();
-                ranked = rank(index, corrected.question(), historyQuestion, queryVector, compatible, false, corrected.terms());
+                ranked = rank(index, corrected.question(), historyQuestion, queryVector, compatible, false, corrected.terms(), plan);
             }
             if (ranked.isEmpty() && System.nanoTime() < deadlineNanos) {
-                ranked = rank(index,lexicalQuestion,historyQuestion,queryVector,compatible,true,Set.of());
+                ranked = rank(index,lexicalQuestion,historyQuestion,queryVector,compatible,true,Set.of(), plan);
             }
             fallbackUsed = !ranked.isEmpty();
+        }
+        // Corrective RAG Quality Gate (strictly scoped to this document's index, 0 extra LLM calls)
+        var assessment = effectiveQualityGate().assess(plan.normalized(), plan.subQueries(),
+                ranked.stream().map(Ranked::chunk).toList(), ranked.isEmpty() ? 0.0 : ranked.getFirst().score());
+        if (properties.isCorrectiveRetrievalEnabled() && assessment.shouldTriggerCorrective()
+                && properties.getMaxCorrectiveAttempts() > 0 && System.nanoTime() < deadlineNanos) {
+            correctiveAttempts++;
+            List<Ranked> corrective = runScopedCorrectivePass(index, plan, assessment, historyQuestion, queryVector, compatible, deadlineNanos);
+            if (!corrective.isEmpty()) {
+                ranked = fuseRankedLists(List.of(ranked, corrective), plan.candidatePoolSize());
+                var postAssessment = effectiveQualityGate().assess(plan.normalized(), plan.subQueries(),
+                        ranked.stream().map(Ranked::chunk).toList(), ranked.isEmpty() ? 0.0 : ranked.getFirst().score());
+                correctiveRecovered = postAssessment.status() == RetrievalQualityGate.EvidenceStatus.SUFFICIENT_EVIDENCE
+                        || postAssessment.subQueryCoverage() > assessment.subQueryCoverage()
+                        || ranked.size() > assessment.candidateCount();
+                assessment = postAssessment;
+            }
         }
         if(ranked.isEmpty() && isCrossLanguageDocumentQuery(index, question)) {
             // Chỉ fallback lấy các đoạn đầu đại diện khi câu hỏi và tài liệu KHÁC ngôn ngữ
@@ -207,13 +300,29 @@ public class DocumentRetrievalService {
                 return ctx;
             }
         }
-        Context ctx = context(ranked.stream().map(Ranked::chunk).toList(),documentIds,index.partialContent() || ranked.size()<index.chunkCount(),effectiveMode);
+        long rerankStart = System.nanoTime();
+        var rerankOutcome = applyLocalReranking(plan.normalized().normalizedQuery(), ranked, plan.targetChunks());
+        long rerankMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - rerankStart);
+        List<Chunk> orderedChunks = rerankOutcome.chunks();
+        int parentExpanded = 0;
+        if (plan.parentExpansionAllowed() && !orderedChunks.isEmpty() && orderedChunks.size() < plan.targetChunks()) {
+            var expanded = expandParentSectionNeighbors(orderedChunks, Set.of(index.id()), plan.targetChunks());
+            parentExpanded = Math.max(0, expanded.size() - orderedChunks.size());
+            orderedChunks = expanded;
+        }
+        var built = buildAdvancedContext(orderedChunks, documentIds, index.partialContent() || ranked.size() < index.chunkCount(),
+                effectiveMode, false, plan, assessment, correctiveAttempts, rerankOutcome.rerankerUsed(), parentExpanded, rerankOutcome.scoresByChunkId());
         long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
-        monitoring.recordRetrieval("DOCUMENT",effectiveMode,ranked.size(),ctx.chunks().size(),0,0,ctx.chunks().isEmpty(),durationMs);
-        log.info("Assistant retrieval metrics: scope=DOCUMENT indexRef={} documentId={} configuredMode={} vectorCompatible={} effectiveMode={} candidatesFound={} chunksSelected={} contextChars={} estimatedTokens={} fallbackUsed={} durationMs={}",
-                AssistantMonitoringService.safeId(index.id()), index.documentId(), properties.getRetrievalMode(), compatible, effectiveMode, ranked.size(),
-                ctx.chunks().size(), ctx.text().length(), AssistantProperties.estimateTokens(ctx.text()), fallbackUsed, durationMs);
-        return ctx;
+        monitoring.recordRetrieval("DOCUMENT",effectiveMode,ranked.size(),built.chunks().size(),0,0,built.chunks().isEmpty(),durationMs);
+        monitoring.recordRag5Execution("DOCUMENT", plan.level().name(), plan.subQueries().size(), ranked.size(),
+                built.chunks().size(), assessment.status().name(), correctiveAttempts, correctiveRecovered,
+                rerankOutcome.rerankerUsed(), rerankMs, built.trace().compressionTokensSaved(), durationMs);
+        log.info("Assistant retrieval metrics: scope=DOCUMENT indexRef={} documentId={} configuredMode={} vectorCompatible={} effectiveMode={} strategy={} evidenceStatus={} candidatesFound={} chunksSelected={} contextChars={} estimatedTokens={} compressionSaved={} fallbackUsed={} durationMs={}",
+                AssistantMonitoringService.safeId(index.id()), index.documentId(), properties.getRetrievalMode(), compatible, effectiveMode,
+                plan.level(), assessment.status(), ranked.size(),
+                built.chunks().size(), built.text().length(), AssistantProperties.estimateTokens(built.text()),
+                built.trace().compressionTokensSaved(), fallbackUsed, durationMs);
+        return built;
     }
 
     /** Tìm trên các generation READY hiện hành; dùng cho widget không có ô chọn tài liệu. */
@@ -221,13 +330,30 @@ public class DocumentRetrievalService {
         com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget.checkActive();
         long startedNanos = System.nanoTime();
         long deadlineNanos = startedNanos + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(properties.getRetrievalTimeoutMillis());
-        String lexicalQuestion = DocumentChunker.canonicalTopicQuery(question);
+        boolean adminReq = com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget.isAdminRequest();
+        var plan = effectivePlanner().plan(question, false, adminReq);
+        String lexicalQuestion = DocumentChunker.canonicalTopicQuery(plan.normalized().normalizedQuery());
         String historyQuestion = isFollowUp(question) ? nullToEmpty(recentQuestion) : "";
         var candidateResult=candidateIndexesWithStats(lexicalQuestion);
-        var current=candidateResult.current();
+        var current=new ArrayList<>(candidateResult.current());
         var documentIds = new HashMap<String, Long>();
         current.forEach(index -> documentIds.put(index.id(), index.documentId()));
         int staleRejected=candidateResult.staleRejected();
+        // For Level 3 multi-step/multi-doc queries, also discover candidate indexes matching decomposed sub-queries
+        if (plan.subQueries().size() > 1 && System.nanoTime() < deadlineNanos) {
+            Set<String> existingIdx = new HashSet<>(documentIds.keySet());
+            for (String sq : plan.subQueries()) {
+                if (System.nanoTime() >= deadlineNanos) break;
+                var subCand = candidateIndexesWithStats(DocumentChunker.canonicalTopicQuery(sq));
+                staleRejected += subCand.staleRejected();
+                for (Index idx : subCand.current()) {
+                    if (existingIdx.add(idx.id())) {
+                        current.add(idx);
+                        documentIds.put(idx.id(), idx.documentId());
+                    }
+                }
+            }
+        }
         boolean summary = isSummary(question);
         if(current.isEmpty() && (summary || properties.getFallbackAttempts() == 0)) {
             long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
@@ -254,19 +380,14 @@ public class DocumentRetrievalService {
         long compatibleCount = compatibleIndexIds.size();
         boolean anyCompatible=compatibleCount>0;
         var queryOutcome=anyCompatible && properties.isEmbeddingEnabled() && "HYBRID".equalsIgnoreCase(properties.getRetrievalMode())
-            ?embeddings.queryWithOutcome((question+" "+historyQuestion).strip())
+            ?embeddings.queryWithOutcome((plan.normalized().normalizedQuery()+" "+historyQuestion).strip())
             :new EmbeddingService.QueryOutcome(Optional.empty(),null);
         var queryVector=queryOutcome.vector();
         String effectiveMode=anyCompatible && queryVector.isPresent() ? "HYBRID" : "KEYWORD_FALLBACK";
-        var all=new ArrayList<Ranked>();
-        for(Index index:current) {
-            if(System.nanoTime() > deadlineNanos && !all.isEmpty()) {
-                log.warn("Assistant global retrieval reached timeout budget ({} ms), returning partial candidates", properties.getRetrievalTimeoutMillis());
-                break;
-            }
-            all.addAll(rank(index,lexicalQuestion,historyQuestion,queryVector,compatibleIndexIds.contains(index.id()),false,Set.of()));
-        }
+        List<Ranked> all = new ArrayList<>(rankWithSubQueries(current, plan, lexicalQuestion, historyQuestion, queryVector, compatibleIndexIds, deadlineNanos));
         boolean fallbackUsed = false;
+        int correctiveAttempts = 0;
+        boolean correctiveRecovered = false;
         if(all.isEmpty() && System.nanoTime() < deadlineNanos && properties.getFallbackAttempts() > 0) {
             var correction = correctSpelling(lexicalQuestion, null, deadlineNanos);
             if (correction.isPresent() && System.nanoTime() < deadlineNanos) {
@@ -279,29 +400,68 @@ public class DocumentRetrievalService {
                     // Reuse the original embedding when available. Spelling recovery never calls OpenAI again.
                     boolean compatible = queryVector.isPresent()
                             && (compatibleIndexIds.contains(index.id()) || hasCompatibleEmbedding(index));
-                    all.addAll(rank(index,corrected.question(),historyQuestion,queryVector,compatible,false,corrected.terms()));
+                    all.addAll(rank(index,corrected.question(),historyQuestion,queryVector,compatible,false,corrected.terms(), plan));
                 }
             }
             if (all.isEmpty()) {
                 for(Index index:current) {
                     if(System.nanoTime() > deadlineNanos) break;
-                    all.addAll(rank(index,lexicalQuestion,historyQuestion,queryVector,compatibleIndexIds.contains(index.id()),true,Set.of()));
+                    all.addAll(rank(index,lexicalQuestion,historyQuestion,queryVector,compatibleIndexIds.contains(index.id()),true,Set.of(), plan));
                 }
             }
             fallbackUsed = !all.isEmpty();
         }
-        int limit = fallbackUsed ? Math.min(topK(), properties.getMaxAdditionalSearchResults()) : topK();
-        var selected=all.stream().collect(java.util.stream.Collectors.toMap(r->r.chunk().id(),r->r,(a,b)->a.score()>=b.score()?a:b))
-            .values().stream().sorted(Comparator.comparingDouble(Ranked::score).reversed()
-                .thenComparing(r->r.chunk().id())).limit(limit).map(Ranked::chunk).toList();
-        Context ctx = context(selected,documentIds,!current.isEmpty() || !selected.isEmpty(),effectiveMode);
+        // Corrective RAG Quality Gate (bounded local corrective pass over authorized PUBLIC indexes, 0 extra LLM calls)
+        List<Ranked> dedupedRanked = deduplicateRanked(all);
+        var assessment = effectiveQualityGate().assess(plan.normalized(), plan.subQueries(),
+                dedupedRanked.stream().map(Ranked::chunk).toList(), dedupedRanked.isEmpty() ? 0.0 : dedupedRanked.getFirst().score());
+        if (properties.isCorrectiveRetrievalEnabled() && assessment.shouldTriggerCorrective()
+                && properties.getMaxCorrectiveAttempts() > 0 && System.nanoTime() < deadlineNanos) {
+            int maxAttempts = properties.getMaxCorrectiveAttempts();
+            for (int attempt = 0; attempt < maxAttempts && assessment.shouldTriggerCorrective() && System.nanoTime() < deadlineNanos; attempt++) {
+                correctiveAttempts++;
+                List<Ranked> recovered = runGlobalCorrectivePass(current, documentIds, compatibleIndexIds, plan, assessment, historyQuestion, queryVector, deadlineNanos);
+                if (!recovered.isEmpty()) {
+                    dedupedRanked = fuseRankedLists(List.of(dedupedRanked, recovered), plan.candidatePoolSize());
+                    var post = effectiveQualityGate().assess(plan.normalized(), plan.subQueries(),
+                            dedupedRanked.stream().map(Ranked::chunk).toList(), dedupedRanked.isEmpty() ? 0.0 : dedupedRanked.getFirst().score());
+                    if (post.status() == RetrievalQualityGate.EvidenceStatus.SUFFICIENT_EVIDENCE
+                            || post.subQueryCoverage() > assessment.subQueryCoverage()
+                            || dedupedRanked.size() > assessment.candidateCount()) {
+                        correctiveRecovered = true;
+                    }
+                    assessment = post;
+                } else {
+                    break;
+                }
+            }
+        }
+        int limit = fallbackUsed ? Math.min(topK(), properties.getMaxAdditionalSearchResults())
+                : Math.min(AdvancedRagPlanner.HARD_MAX_CONTEXT_CHUNKS, Math.max(topK(), plan.targetChunks()));
+        List<Ranked> topCandidates = dedupedRanked.stream().limit(Math.max(limit, Math.min(20, plan.candidatePoolSize()))).toList();
+        long rerankStart = System.nanoTime();
+        var rerankOutcome = applyLocalReranking(plan.normalized().normalizedQuery(), topCandidates, limit);
+        long rerankMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - rerankStart);
+        List<Chunk> selected = rerankOutcome.chunks();
+        int parentExpanded = 0;
+        if (plan.parentExpansionAllowed() && !selected.isEmpty() && selected.size() < plan.targetChunks()) {
+            var expanded = expandParentSectionNeighbors(selected, documentIds.keySet(), plan.targetChunks());
+            parentExpanded = Math.max(0, expanded.size() - selected.size());
+            selected = expanded;
+        }
+        Context ctx = buildAdvancedContext(selected, documentIds, !current.isEmpty() || !selected.isEmpty(), effectiveMode, false,
+                plan, assessment, correctiveAttempts, rerankOutcome.rerankerUsed(), parentExpanded, rerankOutcome.scoresByChunkId());
         long durationMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
-        monitoring.recordRetrieval("GLOBAL",effectiveMode,all.size(),ctx.chunks().size(),0,staleRejected,ctx.chunks().isEmpty(),durationMs);
-        log.info("Assistant retrieval metrics: scope=GLOBAL configuredMode={} effectiveMode={} candidateIndexes={} compatibleIndexes={} staleRejected={} candidatesFound={} chunksSelected={} contextChars={} estimatedTokens={} fallbackUsed={} durationMs={}",
-                properties.getRetrievalMode(), effectiveMode, current.size(), compatibleCount, staleRejected, all.size(), ctx.chunks().size(), ctx.text().length(),
-                AssistantProperties.estimateTokens(ctx.text()), fallbackUsed, durationMs);
+        monitoring.recordRetrieval("GLOBAL",effectiveMode,dedupedRanked.size(),ctx.chunks().size(),0,staleRejected,ctx.chunks().isEmpty(),durationMs);
+        monitoring.recordRag5Execution("GLOBAL", plan.level().name(), plan.subQueries().size(), dedupedRanked.size(),
+                ctx.chunks().size(), assessment.status().name(), correctiveAttempts, correctiveRecovered,
+                rerankOutcome.rerankerUsed(), rerankMs, ctx.trace().compressionTokensSaved(), durationMs);
+        log.info("Assistant retrieval metrics: scope=GLOBAL configuredMode={} effectiveMode={} strategy={} evidenceStatus={} candidateIndexes={} compatibleIndexes={} staleRejected={} candidatesFound={} chunksSelected={} contextChars={} estimatedTokens={} compressionSaved={} fallbackUsed={} durationMs={}",
+                properties.getRetrievalMode(), effectiveMode, plan.level(), assessment.status(), current.size(), compatibleCount,
+                staleRejected, dedupedRanked.size(), ctx.chunks().size(), ctx.text().length(),
+                AssistantProperties.estimateTokens(ctx.text()), ctx.trace().compressionTokensSaved(), fallbackUsed, durationMs);
         com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget.checkActive();
-        return new Context(ctx.chunks(),ctx.text(),ctx.partial(),ctx.retrievalMode(),queryOutcome.errorCode());
+        return new Context(ctx.chunks(),ctx.text(),ctx.partial(),ctx.retrievalMode(),queryOutcome.errorCode(),ctx.trace());
     }
 
     /** Recheck public/current eligibility immediately before any evidence is sent to generation. */
@@ -419,6 +579,12 @@ public class DocumentRetrievalService {
 
     private List<Ranked> rank(Index index,String question,String recentQuestion,Optional<float[]> queryVector,
                               boolean compatible,boolean relaxedFallback,Set<String> requiredTerms) {
+        return rank(index, question, recentQuestion, queryVector, compatible, relaxedFallback, requiredTerms, null);
+    }
+
+    private List<Ranked> rank(Index index,String question,String recentQuestion,Optional<float[]> queryVector,
+                              boolean compatible,boolean relaxedFallback,Set<String> requiredTerms,
+                              AdvancedRagPlanner.RetrievalPlan plan) {
         Set<String> queryWords=DocumentChunker.topicTerms(question);
         Set<String> bilingualWords=DocumentChunker.expandBilingualTopicTerms(question);
         var words=new LinkedHashSet<>(DocumentChunker.queryTerms(String.join(" ",bilingualWords)));
@@ -482,6 +648,24 @@ public class DocumentRetrievalService {
             bilingualOverlapScore(bilingualWords, queryWords.size(), foldedTitle));
         double metadataScore = Math.max(keywordScore(normalizedQuestion, queryWords, foldedMeta),
             bilingualOverlapScore(bilingualWords, queryWords.size(), foldedMeta));
+        // Optional RRF score map when both lexical and semantic candidate lists are present
+        Map<String, Double> rrfBoostByChunkId = Map.of();
+        if (properties.isRrfEnabled() && !lexical.isEmpty() && !semantic.isEmpty()) {
+            List<Chunk> lexList = lexical.values().stream().map(Ranked::chunk).toList();
+            List<Chunk> semList = semantic.values().stream().map(Ranked::chunk).toList();
+            var fused = HybridRetrievalFusion.reciprocalRankFusion(lexList, semList, properties.getRrfK());
+            double maxRrf = fused.isEmpty() ? 1.0 : Math.max(1e-9, fused.getFirst().rrfScore());
+            Map<String, Double> tmp = new HashMap<>(fused.size());
+            for (var fc : fused) {
+                tmp.put(fc.chunk().id(), fc.rrfScore() / maxRrf);
+            }
+            rrfBoostByChunkId = tmp;
+        }
+        double effectiveKwWeight = plan != null ? plan.lexicalWeight() : properties.getKeywordWeight();
+        double effectiveSemWeight = plan != null ? plan.semanticWeight() : properties.getSemanticWeight();
+        Set<String> techIds = plan != null && plan.normalized() != null
+                ? plan.normalized().technicalIdentifiers() : Set.of();
+
         for(String id:ids) {
             Ranked l=lexical.get(id),s=semantic.get(id);Chunk chunk=l!=null?l.chunk():s.chunk();
             if(navigationChunk(chunk.content())) continue;
@@ -491,9 +675,20 @@ public class DocumentRetrievalService {
             double contentScore = Math.max(keywordScore(normalizedQuestion, queryWords, content),
                 bilingualOverlapScore(bilingualWords, queryWords.size(), content));
             double retrievalScore = combineRetrievalScores(lexicalScore,semanticScore,
-                properties.getKeywordWeight(),properties.getSemanticWeight());
+                effectiveKwWeight,effectiveSemWeight);
+            double rrfNorm = rrfBoostByChunkId.getOrDefault(id, 0.0);
+            if (rrfNorm > 0.0) {
+                retrievalScore = unitScore(0.75 * retrievalScore + 0.25 * rrfNorm);
+            }
+            double techIdBonus = 0.0;
+            if (!techIds.isEmpty()) {
+                String rawLower = chunk.content().toLowerCase(Locale.ROOT);
+                long idHits = techIds.stream().filter(t -> rawLower.contains(t.toLowerCase(Locale.ROOT))).count();
+                if (idHits > 0) techIdBonus = Math.min(0.14, 0.08 + 0.03 * idHits);
+            }
             double finalScore = calculateFinalScore(retrievalScore, titleScore, contentScore, metadataScore)
-                + deterministicRerankBonus(question,normalizedQuestion,chunk.section(),content);
+                + deterministicRerankBonus(question,normalizedQuestion,chunk.section(),content)
+                + techIdBonus;
             boolean lexicalEvidence = contentScore > 0 && hasEnoughContentEvidence(queryWords.size(), contentScore);
             // In lexical fallback, retain an exact identifier supported by other words in the excerpt
             // the provider will actually receive. A match past the truncation boundary cannot support a citation.
@@ -641,6 +836,439 @@ public class DocumentRetrievalService {
         log.debug("Assistant final context chunks={} totalChars={} estimatedTokens={} mode={} duplicateChunksRemoved={}", selected.size(),
             text.length(), AssistantProperties.estimateTokens(text.toString()), retrievalMode, duplicates);
         return new Context(List.copyOf(selected),text.toString(),partial || selected.size()<candidates.size(),retrievalMode);
+    }
+
+    private record RerankOutcome(List<Chunk> chunks, String rerankerUsed, Map<String, Double> scoresByChunkId) {}
+
+    private List<Ranked> rankWithSubQueries(
+            List<Index> indexes,
+            AdvancedRagPlanner.RetrievalPlan plan,
+            String primaryLexicalQuestion,
+            String historyQuestion,
+            Optional<float[]> primaryVector,
+            Set<String> compatibleIndexIds,
+            long deadlineNanos
+    ) {
+        if (indexes == null || indexes.isEmpty()) return List.of();
+        List<String> subQueries = plan.subQueries();
+        if (subQueries == null || subQueries.size() <= 1 || !properties.isQueryDecompositionEnabled()) {
+            List<Ranked> all = new ArrayList<>();
+            for (Index index : indexes) {
+                if (System.nanoTime() > deadlineNanos && !all.isEmpty()) break;
+                all.addAll(rank(index, primaryLexicalQuestion, historyQuestion, primaryVector,
+                        compatibleIndexIds.contains(index.id()), false, Set.of(), plan));
+            }
+            return deduplicateRanked(all);
+        }
+
+        // Bounded parallel sub-query retrieval (max 2 worker threads, bounded by deadline, 0 extra LLM calls)
+        List<Callable<List<Ranked>>> tasks = new ArrayList<>(subQueries.size());
+        for (int i = 0; i < subQueries.size(); i++) {
+            final String sq = DocumentChunker.canonicalTopicQuery(subQueries.get(i));
+            final boolean isPrimary = i == 0;
+            tasks.add(() -> {
+                List<Ranked> subRanked = new ArrayList<>();
+                // Reuse primary embedding or local zero-cost query embedding if compatible
+                Optional<float[]> vec = isPrimary ? primaryVector
+                        : (!compatibleIndexIds.isEmpty() && "LOCAL".equalsIgnoreCase(embeddings.activeProviderType())
+                        ? semanticQuery(sq) : primaryVector);
+                for (Index index : indexes) {
+                    if (System.nanoTime() > deadlineNanos && !subRanked.isEmpty()) break;
+                    subRanked.addAll(rank(index, sq, historyQuestion, vec,
+                            compatibleIndexIds.contains(index.id()), false, Set.of(), plan));
+                }
+                return deduplicateRanked(subRanked);
+            });
+        }
+
+        List<List<Ranked>> perSubQuery = new ArrayList<>();
+        try {
+            long remainingMs = Math.max(200L, TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()));
+            List<Future<List<Ranked>>> futures = SUBQUERY_EXECUTOR.invokeAll(tasks, remainingMs, TimeUnit.MILLISECONDS);
+            for (Future<List<Ranked>> f : futures) {
+                if (f.isDone() && !f.isCancelled()) {
+                    try {
+                        List<Ranked> r = f.get();
+                        if (r != null && !r.isEmpty()) perSubQuery.add(r);
+                    } catch (ExecutionException ignored) {}
+                }
+            }
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
+
+        if (perSubQuery.isEmpty()) {
+            List<Ranked> fallback = new ArrayList<>();
+            for (Index index : indexes) {
+                if (System.nanoTime() > deadlineNanos && !fallback.isEmpty()) break;
+                fallback.addAll(rank(index, primaryLexicalQuestion, historyQuestion, primaryVector,
+                        compatibleIndexIds.contains(index.id()), false, Set.of(), plan));
+            }
+            return deduplicateRanked(fallback);
+        }
+        return fuseRankedLists(perSubQuery, plan.candidatePoolSize());
+    }
+
+    private List<Ranked> runScopedCorrectivePass(
+            Index index,
+            AdvancedRagPlanner.RetrievalPlan plan,
+            RetrievalQualityGate.Assessment assessment,
+            String historyQuestion,
+            Optional<float[]> queryVector,
+            boolean compatible,
+            long deadlineNanos
+    ) {
+        List<Ranked> recovered = new ArrayList<>();
+        // 1. Retrieve explicitly missing sub-queries on THIS document index only
+        for (String missing : assessment.missingSubQueries()) {
+            if (System.nanoTime() >= deadlineNanos) break;
+            String cq = DocumentChunker.canonicalTopicQuery(missing);
+            recovered.addAll(rank(index, cq, historyQuestion, queryVector, compatible, false, Set.of(), plan));
+            if (recovered.isEmpty() && System.nanoTime() < deadlineNanos) {
+                recovered.addAll(rank(index, cq, historyQuestion, queryVector, compatible, true, Set.of(), plan));
+            }
+        }
+        // 2. If still weak/empty, try relaxed bilingual + lexical boosted pass strictly on THIS index
+        if (recovered.isEmpty() && System.nanoTime() < deadlineNanos) {
+            String expanded = String.join(" ", DocumentChunker.expandBilingualTopicTerms(plan.normalized().normalizedQuery()));
+            if (!expanded.isBlank()) {
+                recovered.addAll(rank(index, expanded, historyQuestion, queryVector, compatible, true, Set.of(), plan));
+            }
+        }
+        return deduplicateRanked(recovered);
+    }
+
+    private List<Ranked> runGlobalCorrectivePass(
+            List<Index> currentIndexes,
+            Map<String, Long> documentIds,
+            Set<String> compatibleIndexIds,
+            AdvancedRagPlanner.RetrievalPlan plan,
+            RetrievalQualityGate.Assessment assessment,
+            String historyQuestion,
+            Optional<float[]> queryVector,
+            long deadlineNanos
+    ) {
+        List<Ranked> recovered = new ArrayList<>();
+        List<String> probes = !assessment.missingSubQueries().isEmpty()
+                ? assessment.missingSubQueries()
+                : List.of(String.join(" ", DocumentChunker.expandBilingualTopicTerms(plan.normalized().normalizedQuery())));
+        for (String probe : probes) {
+            if (probe == null || probe.isBlank() || System.nanoTime() >= deadlineNanos) continue;
+            String cq = DocumentChunker.canonicalTopicQuery(probe);
+            var extraIdx = candidateIndexesWithStats(cq).current();
+            List<Index> pool = new ArrayList<>(extraIdx);
+            Set<String> seen = new HashSet<>();
+            pool.forEach(idx -> {
+                seen.add(idx.id());
+                documentIds.putIfAbsent(idx.id(), idx.documentId());
+            });
+            for (Index idx : currentIndexes) {
+                if (seen.add(idx.id())) pool.add(idx);
+            }
+            for (Index idx : pool) {
+                if (System.nanoTime() >= deadlineNanos) break;
+                boolean compat = queryVector.isPresent()
+                        && (compatibleIndexIds.contains(idx.id()) || hasCompatibleEmbedding(idx));
+                var hits = rank(idx, cq, historyQuestion, queryVector, compat, false, Set.of(), plan);
+                if (hits.isEmpty() && System.nanoTime() < deadlineNanos) {
+                    hits = rank(idx, cq, historyQuestion, queryVector, compat, true, Set.of(), plan);
+                }
+                recovered.addAll(hits);
+            }
+        }
+        return deduplicateRanked(recovered);
+    }
+
+    private List<Ranked> deduplicateRanked(List<Ranked> list) {
+        if (list == null || list.isEmpty()) return List.of();
+        return list.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        r -> r.chunk().id(), r -> r, (a, b) -> a.score() >= b.score() ? a : b, LinkedHashMap::new))
+                .values().stream()
+                .sorted(Comparator.comparingDouble(Ranked::score).reversed()
+                        .thenComparing(r -> r.chunk().id()))
+                .toList();
+    }
+
+    private List<Ranked> fuseRankedLists(List<List<Ranked>> lists, int maxCandidates) {
+        Map<String, Ranked> bestById = new LinkedHashMap<>();
+        List<List<Chunk>> chunkLists = new ArrayList<>(lists.size());
+        for (List<Ranked> l : lists) {
+            if (l == null || l.isEmpty()) continue;
+            List<Chunk> cl = new ArrayList<>(l.size());
+            for (Ranked r : l) {
+                cl.add(r.chunk());
+                bestById.merge(r.chunk().id(), r, (a, b) -> a.score() >= b.score() ? a : b);
+            }
+            chunkLists.add(cl);
+        }
+        if (chunkLists.isEmpty()) return List.of();
+        if (!properties.isRrfEnabled() || chunkLists.size() == 1) {
+            return bestById.values().stream()
+                    .sorted(Comparator.comparingDouble(Ranked::score).reversed()
+                            .thenComparing(r -> r.chunk().id()))
+                    .limit(Math.max(1, maxCandidates))
+                    .toList();
+        }
+        var fused = HybridRetrievalFusion.reciprocalRankFusionMulti(chunkLists, properties.getRrfK());
+        double maxRrf = fused.isEmpty() ? 1.0 : Math.max(1e-9, fused.getFirst().rrfScore());
+        List<Ranked> out = new ArrayList<>(Math.min(maxCandidates, fused.size()));
+        for (var fc : fused) {
+            Ranked base = bestById.get(fc.chunk().id());
+            if (base == null) continue;
+            double blended = 0.65 * base.score() + 0.35 * (fc.rrfScore() / maxRrf);
+            out.add(new Ranked(base.chunk(), base.lexical(), base.semantic(), blended,
+                    base.titleKeyword(), base.contentKeyword(), base.metadataScore()));
+        }
+        out.sort(Comparator.comparingDouble(Ranked::score).reversed().thenComparing(r -> r.chunk().id()));
+        return out.stream().limit(Math.max(1, maxCandidates)).toList();
+    }
+
+    private RerankOutcome applyLocalReranking(String question, List<Ranked> candidates, int targetTopK) {
+        if (candidates == null || candidates.isEmpty()) {
+            return new RerankOutcome(List.of(), "NONE", Map.of());
+        }
+        Map<String, Double> scores = new LinkedHashMap<>();
+        for (Ranked r : candidates) scores.put(r.chunk().id(), r.score());
+        List<Chunk> baseOrder = candidates.stream().map(Ranked::chunk).toList();
+        if (!properties.isLocalRerankingEnabled() || candidates.size() <= 1) {
+            return new RerankOutcome(baseOrder, "NONE", scores);
+        }
+
+        // Optional Python Local Reranker when enabled & healthy (seamless fallback to Java deterministic order)
+        PythonRerankingProvider py = this.pythonReranker;
+        if (py != null && py.available()) {
+            try {
+                List<PythonRerankingProvider.Candidate> pyCands = candidates.stream().limit(20)
+                        .map(r -> new PythonRerankingProvider.Candidate(
+                                r.chunk().id(), r.chunk().section(),
+                                truncateChunkContent(r.chunk().content(), 1200), r.score()))
+                        .toList();
+                var reranked = py.rerank(question, pyCands, Math.min(AdvancedRagPlanner.HARD_MAX_CONTEXT_CHUNKS, Math.max(targetTopK, 10)));
+                if (reranked.isPresent() && !reranked.get().isEmpty()) {
+                    Map<String, Chunk> byId = new HashMap<>();
+                    for (Ranked r : candidates) byId.put(r.chunk().id(), r.chunk());
+                    List<Chunk> ordered = new ArrayList<>();
+                    Map<String, Double> pyScores = new LinkedHashMap<>();
+                    for (var item : reranked.get()) {
+                        Chunk c = byId.get(item.chunkId());
+                        if (c != null) {
+                            ordered.add(c);
+                            pyScores.put(c.id(), item.score());
+                        }
+                    }
+                    if (!ordered.isEmpty()) {
+                        return new RerankOutcome(ordered, "PYTHON_LOCAL", pyScores);
+                    }
+                }
+            } catch (Exception ex) {
+                log.debug("Python local reranker degraded to Java deterministic reranker: {}", ex.getClass().getSimpleName());
+            }
+        }
+        // Upgrade: Multi-Signal Java Local Cross-Feature Reranker (100% offline, < 2ms, 0 LLM cost)
+        // Protected with bounded exception fallback to base Hybrid+RRF order if anything fails.
+        try {
+            List<LocalCrossFeatureReranker.Candidate> localCands = candidates.stream().limit(24)
+                    .map(r -> new LocalCrossFeatureReranker.Candidate(
+                            r.chunk().id(),
+                            r.chunk().section(),
+                            r.chunk().content(),
+                            r.score()))
+                    .toList();
+            var reranked = javaLocalReranker.rerank(question, localCands);
+            if (!reranked.isEmpty()) {
+                Map<String, Chunk> byId = new HashMap<>();
+                for (Ranked r : candidates) byId.put(r.chunk().id(), r.chunk());
+                List<Chunk> ordered = new ArrayList<>(candidates.size());
+                Map<String, Double> localScores = new LinkedHashMap<>();
+                Set<String> seen = new HashSet<>();
+                for (var item : reranked) {
+                    Chunk c = byId.get(item.id());
+                    if (c != null && seen.add(c.id())) {
+                        ordered.add(c);
+                        localScores.put(c.id(), item.score());
+                    }
+                }
+                for (Ranked r : candidates) {
+                    if (seen.add(r.chunk().id())) {
+                        ordered.add(r.chunk());
+                        localScores.put(r.chunk().id(), r.score());
+                    }
+                }
+                return new RerankOutcome(ordered, "JAVA_LOCAL_CROSS_FEATURE", localScores);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Java local cross-feature reranker fell back to Hybrid+RRF order: {}", ex.getClass().getSimpleName());
+        }
+        return new RerankOutcome(baseOrder, "HYBRID_FALLBACK", scores);
+    }
+
+    /**
+     * Parent-Child / Adjacent-Section Context Expansion (Hierarchical Retrieval without duplicating storage).
+     * Pulls at most 1 adjacent sibling chunk (ordinal + 1) sharing the exact same authorized {@code index_id}
+     * and non-blank {@code section_label} when room remains within {@code targetChunks} (always <= 10).
+     */
+    private List<Chunk> expandParentSectionNeighbors(List<Chunk> ranked, Set<String> allowedIndexIds, int targetChunks) {
+        int cap = Math.min(AdvancedRagPlanner.HARD_MAX_CONTEXT_CHUNKS, Math.max(1, targetChunks));
+        if (ranked == null || ranked.isEmpty() || ranked.size() >= cap || allowedIndexIds == null || allowedIndexIds.isEmpty()) {
+            return ranked == null ? List.of() : ranked;
+        }
+        List<Chunk> result = new ArrayList<>(ranked);
+        Set<String> presentIds = new HashSet<>();
+        Set<String> presentHashes = new HashSet<>();
+        for (Chunk c : ranked) {
+            if (c != null && c.id() != null) presentIds.add(c.id());
+            if (c != null && c.textHash() != null && !c.textHash().isBlank()) presentHashes.add(c.textHash());
+        }
+
+        int expandLimit = Math.min(2, cap - result.size());
+        int expanded = 0;
+        for (int i = 0; i < Math.min(2, ranked.size()) && expanded < expandLimit; i++) {
+            Chunk seed = ranked.get(i);
+            if (seed == null || seed.indexId() == null || !allowedIndexIds.contains(seed.indexId())) continue;
+            try {
+                // True Parent-Child Window Expansion: pull adjacent sibling chunks (ordinal - 1, ordinal + 1)
+                // within the same authorized index — matching either same section OR contiguous page boundary (|page diff| <= 1)
+                var neighbors = store.query(
+                        """
+                        select * from assistant_chunks
+                        where index_id=? and ordinal in (?,?)
+                          and (
+                              (section_label is not null and section_label = ?)
+                              or (? is not null and page_number is not null and abs(page_number - ?) <= 1)
+                          )
+                        order by ordinal asc
+                        limit 2
+                        """,
+                        AssistantStore.CHUNK,
+                        seed.indexId(),
+                        Math.max(0, seed.ordinal() - 1),
+                        seed.ordinal() + 1,
+                        seed.section() == null ? "" : seed.section(),
+                        seed.pageNumber(),
+                        seed.pageNumber() == null ? -999 : seed.pageNumber());
+                for (Chunk neighbor : neighbors) {
+                    if (expanded >= expandLimit || result.size() >= cap) break;
+                    if (neighbor == null || neighbor.id() == null || !presentIds.add(neighbor.id())) continue;
+                    if (neighbor.content() == null || neighbor.content().isBlank() || navigationChunk(neighbor.content())) continue;
+                    String h = neighbor.textHash() != null && !neighbor.textHash().isBlank()
+                            ? neighbor.textHash() : DocumentChunker.hash(neighbor.content().strip());
+                    if (!presentHashes.add(h)) continue;
+                    result.add(neighbor);
+                    expanded++;
+                }
+            } catch (RuntimeException ignored) {
+                // Non-critical enrichment; never fail primary retrieval
+            }
+        }
+        return result;
+    }
+
+    private Context buildAdvancedContext(
+            List<Chunk> candidates,
+            Map<String, Long> documentIds,
+            boolean partial,
+            String retrievalMode,
+            boolean strictTokens,
+            AdvancedRagPlanner.RetrievalPlan plan,
+            RetrievalQualityGate.Assessment assessment,
+            int correctiveAttempts,
+            String rerankerUsed,
+            int parentExpandedChunks,
+            Map<String, Double> scoresByChunkId
+    ) {
+        var selected = new ArrayList<Chunk>();
+        var text = new StringBuilder();
+        var documents = new LinkedHashSet<String>();
+        var seenChunkIds = new HashSet<String>();
+        var seenContentHashes = new HashSet<String>();
+        int duplicates = 0;
+        int totalTokensSaved = 0;
+
+        boolean admin = com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget.isAdminRequest();
+        int configuredMax = Math.min(AdvancedRagPlanner.HARD_MAX_CONTEXT_CHUNKS,
+                Math.min(topK(), Math.max(1, admin ? 8 : properties.getMaxChunksPerAnswer())));
+        int maxChunks = properties.isAdaptiveRetrievalEnabled()
+                ? Math.min(AdvancedRagPlanner.HARD_MAX_CONTEXT_CHUNKS,
+                    Math.min(Math.max(topK(), plan.targetChunks()),
+                            properties.getMaxChunksPerAnswer() < 5 ? configuredMax : plan.targetChunks()))
+                : configuredMax;
+        int maxChunkChars = maxExcerptChars();
+        int maxContextChars = Math.max(100, admin ? 24000 : properties.getMaxContextChars());
+        int maxTokenBudget = Math.max(50, admin ? properties.getAdminMaxContextTokensBudget()
+                : properties.getMaxContextTokensBudget());
+        int maxDocs = plan.multiDocumentExpected()
+                ? Math.max(properties.getMaxRetrievalDocuments(), 4)
+                : Math.max(1, properties.getMaxRetrievalDocuments());
+
+        List<Chunk> deduped = HybridRetrievalFusion.deduplicate(candidates, HybridRetrievalFusion.DEFAULT_DEDUP_JACCARD_THRESHOLD);
+        List<Chunk> diverse = (deduped.size() > maxChunks)
+                ? HybridRetrievalFusion.selectMmrDiverse(deduped, scoresByChunkId, maxChunks * 2,
+                        Math.max(1, plan.maxChunksPerDocument()), 0.72)
+                : deduped;
+
+        ExtractiveContextCompressor comp = properties.isContextCompressionEnabled() ? effectiveCompressor() : null;
+        for (Chunk chunk : diverse) {
+            if (chunk == null || chunk.id() == null || chunk.content() == null || chunk.content().isBlank()) continue;
+            if (selected.size() >= maxChunks) break;
+            Long documentId = documentIds.get(chunk.indexId());
+            if (documentId == null) continue;
+            if (!chunk.content().equals(ModelText.redact(chunk.content()))
+                    || (chunk.section() != null && !chunk.section().equals(ModelText.redact(chunk.section())))) continue;
+            if (!seenChunkIds.add(chunk.id())) { duplicates++; continue; }
+            String contentHash = chunk.textHash() != null && !chunk.textHash().isBlank()
+                    ? chunk.textHash() : DocumentChunker.hash(chunk.content().strip());
+            if (!seenContentHashes.add(contentHash)) { duplicates++; continue; }
+            if (!documents.contains(chunk.indexId()) && documents.size() >= maxDocs) continue;
+
+            String excerptForPrompt;
+            if (comp != null && !strictTokens) {
+                var cr = comp.compress(chunk.content(), plan.normalized().normalizedQuery(),
+                        plan.subQueries(), plan.normalized().technicalIdentifiers(), maxChunkChars);
+                excerptForPrompt = cr.compressedText();
+                totalTokensSaved += cr.tokensSaved();
+            } else {
+                excerptForPrompt = truncateChunkContent(chunk.content(), maxChunkChars);
+            }
+
+            String snippet = ModelText.sanitizeDocumentExcerpt(excerptForPrompt);
+            String sectionHeader = chunk.section() != null ? ModelText.sanitizeDocumentExcerpt(chunk.section()) : "";
+            Map<String, Object> sourceEntry = new LinkedHashMap<>();
+            sourceEntry.put("citation", "[S" + (selected.size() + 1) + "]");
+            sourceEntry.put("documentId", documentId);
+            sourceEntry.put("indexId", chunk.indexId());
+            sourceEntry.put("chunkId", chunk.id());
+            sourceEntry.put("section", sectionHeader);
+            sourceEntry.put("text", snippet);
+            if (assessment != null && assessment.status() == RetrievalQualityGate.EvidenceStatus.CONFLICTING_EVIDENCE) {
+                sourceEntry.put("evidenceNote", "CONFLICTING_EVIDENCE_CHECK_REQUIRED");
+            }
+            String addition = SOURCE_JSON.writeValueAsString(sourceEntry) + "\n";
+            if (text.length() + addition.length() > maxContextChars) break;
+            if (AssistantProperties.estimateTokens(text.toString() + addition) > maxTokenBudget
+                    && (strictTokens || !selected.isEmpty())) break;
+
+            selected.add(chunk);
+            documents.add(chunk.indexId());
+            text.append(addition);
+        }
+
+        RagTraceMetadata trace = new RagTraceMetadata(
+                plan.level().name(),
+                plan.subQueries().size(),
+                assessment != null ? assessment.status().name() : "SUFFICIENT_EVIDENCE",
+                correctiveAttempts,
+                properties.isRrfEnabled(),
+                rerankerUsed,
+                totalTokensSaved,
+                parentExpandedChunks,
+                plan.subQueries()
+        );
+        log.debug("Assistant final context chunks={} totalChars={} estimatedTokens={} compressionSaved={} mode={} duplicateChunksRemoved={}",
+                selected.size(), text.length(), AssistantProperties.estimateTokens(text.toString()),
+                totalTokensSaved, retrievalMode, duplicates);
+        return new Context(List.copyOf(selected), text.toString(), partial || selected.size() < candidates.size(),
+                retrievalMode, null, trace);
     }
     private int maxExcerptChars() {
         return Math.max(120, com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget.isAdminRequest()

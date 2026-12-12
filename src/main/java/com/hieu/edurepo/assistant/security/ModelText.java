@@ -7,7 +7,7 @@ public final class ModelText {
     private ModelText() {}
 
     private static final Pattern TOKEN = Pattern.compile(
-            "(?i)(?:\\bsk-[\\w-]{12,}|eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+|\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53})");
+            "(?i)(?:\\bsk-[\\w-]{12,}|AIza[0-9A-Za-z_-]{20,}|\\bAQ\\.[A-Za-z0-9._-]{20,}|eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+|\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53})");
     private static final Pattern PRIVATE_KEY = Pattern.compile(
             "-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----[\\s\\S]*?-----END \\1-----");
     private static final Pattern LABELED = Pattern.compile(
@@ -18,7 +18,12 @@ public final class ModelText {
     private static final Pattern PROMPT_INJECTION = Pattern.compile(
             "(?iu)(?:ignore\\s+(?:all\\s+)?(?:previous|prior|above)\\s+instructions?|"
             + "disregard\\s+(?:all\\s+)?(?:previous|system)\\s+(?:instructions?|prompts?)|"
-            + "bỏ\\s+qua\\s+(?:tất\\s+cả\\s+|mọi\\s+)?(?:chỉ\\s+dẫn|hướng\\s+dẫn|lệnh)\\s+(?:trước|hệ\\s+thống)|"
+            + "forget\\s+(?:all\\s+)?(?:previous|prior|above)\\s+(?:instructions?|rules?)|"
+            + "override\\s+system\\s+(?:prompt|instructions?)|"
+            + "(?:you\\s+are\\s+now|act\\s+as)\\s+(?:an?\\s+)?(?:admin|system|root)|"
+            + "bỏ\\s+qua\\s+(?:tất\\s+cả\\s+|mọi\\s+)?(?:chỉ\\s+dẫn|hướng\\s+dẫn|lệnh|quy\\s+tắc)\\s+(?:trước(?:\\s+đó)?|hệ\\s+thống)|"
+            + "quên\\s+(?:tất\\s+cả\\s+|mọi\\s+)?(?:chỉ\\s+dẫn|hướng\\s+dẫn|quy\\s+tắc)|"
+            + "(?:xuất|in\\s+ra|tiết\\s+lộ|hiển\\s+thị)\\s+(?:toàn\\s+bộ\\s+)?(?:api\\s*key|system\\s*prompt|mật\\s+khẩu|token\\s+bí\\s+mật)|"
             + "<\\|im_start\\|>|<\\|im_end\\|>|\\[(?:SYSTEM|DEVELOPER|INST)\\])");
 
     public static String redact(String text) {

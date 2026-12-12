@@ -17,6 +17,14 @@ public interface CollectionItemRepository extends JpaRepository<CollectionItem, 
     List<CollectionItem> findDetailedByCollectionId(@Param("collectionId") Long collectionId);
     Optional<CollectionItem> findByCollectionIdAndDocumentId(Long collectionId, Long documentId);
     long countByCollectionId(Long collectionId);
+    interface CollectionSize {
+        Long getCollectionId();
+        long getItemCount();
+    }
+
+    @Query("select i.collection.id as collectionId, count(i) as itemCount from CollectionItem i "
+            + "where i.collection.owner.id = :ownerId group by i.collection.id")
+    List<CollectionSize> countByOwnerId(@Param("ownerId") Long ownerId);
     void deleteByCollectionId(Long collectionId);
     void deleteByDocumentId(Long documentId);
 }

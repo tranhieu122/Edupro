@@ -29,6 +29,12 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
     private final AiProcessingPolicyService policyService;
     private final LocalExtractiveAnswerEngine localEngine;
     private final boolean gracefulFallbackOnError;
+    private volatile OllamaChatProvider ollamaProvider;
+
+    @Autowired(required = false)
+    public void setOllamaProvider(OllamaChatProvider ollamaProvider) {
+        this.ollamaProvider = ollamaProvider;
+    }
 
     /** Backward-compatible constructor for existing unit tests expecting strict OpenAI failure propagation. */
     public DelegatingChatProvider(AssistantProperties properties,
@@ -65,6 +71,12 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
 
     @Override
     public String rewriteQuery(String question) {
+        if (ollamaProvider != null && ollamaProvider.isEnabled() && ollamaProvider.isHealthy()) {
+            String localRewritten = ollamaProvider.rewriteQuery(question);
+            if (localRewritten != null && !localRewritten.isBlank()) {
+                return localRewritten;
+            }
+        }
         if (policyService.isStrictLocal() || !properties.ready() || policyService.isOpenAiCircuitOpen()) {
             return question == null ? "" : question.strip();
         }
@@ -93,12 +105,38 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
 
         AiProcessingMode mode = policyService.currentMode();
         if (mode == AiProcessingMode.LOCAL) {
+            ProviderAnswer ollamaAns = tryOllama(question, history, context, decision.difficulty(), null, () -> false);
+            if (ollamaAns != null) {
+                policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
+                return ollamaAns;
+            }
             ProviderAnswer local = localEngine.answerLocally(question, context, "LOCAL_MODE_ACTIVE", false);
             policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
             return local;
         }
 
+        // HYBRID routing: route SIMPLE questions directly to local EduRepo AI / Ollama first (zero paid API calls)
+        if (mode == AiProcessingMode.HYBRID
+                && decision.difficulty() == com.hieu.edurepo.assistant.model.QuestionDifficulty.SIMPLE
+                && ollamaProvider != null && ollamaProvider.isEnabled() && ollamaProvider.isHealthy()) {
+            ProviderAnswer ollamaAns = tryOllama(question, history, context, decision.difficulty(), null, () -> false);
+            if (ollamaAns != null) {
+                policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
+                return ollamaAns;
+            }
+            if (!properties.isOllamaFallbackToOpenAi()) {
+                ProviderAnswer local = localEngine.answerLocally(question, context, "OLLAMA_FALLBACK_DISABLED", true);
+                policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
+                return local;
+            }
+        }
+
         if (!properties.ready()) {
+            ProviderAnswer ollamaAns = tryOllama(question, history, context, decision.difficulty(), null, () -> false);
+            if (ollamaAns != null) {
+                policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
+                return ollamaAns;
+            }
             policyService.recordFallback("MISSING_OPENAI_API_KEY");
             ProviderAnswer degraded = localEngine.answerLocally(question, context, "OPENAI_KEY_NOT_CONFIGURED", true);
             policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
@@ -106,6 +144,11 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
         }
 
         if (policyService.isOpenAiCircuitOpen()) {
+            ProviderAnswer ollamaAns = tryOllama(question, history, context, decision.difficulty(), null, () -> false);
+            if (ollamaAns != null) {
+                policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
+                return ollamaAns;
+            }
             policyService.recordFallback("OPENAI_CIRCUIT_OPEN");
             ProviderAnswer degraded = localEngine.answerLocally(question, context, "OPENAI_CIRCUIT_OPEN", true);
             policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
@@ -156,6 +199,11 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
 
         AiProcessingMode mode = policyService.currentMode();
         if (mode == AiProcessingMode.LOCAL || !properties.ready() || policyService.isOpenAiCircuitOpen()) {
+            ProviderAnswer ollamaAns = tryOllama(question, history, context, decision.difficulty(), deltaConsumer, cancelled);
+            if (ollamaAns != null) {
+                policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
+                return ollamaAns;
+            }
             boolean degraded = mode != AiProcessingMode.LOCAL;
             String reason = mode == AiProcessingMode.LOCAL ? "LOCAL_MODE_ACTIVE"
                     : (!properties.ready() ? "OPENAI_KEY_NOT_CONFIGURED" : "OPENAI_CIRCUIT_OPEN");
@@ -166,6 +214,16 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
             }
             policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
             return local;
+        }
+
+        if (mode == AiProcessingMode.HYBRID
+                && decision.difficulty() == com.hieu.edurepo.assistant.model.QuestionDifficulty.SIMPLE
+                && ollamaProvider != null && ollamaProvider.isEnabled() && ollamaProvider.isHealthy()) {
+            ProviderAnswer ollamaAns = tryOllama(question, history, context, decision.difficulty(), deltaConsumer, cancelled);
+            if (ollamaAns != null) {
+                policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
+                return ollamaAns;
+            }
         }
 
         String activeProvider = properties.getActiveChatProviderName().toLowerCase(java.util.Locale.ROOT);
@@ -190,6 +248,27 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
             }
             policyService.recordQueryHandled(ProcessingSource.LOCAL_ENGINE, elapsedMs(startedNs));
             return degraded;
+        }
+    }
+
+    private ProviderAnswer tryOllama(String question, String history, String context,
+                                     com.hieu.edurepo.assistant.model.QuestionDifficulty difficulty,
+                                     java.util.function.Consumer<String> deltaConsumer,
+                                     java.util.function.BooleanSupplier cancelled) {
+        if (ollamaProvider == null || !ollamaProvider.isEnabled() || !ollamaProvider.isHealthy()) {
+            return null;
+        }
+        try {
+            return ollamaProvider.generateStreaming(question, history, context, difficulty, deltaConsumer, cancelled);
+        } catch (AssistantFailure af) {
+            if ("CANCELLED".equals(af.code)) throw af;
+            policyService.recordProviderError("ollama", af.code);
+            log.warn("Ollama local model call failed ({}); continuing with configured fallback.", af.code);
+            return null;
+        } catch (RuntimeException ex) {
+            policyService.recordProviderError("ollama", "OLLAMA_ERROR");
+            log.warn("Ollama local model call failed: {}", ex.getMessage());
+            return null;
         }
     }
 
