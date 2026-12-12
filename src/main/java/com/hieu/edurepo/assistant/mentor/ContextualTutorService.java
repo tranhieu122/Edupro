@@ -3,11 +3,14 @@ package com.hieu.edurepo.assistant.mentor;
 import com.hieu.edurepo.assistant.mentor.ContextAwareLearningIntent.DetectionResult;
 import com.hieu.edurepo.assistant.mentor.ContextAwareLearningIntent.Intent;
 import com.hieu.edurepo.assistant.mentor.MentorDtos.*;
+import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
 import com.hieu.edurepo.assistant.provider.RubricAiProvider;
+import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
 import com.hieu.edurepo.assistant.service.ConversationService.GlobalTurn;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -38,18 +41,18 @@ public class ContextualTutorService {
             "(?im)^#{1,4}\\s+(.{6,140})$");
 
     private static final String TUTOR_SYSTEM_PROMPT = """
-            Bạn là AI Learning Mentor & Gia sư thực thụ của hệ thống học liệu EduRepo.
+            Bạn là Gia sư AI thực thụ của hệ thống EduRepo. Nhiệm vụ của bạn là TRỰC TIẾP GIẢNG BÀI VÀ VIẾT LÝ THUYẾT CHI TIẾT để người học hiểu ngay trong khung chat.
             NGUYÊN TẮC BẮT BUỘC:
-            1. Giao tiếp tự nhiên, khích lệ, đi thẳng vào việc giảng dạy bài học hiện tại — KHÔNG hỏi lại người dùng muốn học ngành gì hay chủ đề gì khi ngữ cảnh đã rõ.
-            2. Không dùng dấu **** thừa, viết tiếng Việt học thuật dễ hiểu, có cấu trúc rõ ràng.
-            3. Mỗi bài giảng phải ngắn gọn, vừa sức và gồm đủ:
-               - Xác nhận ngắn gọn tuần/phần đang học trong lộ trình.
-               - Mục tiêu bài học.
-               - Giải thích lý thuyết dễ hiểu.
-               - Ví dụ thực tế (và đoạn code minh họa nếu là môn lập trình/kỹ thuật).
-               - 1 bài tập thực hành cụ thể để người học làm ngay.
-               - 1 câu hỏi kiểm tra nhanh.
-            4. Nếu có trích đoạn học liệu thật từ EduRepo (RAG), hãy tận dụng và trích dẫn đúng tên tài liệu; nếu không có học liệu tương ứng trong kho, hãy giảng dạy bằng kiến thức chuẩn và ghi chú rõ 1 dòng là kho EduRepo hiện chưa có tài liệu khớp trực tiếp. TUYỆT ĐỐI không bịa tên sách, số trang hay đường dẫn giả.
+            1. TRỰC TIẾP VIẾT NỘI DUNG LÝ THUYẾT ĐẦY ĐỦ: định nghĩa rõ ràng, bản chất/nguyên lý hoạt động, các thành phần hoặc cú pháp cốt lõi và lỗi thường gặp.
+            2. TUYỆT ĐỐI KHÔNG gửi danh sách tài liệu hay bảo người học "mở tài liệu để đọc", "đọc lướt tài liệu ở trên", "tự ghi chú từ giáo trình". Người học muốn BẠN giảng thẳng kiến thức ra ngay tại đây.
+            3. Không liệt kê URL, đường dẫn file, hay tên danh sách tài liệu; nếu có trích đoạn kiến thức nền từ kho EduRepo được cung cấp, hãy chuyển hóa thành lời giảng lý thuyết mạch lạc, dễ hiểu.
+            4. Trình bày bằng tiếng Việt học thuật rõ ràng, chuẩn Markdown, KHÔNG hỏi lại người dùng muốn học chủ đề gì khi đã có bài học hiện tại.
+            5. Cấu trúc bài giảng chuẩn (khi bắt đầu/tiếp tục bài học):
+               - **Mục tiêu bài học** (2–3 gạch đầu dòng ngắn).
+               - **Lý thuyết trọng tâm** (giảng giải chi tiết khái niệm, cơ chế, các ý cốt lõi — đây là phần dài và quan trọng nhất).
+               - **Ví dụ minh họa thực tế** (bắt buộc kèm đoạn code ngắn chạy được nếu là môn lập trình/kỹ thuật).
+               - **Bài tập thực hành ngắn** (1 đề bài cụ thể để người học làm và gửi lại).
+               - **Câu hỏi kiểm tra nhanh** (1 câu hỏi ngắn xác nhận hiểu bài).
             """;
 
     public static final class SessionLearningState {
@@ -86,6 +89,12 @@ public class ContextualTutorService {
     private final LearningRoadmapService roadmapService;
     private final LearningResourceService resourceService;
     private final RubricAiProvider aiProvider;
+    @Lazy
+    @Autowired(required = false)
+    private OllamaChatProvider ollamaChatProvider;
+    @Lazy
+    @Autowired(required = false)
+    private DocumentRetrievalService retrievalService;
 
     private final ConcurrentHashMap<String, SessionLearningState> sessionStates = new ConcurrentHashMap<>();
 
@@ -100,6 +109,18 @@ public class ContextualTutorService {
         this.roadmapService = roadmapService;
         this.resourceService = resourceService;
         this.aiProvider = aiProvider;
+    }
+
+    @Lazy
+    @Autowired(required = false)
+    public void setOllamaChatProvider(OllamaChatProvider ollamaChatProvider) {
+        this.ollamaChatProvider = ollamaChatProvider;
+    }
+
+    @Lazy
+    @Autowired(required = false)
+    public void setRetrievalService(DocumentRetrievalService retrievalService) {
+        this.retrievalService = retrievalService;
     }
 
     /**
@@ -438,16 +459,32 @@ public class ContextualTutorService {
                                          DetectionResult detected,
                                          List<ResourceRef> ragResources,
                                          List<GlobalTurn> recentTurns) {
+        String ragTheoryContext = safeRetrieveTheoryContext(state.currentLessonTitle, state.roadmapTitle);
+        String tutorPrompt = buildCompactTutorPrompt(originalQuestion, state, detected, ragResources, ragTheoryContext, recentTurns);
+
+        // Priority 1: Local Ollama model (edurepo-qwen35:2b) writes full pedagogical theory directly
+        if (ollamaChatProvider != null && ollamaChatProvider.isEnabled()) {
+            try {
+                String generated = ollamaChatProvider.generateWithSystemPrompt(TUTOR_SYSTEM_PROMPT, tutorPrompt, 950);
+                if (generated != null && generated.strip().length() >= 80) {
+                    return ensureStructuredLessonHeader(generated.strip(), state, detected);
+                }
+            } catch (Exception ex) {
+                log.debug("Local Ollama tutor generation fell back: {}", ex.getMessage());
+            }
+        }
+
+        // Priority 2: External/Rubric AI provider fallback (when configured)
         if (aiProvider != null) {
             try {
-                String userPrompt = buildCompactTutorPrompt(originalQuestion, state, detected, ragResources, recentTurns)
+                String jsonPrompt = tutorPrompt
                         + "\nTrả về JSON object có dạng {\"lessonMarkdown\": \"nội dung bài giảng markdown\"}.";
-                RubricAiProvider.RubricModelResult res = aiProvider.evaluate(TUTOR_SYSTEM_PROMPT, userPrompt);
+                RubricAiProvider.RubricModelResult res = aiProvider.evaluate(TUTOR_SYSTEM_PROMPT, jsonPrompt);
                 String raw = res != null ? res.rawJson() : null;
                 if (raw != null && !raw.isBlank()) {
                     String extracted = extractMarkdownFromJsonOrRaw(raw);
                     if (extracted != null && extracted.length() >= 80) {
-                        return extracted;
+                        return ensureStructuredLessonHeader(extracted, state, detected);
                     }
                 }
             } catch (Exception ex) {
@@ -457,10 +494,52 @@ public class ContextualTutorService {
         return buildDeterministicTutorFallback(originalQuestion, state, detected, ragResources);
     }
 
+    private String safeRetrieveTheoryContext(String lessonTitle, String roadmapTitle) {
+        if (retrievalService == null || lessonTitle == null || lessonTitle.isBlank()) {
+            return "";
+        }
+        try {
+            String query = (lessonTitle + " " + Objects.toString(roadmapTitle, "")).trim();
+            var ctx = retrievalService.retrieveAny(query, "");
+            if (ctx != null && ctx.text() != null && !ctx.text().isBlank()) {
+                return ctx.text().length() > 3200 ? ctx.text().substring(0, 3200) : ctx.text();
+            }
+        } catch (Exception ex) {
+            log.debug("Tutor RAG theory excerpt lookup skipped: {}", ex.getMessage());
+        }
+        return "";
+    }
+
+    private String ensureStructuredLessonHeader(String body, SessionLearningState state, DetectionResult detected) {
+        String weekLabel = state.activeWeeks.isEmpty() ? "" : "Tuần " + formatWeekRange(state.activeWeeks);
+        String lesson = Objects.toString(state.currentLessonTitle, state.roadmapTitle);
+        String lower = body.toLowerCase(Locale.ROOT);
+        StringBuilder prefix = new StringBuilder();
+        boolean needsHeader = !lower.contains(lesson.toLowerCase(Locale.ROOT))
+                || (!weekLabel.isBlank() && (detected.intent() == Intent.START_LEARNING || detected.intent() == Intent.SELECT_LEARNING_PHASE)
+                    && !lower.contains(weekLabel.toLowerCase(Locale.ROOT)));
+        if (needsHeader) {
+            String heading = switch (detected.intent()) {
+                case EXPLAIN_PREVIOUS_CONTENT -> "### Giải thích chi tiết hơn: " + lesson;
+                case REQUEST_EXAMPLE -> "### Ví dụ thực tế minh họa: " + lesson;
+                case REQUEST_EXERCISE -> "### Bài tập thực hành: " + lesson;
+                case SUBMIT_ANSWER -> "### Nhận xét & chấm bài: " + lesson;
+                case SKIP_LESSON -> "### Chuyển sang bài học mới: " + lesson;
+                default -> "### " + (weekLabel.isBlank() ? "" : weekLabel + " · ")
+                        + "Bài " + (state.currentLessonIndex + 1) + ": " + lesson;
+            };
+            prefix.append(heading).append("\n\n");
+        } else if (detected.intent() == Intent.REQUEST_EXERCISE && !lower.contains("bài tập thực hành")) {
+            prefix.append("### Bài tập thực hành: ").append(lesson).append("\n\n");
+        }
+        return prefix + body;
+    }
+
     private String buildCompactTutorPrompt(String originalQuestion,
                                            SessionLearningState state,
                                            DetectionResult detected,
                                            List<ResourceRef> ragResources,
+                                           String ragTheoryContext,
                                            List<GlobalTurn> recentTurns) {
         StringBuilder sb = new StringBuilder();
         sb.append("Lộ trình đang học: ").append(state.roadmapTitle).append("\n");
@@ -477,6 +556,8 @@ public class ContextualTutorService {
                 .append(state.currentLessonTitle).append("\n");
         sb.append("Ý định người học: ").append(detected.intent().name()).append("\n");
         sb.append("Câu nói của người học: ").append(originalQuestion).append("\n");
+        sb.append("Yêu cầu trình bày: Hãy TRỰC TIẾP GIẢNG BÀI VÀ VIẾT LÝ THUYẾT ĐẦY ĐỦ cho bài học trên kèm ví dụ cụ thể (và code nếu là lập trình). ")
+                .append("KHÔNG liệt kê tài liệu và KHÔNG bảo người học tự mở tài liệu đọc.\n");
 
         if (state.lastTaughtContent != null && !state.lastTaughtContent.isBlank()
                 && (detected.intent() == Intent.EXPLAIN_PREVIOUS_CONTENT
@@ -487,14 +568,16 @@ public class ContextualTutorService {
             sb.append("\nNội dung vừa giảng ở lượt trước (tóm lược):\n").append(prev).append("\n");
         }
 
-        if (!ragResources.isEmpty()) {
-            sb.append("\nHọc liệu thật tìm thấy trong kho EduRepo (chỉ trích dẫn từ danh sách này):\n");
+        if (ragTheoryContext != null && !ragTheoryContext.isBlank()) {
+            sb.append("\nKiến thức nền trích xuất từ học liệu EduRepo (hãy tổng hợp và viết thành bài giảng lý thuyết dễ hiểu, không liệt kê link tài liệu):\n")
+                    .append(ragTheoryContext).append("\n");
+        } else if (!ragResources.isEmpty()) {
+            sb.append("\nÝ chính tham khảo từ kho tri thức (dùng để tổng hợp thành bài giảng lý thuyết, không liệt kê link):\n");
             for (ResourceRef r : ragResources) {
-                sb.append("- ").append(r.title()).append(" (").append(r.url()).append("): ")
-                        .append(r.snippet() != null ? r.snippet() : "").append("\n");
+                if (r.snippet() != null && !r.snippet().isBlank()) {
+                    sb.append("- ").append(r.snippet()).append("\n");
+                }
             }
-        } else {
-            sb.append("\nLưu ý RAG: Hiện chưa có tài liệu PDF khớp trực tiếp trong kho EduRepo cho bài này; hãy giảng dạy bằng kiến thức chuẩn và ghi chú rõ cho người học.\n");
         }
         return sb.toString();
     }
@@ -562,23 +645,15 @@ public class ContextualTutorService {
                     }
                 }
                 md.append("\n### Bài ").append(state.currentLessonIndex + 1).append(": ").append(lesson).append("\n\n")
-                        .append("- Mục tiêu bài học: Hiểu rõ bản chất, nguyên lý và biết cách vận dụng ")
+                        .append("- **Mục tiêu bài học:** Hiểu rõ khái niệm cốt lõi, cơ chế hoạt động và áp dụng thành thạo ")
                         .append(lesson).append(" vào bài toán thực tế.\n")
-                        .append("- Kiến thức trọng tâm: Nắm định nghĩa cốt lõi, các thành phần chính và cách kiểm chứng kết quả khi làm việc với ")
-                        .append(lesson).append(".\n")
-                        .append("- Bài tập thực hành: Hãy thử tóm tắt lại bằng lời của bạn hoặc viết một ví dụ nhỏ áp dụng ")
-                        .append(lesson).append(" rồi gửi lại đây để mình góp ý.\n");
+                        .append("- **Lý thuyết trọng tâm:** Phân tích bản chất của ").append(lesson)
+                        .append(", vai trò của từng thành phần chính, quy trình triển khai từng bước và các lỗi thường gặp cần tránh.\n")
+                        .append("- **Bài tập thực hành:** Hãy tự viết lại định nghĩa ngắn gọn hoặc một đoạn ví dụ minh họa cho ")
+                        .append(lesson).append(" rồi gửi lại ngay tại đây để mình nhận xét và góp ý.\n");
             }
         }
 
-        if (ragResources.isEmpty()) {
-            md.append("\nLưu ý học liệu: Kho EduRepo hiện chưa có tài liệu PDF khớp trực tiếp cho mục này, nên mình đang hướng dẫn theo kiến thức học thuật chuẩn.");
-        } else {
-            md.append("\nHọc liệu tham khảo trong kho EduRepo:\n");
-            for (ResourceRef r : ragResources) {
-                md.append("- [").append(r.title()).append("](").append(r.url()).append(")\n");
-            }
-        }
         return md.toString().trim();
     }
 
@@ -608,10 +683,6 @@ public class ContextualTutorService {
         lessonData.put("totalCount", state.activeLessons.size());
         lessonData.put("checklist", checklist);
         blocks.add(new StructuredBlock("tutor_lesson_card", "AI Learning Mentor · " + state.roadmapTitle, lessonData));
-
-        if (!ragResources.isEmpty()) {
-            blocks.add(resourceService.buildResourceBlock(state.currentLessonTitle, ragResources));
-        }
 
         blocks.add(new StructuredBlock("suggested_actions", "Các lựa chọn học tập", Map.of(
                 "actions", List.of(

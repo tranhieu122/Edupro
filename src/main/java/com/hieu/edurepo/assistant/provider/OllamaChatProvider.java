@@ -51,6 +51,15 @@ public class OllamaChatProvider {
     private final AtomicReference<String> activeEduRepoModelOverride = new AtomicReference<>(null);
     private volatile long lastTagsCheckMs = 0L;
     private volatile List<String> cachedInstalledModels = List.of();
+    private final java.util.concurrent.Semaphore inferenceSlot = new java.util.concurrent.Semaphore(1, true);
+
+    /** Phase 09 uses exactly the configured local model; no cloud or general-model fallback. */
+    public ProviderAnswer generateSharedLocal(String question, String context, BooleanSupplier cancelled) {
+        if (!isEnabled()) throw new AssistantFailure(503, "OLLAMA_DISABLED", "Ollama chưa được bật.");
+        String model = getActiveEduRepoModel();
+        if (model == null || model.isBlank()) throw new AssistantFailure(503, "OLLAMA_UNAVAILABLE", "Chưa cấu hình model local.");
+        return chatWithModel(model, question, "", context, true, ignored -> {}, cancelled);
+    }
 
     public OllamaChatProvider(AssistantProperties properties, ObjectMapper json) {
         this.properties = properties;
@@ -185,6 +194,75 @@ public class OllamaChatProvider {
         return generateStreaming(question, history, context, difficulty, null, () -> false);
     }
 
+    /**
+     * Generates a direct local completion using a caller-supplied system prompt (e.g. AI Tutor lesson teaching).
+     * Respects loopback-only policy and single-slot GPU concurrency on RTX 2050 4 GB VRAM.
+     */
+    public String generateWithSystemPrompt(String systemPrompt, String userPrompt, int maxPredictTokens) {
+        if (!isEnabled()) {
+            throw new AssistantFailure(503, "OLLAMA_DISABLED", "Ollama local provider chưa được bật.");
+        }
+        String model = selectModel(QuestionDifficulty.SIMPLE, true)
+                .orElseThrow(() -> new AssistantFailure(503, "OLLAMA_UNAVAILABLE", "Không tìm thấy model Ollama đang sẵn sàng."));
+        boolean acquired = false;
+        try {
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(properties.getOllamaTimeoutSeconds());
+            while (!(acquired = inferenceSlot.tryAcquire(100, java.util.concurrent.TimeUnit.MILLISECONDS))) {
+                if (System.nanoTime() >= deadline) {
+                    throw new AssistantFailure(429, "LOCAL_INFERENCE_BUSY", "Model cục bộ đang bận.");
+                }
+            }
+            List<Map<String, String>> messages = List.of(
+                    Map.of("role", "system", "content", systemPrompt == null ? SYSTEM_PROMPT : systemPrompt),
+                    Map.of("role", "user", "content", truncate(userPrompt == null ? "" : userPrompt.strip(), 7000))
+            );
+            int predictCap = Math.max(256, Math.min(1200, maxPredictTokens));
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("model", model);
+            payload.put("stream", false);
+            if (model.toLowerCase(Locale.ROOT).contains("qwen3")) {
+                payload.put("think", false);
+            }
+            payload.put("messages", messages);
+            payload.put("options", Map.of(
+                    "temperature", 0.3,
+                    "num_ctx", 4096,
+                    "repeat_penalty", 1.15,
+                    "num_predict", predictCap
+            ));
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(baseUrl() + "/api/chat"))
+                    .timeout(Duration.ofSeconds(properties.getOllamaTimeoutSeconds()))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload), StandardCharsets.UTF_8))
+                    .build();
+            HttpResponse<byte[]> resp = http.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            if (resp.statusCode() != 200) {
+                throw new AssistantFailure(502, "OLLAMA_HTTP_" + resp.statusCode(),
+                        "Ollama trả mã lỗi HTTP " + resp.statusCode());
+            }
+            byte[] bytes = resp.body();
+            if (bytes.length > MAX_RESPONSE_BYTES) {
+                throw new AssistantFailure(502, "OLLAMA_RESPONSE_TOO_LARGE", "Phản hồi Ollama vượt giới hạn an toàn.");
+            }
+            JsonNode root = json.readTree(new String(bytes, StandardCharsets.UTF_8));
+            String text = root.path("message").path("content").asString("").strip();
+            if (text.isBlank()) {
+                throw new AssistantFailure(502, "OLLAMA_EMPTY", "Ollama trả nội dung rỗng.");
+            }
+            return text;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssistantFailure(499, "CANCELLED", "Đã dừng tạo câu trả lời.");
+        } catch (AssistantFailure af) {
+            throw af;
+        } catch (Exception ex) {
+            throw new AssistantFailure(503, "OLLAMA_UNAVAILABLE", "Không kết nối được dịch vụ Ollama cục bộ.", ex);
+        } finally {
+            if (acquired) inferenceSlot.release();
+        }
+    }
+
     public ProviderAnswer generateStreaming(String question, String history, String context,
                                             QuestionDifficulty difficulty,
                                             Consumer<String> deltaConsumer,
@@ -200,6 +278,23 @@ public class OllamaChatProvider {
     }
 
     private ProviderAnswer chatWithModel(String model, String question, String history, String context,
+                                         boolean stream, Consumer<String> deltaConsumer, BooleanSupplier cancelled) {
+        boolean acquired = false;
+        try {
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(properties.getOllamaTimeoutSeconds());
+            while (!(acquired = inferenceSlot.tryAcquire(100, java.util.concurrent.TimeUnit.MILLISECONDS))) {
+                if ((cancelled != null && cancelled.getAsBoolean()) || System.nanoTime() >= deadline)
+                    throw new AssistantFailure(429, "LOCAL_INFERENCE_BUSY", "Model cục bộ đang bận.");
+            }
+            if (cancelled != null && cancelled.getAsBoolean()) throw new AssistantFailure(499, "CANCELLED", "Đã dừng tạo câu trả lời.");
+            return chatWithModelUnlocked(model, question, history, context, stream, deltaConsumer, cancelled);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssistantFailure(499, "CANCELLED", "Đã dừng tạo câu trả lời.");
+        } finally { if (acquired) inferenceSlot.release(); }
+    }
+
+    private ProviderAnswer chatWithModelUnlocked(String model, String question, String history, String context,
                                          boolean stream, Consumer<String> deltaConsumer, BooleanSupplier cancelled) {
         List<Map<String, String>> messages = new ArrayList<>();
         messages.add(Map.of("role", "system", "content", SYSTEM_PROMPT));

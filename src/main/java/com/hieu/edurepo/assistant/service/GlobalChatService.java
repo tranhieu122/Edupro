@@ -45,6 +45,8 @@ import static com.hieu.edurepo.assistant.dto.AssistantData.*;
  */
 @Service
 public class GlobalChatService {
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.hieu.edurepo.assistant.collaboration.CollaborationSupervisor collaborationSupervisor;
 
     private static final Logger log = LoggerFactory.getLogger(GlobalChatService.class);
     private final AssistantInFlight<GlobalAnswer> inFlight = new AssistantInFlight<>(256, 180);
@@ -766,6 +768,21 @@ public class GlobalChatService {
             boolean topicSwitched,
             AdminWebResearchService.StreamListener listener
     ) {
+        if (collaborationSupervisor != null && !explicitResearch && !automaticResearch) {
+            var collaborative = collaborationSupervisor.tryChat(owner,question,request.sessionId(),request.clientMessageId(),listener::isCancelled);
+            if (collaborative.isPresent()) {
+                var outcome = collaborative.get();
+                boolean found = !outcome.sources().isEmpty();
+                listener.onStage("DONE", "Đã kiểm tra kết quả phối hợp Agent", outcome.sources().size());
+                var answer = new GlobalAnswer(outcome.answer(),found ? "ANSWER" : "NO_EVIDENCE",outcome.sources(),
+                        "AGENT9_"+outcome.verdict().name(),found,"COLLABORATION","REPOSITORY",outcome.answer(),List.of(),outcome.sources().size(),
+                        outcome.provider(),"DEEP","agent9:"+outcome.workflowId(),found,found ? 0.5 : 0.0,ChatScope.GLOBAL.name());
+                String savedSession = found ? conversations.saveGlobalEvidence(owner,request.sessionId(),request.clientMessageId(),
+                        original,outcome.answer(),collaborationSupervisor.currentEvidence(outcome),true)
+                        : persistGlobalExchange(owner,request,outcome.answer(),answer.code());
+                return answer.withSessionId(savedSession);
+            }
+        }
         AssistantFailure webResearchFailure = null;
         if (explicitResearch || automaticResearch) {
             if (webResearch == null) throw new AssistantFailure(503, "WEB_SEARCH_DISABLED", "Tìm kiếm Internet chưa khả dụng.");

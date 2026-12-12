@@ -1,0 +1,11 @@
+[data-agent9] .review-card { margin-block: 1rem; padding: 1.25rem; }
+[data-agent9] form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+[data-agent9] label { display: grid; gap: .5rem; }
+[data-agent9] pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28rem; overflow: auto; }
+[data-agents] { display: grid; grid-template-columns: repeat(auto-fit,minmax(230px,1fr)); gap: 1rem; }
+[data-agents] article { border: 1px solid #dce1ed; border-radius: 12px; padding: 1rem; }
+.agent9-scroll { overflow-x: auto; }
+[data-agent9] table { width: 100%; border-collapse: collapse; }
+[data-agent9] th,[data-agent9] td { padding: .7rem; text-align: left; border-bottom: 1px solid #dce1ed; }
+[data-graph] svg { max-width: 100%; height: auto; }
+[data-error] { color: #a01824; padding: 1rem; }

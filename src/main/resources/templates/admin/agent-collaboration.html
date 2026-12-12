@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Điều phối Agent | EduRepo</title><link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+<link rel="stylesheet" th:href="@{/css/agent-collaboration.css(v='9.0')}">
+<meta name="csrf-token" th:if="${_csrf!=null}" th:content="${_csrf.token}">
+<meta name="csrf-header" th:if="${_csrf!=null}" th:content="${_csrf.headerName}"></head>
+<body><div th:replace="~{fragments/header :: header}"></div><div class="page-shell">
+<div th:replace="~{fragments/sidebar :: sidebar}"></div><main class="content" id="main-content" data-agent9 th:attr="data-base=@{/}">
+<header class="workspace-heading"><div><h1>Điều phối Multi-Agent</h1><p>Agent 9.0 · Workflow, tài nguyên và lịch sử thực thi.</p></div><button type="button" data-refresh>Làm mới</button></header>
+<p role="status" data-status>Đang tải dữ liệu…</p><div role="alert" data-error hidden></div>
+<section class="review-card"><h2>Chạy thử có kiểm soát</h2><form data-canary><label>Câu hỏi <input name="question" maxlength="2000" required></label>
+<label>Chế độ <select name="profile"><option>FAST</option><option selected>STANDARD</option><option>DEEP</option></select></label><button type="submit">Tạo workflow local</button></form></section>
+<section class="review-card"><h2>Agent đã đăng ký</h2><div data-agents></div></section>
+<section class="review-card"><h2>Tài nguyên và chỉ số thực tế</h2><pre data-metrics></pre></section>
+<section class="review-card"><h2>Workflow gần đây</h2><div class="agent9-scroll"><table><thead><tr><th>Workflow</th><th>Chế độ</th><th>Trạng thái</th><th>Cập nhật</th><th>Chi tiết</th></tr></thead><tbody data-workflows></tbody></table></div></section>
+<section class="review-card"><h2>Đồ thị thực thi</h2><p>Chọn một workflow để xem nhiệm vụ và quan hệ phụ thuộc.</p><div data-graph></div><pre data-trace></pre></section>
+</main></div><div th:replace="~{fragments/footer :: footer}"></div><script type="module" th:src="@{/js/modules/agent-collaboration.js(v='9.0')}"></script></body></html>

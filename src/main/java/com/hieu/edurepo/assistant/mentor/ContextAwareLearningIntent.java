@@ -64,7 +64,7 @@ public class ContextAwareLearningIntent {
     private static final Pattern START_WEEK_OR_PHASE = Pattern.compile(
             "\\b(?:bat dau|hoc|vao|di vao|trien khai|mo|day)(?:\\s+(?:tu|voi|ngay|luon))?\\s+(?:tuan|phan|giai doan|bai|chuong|thang)\\s*(\\d+(?:\\s*(?:va|den|-|–|,|\\s)\\s*\\d+)*)\\b");
     private static final Pattern START_GENERIC = Pattern.compile(
-            "^(?:bat dau(?:\\s+(?:di|thoi|nao|ngay|luon|hoc|bai dau tien|bai hoc dau tien))?|hoc ngay|let'?s start|start learning|start now)[!?.\\s]*$");
+            "^(?:bat dau(?:\\s+(?:di|thoi|nao|ngay|luon|hoc|bai dau tien|bai hoc dau tien)(?:\\s+trong lo trinh(?:\\s+cua toi)?)?)?|hoc ngay|let'?s start|start learning|start now)[!?.\\s]*$");
     private static final Pattern CONTINUE_GENERIC = Pattern.compile(
             "\\b(tiep tuc(?:\\s+(?:di|thoi|nao|bai hoc|lo trinh|phan tiep theo))?|hoc tiep(?:\\s+(?:di|bai hom qua|bai tiep theo|lo trinh))?|chuyen sang (?:bai|phan|tuan) tiep theo|bai hoc tiep theo|phan tiep theo|continue lesson|next lesson|tien do hoc tap)\\b");
     private static final Pattern SKIP_PATTERN = Pattern.compile(

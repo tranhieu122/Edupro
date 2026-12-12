@@ -57,6 +57,10 @@ public class RoutingEmbeddingProvider implements EmbeddingProvider {
     }
 
     public EmbeddingProvider activeDelegate() {
+        if (LocalOnlyScope.active()) {
+            if (pythonProvider != null && pythonProvider.configured()) return pythonProvider;
+            return localProvider;
+        }
         String mode = properties.getEmbeddingProviderMode();
         if ("OLLAMA".equalsIgnoreCase(mode) && ollamaProvider != null && ollamaProvider.configured()) {
             return ollamaProvider;

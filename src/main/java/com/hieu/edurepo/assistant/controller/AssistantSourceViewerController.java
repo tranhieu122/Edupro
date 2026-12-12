@@ -80,7 +80,7 @@ public class AssistantSourceViewerController {
         return "assistant/source";
     }
 
-    static long requireAuthenticatedUserId(CustomUserPrincipal principal) {
+    public static long requireAuthenticatedUserId(CustomUserPrincipal principal) {
         if (principal == null) {
             throw new AssistantFailure(401, "AUTH_REQUIRED", "Bạn cần đăng nhập.");
         }

@@ -106,6 +106,7 @@
     </a>
 
     <div class="sidebar-note">
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/agent-collaboration}" data-sidebar-link>Điều phối Multi-Agent</a>
         <span class="sidebar-note-icon" aria-hidden="true">i</span>
         <p><strong>Quy trình rõ ràng</strong><small>Mọi thay đổi đều được lưu trong lịch sử kiểm duyệt.</small></p>
     </div>
