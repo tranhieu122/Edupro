@@ -19,7 +19,7 @@ import {
     serializeTableToCsv,
     serializeTableToTsv,
     serializeTableToExcelXml,
-} from './assistant-table.js';
+} from './assistant-table.js?v=10.0';
 import { renderTextWithInlineMath } from './assistant-math.js';
 import { createMiniSparkline, decorateButtonIcon } from './assistant-ui-icons.js';
 import { closeActiveRichModal, getActiveRichModal, openManagedRichModal, toggleRichDropdown } from './assistant-modal-manager.js';
@@ -1100,6 +1100,7 @@ export function renderChartCard(doc, rawSpec, options = {}) {
     menuPanel.hidden = true;
 
     const addMenuItem = (label, tip, fn) => {
+        if (/^(?:Tải|Xuất|In\b)/u.test(label)) return null;
         const it = doc.createElement('button');
         it.type = 'button';
         it.className = 'assistant-table-menu-item';
@@ -1163,7 +1164,7 @@ export function renderChartCard(doc, rawSpec, options = {}) {
     });
 
     menuWrap.append(menuBtn, menuPanel);
-    toolbar.append(menuWrap);
+    // Export controls are intentionally not mounted in chatbot responses.
 
     const expandBtn = mkBtn('Phóng to', 'Xem biểu đồ ở chế độ toàn màn hình', () => {
         openChartFullscreenModal(doc, spec, uiState, expandBtn);

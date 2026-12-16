@@ -1,42 +1,48 @@
 /* ==========================================================================
-   EduRepo Assistant Chatbot Widget (Authentic ChatGPT Web Experience)
+   EduRepo Assistant Chatbot Widget
+   Compact, Linear/ChatGPT/Claude-grade Minimalism (Light & Dark Mode)
    ========================================================================== */
 
-/* Biểu tượng lấp lánh trên Header */
+/* Header icon button (if used on legacy pages) */
 .coursera-assistant-btn {
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
-    border-radius: 10px !important;
-    background: #f4f4f5 !important;
-    color: #0f172a !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    border-radius: 9px !important;
+    background: #f8fafc !important;
+    color: #000000 !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    border: 1px solid #e4e4e7 !important;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    border: 1px solid #cbd5e1 !important;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
     position: relative;
 }
 
 .coursera-assistant-btn:hover,
 .coursera-assistant-btn:focus-visible {
-    background: #e4e4e7 !important;
+    background: #f1f5f9 !important;
     color: #000000 !important;
+    border-color: #94a3b8 !important;
     transform: translateY(-1px);
 }
 
 .coursera-assistant-btn[aria-expanded="true"] {
-    background: #0d0d0d !important;
+    background: #0f172a !important;
     color: #ffffff !important;
-    border-color: #0d0d0d !important;
-    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.15) !important;
+    border-color: #0f172a !important;
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.14) !important;
 }
 
 .coursera-assistant-btn svg {
-    width: 20px !important;
-    height: 20px !important;
-    transition: transform 0.2s ease;
+    width: 18px !important;
+    height: 18px !important;
+    transition: transform 0.18s ease;
+}
+
+.coursera-assistant-btn:hover svg {
+    transform: scale(1.06);
 }
 
 .assistant-private-file-input {
@@ -47,77 +53,93 @@
     pointer-events: none;
 }
 
-.coursera-assistant-btn:hover svg {
-    transform: scale(1.08) rotate(4deg);
-}
-
 /* ==========================================================================
-   Khung Popover Nổi (Floating Popover - ChatGPT Window ở góc dưới bên phải)
+   Floating Chat Popover (Compact Elevated Glass Surface)
    ========================================================================== */
 .assistant-chat-popover.chatgpt-popover {
     position: fixed;
     z-index: 999995;
     top: auto !important;
     left: auto !important;
-    right: 24px;
-    bottom: 24px;
+    right: 20px;
+    bottom: max(20px, env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
-    width: min(520px, calc(100vw - 32px));
-    height: min(760px, calc(100dvh - 40px));
-    max-width: calc(100vw - 24px);
-    max-height: calc(100dvh - 32px);
+    width: min(376px, calc(100vw - 24px));
+    height: min(520px, 72vh, calc(100dvh - 32px));
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 24px);
     background: #ffffff;
-    border-radius: 22px;
-    border: 1px solid rgba(0, 0, 0, 0.09);
-    box-shadow: 0 20px 48px -10px rgba(0, 0, 0, 0.16),
-                0 6px 18px -2px rgba(0, 0, 0, 0.06);
+    border-radius: 18px;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 24px 52px -12px rgba(15, 23, 42, 0.22),
+                0 8px 20px -6px rgba(79, 70, 229, 0.12),
+                0 0 0 1px rgba(255, 255, 255, 0.8) inset;
     overflow: hidden;
-    color: #0d0d0d;
-    font-family: var(--font-sans);
+    color: #000000;
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
     opacity: 1;
     transform: translateY(0) scale(1);
+    transform-origin: bottom right;
     visibility: visible;
     pointer-events: auto;
-    transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1),
                 transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-                visibility 0.22s;
+                visibility 0.2s;
+}
+
+.assistant-chat-popover.chatgpt-popover::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2.5px;
+    background: linear-gradient(90deg, #4f46e5 0%, #2563eb 55%, #38bdf8 100%);
+    z-index: 35;
+    pointer-events: none;
 }
 
 .assistant-chat-popover[hidden] {
     display: flex !important;
     opacity: 0 !important;
-    transform: translateY(18px) scale(0.97) !important;
+    transform: translateY(12px) scale(0.965) !important;
     pointer-events: none !important;
     visibility: hidden !important;
 }
 
-/* Nút mở trợ lý nổi */
+/* ==========================================================================
+   Floating Launcher Pill (Elevated Jewel-Grade Compact Pill)
+   ========================================================================== */
 .assistant-floating-launcher,
 .assistant-floating-launcher.chatgpt-floating-pill {
     position: fixed !important;
     top: auto !important;
     left: auto !important;
     margin: 0 !important;
-    right: 24px !important;
-    bottom: max(24px, env(safe-area-inset-bottom)) !important;
+    right: 20px !important;
+    bottom: max(20px, env(safe-area-inset-bottom)) !important;
     z-index: 999990 !important;
-    height: 60px !important;
-    min-height: 60px !important;
-    min-width: 176px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    min-width: auto !important;
     width: auto !important;
-    padding: 8px 18px 8px 9px !important;
+    padding: 5px 15px 5px 6px !important;
     border-radius: 9999px !important;
-    border: 1px solid rgba(255, 255, 255, 0.28) !important;
-    background: linear-gradient(135deg, #1557d2 0%, #0b3d9d 100%) !important;
+    border: 1px solid rgba(99, 102, 241, 0.45) !important;
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 58%, #1d4ed8 100%) !important;
     color: #ffffff !important;
-    box-shadow: 0 12px 28px rgba(13, 62, 154, 0.28), 0 3px 8px rgba(13, 62, 154, 0.16) !important;
+    box-shadow: 0 12px 28px -6px rgba(37, 99, 235, 0.36),
+                0 4px 12px -2px rgba(15, 23, 42, 0.28),
+                0 1px 0 rgba(255, 255, 255, 0.22) inset !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: flex-start !important;
-    gap: 11px !important;
+    gap: 9px !important;
     cursor: pointer !important;
-    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 0.18s ease,
+                border-color 0.18s ease !important;
     user-select: none !important;
 }
 
@@ -127,121 +149,70 @@
 
 .assistant-floating-launcher:hover,
 .assistant-floating-launcher.chatgpt-floating-pill:hover {
-    transform: translateY(-2px) !important;
-    box-shadow: 0 16px 34px rgba(13, 62, 154, 0.34), 0 4px 10px rgba(13, 62, 154, 0.18) !important;
+    border-color: rgba(129, 140, 248, 0.85) !important;
+    transform: translateY(-2px) scale(1.02) !important;
+    box-shadow: 0 16px 34px -6px rgba(79, 70, 229, 0.48),
+                0 6px 14px -2px rgba(15, 23, 42, 0.3),
+                0 1px 0 rgba(255, 255, 255, 0.28) inset !important;
 }
 
 .assistant-floating-launcher:active,
 .assistant-floating-launcher.chatgpt-floating-pill:active {
-    transform: scale(0.96) !important;
+    transform: translateY(0) scale(0.97) !important;
 }
 
 .assistant-floating-launcher:focus-visible {
-    outline: 3px solid #0b3d9d !important;
-    outline-offset: 4px !important;
+    outline: 2px solid #4f46e5 !important;
+    outline-offset: 3px !important;
 }
 
 .assistant-launcher-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 42px;
-    height: 42px;
-    flex: 0 0 42px;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: linear-gradient(135deg, #6366f1 0%, #38bdf8 100%);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.42);
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.assistant-floating-launcher:hover .assistant-launcher-icon {
+    transform: scale(1.07) rotate(-4deg);
 }
 
 .assistant-launcher-label {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    display: inline-flex;
+    align-items: center;
     color: #ffffff;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1;
     white-space: nowrap;
     letter-spacing: -0.01em;
 }
 
-.assistant-launcher-label span {
-    font-size: 11px;
-    font-weight: 500;
-    color: rgba(255, 255, 255, 0.88);
-    letter-spacing: 0;
-}
-
-.assistant-launcher-avatar {
-    width: 42px;
-    height: 42px;
-    flex: 0 0 42px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 14px;
-    background: linear-gradient(145deg, #2563eb, #4f46e5);
-    box-shadow: 0 6px 14px rgba(37, 99, 235, 0.28);
-    transition: transform 0.2s ease;
-}
-
-.assistant-launcher-copy {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    line-height: 1.15;
-    gap: 3px;
-}
-
-.assistant-launcher-copy strong {
-    font-size: 13px;
-    letter-spacing: -0.01em;
-}
-
-.assistant-launcher-copy small {
-    color: #64748b;
-    font-size: 11px;
-}
-
 .assistant-launcher-status {
-    width: 8px;
-    height: 8px;
-    margin-left: auto;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: #22c55e;
-    box-shadow: 0 0 0 3px #dcfce7;
+    background: #34d399;
+    box-shadow: 0 0 0 2.5px rgba(52, 211, 153, 0.28);
+    flex-shrink: 0;
 }
 
-.assistant-launcher-sparkle,
-.assistant-launcher-droplet {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #2563eb;
-}
-
-.assistant-floating-launcher:hover .assistant-launcher-avatar {
-    transform: scale(1.1);
-}
-
-/* Ẩn hoàn toàn khung chatbot nổi và nút launcher trên chính trang /assistant */
+/* Hide floating widget on full /assistant workspace page */
 body.assistant-page .assistant-floating-launcher,
 body.assistant-page .assistant-chat-popover {
     display: none !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .assistant-chat-popover.chatgpt-popover,
-    .assistant-floating-launcher,
-    .coursera-assistant-btn {
-        transition: none !important;
-    }
-    .assistant-floating-launcher:hover { transform: none !important; }
-}
-
 /* ==========================================================================
-   Header Chuẩn ChatGPT Web (Minimal White Top Bar)
+   Compact Header (Minimal Bar + Status Dot + Crisp Icon Actions)
    ========================================================================== */
 .chatgpt-popover-header {
     position: sticky;
@@ -250,194 +221,126 @@ body.assistant-page .assistant-chat-popover {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 16px;
-    background: #ffffff;
-    border-bottom: 1px solid #f1f1f1;
+    padding: 9px 10px 9px 14px;
+    background: rgba(255, 255, 255, 0.88);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid #cbd5e1;
+    min-height: 46px;
+    box-sizing: border-box;
 }
 
-/* Thương hiệu Popover: EDUREPO + Chatbot học liệu */
 .chatgpt-brand-dropdown {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
     cursor: default;
     user-select: none;
+    min-width: 0;
 }
 
-.chatgpt-brand-texts {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.2;
-}
-
-.chatgpt-brand-sub {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: #2563eb;
-    text-transform: uppercase;
-}
-
-.chatgpt-brand-name {
-    font-size: 14px;
-    font-weight: 600;
-    color: #0d0d0d;
-    letter-spacing: -0.01em;
-}
-
-.chatgpt-caret-icon {
-    color: #8e8e8e;
-}
-
-/* Segmented Pill Switcher (Chat | Tài liệu) y hệt 'Chat | Work' */
-.chatgpt-header-pill-toggle {
-    display: inline-flex;
-    align-items: center;
-    background: #f4f4f4;
-    border-radius: 9999px;
-    padding: 3px;
-    gap: 2px;
-}
-
-.chatgpt-pill-tab {
-    border: none;
-    background: transparent;
-    padding: 4px 12px;
-    border-radius: 9999px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: #334155;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    user-select: none;
-}
-
-.chatgpt-pill-tab:hover {
-    color: #0d0d0d;
-}
-
-.chatgpt-pill-tab.active {
-    background: #ffffff;
-    color: #0d0d0d;
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-/* Các nút hành động trên Header */
-.chatgpt-header-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.chatgpt-header-action-btn {
-    width: 40px;
-    height: 40px;
+.chatgpt-brand-badge {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    border-radius: 7px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    border: none;
-    background: transparent;
-    color: #334155;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-    text-decoration: none;
+    background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+}
+
+.widget-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    flex-shrink: 0;
+    animation: widgetStatusPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes widgetStatusPulse {
+    0%, 100% { box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.18); }
+    50% { box-shadow: 0 0 0 4.5px rgba(16, 185, 129, 0.08); }
+}
+
+.chatgpt-brand-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #000000;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.chatgpt-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.chatgpt-header-action-btn,
+.assistant-chat-popover .chatgpt-close-btn {
+    width: 30px !important;
+    min-width: 30px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 8px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    color: #000000 !important;
+    cursor: pointer !important;
+    text-decoration: none !important;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s ease !important;
+}
+
+.chatgpt-header-action-btn svg,
+.assistant-chat-popover .chatgpt-close-btn svg {
+    display: block !important;
+    width: 15px !important;
+    height: 15px !important;
+    flex: 0 0 15px;
+    stroke: currentColor !important;
 }
 
 .chatgpt-header-action-btn:hover {
-    background: #f4f4f4;
-    color: #0d0d0d;
-}
-
-.assistant-chat-popover .chatgpt-close-btn {
-    width: 40px !important;
-    min-width: 40px;
-    height: 40px;
-    min-height: 40px;
-    padding: 0 !important;
-    border: 1px solid transparent !important;
-    border-radius: 8px;
-    background: transparent !important;
-    color: #1e293b !important;
-    font: 600 13px/1.2 var(--font-sans) !important;
-    white-space: nowrap;
-}
-
-.assistant-chat-popover .chatgpt-close-btn svg {
-    display: block !important;
-    width: 16px !important;
-    height: 16px !important;
-    flex: 0 0 16px;
-    stroke: #1e293b !important;
+    background: #eef2ff !important;
+    border-color: #c7d2fe !important;
+    color: #4f46e5 !important;
 }
 
 .assistant-chat-popover .chatgpt-close-btn:hover {
-    background: #e2e8f0 !important;
+    background: #fef2f2 !important;
+    border-color: #fecaca !important;
+    color: #dc2626 !important;
 }
 
+.chatgpt-header-action-btn:active,
+.assistant-chat-popover .chatgpt-close-btn:active {
+    transform: scale(0.94);
+}
+
+.chatgpt-header-action-btn:focus-visible,
 .chatgpt-close-btn:focus-visible {
-    outline: 3px solid #2563eb;
-    outline-offset: 2px;
+    outline: 2px solid #2563eb !important;
+    outline-offset: 1px !important;
 }
 
-/* ==========================================================================
-   Thanh Phạm Vi Tài Liệu (Scope Strip)
-   ========================================================================== */
-.assistant-scope-strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 6px 16px;
-    background: #fbfbfb;
-    border-bottom: 1px solid #f0f0f0;
-    font-size: 12px;
-}
-
-.assistant-scope-info {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.assistant-scope-prefix {
-    color: #475569;
-    font-weight: 500;
-}
-
-.assistant-scope-title {
-    color: #0d0d0d;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.assistant-scope-change-btn {
-    border: none;
-    background: transparent;
-    color: #2563eb;
-    font-size: 11.5px;
-    font-weight: 600;
-    cursor: pointer;
-    padding: 2px 6px;
-    border-radius: 4px;
-}
-
-.assistant-scope-change-btn:hover {
-    background: #eff6ff;
-}
-
-/* Dải trạng thái */
+/* Status Banner */
 .assistant-popover-status {
-    padding: 6px 16px;
-    font-size: 12px;
-    color: #334155;
-    background: #ffffff;
-    border-bottom: 1px solid #f4f4f4;
+    padding: 6px 14px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #000000;
+    background: #f8fafc;
+    border-bottom: 1px solid #cbd5e1;
     display: none;
 }
 
@@ -448,11 +351,11 @@ body.assistant-page .assistant-chat-popover {
 .assistant-popover-status[data-error="true"] {
     background: #fef2f2;
     color: #b91c1c;
-    border-color: #fee2e2;
+    border-color: #fecaca;
 }
 
 /* ==========================================================================
-   Thân Popover (Body container & Views)
+   Popover Body (Pure Blank Canvas Until First Message)
    ========================================================================== */
 .chatgpt-popover-body {
     flex: 1;
@@ -462,7 +365,26 @@ body.assistant-page .assistant-chat-popover {
     position: relative;
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: #ffffff;
+    background: transparent;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.chatgpt-popover-body::-webkit-scrollbar {
+    width: 5px;
+}
+
+.chatgpt-popover-body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.chatgpt-popover-body::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.42);
+    border-radius: 9999px;
+}
+
+.chatgpt-popover-body::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.6);
 }
 
 .chatgpt-chat-view {
@@ -470,157 +392,91 @@ body.assistant-page .assistant-chat-popover {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 16px 18px 8px;
+    padding: 12px 14px 6px;
 }
 
 /* ==========================================================================
-   Hero Welcome View (Y hệt ảnh chụp: 'Ready when you are.')
-   ========================================================================== */
-.chatgpt-hero-section {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 38px 16px 20px;
-    margin: auto 0;
-}
-
-.chatgpt-hero-title {
-    font-size: 26px;
-    font-weight: 550;
-    color: #0d0d0d;
-    letter-spacing: -0.025em;
-    margin: 0 0 6px;
-    line-height: 1.25;
-}
-
-.chatgpt-hero-sub {
-    font-size: 13.5px;
-    color: #334155;
-    margin: 0;
-    line-height: 1.5;
-}
-
-/* ==========================================================================
-   Gợi ý câu hỏi (Action suggestions chuẩn ChatGPT)
-   ========================================================================== */
-.chatgpt-action-suggestions {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: auto;
-    padding-bottom: 8px;
-}
-
-.chatgpt-suggestion-btn {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 14px;
-    background: #ffffff;
-    border: 1px solid #e8e8e8;
-    border-radius: 14px;
-    color: #0f172a;
-    font-size: 13.5px;
-    font-weight: 500;
-    text-align: left;
-    cursor: pointer;
-    transition: all 0.16s ease;
-}
-
-.chatgpt-suggestion-btn:hover {
-    background: #f9f9f9;
-    border-color: #d1d5db;
-    color: #000000;
-    transform: translateX(2px);
-}
-
-.chatgpt-sugg-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #334155;
-    flex-shrink: 0;
-}
-
-.chatgpt-suggestion-btn:hover .chatgpt-sugg-icon {
-    color: #0d0d0d;
-}
-
-.chatgpt-sugg-text {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* ==========================================================================
-   Khu vực tin nhắn Chat (Messages stream)
+   Messages Stream
    ========================================================================== */
 .assistant-popover-messages {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding-bottom: 12px;
+    gap: 12px;
+    padding-bottom: 8px;
 }
 
-/* Bong bóng tin nhắn người dùng (Light mode ChatGPT bubble) */
+@keyframes widgetMsgIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* User message bubble */
 .assistant-msg-user {
     align-self: flex-end;
-    max-width: 82%;
-    background: rgb(233 233 233 / 60%);
-    color: #0d0d0d;
-    padding: 10px 16px;
-    border-radius: 18px;
-    font-size: 14px;
-    line-height: 1.5;
+    max-width: 84%;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #000000;
+    padding: 8px 13px;
+    border-radius: 16px 16px 4px 16px;
+    font-size: 13.5px;
+    line-height: 1.48;
     word-break: break-word;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    animation: widgetMsgIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Tin nhắn trợ lý (Clean text on canvas, no heavy box border) */
+/* Assistant message (clean typography directly on canvas) */
 .assistant-msg-bot {
     align-self: flex-start;
-    max-width: 96%;
+    max-width: 100%;
+    width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    font-size: 14px;
-    line-height: 1.65;
-    color: #0d0d0d;
-    padding: 4px 0 10px;
+    gap: 5px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #000000;
+    padding: 2px 0 6px;
     word-break: break-word;
+    animation: widgetMsgIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .assistant-msg-bot-header {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12.5px;
+    font-size: 11.5px;
     font-weight: 600;
-    color: #334155;
+    color: #000000;
+    letter-spacing: -0.01em;
 }
 
 .assistant-msg-bot-avatar {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #0b57d0;
+    width: 18px;
+    height: 18px;
+    border-radius: 6px;
+    background: #0f172a;
     color: #ffffff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
 }
 
 .assistant-msg-bot-content {
-    color: #0b1220;
+    color: #000000;
 }
 
 .assistant-msg-bot-content p {
-    margin: 0 0 10px;
+    margin: 0 0 8px;
 }
 
 .assistant-msg-bot-content p:last-child {
@@ -629,74 +485,163 @@ body.assistant-page .assistant-chat-popover {
 
 .assistant-msg-bot-content ul,
 .assistant-msg-bot-content ol {
-    margin: 6px 0 10px;
-    padding-left: 20px;
+    margin: 5px 0 8px;
+    padding-left: 18px;
 }
 
 .assistant-msg-bot-content li {
-    margin-bottom: 4px;
+    margin-bottom: 3px;
 }
 
 .assistant-msg-bot-content code {
-    background: #f4f4f4;
-    padding: 2px 6px;
-    border-radius: 6px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #000000;
+    padding: 1px 5px;
+    border-radius: 5px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 12.5px;
+    font-size: 12px;
 }
 
 .assistant-msg-bot-content pre {
-    background: #1e1e1e;
+    background: #0f172a;
     color: #f8fafc;
-    padding: 12px;
+    padding: 10px 12px;
     border-radius: 10px;
     overflow-x: auto;
-    margin: 8px 0;
+    margin: 6px 0;
+    font-size: 12px;
+    line-height: 1.5;
 }
 
-/* Sources accordion */
+.assistant-msg-bot-content pre code {
+    background: transparent;
+    border: none;
+    color: inherit;
+    padding: 0;
+}
+
+/* Message action bar (Copy, Feedback, Speak) */
+.assistant-widget-msg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.assistant-widget-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #000000;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.assistant-widget-action-btn:hover:not(:disabled) {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+}
+
+.assistant-widget-action-btn[aria-pressed="true"] {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.assistant-widget-action-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+/* Post-answer follow-up chips (only rendered after an answer) */
+.assistant-widget-followups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+}
+
+.assistant-widget-followup-chip {
+    padding: 4px 10px;
+    border-radius: 9999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #000000;
+    font-size: 11.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+}
+
+.assistant-widget-followup-chip:hover {
+    background: #f1f5f9;
+    border-color: #64748b;
+    transform: translateY(-1px);
+}
+
+/* Sources Accordion */
 .assistant-sources-accordion {
-    margin-top: 8px;
+    margin-top: 6px;
     border-radius: 10px;
-    background: #f8f9fa;
-    border: 1px solid #e9ecef;
-    padding: 8px 12px;
-    font-size: 12px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 7px 10px;
+    font-size: 11.5px;
+    color: #000000;
 }
 
 .assistant-sources-accordion summary {
     font-weight: 600;
-    color: #1e293b;
+    color: #000000;
     cursor: pointer;
 }
 
 .assistant-source-item {
     margin-top: 6px;
     padding-top: 6px;
-    border-top: 1px dashed #dee2e6;
-    color: #334155;
+    border-top: 1px dashed #cbd5e1;
+    color: #000000;
+}
+
+.assistant-source-item a {
+    color: #1d4ed8;
+    text-decoration: none;
+}
+
+.assistant-source-item a:hover {
+    text-decoration: underline;
 }
 
 .assistant-source-quote {
     font-style: italic;
-    color: #0f172a;
-    margin: 4px 0;
+    color: #000000;
+    margin: 3px 0;
 }
 
-/* Nút cuộn xuống tin nhắn mới nhất */
+/* Scroll-to-bottom pill */
 .assistant-new-msg-pill {
     position: sticky;
-    bottom: 8px;
+    bottom: 6px;
     margin: 0 auto;
-    padding: 6px 14px;
-    background: #0d0d0d;
+    padding: 5px 12px;
+    background: #0f172a;
     color: #ffffff;
-    border: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 9999px;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.24);
     z-index: 25;
 }
 
@@ -705,220 +650,107 @@ body.assistant-page .assistant-chat-popover {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 8px 0;
+    padding: 6px 2px;
 }
 
 .assistant-typing-dot {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
-    background: #8e8e8e;
-    animation: assistantTypingBounce 1.4s infinite ease-in-out both;
+    background: #64748b;
+    animation: assistantTypingBounce 1.35s infinite ease-in-out both;
 }
 
-.assistant-typing-dot:nth-child(1) { animation-delay: -0.32s; }
-.assistant-typing-dot:nth-child(2) { animation-delay: -0.16s; }
+.assistant-typing-dot:nth-child(1) { animation-delay: -0.3s; }
+.assistant-typing-dot:nth-child(2) { animation-delay: -0.15s; }
 
 @keyframes assistantTypingBounce {
-    0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.35; }
     40% { transform: scale(1); opacity: 1; }
 }
 
-/* ==========================================================================
-   Tab Tài Liệu (Document Picker View)
-   ========================================================================== */
-.chatgpt-docs-view {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    padding: 16px 18px;
-    background: #ffffff;
-}
-
-.chatgpt-docs-header {
-    margin-bottom: 12px;
-}
-
-.chatgpt-docs-title {
-    font-size: 17px;
-    font-weight: 600;
-    color: #0d0d0d;
-    margin: 0 0 4px;
-}
-
-.chatgpt-docs-desc {
-    font-size: 12.5px;
-    color: #334155;
-    margin: 0;
-}
-
-.chatgpt-search-capsule {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: #f4f4f4;
-    border: 1px solid #e5e5e5;
-    border-radius: 9999px;
-    padding: 6px 14px;
-    margin-bottom: 12px;
-}
-
-.chatgpt-search-capsule svg {
-    color: #8e8e8e;
-}
-
-.chatgpt-doc-search-input {
-    flex: 1;
-    border: none;
-    background: transparent;
-    font-size: 13.5px;
-    color: #0b1220;
-    outline: none;
-}
-
-.chatgpt-doc-search-input::placeholder {
-    color: #475569;
-}
-
-.chatgpt-document-list {
-    flex: 1;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-right: 2px;
-}
-
-.assistant-doc-card {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 14px;
-    background: #ffffff;
-    border: 1px solid #e8e8e8;
-    border-radius: 12px;
-    text-align: left;
-    cursor: pointer;
-    transition: all 0.16s ease;
-    color: #0d0d0d;
-}
-
-.assistant-doc-card:hover {
-    background: #f9f9f9;
-    border-color: #2563eb;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.assistant-doc-card.selected {
-    border-color: #2563eb;
-    background: #eff6ff;
-}
-
-.assistant-doc-card-title {
-    font-size: 13.5px;
-    font-weight: 500;
-    line-height: 1.4;
-    flex: 1;
-}
-
-.assistant-doc-card-arrow {
-    color: #475569;
-    font-size: 14px;
-}
-
-.assistant-empty-notice {
-    padding: 24px;
-    text-align: center;
-    color: #475569;
-    font-size: 13px;
-}
-
+/* Auth & Error Cards */
 .assistant-auth-card {
-    padding: 24px 16px;
+    padding: 14px 12px;
     text-align: center;
-    background: #fbfbfb;
-    border: 1px dashed #d1d5db;
-    border-radius: 14px;
-    margin: 12px 0;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    margin: 6px 0;
 }
 
 .assistant-auth-card p {
-    font-size: 13.5px;
-    color: #374151;
-    margin: 0 0 14px;
+    font-size: 12.5px;
+    color: #000000;
+    margin: 0 0 10px;
+}
+
+.assistant-error-card {
+    background: #fef2f2;
+    border-color: #fca5a5;
+}
+
+.assistant-error-card p {
+    color: #991b1b;
 }
 
 .assistant-btn-primary {
     display: inline-block;
-    padding: 8px 18px;
-    background: #0d0d0d;
+    padding: 6px 14px;
+    background: #0f172a;
     color: #ffffff;
+    border: none;
     border-radius: 9999px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     text-decoration: none;
-    transition: background 0.15s ease;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
 }
 
 .assistant-btn-primary:hover {
-    background: #2f2f2f;
+    background: #1e293b;
+}
+
+.assistant-error-retry-btn {
+    background: #dc2626;
+}
+
+.assistant-error-retry-btn:hover {
+    background: #b91c1c;
 }
 
 /* ==========================================================================
-   Thanh Soạn Thảo Viên Nang (ChatGPT Capsule Composer)
+   Floating Rounded Capsule Composer
    ========================================================================== */
 .chatgpt-footer-container {
-    padding: 8px 16px 12px;
+    padding: 10px 12px 12px;
     background: #ffffff;
-    border-top: 1px solid #f4f4f4;
+    border-top: 1px solid #e2e8f0;
 }
 
 .chatgpt-capsule-box {
     display: flex;
     align-items: center;
-    gap: 6px;
-    background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, 0.12) !important;
-    border-radius: 9999px !important;
-    padding: 5px 8px 5px 12px !important;
-    min-height: 48px !important;
-    height: 48px;
-    max-height: 52px;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 24px !important;
+    padding: 5px 6px 5px 15px !important;
+    min-height: 44px !important;
+    height: auto;
+    max-height: 120px;
     box-sizing: border-box !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05) !important;
-    transition: border-color 0.18s, box-shadow 0.18s, border-radius 0.18s, max-height 0.18s;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+    transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .chatgpt-capsule-box:focus-within {
-    border-color: rgba(0, 0, 0, 0.28) !important;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08) !important;
+    background: #ffffff;
+    border-color: #4f46e5 !important;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12), 0 2px 8px rgba(15, 23, 42, 0.06) !important;
 }
 
-/* Nút (+) bên trái để chọn tài liệu */
-.chatgpt-capsule-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: none;
-    background: transparent;
-    color: #212121;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background 0.15s, color 0.15s;
-}
-
-.chatgpt-capsule-btn:hover {
-    background: #f4f4f4;
-    color: #0d0d0d;
-}
-
-/* Textarea trong viên nang: Nhỏ gọn thanh mảnh (chuẩn ảnh 2), ghi đè triệt để app-shell.css */
 .chatgpt-capsule-box textarea,
 .chatgpt-capsule-box textarea:focus,
 .chatgpt-capsule-box textarea:focus-visible,
@@ -929,91 +761,89 @@ body.assistant-page .assistant-chat-popover {
 #assistant-widget-question:active {
     flex: 1 !important;
     width: auto !important;
-    min-height: 24px !important;
-    height: 24px !important;
-    max-height: 120px !important;
-    padding: 0 4px !important;
+    min-height: 22px !important;
+    height: 22px !important;
+    max-height: 96px !important;
+    padding: 0 2px !important;
     margin: 0 !important;
     border: none !important;
     border-radius: 0 !important;
     outline: none !important;
     box-shadow: none !important;
     background: transparent !important;
-    font-size: 15px !important;
-    line-height: 24px !important;
-    color: #0d0d0d !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    line-height: 22px !important;
+    color: #000000 !important;
     resize: none !important;
     font-family: inherit !important;
     overflow-y: auto !important;
 }
 
 .chatgpt-capsule-box textarea::placeholder {
-    color: var(--color-text-muted, #475569) !important;
-    font-size: 15px !important;
-    line-height: 24px !important;
+    color: #475569 !important;
+    font-size: 13.5px !important;
+    font-weight: 450 !important;
+    line-height: 22px !important;
 }
 
-/* Nhóm nút điều khiển bên phải viên nang */
 .chatgpt-capsule-controls {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
     flex-shrink: 0;
 }
 
-/* Popup chỉ còn ô hỏi và nút gửi; không hiển thị bộ chọn tài liệu/voice. */
 .chatgpt-model-badge,
 .chatgpt-mic-btn {
     display: none !important;
 }
 
-/* Badge Model / Chọn tài liệu */
-.chatgpt-model-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 8px;
-    border-radius: 9999px;
-    background: transparent;
-    border: none;
-    font-size: 13px;
-    font-weight: 500;
-    color: #424242;
-    cursor: pointer;
-    max-width: 120px;
-    transition: background 0.15s, color 0.15s;
-}
-
-.chatgpt-model-badge:hover {
-    background: #f4f4f4;
-    color: #0d0d0d;
-}
-
-.chatgpt-model-text {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* Nút Tròn Động (Dynamic Circle Button) y hệt ảnh 2 */
+/* Crisp Send / Voice / Stop Perfect Circle Button */
 .chatgpt-circle-send-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: none;
-    display: inline-flex;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    max-width: 32px !important;
+    max-height: 32px !important;
+    aspect-ratio: 1 / 1;
+    border-radius: 50% !important;
+    border: none !important;
+    display: inline-flex !important;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     flex-shrink: 0;
-    padding: 0;
-    transition: background-color 0.18s ease;
+    padding: 0 !important;
+    margin: 0 !important;
+    line-height: 1 !important;
+    box-sizing: border-box !important;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.28);
+    transition: background 0.16s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.16s ease, opacity 0.16s ease;
 }
 
-/* Khi rỗng: Vòng tròn màu xanh dương #1060fe với sóng âm thanh trắng chuẩn ảnh 2 */
+.chatgpt-circle-send-btn:hover:not(:disabled) {
+    transform: scale(1.06);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.36);
+}
+
+.chatgpt-circle-send-btn:active:not(:disabled) {
+    transform: scale(0.94);
+}
+
+.chatgpt-circle-send-btn:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
+}
+
 .chatgpt-circle-send-btn.mode-voice {
-    background: #1060fe !important;
+    background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%) !important;
     color: #ffffff !important;
+}
+.chatgpt-circle-send-btn.mode-voice:hover {
+    background: linear-gradient(135deg, #4338ca 0%, #1d4ed8 100%) !important;
 }
 .chatgpt-circle-send-btn.mode-voice .icon-send {
     display: none !important;
@@ -1022,10 +852,13 @@ body.assistant-page .assistant-chat-popover {
     display: block !important;
 }
 
-/* Khi có chữ: Vòng tròn màu đen #0d0d0d với mũi tên gửi trắng */
 .chatgpt-circle-send-btn.mode-send {
-    background: #0d0d0d !important;
+    background: #000000 !important;
     color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.chatgpt-circle-send-btn.mode-send:hover:not(:disabled) {
+    background: #1e293b !important;
 }
 .chatgpt-circle-send-btn.mode-send .icon-voice {
     display: none !important;
@@ -1034,7 +867,7 @@ body.assistant-page .assistant-chat-popover {
     display: block !important;
 }
 .chatgpt-circle-send-btn.mode-send:disabled {
-    background: #d7d7d7 !important;
+    background: #cbd5e1 !important;
     color: #ffffff !important;
     cursor: not-allowed;
 }
@@ -1043,7 +876,7 @@ body.assistant-page .assistant-chat-popover {
     display: none !important;
 }
 .chatgpt-circle-send-btn.mode-stop {
-    background: #2869c7 !important;
+    background: #0f172a !important;
     color: #ffffff !important;
 }
 .chatgpt-circle-send-btn.mode-stop .icon-voice,
@@ -1054,68 +887,47 @@ body.assistant-page .assistant-chat-popover {
     display: block !important;
 }
 .chatgpt-circle-send-btn.mode-stop:hover {
-    background: #1c56ac !important;
-}
-.chatgpt-circle-send-btn.mode-stop:focus-visible {
-    outline: 2px solid #1c56ac;
-    outline-offset: 3px;
+    background: #dc2626 !important;
 }
 
 .chatgpt-circle-send-btn:disabled {
-    background: #e5e5e5;
-    color: #a3a3a3;
+    background: #e2e8f0;
+    color: #94a3b8;
     cursor: not-allowed;
     transform: none;
 }
 
-/* Mobile Responsive */
-@media (max-width: 640px) {
-    .assistant-floating-launcher,
-    .assistant-floating-launcher.chatgpt-floating-pill {
-        right: 16px !important;
-        bottom: max(16px, env(safe-area-inset-bottom)) !important;
-    }
-
-    .assistant-chat-popover.chatgpt-popover {
-        right: 8px !important;
-        bottom: 8px !important;
-        width: calc(100vw - 16px) !important;
-        height: min(600px, calc(100dvh - 16px)) !important;
-        border-radius: 18px !important;
-    }
-    
-    .chatgpt-model-badge {
-        max-width: 80px;
-    }
-}
+/* ==========================================================================
+   Scope Badges, Inventory Pagination, Research Cards & Checklists
+   ========================================================================== */
 .assistant-scope-badge {
-    margin: 0.5rem 0 0;
-    color: #334155;
-    font-size: 0.75rem;
+    margin: 0.4rem 0 0;
+    color: #000000;
+    font-size: 0.72rem;
     font-weight: 600;
 }
 
 .assistant-inventory-pagination {
-    margin-top: 10px;
+    margin-top: 8px;
     display: flex;
     justify-content: flex-start;
 }
 
 .assistant-inventory-more-btn {
-    padding: 6px 12px;
-    border-radius: 999px;
-    border: 1px solid #d4d4d8;
+    padding: 5px 11px;
+    border-radius: 9999px;
+    border: 1px solid #cbd5e1;
     background: #ffffff;
-    color: #18181b;
-    font-size: 12.5px;
+    color: #000000;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
 .assistant-inventory-more-btn:hover:not(:disabled) {
-    background: #f4f4f5;
-    border-color: #a1a1aa;
+    background: #f1f5f9;
+    border-color: #94a3b8;
 }
 
 .assistant-inventory-more-btn:disabled {
@@ -1124,83 +936,164 @@ body.assistant-page .assistant-chat-popover {
 }
 
 .assistant-inventory-page-block {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid #e4e4e7;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #cbd5e1;
 }
-.assistant-widget-research li { list-style: none; margin: .55rem 0; }
-.assistant-widget-resource-card { margin: .5rem 0 1rem; }
+
+.assistant-widget-research li {
+    list-style: none;
+    margin: 0.45rem 0;
+}
+
+.assistant-widget-resource-card {
+    margin: 0.45rem 0 0.75rem;
+}
+
 .assistant-widget-research .assistant-resource-citation,
 .assistant-resource-citation {
     display: inline;
-    margin: 0 .12rem;
+    margin: 0 0.12rem;
     padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
-    color: #0f172a;
+    color: #000000;
     font-size: inherit;
     font-weight: 500;
     text-decoration: underline;
     text-decoration-style: dotted;
     text-decoration-color: #94a3b8;
     text-decoration-thickness: 1.5px;
-    text-underline-offset: 4px;
+    text-underline-offset: 3px;
     overflow-wrap: anywhere;
     transition: color 0.15s ease, text-decoration-color 0.15s ease;
 }
+
 .assistant-widget-research .assistant-resource-citation::after,
 .assistant-resource-citation::after {
     content: " ↗";
     display: inline-block;
     font-size: 0.85em;
     line-height: 1;
-    color: #475569;
+    color: #000000;
     text-decoration: none;
     transition: transform 0.15s ease, color 0.15s ease;
 }
+
 .assistant-widget-research .assistant-resource-citation:hover,
 .assistant-resource-citation:hover {
     color: #2563eb;
     text-decoration-color: #2563eb;
     text-decoration-style: solid;
 }
+
 .assistant-widget-research .assistant-resource-citation:hover::after,
 .assistant-resource-citation:hover::after {
     color: #2563eb;
     transform: translate(1px, -1px);
 }
+
 .assistant-widget-research-link {
-    display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center;
-    gap: .45rem .75rem; min-height: 114px; padding: .65rem;
-    border: 1px solid #dbe3f1; border-radius: .75rem;
-    background: #f8faff; text-decoration: none;
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 0.4rem 0.65rem;
+    min-height: 92px;
+    padding: 0.55rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.7rem;
+    background: #f8fafc;
+    text-decoration: none;
+    color: #000000;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-.assistant-widget-research-link:hover, .assistant-widget-research-link:focus-visible {
-    border-color: #5073e0; background: #eef3ff;
+
+.assistant-widget-research-link:hover,
+.assistant-widget-research-link:focus-visible {
+    border-color: #2563eb;
+    background: #eff6ff;
 }
+
 .assistant-widget-research-preview {
-    grid-row: 1 / span 2; display: grid; place-items: center;
-    width: 96px; height: 104px; overflow: hidden; border-radius: .6rem;
-    background: #e4eaff; color: #17378f; font-size: 1.1rem; font-weight: 800;
+    grid-row: 1 / span 2;
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 82px;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    background: #e2e8f0;
+    color: #0f172a;
+    font-size: 0.95rem;
+    font-weight: 800;
 }
-.assistant-widget-research-preview img { width: 68px; height: 68px; object-fit: contain; }
-.assistant-widget-research-preview.has-resource-image img { width: 100%; height: 100%; object-fit: cover; }
-.assistant-widget-resource-type { color: #3157d5; font-size: .7rem; font-weight: 800; text-transform: uppercase; }
-.assistant-widget-research-link small { overflow-wrap: anywhere; color: #3556ac; line-height: 1.35; }
-.assistant-msg-bot-content .assistant-checklist { list-style: none; padding-left: 0; }
-.assistant-msg-bot-content .assistant-checklist-item { display: flex; align-items: flex-start; gap: .5rem; }
-.assistant-msg-bot-content .assistant-checklist-item input { width: 18px; height: 18px; margin-top: .25rem; accent-color: #3157d5; flex: 0 0 18px; }
-.assistant-msg-bot-content .assistant-checklist-progress { display: grid; gap: .3rem; margin: .7rem 0; font-size: .8rem; }
-.assistant-msg-bot-content .assistant-checklist-progress progress { width: 100%; height: 8px; accent-color: #3157d5; }
 
+.assistant-widget-research-preview img {
+    width: 52px;
+    height: 52px;
+    object-fit: contain;
+}
 
-/* Widget Ctrl+V pasted image preview */
+.assistant-widget-research-preview.has-resource-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.assistant-widget-resource-type {
+    color: #1d4ed8;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.assistant-widget-research-link small {
+    overflow-wrap: anywhere;
+    color: #334155;
+    line-height: 1.35;
+}
+
+.assistant-msg-bot-content .assistant-checklist {
+    list-style: none;
+    padding-left: 0;
+}
+
+.assistant-msg-bot-content .assistant-checklist-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.assistant-msg-bot-content .assistant-checklist-item input {
+    width: 16px;
+    height: 16px;
+    margin-top: 0.2rem;
+    accent-color: #2563eb;
+    flex: 0 0 16px;
+}
+
+.assistant-msg-bot-content .assistant-checklist-progress {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0.6rem 0;
+    font-size: 0.78rem;
+}
+
+.assistant-msg-bot-content .assistant-checklist-progress progress {
+    width: 100%;
+    height: 6px;
+    accent-color: #2563eb;
+}
+
+/* ==========================================================================
+   Ctrl+V Pasted Image Preview
+   ========================================================================== */
 .widget-pasted-image-chip {
     display: flex;
     align-items: flex-start;
     position: relative;
-    margin: 0 0.75rem 0.45rem;
+    margin: 0 0.25rem 0.5rem;
     padding: 0;
 }
 
@@ -1209,64 +1102,415 @@ body.assistant-page .assistant-chat-popover {
 }
 
 .widget-pasted-image-thumb {
-    width: min(420px, calc(100vw - 5rem));
+    width: min(320px, calc(100vw - 4rem));
     height: auto;
-    max-height: 260px;
+    max-height: 180px;
     flex: 0 1 auto;
     object-fit: contain;
     border-radius: 10px;
-    border: 0;
+    border: 1px solid #cbd5e1;
 }
 
 .widget-pasted-image-meta {
     display: none;
 }
 
-.widget-pasted-image-meta strong {
-    font-size: 0.78rem;
-    color: #0f172a;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.widget-pasted-image-meta span {
-    font-size: 0.71rem;
-    color: #475569;
-}
-
 .widget-pasted-image-remove {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
-    min-height: 24px;
+    width: 22px;
+    height: 22px;
+    min-height: 22px;
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: 6px;
+    right: 6px;
     z-index: 1;
-    border: 0;
+    border: 1px solid #cbd5e1;
     border-radius: 50%;
-    background: #eef2f6;
-    color: #475569;
+    background: rgba(255, 255, 255, 0.92);
+    color: #000000;
     cursor: pointer;
-    font-size: 0.75rem;
+    font-size: 0.7rem;
 }
 
 .widget-pasted-image-remove:hover {
     background: #fee2e2;
+    border-color: #fca5a5;
     color: #dc2626;
 }
 
 .widget-user-image-preview {
     display: block;
     max-width: 100%;
-    max-height: 320px;
+    max-height: 220px;
     width: auto;
     height: auto;
     object-fit: contain;
-    margin-bottom: 0.4rem;
-    border-radius: 10px;
+    margin-bottom: 0.35rem;
+    border-radius: 8px;
     background: #ffffff;
+}
+
+/* ==========================================================================
+   Full Dark Mode Support
+   ========================================================================== */
+:is([data-theme="dark"], .dark, .dark-mode) .coursera-assistant-btn {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border-color: #334155 !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .coursera-assistant-btn:hover,
+:is([data-theme="dark"], .dark, .dark-mode) .coursera-assistant-btn:focus-visible {
+    background: #334155 !important;
+    color: #ffffff !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-floating-launcher,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-floating-launcher.chatgpt-floating-pill {
+    background: #111827 !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.6),
+                0 3px 10px -2px rgba(0, 0, 0, 0.4),
+                0 1px 0 rgba(255, 255, 255, 0.08) inset !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-floating-launcher:hover,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-floating-launcher.chatgpt-floating-pill:hover {
+    background: #1e293b !important;
+    border-color: rgba(148, 163, 184, 0.45) !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-chat-popover.chatgpt-popover {
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.65),
+                0 8px 22px -4px rgba(0, 0, 0, 0.45),
+                0 1px 0 rgba(255, 255, 255, 0.06) inset;
+    color: #f8fafc;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-popover-header {
+    background: rgba(15, 23, 42, 0.88);
+    border-bottom-color: rgba(148, 163, 184, 0.2);
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-brand-name {
+    color: #f8fafc;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-header-action-btn,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-chat-popover .chatgpt-close-btn {
+    color: #cbd5e1 !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-header-action-btn:hover,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-chat-popover .chatgpt-close-btn:hover {
+    background: rgba(148, 163, 184, 0.14) !important;
+    border-color: rgba(148, 163, 184, 0.24) !important;
+    color: #ffffff !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-popover-status {
+    background: rgba(30, 41, 59, 0.75);
+    color: #e2e8f0;
+    border-bottom-color: rgba(148, 163, 184, 0.18);
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-popover-status[data-error="true"] {
+    background: rgba(127, 29, 29, 0.35);
+    color: #fecaca;
+    border-bottom-color: rgba(248, 113, 113, 0.3);
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-msg-user {
+    background: #1e293b;
+    border-color: rgba(148, 163, 184, 0.22);
+    color: #f8fafc;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-msg-bot,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-msg-bot-header,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-msg-bot-content,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-scope-badge {
+    color: #f1f5f9;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-msg-bot-avatar {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-msg-bot-content code {
+    background: #1e293b;
+    border-color: #334155;
+    color: #e2e8f0;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-msg-bot-content pre {
+    background: #020617;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-action-btn,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-inventory-more-btn {
+    background: #1e293b;
+    border-color: rgba(148, 163, 184, 0.24);
+    color: #e2e8f0;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-action-btn:hover:not(:disabled),
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-inventory-more-btn:hover:not(:disabled) {
+    background: #334155;
+    border-color: rgba(148, 163, 184, 0.4);
+    color: #ffffff;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-action-btn[aria-pressed="true"] {
+    background: #f8fafc;
+    border-color: #f8fafc;
+    color: #0f172a;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-followup-chip {
+    background: rgba(30, 41, 59, 0.8);
+    border-color: rgba(148, 163, 184, 0.24);
+    color: #e2e8f0;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-followup-chip:hover {
+    background: #334155;
+    border-color: rgba(148, 163, 184, 0.45);
+    color: #ffffff;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-sources-accordion {
+    background: rgba(30, 41, 59, 0.72);
+    border-color: rgba(148, 163, 184, 0.22);
+    color: #e2e8f0;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-sources-accordion summary,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-source-item,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-source-quote {
+    color: #e2e8f0;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-source-item {
+    border-top-color: rgba(148, 163, 184, 0.22);
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-source-item a {
+    color: #93c5fd;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-auth-card {
+    background: rgba(30, 41, 59, 0.75);
+    border-color: rgba(148, 163, 184, 0.24);
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-auth-card p {
+    color: #e2e8f0;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-error-card {
+    background: rgba(127, 29, 29, 0.28);
+    border-color: rgba(248, 113, 113, 0.4);
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-error-card p {
+    color: #fecaca;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-new-msg-pill {
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-typing-dot {
+    background: #94a3b8;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-footer-container {
+    background: rgba(15, 23, 42, 0.92);
+    border-top-color: rgba(148, 163, 184, 0.2);
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-capsule-box {
+    background: #1e293b;
+    border-color: rgba(148, 163, 184, 0.28) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-capsule-box:focus-within {
+    border-color: rgba(226, 232, 240, 0.55) !important;
+    box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.16) !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-capsule-box textarea,
+:is([data-theme="dark"], .dark, .dark-mode) #assistant-widget-question {
+    color: #f8fafc !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-capsule-box textarea::placeholder {
+    color: #94a3b8 !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-circle-send-btn.mode-send {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-circle-send-btn.mode-send:hover:not(:disabled) {
+    background: #e2e8f0 !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .chatgpt-circle-send-btn.mode-stop {
+    background: #ef4444 !important;
+    color: #ffffff !important;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-research .assistant-resource-citation,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-resource-citation,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-research .assistant-resource-citation::after,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-resource-citation::after {
+    color: #f1f5f9;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-research-link {
+    background: #1e293b;
+    border-color: rgba(148, 163, 184, 0.24);
+    color: #f8fafc;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-research-link:hover,
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-research-link:focus-visible {
+    background: #273549;
+    border-color: #60a5fa;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-research-preview {
+    background: #0f172a;
+    color: #e2e8f0;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-resource-type {
+    color: #60a5fa;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .assistant-widget-research-link small {
+    color: #cbd5e1;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .widget-pasted-image-thumb {
+    border-color: rgba(148, 163, 184, 0.3);
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .widget-pasted-image-remove {
+    background: rgba(15, 23, 42, 0.9);
+    border-color: rgba(148, 163, 184, 0.3);
+    color: #f8fafc;
+}
+
+/* ==========================================================================
+   Mobile Responsive & Reduced Motion
+   ========================================================================== */
+@media (max-width: 640px) {
+    .assistant-floating-launcher,
+    .assistant-floating-launcher.chatgpt-floating-pill {
+        right: 14px !important;
+        bottom: max(14px, env(safe-area-inset-bottom)) !important;
+        height: 42px !important;
+        min-height: 42px !important;
+        padding: 4px 12px 4px 5px !important;
+    }
+
+    .assistant-chat-popover.chatgpt-popover {
+        right: 8px !important;
+        bottom: 8px !important;
+        width: calc(100vw - 16px) !important;
+        height: min(500px, 78dvh, calc(100dvh - 16px)) !important;
+        border-radius: 16px !important;
+    }
+}
+
+/* ==========================================================================
+   Executive Floating Widget 8.0 — Unified Obsidian & Alabaster Identity
+   ========================================================================== */
+.assistant-floating-launcher,
+.assistant-floating-launcher.chatgpt-floating-pill {
+    height: 46px !important;
+    min-height: 46px !important;
+    padding: 5px 16px 5px 6px !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    background: #111827 !important;
+    color: #ffffff !important;
+    box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.32), 0 4px 12px -2px rgba(0, 0, 0, 0.18) !important;
+}
+
+.assistant-floating-launcher:hover,
+.assistant-floating-launcher.chatgpt-floating-pill:hover {
+    background: #000000 !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+    box-shadow: 0 18px 38px -8px rgba(0, 0, 0, 0.4), 0 6px 14px -2px rgba(0, 0, 0, 0.22) !important;
+}
+
+.assistant-launcher-icon {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    box-shadow: none !important;
+}
+
+.assistant-chat-popover.chatgpt-popover {
+    width: min(392px, calc(100vw - 24px));
+    height: min(548px, 75vh, calc(100dvh - 32px));
+    border-radius: 20px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 24px 60px -14px rgba(0, 0, 0, 0.22), 0 6px 18px -6px rgba(0, 0, 0, 0.08);
+}
+
+.assistant-chat-popover.chatgpt-popover::before {
+    display: none !important;
+    content: none !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-floating-launcher,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-floating-launcher.chatgpt-floating-pill {
+    background: #f4f4f5 !important;
+    color: #09090b !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-launcher-icon {
+    background: #18181b !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-chat-popover.chatgpt-popover {
+    background: #14151a;
+    border-color: #2a2c36;
+    color: #f4f4f5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .assistant-chat-popover.chatgpt-popover,
+    .assistant-floating-launcher,
+    .coursera-assistant-btn,
+    .assistant-launcher-icon,
+    .chatgpt-circle-send-btn,
+    .chatgpt-header-action-btn,
+    .assistant-msg-user,
+    .assistant-msg-bot,
+    .widget-status-dot {
+        transition: none !important;
+        animation: none !important;
+    }
+
+    .assistant-floating-launcher:hover,
+    .chatgpt-circle-send-btn:hover {
+        transform: none !important;
+    }
 }

@@ -1,58 +1,347 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tài liệu của tôi | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.34')}">
 </head>
 <body>
 <span hidden th:if="${clearSubmissionDraft}" data-clear-submission-draft th:attr="data-draft-owner=${#authentication.name}"></span>
 <div th:replace="~{fragments/header :: header}"></div>
+
 <div class="page-shell">
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
-    <main id="main-content" class="content workspace-content">
-        <header class="workspace-heading">
-            <div><span class="workspace-kicker">Không gian cá nhân</span><h1>Tài liệu của tôi</h1><p class="subtitle">Theo dõi bản nháp, tiến trình kiểm duyệt và các tài liệu đã công bố.</p></div>
-            <div class="workspace-actions"><a class="button" th:href="@{/documents/new}">Nộp tài liệu <span aria-hidden="true">＋</span></a></div>
-        </header>
-        <div th:replace="~{fragments/ui :: flashMessages}"></div>
-        <form class="document-filter-panel" method="get" th:action="@{/documents}">
-            <input type="search" name="keyword" th:value="${keyword}" placeholder="Tìm theo tiêu đề">
-            <select name="status"><option value="">Mọi trạng thái</option><option th:each="item : ${statuses}" th:value="${item}" th:text="${item}" th:selected="${selectedStatus == item}"></option></select>
-            <select name="categoryId"><option value="">Mọi danh mục</option><option th:each="item : ${categories}" th:value="${item.id}" th:text="${item.name}" th:selected="${selectedCategoryId == item.id}"></option></select>
-            <select name="departmentId" data-major-select><option value="">Mọi chuyên ngành</option><option th:each="item : ${departments}" th:value="${item.id}" th:text="${item.name}" th:selected="${selectedDepartmentId == item.id}"></option></select>
-            <button type="submit" class="button">Lọc tài liệu</button><a th:href="@{/documents}" class="table-action">Xóa bộ lọc</a>
-        </form>
-        <div data-live-region="documents" data-live-source="documents">
-        <section class="data-panel" th:if="${!#lists.isEmpty(documents)}" aria-labelledby="documents-table-title">
-            <div class="data-panel-header"><strong id="documents-table-title">Hồ sơ học liệu</strong><span class="record-count" th:text="|${documentPage.totalElements} tài liệu|">0 tài liệu</span></div>
-            <div class="table-scroll">
-                <table class="data-table">
-                    <caption class="sr-only">Danh sách tài liệu của tài khoản hiện tại</caption>
-                    <thead><tr><th>Tài liệu</th><th>Phân loại</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
-                    <tbody>
-                    <tr th:each="doc : ${documents}">
-                        <td><div class="entity-cell"><span class="workspace-icon" aria-hidden="true">▤</span><span class="entity-copy"><strong th:text="${doc.title}">Tiêu đề</strong><small th:text="${doc.fileName ?: 'Chưa có tệp'}">Tên tệp</small></span></div></td>
-                        <td><small th:text="${doc.category != null ? doc.category.name : 'Chưa phân loại'}"></small><br><small class="field-hint" th:text="${doc.department != null ? doc.department.name : 'Chưa gán bộ môn'}"></small></td>
-                        <td><span class="status-pill" th:attr="data-live-document-status=${doc.id}" th:classappend="| status-${#strings.toLowerCase(doc.status.name())}|" th:text="${doc.status.label}">Bản nháp</span></td>
-                        <td th:text="${doc.createdAt}">Ngày tạo</td>
-                        <td><a class="table-action" th:href="@{/documents/{id}(id=${doc.id})}">Xem chi tiết <span aria-hidden="true">→</span></a></td>
-                    </tr>
-                    </tbody>
-                </table>
+
+    <main id="main-content" class="content workspace-content md3-page">
+
+        <!-- Editorial Command Hero -->
+        <header class="aw-hero">
+            <div class="aw-hero-copy">
+                <span class="aw-eyebrow">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 12h6M9 16h6"/></svg>
+                    Không gian tác giả
+                </span>
+                <h1>Tài liệu của tôi</h1>
+                <p class="aw-hero-subtitle">Quản lý toàn bộ bản nháp, theo dõi quy trình thẩm định theo thời gian thực và xem các học liệu đã xuất bản của bạn.</p>
             </div>
-            <nav class="pagination" th:if="${documentPage.totalPages > 1}" aria-label="Phân trang tài liệu"><a th:if="${documentPage.hasPrevious()}" th:href="@{/documents(page=${documentPage.number - 1},keyword=${keyword},status=${selectedStatus},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId})}">← Trước</a><span th:text="|Trang ${documentPage.number + 1}/${documentPage.totalPages}|"></span><a th:if="${documentPage.hasNext()}" th:href="@{/documents(page=${documentPage.number + 1},keyword=${keyword},status=${selectedStatus},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId})}">Sau →</a></nav>
+            <div class="aw-hero-actions">
+                <a class="aw-btn-ghost" th:href="@{/repository}">Kho công khai →</a>
+                <a class="aw-btn-primary" th:href="@{/documents/new}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Nộp tài liệu mới
+                </a>
+            </div>
+        </header>
+
+        <div th:replace="~{fragments/ui :: flashMessages}"></div>
+
+        <!-- 4 KPI Stat Cards -->
+        <section class="aw-kpi-grid" aria-label="Thống kê tài liệu của bạn">
+            <div class="aw-kpi-card is-static">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--brand" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Tổng số</span>
+                </div>
+                <strong class="aw-kpi-value" th:text="${documentPage != null ? documentPage.totalElements : #lists.size(documents)}">0</strong>
+                <span class="aw-kpi-label">Tài liệu khớp bộ lọc</span>
+            </div>
+
+            <div class="aw-kpi-card is-static">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--emerald" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Công bố</span>
+                </div>
+                <strong class="aw-kpi-value" data-md-kpi="published">0</strong>
+                <span class="aw-kpi-label">Đã công bố (trang này)</span>
+            </div>
+
+            <div class="aw-kpi-card is-static">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--blue" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Kiểm duyệt</span>
+                </div>
+                <strong class="aw-kpi-value" data-md-kpi="reviewing">0</strong>
+                <span class="aw-kpi-label">Đang chờ / Thẩm định</span>
+            </div>
+
+            <div class="aw-kpi-card is-static">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--amber" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Bản nháp</span>
+                </div>
+                <strong class="aw-kpi-value" data-md-kpi="draft">0</strong>
+                <span class="aw-kpi-label">Nháp / Cần chỉnh sửa</span>
+            </div>
         </section>
-        <section class="data-panel empty-panel" th:if="${#lists.isEmpty(documents)}">
-            <span class="workspace-icon" aria-hidden="true">▤</span>
-            <h2>Kho cá nhân đang trống</h2>
-            <p>Nộp tài liệu đầu tiên để bắt đầu quy trình lưu trữ và kiểm duyệt trên EduRepo.</p>
-            <a class="button" th:href="@{/documents/new}">Tạo hồ sơ tài liệu</a>
-        </section>
+
+        <!-- Clean 2-Row Filter + Grid/List Switcher -->
+        <form class="md3-filter-card" method="get" th:action="@{/documents}">
+            <div class="md3-filter-top">
+                <div class="aw-search-wrap" style="flex:1 1 280px;">
+                    <svg class="aw-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input class="aw-search-input" type="search" name="keyword" th:value="${keyword}" placeholder="Tìm nhanh theo tiêu đề tài liệu..." aria-label="Tìm theo tiêu đề">
+                </div>
+                <button type="submit" class="aw-btn-sm aw-btn-sm--brand">Lọc tài liệu</button>
+                <a th:href="@{/documents}" class="aw-btn-sm">Xóa lọc</a>
+
+                <div class="md3-view-toggle" role="group" aria-label="Chế độ hiển thị">
+                    <button type="button" class="md3-view-btn is-active" data-md3-view="grid" aria-pressed="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                        Lưới bìa
+                    </button>
+                    <button type="button" class="md3-view-btn" data-md3-view="list" aria-pressed="false">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                        Danh sách
+                    </button>
+                </div>
+            </div>
+
+            <div class="md3-filter-bottom">
+                <select class="aw-select" name="status" aria-label="Lọc theo trạng thái">
+                    <option value="">Mọi trạng thái</option>
+                    <option th:each="item : ${statuses}" th:value="${item}" th:text="${item.label}" th:selected="${selectedStatus == item}"></option>
+                </select>
+
+                <select class="aw-select" name="categoryId" aria-label="Lọc theo danh mục">
+                    <option value="">Mọi danh mục</option>
+                    <option th:each="item : ${categories}" th:value="${item.id}" th:text="${item.name}" th:selected="${selectedCategoryId == item.id}"></option>
+                </select>
+
+                <select class="aw-select" name="departmentId" data-major-select aria-label="Lọc theo bộ môn">
+                    <option value="">Mọi chuyên ngành</option>
+                    <option th:each="item : ${departments}" th:value="${item.id}" th:text="${item.name}" th:selected="${selectedDepartmentId == item.id}"></option>
+                </select>
+            </div>
+        </form>
+
+        <!-- Quick Server-Side Status Filter Pills -->
+        <div class="md3-status-strip">
+            <div class="md3-status-pills" aria-label="Lọc nhanh theo trạng thái">
+                <a class="md3-status-link"
+                   th:classappend="${selectedStatus == null ? ' is-active' : ''}"
+                   th:href="@{/documents(keyword=${keyword},categoryId=${selectedCategoryId},departmentId=${selectedDepartmentId})}">Tất cả</a>
+                <a class="md3-status-link"
+                   th:each="st : ${statuses}"
+                   th:classappend="${selectedStatus == st ? ' is-active' : ''}"
+                   th:href="@{/documents(keyword=${keyword},status=${st},categoryId=${selectedCategoryId},departmentId=${selectedDepartmentId})}"
+                   th:text="${st.label}">Trạng thái</a>
+            </div>
+            <span class="aw-count-badge" th:text="|${documentPage.totalElements} tài liệu|">0 tài liệu</span>
+        </div>
+
+        <!-- Live Documents Grid / List -->
+        <div data-live-region="documents" data-live-source="documents">
+            <section class="md3-grid" data-md3-grid th:if="${!#lists.isEmpty(documents)}" aria-label="Danh sách tài liệu của bạn">
+                <article class="md3-card" th:each="doc : ${documents}" th:attr="data-md-status=${doc.status.name()}">
+
+                    <!-- Book-Stage Cover -->
+                    <a class="md3-stage" th:href="@{/documents/{id}(id=${doc.id})}" th:aria-label="|Mở ${doc.title}|">
+                        <div class="md3-stage-badges">
+                            <span class="aw-status-pill"
+                                  th:attr="data-live-document-status=${doc.id}"
+                                  th:classappend="| status-${#strings.toLowerCase(doc.status.name())}|">
+                                <span class="aw-status-dot" aria-hidden="true"></span>
+                                <span th:text="${doc.status.label}">Bản nháp</span>
+                            </span>
+                            <span class="md3-ext-badge"
+                                  th:if="${doc.fileName != null && #strings.contains(doc.fileName, '.')}"
+                                  th:text="${#strings.toUpperCase(#strings.substringAfterLast(doc.fileName, '.'))}">PDF</span>
+                        </div>
+                        <div class="md3-book-frame">
+                            <img class="md3-book-img document-cover-image"
+                                 th:src="@{/documents/{id}/cover(id=${doc.id})}"
+                                 th:alt="|Ảnh bìa ${doc.title}|"
+                                 loading="lazy" decoding="async"
+                                 onerror="this.parentElement.classList.add('is-fallback')">
+                            <span class="md3-book-fallback" aria-hidden="true">
+                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                <span>HỌC LIỆU</span>
+                            </span>
+                        </div>
+                    </a>
+
+                    <!-- Card Body -->
+                    <div class="md3-body">
+                        <div class="md3-tags">
+                            <span class="aw-status-pill md3-list-status-inline"
+                                  th:classappend="| status-${#strings.toLowerCase(doc.status.name())}|">
+                                <span class="aw-status-dot" aria-hidden="true"></span>
+                                <span th:text="${doc.status.label}">Bản nháp</span>
+                            </span>
+                            <span class="aw-reason-tag" th:text="${doc.category != null ? doc.category.name : 'Chưa phân loại'}">Danh mục</span>
+                            <span class="aw-count-badge" style="font-size:0.74rem;padding:0.16rem 0.52rem;"
+                                  th:if="${doc.department != null}"
+                                  th:text="${doc.department.name}">Bộ môn</span>
+                        </div>
+
+                        <h2 class="md3-title">
+                            <a th:href="@{/documents/{id}(id=${doc.id})}" th:text="${doc.title}">Tiêu đề tài liệu</a>
+                        </h2>
+
+                        <div class="md3-meta">
+                            <div class="md3-meta-line">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                <span th:text="${doc.fileName ?: 'Chưa đính kèm tệp'}">Tên tệp</span>
+                            </div>
+                            <div class="md3-meta-line" th:if="${doc.createdAt != null}">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                <time th:text="${#temporals.format(doc.createdAt, 'dd/MM/yyyy HH:mm')}">Ngày tạo</time>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a class="md3-foot" th:href="@{/documents/{id}(id=${doc.id})}">
+                        <span>Xem chi tiết &amp; quản lý</span>
+                        <span aria-hidden="true">→</span>
+                    </a>
+                </article>
+            </section>
+
+            <!-- Pagination -->
+            <nav class="ntf-pagination" th:if="${documentPage.totalPages > 1}" style="margin-top:0.5rem;" aria-label="Phân trang tài liệu">
+                <a class="aw-btn-sm" th:if="${documentPage.hasPrevious()}"
+                   th:href="@{/documents(page=${documentPage.number - 1},keyword=${keyword},status=${selectedStatus},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId})}">← Trang trước</a>
+                <span class="aw-count-badge" th:text="|Trang ${documentPage.number + 1} / ${documentPage.totalPages}|">Trang 1 / 1</span>
+                <a class="aw-btn-sm" th:if="${documentPage.hasNext()}"
+                   th:href="@{/documents(page=${documentPage.number + 1},keyword=${keyword},status=${selectedStatus},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId})}">Trang sau →</a>
+            </nav>
+
+            <!-- Empty State -->
+            <section class="aw-panel" th:if="${#lists.isEmpty(documents)}">
+                <div class="aw-empty" style="padding:3.2rem 1.5rem;">
+                    <h3>Kho cá nhân đang trống</h3>
+                    <p style="margin-bottom:1.15rem;">Nộp tài liệu đầu tiên để bắt đầu quy trình lưu trữ và kiểm duyệt trên EduRepo.</p>
+                    <a class="aw-btn-primary" th:href="@{/documents/new}">+ Tạo hồ sơ tài liệu</a>
+                </div>
+            </section>
         </div>
     </main>
 </div>
+
 <div th:replace="~{fragments/footer :: footer}"></div>
+
+<script>
+(() => {
+    const STORAGE_KEY = 'edurepo:my-docs-view';
+    let currentView = 'grid';
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved === 'list' || saved === 'grid') currentView = saved;
+    } catch (_) {}
+
+    const viewBtns = Array.from(document.querySelectorAll('[data-md3-view]'));
+    const applyView = (mode) => {
+        currentView = mode === 'list' ? 'list' : 'grid';
+        const gridEl = document.querySelector('[data-md3-grid]');
+        if (gridEl) gridEl.classList.toggle('is-list', currentView === 'list');
+        viewBtns.forEach((b) => {
+            const active = b.dataset.md3View === currentView;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    };
+
+    const recalcKpis = () => {
+        const cards = Array.from(document.querySelectorAll('[data-md-status]'));
+        let published = 0, reviewing = 0, draft = 0;
+        cards.forEach((c) => {
+            const st = (c.dataset.mdStatus || '').toUpperCase();
+            if (st === 'PUBLISHED' || st === 'APPROVED') published += 1;
+            else if (st === 'SUBMITTED' || st === 'IN_REVIEW' || st === 'UNDER_REVIEW' || st === 'RESUBMITTED') reviewing += 1;
+            else if (st === 'DRAFT' || st === 'REVISION_REQUIRED' || st === 'REVISION_REQUESTED' || st === 'NEEDS_REVISION') draft += 1;
+        });
+        const set = (k, v) => { const el = document.querySelector(`[data-md-kpi="${k}"]`); if (el) el.textContent = String(v); };
+        set('published', published);
+        set('reviewing', reviewing);
+        set('draft', draft);
+    };
+
+    let activeFetchController = null;
+    async function loadPartial(url, pushHistory = true) {
+        const region = document.querySelector('[data-live-region="documents"]');
+        const strip = document.querySelector('.md3-status-strip');
+        if (!region) {
+            window.location.href = url;
+            return;
+        }
+        if (activeFetchController) activeFetchController.abort();
+        activeFetchController = new AbortController();
+        region.style.opacity = '0.55';
+        region.style.transition = 'opacity 0.14s ease';
+
+        try {
+            const res = await fetch(url, {
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: activeFetchController.signal
+            });
+            if (!res.ok) {
+                window.location.href = url;
+                return;
+            }
+            const html = await res.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const nextRegion = doc.querySelector('[data-live-region="documents"]');
+            const nextStrip = doc.querySelector('.md3-status-strip');
+            const nextTotalKpi = doc.querySelector('.aw-kpi-grid .aw-kpi-value');
+            const curTotalKpi = document.querySelector('.aw-kpi-grid .aw-kpi-value');
+
+            if (!nextRegion) {
+                window.location.href = url;
+                return;
+            }
+            region.innerHTML = nextRegion.innerHTML;
+            if (strip && nextStrip) strip.innerHTML = nextStrip.innerHTML;
+            if (curTotalKpi && nextTotalKpi) curTotalKpi.textContent = nextTotalKpi.textContent;
+
+            // Sync status dropdown with URL param
+            const parsedUrl = new URL(url, window.location.origin);
+            const statusSelect = document.querySelector('.md3-filter-card select[name="status"]');
+            if (statusSelect) statusSelect.value = parsedUrl.searchParams.get('status') || '';
+
+            if (pushHistory) window.history.pushState({ md3Url: url }, '', url);
+            applyView(currentView);
+            recalcKpis();
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            window.location.href = url;
+        } finally {
+            region.style.opacity = '1';
+        }
+    }
+
+    // Intercept status pills & pagination clicks (no full page reload!)
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('.md3-status-link, [data-live-region="documents"] .ntf-pagination a');
+        if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        loadPartial(link.href, true);
+    });
+
+    // Support browser Back / Forward without full reload
+    window.addEventListener('popstate', () => {
+        loadPartial(window.location.href, false);
+    });
+
+    viewBtns.forEach((btn) => btn.addEventListener('click', () => {
+        const mode = btn.dataset.md3View || 'grid';
+        applyView(mode);
+        try { localStorage.setItem(STORAGE_KEY, mode); } catch (_) {}
+    }));
+
+    applyView(currentView);
+    recalcKpis();
+})();
+</script>
 </body>
 </html>

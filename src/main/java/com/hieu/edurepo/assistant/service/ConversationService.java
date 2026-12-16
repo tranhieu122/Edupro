@@ -211,9 +211,9 @@ public class ConversationService {
                 and exists (select 1 from assistant_messages a where a.session_id=u.session_id
                     and a.sequence_number=u.sequence_number+1 and a.role='ASSISTANT' and a.status='COMPLETED'
                     and coalesce(a.code,'ANSWER') not in ('NO_EVIDENCE','PROCESSING_FAILED','DATABASE_ERROR'))
-                and u.client_message_id<>?
+                and (u.client_message_id is null or ? is null or u.client_message_id<>?)
                 order by u.sequence_number desc limit ?
-                """, AssistantStore.MESSAGE, id, clientMessageId, properties.getConversationalHistoryTurns());
+                """, AssistantStore.MESSAGE, id, clientMessageId, clientMessageId, properties.getConversationalHistoryTurns());
         List<String> bounded = new ArrayList<>();
         int remaining = properties.getConversationalHistoryChars();
         for (var message : questions) {
@@ -249,6 +249,23 @@ public class ConversationService {
         return content.length() > 24000
                 ? content.substring(0, 14998) + "\n\n" + content.substring(content.length() - 9000)
                 : content;
+    }
+
+    // Queries arrive newest first. Reserve the budget for recent turns, then restore reading order.
+    static String documentHistory(List<String> questions, int budget) {
+        StringBuilder history = new StringBuilder();
+        for (String q : questions) {
+            if (history.length() >= budget) break;
+            String entry = HISTORY_JSON.writeValueAsString(Map.of("speaker", "USER", "text", q)) + "\n";
+            if (entry.length() + history.length() <= budget) history.insert(0, entry);
+        }
+        return history.toString();
+    }
+
+    static String documentTopic(String question, List<String> questions) {
+        if (!ConversationalQueryResolver.refersToHistory(question) || questions.isEmpty()) return "";
+        return questions.stream().filter(q -> !ConversationalQueryResolver.refersToHistory(q))
+                .findFirst().orElse(questions.getFirst());
     }
 
     public record GlobalTurn(String userQuestion, String assistantAnswer, String assistantCode) {}
@@ -401,19 +418,10 @@ public class ConversationService {
                     where m.session_id=? and m.sequence_number<? and m.status='COMPLETED' and m.role='USER'
                     order by m.sequence_number desc limit ?
                     """, AssistantStore.MESSAGE, sessionId, userPrompt.sequenceNumber(), maxHistoryMessages);
-            var history = new StringBuilder();
-            String lastQuestion = "";
-            var chronological = new ArrayList<>(previous);
-            Collections.reverse(chronological);
-            for (var m : chronological) {
-                lastQuestion = m.content();
-                String entry = HISTORY_JSON.writeValueAsString(Map.of("speaker", m.role(), "text", m.content()));
-                if (history.length() + entry.length() + 1 <= properties.getMaxHistoryChars()) {
-                    history.append(entry).append('\n');
-                }
-            }
-
-            ScopedRetrievalService.ScopedRetrievalResult scopedRes = scopedRetrieval.retrieveForDocument(docId, question.strip(), lastQuestion);
+            String normalized = question.strip();
+            var questions = previous.stream().map(Message::content).toList();
+            String history = documentHistory(questions, properties.getMaxHistoryChars());
+            var scopedRes = scopedRetrieval.retrieveForDocument(docId, normalized, documentTopic(normalized, questions));
             if (!scopedRes.isUsable()) {
                 return saveRegeneratedVersion(sessionId, target, scopedRes.message(), scopedRes.state().name(), null, List.of(), scope, requestId);
             }
@@ -426,7 +434,7 @@ public class ConversationService {
                 throw new AssistantFailure(503, "PROVIDER_NOT_CONFIGURED", "Chưa cấu hình OpenAI. Quản trị viên cần đặt OPENAI_API_KEY.");
             }
             access.requireCurrent(index);
-            ProviderAnswer generated = provider.generate(question.strip(), history.toString(), context.text());
+            ProviderAnswer generated = provider.generate(question.strip(), history, context.text());
             access.requireCurrent(index);
 
             String finalAnswer = generated.answer();
@@ -888,24 +896,15 @@ public class ConversationService {
                 select m.* from assistant_messages m where m.session_id=? and m.sequence_number<? and m.status='COMPLETED' and m.role='USER'
                 order by m.sequence_number desc limit ?
                 """, AssistantStore.MESSAGE, id, message.sequenceNumber() - 1, maxHistoryMessages);
-            var history = new StringBuilder();
-            String lastQuestion = "";
-            var chronological = new ArrayList<>(previous);
-            Collections.reverse(chronological);
-            for (var m : chronological) {
-                lastQuestion = m.content();
-                String entry = HISTORY_JSON.writeValueAsString(Map.of("speaker", m.role(), "text", m.content()));
-                if (history.length() + entry.length() + 1 <= properties.getMaxHistoryChars())
-                    history.append(entry).append('\n');
-            }
-
             String normalized = request.question().strip();
-            boolean followup = normalized.toLowerCase(Locale.ROOT).matches("(?s).*(khái niệm đó|nó |bước [0-9]+|phương pháp thứ|giải thích thêm|ví dụ nữa).*");
-            if (followup && lastQuestion.isEmpty()) {
+            var questions = previous.stream().map(Message::content).toList();
+            String history = documentHistory(questions, properties.getMaxHistoryChars());
+            boolean followup = ConversationalQueryResolver.refersToHistory(normalized);
+            if (followup && questions.isEmpty()) {
                 finish(message, index, "Bạn hãy nói rõ khái niệm hoặc phần tài liệu muốn hỏi.", "CLARIFY", List.of(), List.of());
                 return answer(store.message(message.id()), requestId);
             }
-            String queryForRetrieval = followup ? lastQuestion : "";
+            String queryForRetrieval = documentTopic(normalized, questions);
 
             // ---- Document-Scoped Multi-Layer AI Response Cache (L1/L2/L3) ----
             com.hieu.edurepo.assistant.cache.AiResponseCacheService.LookupRequest docCacheReq = null;
@@ -954,7 +953,7 @@ public class ConversationService {
 
             ProviderAnswer generated;
             try {
-                generated = provider.generate(normalized, history.toString(), context.text());
+                generated = provider.generate(normalized, history, context.text());
             } catch (AssistantFailure e) {
                 log.warn("LLM invocation failed: code={}", e.code);
                 fail(message, e.code, e.getMessage());

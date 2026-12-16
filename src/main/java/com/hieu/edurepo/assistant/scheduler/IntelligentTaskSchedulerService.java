@@ -25,7 +25,6 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -428,7 +427,6 @@ public class IntelligentTaskSchedulerService {
 
             // Try acquire GPU or Resource-class permit non-blocking
             boolean needsGpu = r.resourceClass() == TaskResourceClass.GPU_INFERENCE
-                    || r.resourceClass() == TaskResourceClass.GPU_TRAINING
                     || (r.resourceClass() == TaskResourceClass.EMBEDDING_WORKLOAD && properties.isEmbeddingUsesGpu());
             if (needsGpu) {
                 if (gpuManager.isGpuBusy()) {
@@ -452,7 +450,7 @@ public class IntelligentTaskSchedulerService {
             try {
                 Optional<GpuLease> leaseOpt = gpuManager.tryAcquire(r.taskId(), r.agentType().name(), 5L);
                 if (leaseOpt.isEmpty()) {
-                    transition(mt, TaskLifecycleStatus.WAITING_FOR_RESOURCES, "GPU_BUSY: Không thể cấp GPU lease (đang bận hoặc đang huấn luyện).", "scheduler", null);
+                    transition(mt, TaskLifecycleStatus.WAITING_FOR_RESOURCES, "GPU_BUSY: GPU đang bận.", "scheduler", null);
                     metricsService.recordResourceDeferral();
                     continue;
                 }
@@ -773,7 +771,7 @@ public class IntelligentTaskSchedulerService {
         }
 
         Map<String, Long> queues = new LinkedHashMap<>();
-        queues.put("GPU_QUEUE", all.stream().filter(t -> !t.executionStatus().isTerminal() && (t.resourceClass() == TaskResourceClass.GPU_INFERENCE || t.resourceClass() == TaskResourceClass.GPU_TRAINING)).count());
+        queues.put("GPU_QUEUE", all.stream().filter(t -> !t.executionStatus().isTerminal() && (t.resourceClass() == TaskResourceClass.GPU_INFERENCE)).count());
         queues.put("CPU_QUEUE", all.stream().filter(t -> !t.executionStatus().isTerminal() && (t.resourceClass() == TaskResourceClass.CPU_LIGHT || t.resourceClass() == TaskResourceClass.CPU_HEAVY)).count());
         queues.put("EMBEDDING_QUEUE", all.stream().filter(t -> !t.executionStatus().isTerminal() && t.resourceClass() == TaskResourceClass.EMBEDDING_WORKLOAD).count());
         queues.put("OCR_QUEUE", all.stream().filter(t -> !t.executionStatus().isTerminal() && "OCR_PROCESSING".equals(t.taskType())).count());
@@ -907,7 +905,7 @@ public class IntelligentTaskSchedulerService {
                     "Thực thi " + r.taskName() + " (" + r.resourceClass() + ", wait=" + r.waitDurationMs() + "ms)",
                     List.of("intelligent_scheduler"),
                     "Hoàn thành trong " + r.executionDurationMs() + "ms (retry=" + r.retryCount() + ")",
-                    "COMPLETED", true, "edurepo-qwen35:2b", null, null, true);
+                    "COMPLETED", true, "configured-chat", null, null, true);
         } catch (Exception ignored) {}
     }
 
@@ -979,8 +977,8 @@ public class IntelligentTaskSchedulerService {
     }
 
     private Path resolveStoreFile() {
-        String dir = assistantProperties != null ? assistantProperties.getLocalTrainerDir() : "local-trainer";
-        Path base = (dir == null || dir.isBlank()) ? Path.of("local-trainer") : Path.of(dir);
+        String dir = assistantProperties != null ? assistantProperties.getAgentDataDir() : ".data/agents";
+        Path base = (dir == null || dir.isBlank()) ? Path.of(".data/agents") : Path.of(dir);
         return base.resolve("reports").resolve("scheduler_state.json").toAbsolutePath().normalize();
     }
 

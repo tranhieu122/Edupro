@@ -7,6 +7,7 @@ import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.enums.AuditAction;
 import com.hieu.edurepo.enums.AuditResult;
 import com.hieu.edurepo.enums.AuditTargetType;
+import com.hieu.edurepo.enums.Gender;
 import com.hieu.edurepo.enums.OtpPurpose;
 import com.hieu.edurepo.observability.OperationalMetrics;
 import com.hieu.edurepo.service.AuditLogService;
@@ -14,6 +15,7 @@ import com.hieu.edurepo.service.EmailService;
 import com.hieu.edurepo.service.OtpService;
 import com.hieu.edurepo.service.UserService;
 import com.hieu.edurepo.util.PasswordPolicy;
+import com.hieu.edurepo.util.ProfileFieldValidator;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
@@ -25,6 +27,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.Serializable;
+import java.time.LocalDate;
 import java.util.Objects;
 
 /**
@@ -54,7 +58,9 @@ public class AuthController {
     private static final String VERIFIED_RESET_EMAIL = "VERIFIED_RESET_EMAIL";
     private static final String PENDING_REGISTER = "PENDING_REGISTER";
 
-    private record PendingRegistration(String fullName, String email, String password) { }
+    private record PendingRegistration(String fullName, String email, String password,
+                                       String phoneNumber, LocalDate dateOfBirth, String gender)
+            implements Serializable { }
 
     private final UserService userService;
     private final OtpService otpService;
@@ -105,6 +111,7 @@ public class AuthController {
     @GetMapping("/register")
     public String register(Model model) {
         if (!model.containsAttribute("registerForm")) model.addAttribute("registerForm", new RegisterForm());
+        model.addAttribute("genderOptions", Gender.options());
         return "auth/register";
     }
 
@@ -121,11 +128,24 @@ public class AuthController {
     public String register(@Valid @ModelAttribute("registerForm") RegisterForm form,
                            BindingResult bindingResult, Model model,
                            RedirectAttributes redirectAttributes, HttpSession session) {
+        model.addAttribute("genderOptions", Gender.options());
         if (!PasswordPolicy.isValid(form.getPassword())) {
             bindingResult.rejectValue("password", "password.policy", PasswordPolicy.MESSAGE);
         }
         if (!Objects.equals(form.getPassword(), form.getConfirmPassword())) {
             bindingResult.rejectValue("confirmPassword", "password.mismatch", "Mật khẩu xác nhận không khớp");
+        }
+        if (!ProfileFieldValidator.isValidRegisterPhone(form.getPhoneNumber())) {
+            bindingResult.rejectValue("phoneNumber", "phone.invalid",
+                    "Số điện thoại chỉ gồm chữ số, khoảng trắng, dấu + và có từ 9 đến 15 chữ số");
+        }
+        if (!bindingResult.hasFieldErrors("dateOfBirth")
+                && !ProfileFieldValidator.isValidDateOfBirth(form.getDateOfBirth())) {
+            bindingResult.rejectValue("dateOfBirth", "dateOfBirth.invalid",
+                    "Ngày sinh phải là ngày trong quá khứ và từ năm 1900 trở đi");
+        }
+        if (!Gender.isValid(form.getGender())) {
+            bindingResult.rejectValue("gender", "gender.invalid", "Giới tính không hợp lệ");
         }
         if (bindingResult.hasErrors()) return "auth/register";
         try {
@@ -134,8 +154,12 @@ public class AuthController {
                 return "auth/register";
             }
             String email = form.getEmail().trim();
+            String phone = form.getPhoneNumber() == null || form.getPhoneNumber().isBlank()
+                    ? null : form.getPhoneNumber().trim();
+            String gender = Gender.normalize(form.getGender());
             session.setAttribute(PENDING_REGISTER,
-                    new PendingRegistration(form.getFullName(), email, form.getPassword()));
+                    new PendingRegistration(form.getFullName(), email, form.getPassword(),
+                            phone, form.getDateOfBirth(), gender));
             try {
                 sendOtp(email, OtpPurpose.REGISTER, redirectAttributes);
             } catch (OtpService.OtpCooldownException exception) {
@@ -175,7 +199,9 @@ public class AuthController {
             return "auth/verify-register";
         }
         try {
-            User registeredUser = userService.register(pending.fullName(), pending.email(), pending.password());
+            User registeredUser = userService.register(
+                    pending.fullName(), pending.email(), pending.password(),
+                    pending.phoneNumber(), pending.dateOfBirth(), pending.gender());
             auditLogs.recordAsUser(registeredUser, AuditAction.USER_REGISTERED,
                     AuditTargetType.USER, registeredUser.getId(), "Đăng ký tài khoản mới", AuditResult.SUCCESS);
             session.removeAttribute(PENDING_REGISTER);

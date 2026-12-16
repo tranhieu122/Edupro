@@ -27,7 +27,6 @@ import {
     validateMermaidSource,
 } from '../../main/resources/static/js/assistant-mermaid.js';
 import { renderMarkdown } from '../../main/resources/static/js/assistant-markdown.js';
-import { renderEnhancedTable } from '../../main/resources/static/js/assistant-table.js';
 import { closeActiveRichModal, getActiveRichModal } from '../../main/resources/static/js/assistant-modal-manager.js';
 
 class FakeEl {
@@ -405,7 +404,11 @@ test('Diagram 5.0 Table-to-Diagram Bridge: converts explicit Source/Target table
     assert.equal(normalAnalysis.diagrammable, false);
 
     // Full Table UI integration: renders "Sơ đồ" toggle button on Source/Target table
-    const tableCard = renderEnhancedTable(doc, { headers: relHeaders, rows: relRows });
+    const host = doc.createElement('div');
+    const markdown = [relHeaders, relHeaders.map(() => '---'), ...relRows]
+        .map(row => '| ' + row.join(' | ') + ' |').join('\n');
+    renderMarkdown(doc, host, markdown);
+    const tableCard = host.querySelector('.assistant-table-card');
     const buttons = tableCard.querySelectorAll('button');
     const diagramBtn = buttons.find(b => b.textContent.includes('Sơ đồ'));
     assert.ok(diagramBtn, 'Table card renders Sơ đồ toggle button for Source/Target table');
@@ -430,25 +433,14 @@ test('Diagram 5.0 Interactive Card: zoom, source toggle, fullscreen modal, split
     assert.equal(getActiveDiagramCount(), 1);
     assert.equal(card.getAttribute('data-diagram-type'), 'Flowchart');
 
-    // Zoom in & Reset
-    const zoomBadge = card.querySelector('.assistant-diagram-zoom-badge');
-    assert.equal(zoomBadge.textContent, '100%');
-    const zoomInBtn = card.querySelectorAll('button').find(b => b.getAttribute('aria-label') === 'Phóng to mức zoom');
-    const resetBtn = card.querySelectorAll('button').find(b => b.textContent.includes('Đặt lại góc nhìn'));
-    zoomInBtn.click();
-    assert.equal(zoomBadge.textContent, '125%');
-    resetBtn.click();
-    assert.equal(zoomBadge.textContent, '100%');
 
-    // Toggle source
-    const sourceBtn = card.querySelectorAll('button').find(b => b.textContent.includes('Mã nguồn'));
-    const sourcePre = card.querySelector('.assistant-diagram-source');
-    assert.equal(sourcePre.hidden, true);
-    sourceBtn.click();
-    assert.equal(sourcePre.hidden, false);
-    sourceBtn.click();
-    assert.equal(sourcePre.hidden, true);
-
+    const stage = card.querySelector('.assistant-diagram-stage');
+    const buttons = card.querySelectorAll('button');
+    buttons.find(b => b.getAttribute('aria-label') === 'Phóng to mức zoom').click();
+    assert.ok(stage.style.transform.includes('scale(1.25)'));
+    buttons.find(b => b.getAttribute('aria-label') === 'Thu nhỏ').click();
+    assert.ok(stage.style.transform.includes('scale(1)'));
+    assert.equal(card.querySelector('.assistant-diagram-source').hidden, true);
     // Fullscreen modal via unified modal manager + Escape cleanup
     const expandBtn = card.querySelectorAll('button').find(b => b.textContent.includes('Phóng to'));
     expandBtn.click();

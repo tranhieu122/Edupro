@@ -46,7 +46,7 @@
     padding: 0;
     border-color: transparent;
     background: transparent;
-    color: #334155;
+    color: #000000;
 }
 
 .assistant-voice-open--icon:hover {
@@ -174,22 +174,31 @@
 .edurepo-voice-shell {
     position: relative;
     z-index: 1;
-    width: min(740px, calc(100vw - 24px));
-    height: min(492px, calc(100dvh - 32px));
+    width: min(400px, calc(100vw - 24px));
+    height: min(448px, calc(100dvh - 32px));
     max-height: calc(100dvh - 20px);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
-    border-radius: 20px;
-    border: 1px solid var(--vm-border);
+    border-radius: 22px;
+    border: 1px solid #cbd5e1;
     background: var(--vm-ambient), var(--vm-surface);
-    box-shadow: var(--vm-shadow);
+    box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.28),
+                0 8px 24px -6px rgba(79, 70, 229, 0.14);
     overflow: hidden;
     transition: width .2s cubic-bezier(0.22, 1, 0.36, 1);
     animation: edurepo-voice-enter .22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.edurepo-voice-shell:has(.edurepo-voice-transcript-pane[hidden]) {
-    width: min(420px, calc(100vw - 24px));
+.edurepo-voice-shell::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #4f46e5 0%, #2563eb 55%, #10b981 100%);
+    z-index: 4;
+    pointer-events: none;
 }
 
 @keyframes edurepo-voice-enter {
@@ -349,35 +358,36 @@
 .edurepo-voice-modal[data-voice-theme="dark"] [data-voice-theme-toggle] .icon-moon { display: none; }
 
 /* ==========================================================================
-   Main Body: Orb Center Stage + Live Transcript Side Pane
+   Main Body: Centered Single-Column Orb Stage
    ========================================================================== */
 .edurepo-voice-body {
-    display: grid;
-    grid-template-columns: minmax(260px, 0.96fr) minmax(260px, 1.04fr);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
     min-height: 0;
     overflow: hidden;
 }
 
-.edurepo-voice-body:has(.edurepo-voice-transcript-pane[hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-}
-
 .edurepo-voice-stage {
+    width: 100%;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    padding: 14px 18px;
+    gap: 12px;
+    padding: 18px 22px;
     min-height: 0;
     overflow: hidden;
     text-align: center;
+    box-sizing: border-box;
 }
 
 .edurepo-voice-orb-wrap {
     position: relative;
-    width: clamp(110px, 17.5vh, 136px);
-    height: clamp(110px, 17.5vh, 136px);
+    width: clamp(124px, 19vh, 152px);
+    height: clamp(124px, 19vh, 152px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -418,11 +428,15 @@
 
 /* Authoritative Status Pill */
 .edurepo-voice-status-block {
+    width: 100%;
+    max-width: 360px;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
-    max-width: 280px;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
 }
 
 .edurepo-voice-state-pill {
@@ -484,14 +498,24 @@
 }
 
 .edurepo-voice-status-hint {
-    margin: 0;
-    font-size: .72rem;
-    color: var(--vm-text-muted);
-    line-height: 1.4;
+    width: 100%;
+    margin: 0 auto;
+    font-size: .78rem;
+    font-weight: 500;
+    color: var(--vm-text);
+    line-height: 1.45;
+    text-align: center;
+}
+
+.edurepo-voice-interim {
+    width: 100%;
+    margin: 2px auto 0;
+    text-align: center;
 }
 
 /* Contextual Pill Actions (Interrupt AI, Send Draft, Stop Recording, Replay) */
 .edurepo-voice-contextual-actions {
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -978,14 +1002,14 @@
 }
 
 /* ==========================================================================
-   Bottom 7-Button Control Dock (Compact & Refined)
+   Bottom 3-Button Compact Horizontal Pill Dock
    ========================================================================== */
 .edurepo-voice-dock {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 9px 14px 10px;
+    gap: 8px;
+    padding: 10px 16px 12px;
     border-top: 1px solid var(--vm-border);
     background: var(--vm-surface-solid);
     flex-wrap: nowrap;
@@ -993,30 +1017,32 @@
 
 .edurepo-voice-dock-btn {
     display: inline-flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    min-width: 56px;
-    min-height: 40px;
-    padding: 5px 8px;
-    border-radius: 12px;
-    border: 1px solid transparent;
+    gap: 6px;
+    min-width: 0;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
     background: var(--vm-dock-btn);
-    color: var(--vm-text-secondary);
+    color: var(--vm-text);
     font: inherit;
     cursor: pointer;
     transition: background-color .15s ease, color .15s ease, transform .14s ease, border-color .15s ease, box-shadow .15s ease;
 }
 
 .edurepo-voice-dock-btn svg {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
     flex-shrink: 0;
 }
 
 .edurepo-voice-dock-btn:hover:not(:disabled) {
     background: var(--vm-dock-btn-hover);
+    border-color: #94a3b8;
     color: var(--vm-text);
     transform: translateY(-1px);
 }
@@ -1026,22 +1052,21 @@
 }
 
 .edurepo-voice-dock-btn:disabled {
-    opacity: 0.38;
+    opacity: 0.42;
     cursor: not-allowed;
     transform: none;
 }
 
 .edurepo-voice-dock-label {
-    font-size: .64rem;
-    font-weight: 650;
-    line-height: 1.1;
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1;
     white-space: nowrap;
 }
 
 /* Mic button active / muted states */
 .edurepo-voice-dock-btn--mic {
-    min-width: 66px;
-    padding: 5px 11px;
+    padding: 0 16px;
     color: var(--vm-text);
 }
 
@@ -1053,7 +1078,7 @@
     border-color: transparent;
     background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
     color: #ffffff;
-    box-shadow: 0 6px 16px -6px rgba(16, 185, 129, 0.65);
+    box-shadow: 0 6px 14px -4px rgba(16, 185, 129, 0.55);
 }
 
 .edurepo-voice-dock-btn--mic[data-mic-active="true"]:hover:not(:disabled) {
@@ -1066,44 +1091,27 @@
     color: var(--vm-text-muted);
 }
 
-/* Speaker toggle states */
-[data-voice-speaker-toggle] .icon-vol-off { display: none; }
-[data-voice-speaker-toggle][data-muted="true"] .icon-vol-on { display: none; }
-[data-voice-speaker-toggle][data-muted="true"] .icon-vol-off { display: block; }
-[data-voice-speaker-toggle][data-muted="true"] {
-    color: var(--vm-text-muted);
-}
-
 /* Pause/Resume states */
 [data-voice-pause] .icon-play { display: none; }
 [data-voice-pause][data-paused="true"] .icon-pause { display: none; }
 [data-voice-pause][data-paused="true"] .icon-play { display: block; }
 [data-voice-pause]:not(:disabled) {
-    border-color: rgba(37, 99, 235, 0.24);
-    background: var(--vm-accent-soft);
-    color: var(--vm-accent);
-}
-
-/* Active Captions / Settings toggle highlight */
-[data-voice-captions-toggle][data-active="true"],
-[data-voice-settings-toggle][aria-expanded="true"] {
-    border-color: rgba(37, 99, 235, 0.22);
+    border-color: rgba(37, 99, 235, 0.3);
     background: var(--vm-accent-soft);
     color: var(--vm-accent);
 }
 
 /* End Session Red Danger Button */
 .edurepo-voice-dock-btn--end {
-    min-width: 60px;
-    padding: 5px 10px;
+    padding: 0 14px;
     border-color: transparent;
-    background: #ef4444;
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
     color: #ffffff;
-    box-shadow: 0 6px 14px -6px rgba(239, 68, 68, 0.6);
+    box-shadow: 0 6px 14px -4px rgba(239, 68, 68, 0.52);
 }
 
 .edurepo-voice-dock-btn--end:hover:not(:disabled) {
-    background: #dc2626;
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
     color: #ffffff;
     border-color: transparent;
 }
@@ -1126,12 +1134,9 @@
     }
 
     .edurepo-voice-body {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
-    }
-
-    .edurepo-voice-body:has(.edurepo-voice-transcript-pane[hidden]) {
-        grid-template-rows: minmax(0, 1fr);
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
 
     .edurepo-voice-stage {
@@ -1148,21 +1153,11 @@
         height: 24px;
     }
 
-    .edurepo-voice-transcript-pane {
-        border-left: 0;
-        border-top: 1px solid var(--vm-border);
-    }
-
-    .edurepo-voice-settings-grid,
-    .edurepo-voice-toggles {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .edurepo-voice-dock {
         display: grid;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
-        gap: 5px;
-        padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
     }
 
     .edurepo-voice-dock-btn,

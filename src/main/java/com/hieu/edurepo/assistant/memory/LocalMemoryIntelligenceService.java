@@ -36,6 +36,17 @@ public class LocalMemoryIntelligenceService {
         if (message == null || message.isBlank()) return List.of();
         String trimmed = message.strip();
         List<ExtractedFact> facts = new ArrayList<>();
+        // Questions, hypothetical examples and quoted third-party profiles are not personal facts.
+        if (trimmed.contains("?") || trimmed.matches("(?isu).*(giả sử|nếu tôi|bạn tôi|người dùng nói).*")) return List.of();
+
+        matchFact(Pattern.compile("(?iu)^(?:hãy |bạn |giúp tôi )?(?:nhớ|ghi nhớ)(?: rằng| là| giúp tôi)?[ :]+(.{3,500})$"),
+                trimmed, "explicit_memory", 1.0).ifPresent(facts::add);
+        matchFact(Pattern.compile("(?iu)(?:tôi|mình|em) (?:muốn làm|định hướng|đang tìm việc|đang tìm thực tập)(?: về| làm| là)?\\s+([^.!?\\n]{3,100})"),
+                trimmed, "career_goal", 0.95).ifPresent(facts::add);
+        matchFact(Pattern.compile("(?iu)(?:tôi|mình|em) (?:biết|thành thạo|có kinh nghiệm (?:với|về))\\s+([^.!?\\n]{2,180})"),
+                trimmed, "skills", 0.95).ifPresent(facts::add);
+        matchFact(Pattern.compile("(?iu)(?:tôi|mình|em) (?:thích|ưu tiên|muốn học theo)\\s+([^.!?\\n]{3,180})"),
+                trimmed, "learning_preference", 0.95).ifPresent(facts::add);
 
         matchFact(MAJOR_PATTERN, trimmed, "major", 0.85).ifPresent(facts::add);
         matchFact(GOAL_PATTERN, trimmed, "career_goal", 0.82).ifPresent(facts::add);

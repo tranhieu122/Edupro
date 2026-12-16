@@ -150,7 +150,7 @@ public class RecoverySafetyGuard {
                 || "PB_04_RAM_PRESSURE".equals(playbook.playbookId())
                 || "PB_19_DISK_PRESSURE".equals(playbook.playbookId());
         if (!dryRun && !isPressureReliefPlaybook) {
-            if ((playbook.resourceClass() == TaskResourceClass.GPU_INFERENCE || playbook.resourceClass() == TaskResourceClass.GPU_TRAINING)
+            if ((playbook.resourceClass() == TaskResourceClass.GPU_INFERENCE)
                     && gpuManager != null && gpuManager.isGpuBusy()) {
                 return new SafetyGuardDecision(false, false, true, "GPU_BUSY_DEFER",
                         "GPU RTX 2050 đang bận phục vụ tác vụ khác — tạm hoãn để tránh OOM.");

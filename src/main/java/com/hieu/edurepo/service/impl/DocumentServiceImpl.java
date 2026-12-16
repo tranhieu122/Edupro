@@ -158,6 +158,18 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<Document> searchPublished(String keyword, Long categoryId, Long facultyId, Long departmentId,
+                                          LearningResourceType resourceType, EducationLevel educationLevel,
+                                          LicenseType licenseType, String languageCode, Pageable pageable) {
+        if (facultyId == null && departmentId == null) {
+            return searchPublished(keyword, categoryId, resourceType, educationLevel, licenseType, languageCode, pageable);
+        }
+        return documentRepository.searchPublishedWithOrganization(normalize(keyword), categoryId, facultyId, departmentId,
+                resourceType, educationLevel, licenseType, normalize(languageCode), pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Document> findRelatedPublished(Document document, int limit) {
         if (document == null || document.getId() == null || document.getCategory() == null) return List.of();
         return documentRepository.findRelatedPublished(document.getId(), document.getCategory().getId(),

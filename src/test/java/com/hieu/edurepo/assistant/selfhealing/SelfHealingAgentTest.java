@@ -13,7 +13,7 @@ import com.hieu.edurepo.assistant.maintenance.*;
 import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.*;
 import com.hieu.edurepo.assistant.memory.agent.*;
 import com.hieu.edurepo.assistant.memory.agent.MemoryAgentModels.*;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
+import com.hieu.edurepo.assistant.provider.ChatApiReadiness;
 import com.hieu.edurepo.assistant.reflection.*;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.ConfiguredMode;
 import com.hieu.edurepo.assistant.retrieval.*;
@@ -43,7 +43,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -66,9 +65,9 @@ class SelfHealingAgentTest {
     private ObjectMapper objectMapper;
     private AssistantProperties assistantProperties;
     private DocumentRepository documentRepository;
-    private OllamaChatProvider ollamaProvider;
+    private ChatApiReadiness chatApiProvider;
     private DatabaseHealthMonitor databaseMonitor;
-    private OllamaHealthMonitor ollamaMonitor;
+    private ChatApiHealthMonitor chatApiMonitor;
     private ResourceHealthMonitor resourceMonitor;
     private RagHealthMonitor ragMonitor;
     private SystemHealthMonitor systemHealthMonitor;
@@ -104,8 +103,7 @@ class SelfHealingAgentTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         assistantProperties = new AssistantProperties();
-        assistantProperties.setLocalTrainerDir(tempDir.toString());
-        assistantProperties.setOllamaEduRepoModel("edurepo-qwen35:2b");
+        assistantProperties.setAgentDataDir(tempDir.toString());
 
         documentRepository = mock(DocumentRepository.class);
         when(documentRepository.findByStatus(DocumentStatus.PUBLISHED)).thenReturn(List.of());
@@ -113,16 +111,15 @@ class SelfHealingAgentTest {
         when(documentRepository.findTopViewedByCumulativeCount(any(), any())).thenReturn(List.of());
         when(documentRepository.countByStatus(DocumentStatus.PUBLISHED)).thenReturn(100L);
 
-        ollamaProvider = mock(OllamaChatProvider.class);
-        when(ollamaProvider.isEnabled()).thenReturn(true);
-        when(ollamaProvider.isHealthy()).thenReturn(true);
-        when(ollamaProvider.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
-        when(ollamaProvider.listInstalledModels(anyBoolean())).thenReturn(List.of("edurepo-qwen35:2b", "nomic-embed-text:latest"));
+        chatApiProvider = mock(ChatApiReadiness.class);
+        when(chatApiProvider.isEnabled()).thenReturn(true);
+        when(chatApiProvider.isAvailable()).thenReturn(true);
+        when(chatApiProvider.model()).thenReturn("configured-chat");
 
         databaseMonitor = mock(DatabaseHealthMonitor.class);
         when(databaseMonitor.inspect()).thenReturn(healthyComp(HealthComponent.DATABASE_HEALTH));
-        ollamaMonitor = mock(OllamaHealthMonitor.class);
-        when(ollamaMonitor.inspect(anyBoolean())).thenReturn(healthyComp(HealthComponent.OLLAMA_HEALTH));
+        chatApiMonitor = mock(ChatApiHealthMonitor.class);
+        when(chatApiMonitor.inspect(anyBoolean())).thenReturn(healthyComp(HealthComponent.CHAT_API_HEALTH));
         ResourceSample healthySample = new ResourceSample(
                 25.0, 45.0, 35.0, 10.0, 20.0, 55.0, 199.0, 57.0, 40, 0, 0, Instant.now().toString());
         resourceMonitor = mock(ResourceHealthMonitor.class);
@@ -136,7 +133,7 @@ class SelfHealingAgentTest {
         when(systemHealthMonitor.runQuickCheck()).thenReturn(new SystemHealthSnapshot(
                 "snap_1", true, 95.0, HealthGrade.HEALTHY, 100.0, false, null,
                 Map.of(HealthComponent.DATABASE_HEALTH, healthyComp(HealthComponent.DATABASE_HEALTH),
-                        HealthComponent.OLLAMA_HEALTH, healthyComp(HealthComponent.OLLAMA_HEALTH)),
+                        HealthComponent.CHAT_API_HEALTH, healthyComp(HealthComponent.CHAT_API_HEALTH)),
                 List.of(), Instant.now().toString()));
 
         indexingAdminService = mock(DocumentIndexingAdminService.class);
@@ -181,9 +178,9 @@ class SelfHealingAgentTest {
         AgentPermissionGuard pg = new AgentPermissionGuard();
         ReflectionEvaluationService refEval = new ReflectionEvaluationService(
                 refPol, new SelfRagEvaluator(), new GroundedAnswerValidator(cit), cit,
-                pg, new AgentArgumentValidator(), new AgentToolRegistry(pg, List.of()), null, refCfg);
+                pg, new AgentArgumentValidator(), new AgentToolRegistry(pg, List.of()), refCfg);
         reflectionAgent = new ReflectionAgentService(
-                refCfg, refPol, refEval, new ReflectionMetricsService(assistantProperties, refCfg, refPol, objectMapper), null);
+                refCfg, refPol, refEval, new ReflectionMetricsService(assistantProperties, refCfg, refPol, objectMapper));
         reflectionAgent.setSecurityAgent(securityAgent);
         reflectionAgent.setMemoryAgent(memoryAgent);
 
@@ -192,7 +189,7 @@ class SelfHealingAgentTest {
         schedulerProps.setMaxRetries(2);
         schedulerProps.setBaseRetryDelayMs(20L);
         schedulerProps.validate();
-        gpuManager = new GpuExecutionManager(schedulerProps, null);
+        gpuManager = new GpuExecutionManager(schedulerProps);
         scheduler = new IntelligentTaskSchedulerService(
                 schedulerProps, new SchedulerPolicy(schedulerProps), gpuManager,
                 new TaskDependencyService(), new TaskCircuitBreakerService(),
@@ -209,8 +206,8 @@ class SelfHealingAgentTest {
         classificationService = new IncidentClassificationService();
         correlationService = new IncidentCorrelationService();
         rcaService = new RootCauseAnalysisService(
-                ollamaMonitor, databaseMonitor, resourceMonitor, embeddingBackfillService,
-                memoryAgent, ollamaProvider, assistantProperties);
+                chatApiMonitor, databaseMonitor, resourceMonitor, embeddingBackfillService,
+                memoryAgent, chatApiProvider, assistantProperties);
         playbookRegistry = new RecoveryPlaybookRegistry();
         strategyService = new RecoveryStrategyService(playbookRegistry, policy);
         circuitBreaker = new RecoveryCircuitBreaker(policy);
@@ -218,11 +215,11 @@ class SelfHealingAgentTest {
         rollbackService = new RecoveryRollbackService(scheduler, embeddingBackfillService);
         escalationService = new RecoveryEscalationService();
         executionService = new RecoveryExecutionService(
-                scheduler, gpuManager, ollamaProvider, databaseMonitor, resourceMonitor, ragMonitor,
+                scheduler, gpuManager, chatApiProvider, databaseMonitor, resourceMonitor, ragMonitor,
                 indexingAdminService, embeddingBackfillService, cacheService, memoryAgent,
                 reflectionAgent, securityPolicy, rollbackService);
         verificationService = new RecoveryVerificationService(
-                ollamaProvider, databaseMonitor, systemHealthMonitor, embeddingBackfillService,
+                chatApiProvider, databaseMonitor, systemHealthMonitor, embeddingBackfillService,
                 indexingAdminService, scheduler, reflectionAgent, null, policy);
         predictiveDetector = new PredictiveFailureDetector();
         metricsService = new SelfHealingMetricsService();
@@ -257,7 +254,7 @@ class SelfHealingAgentTest {
 
     @Test
     void test01_detectsConfirmedIncidentProperly() {
-        assertTrue(detectionService.isActionableIncident(sig("OLLAMA", "OLLAMA_DISCONNECTED", "Connection refused", "ollama:local")));
+        assertTrue(detectionService.isActionableIncident(sig("CHAT_API", "CHAT_API_DISCONNECTED", "Connection refused", "chatApi:local")));
     }
 
     @Test
@@ -272,7 +269,7 @@ class SelfHealingAgentTest {
 
     @Test
     void test03_classifiesAllCoreIncidentTypesAndSeverities() {
-        assertEquals(IncidentType.OLLAMA_FAILURE, classificationService.classify(sig("OLLAMA", "OLLAMA_DISCONNECTED", "down", "ollama")).incidentType());
+        assertEquals(IncidentType.CHAT_API_FAILURE, classificationService.classify(sig("CHAT_API", "CHAT_API_DISCONNECTED", "down", "chatApi")).incidentType());
         assertEquals(IncidentSeverity.P0_CRITICAL, classificationService.classify(sig("MYSQL", "MYSQL_TIMEOUT", "down", "mysql")).severity());
         assertEquals(IncidentType.RESOURCE_EXHAUSTED, classificationService.classify(sig("GPU", "GPU_OOM", "CUDA OOM", "gpu")).incidentType());
         assertEquals(IncidentType.EMBEDDING_FAILURE, classificationService.classify(sig("EMB", "MISSING_EMBEDDING", "missing", "emb")).incidentType());
@@ -289,12 +286,12 @@ class SelfHealingAgentTest {
     }
 
     @Test
-    void test05_correlatesCascadingOllamaFailuresIntoSingleRootIncident() {
-        when(ollamaProvider.isHealthy()).thenReturn(false);
-        SelfHealingOutcome o1 = selfHealingAgent.reportAndHandle(sig("CHATBOT", "OLLAMA_DISCONNECTED", "Ollama down", "ollama:local"));
-        SelfHealingOutcome o2 = selfHealingAgent.reportAndHandle(sig("REFLECTION_AGENT", "OLLAMA_TIMEOUT", "Ollama down", "ollama:local"));
-        SelfHealingOutcome o3 = selfHealingAgent.reportAndHandle(sig("KNOWLEDGE_AGENT", "OLLAMA_DISCONNECTED", "Ollama down", "ollama:local"));
-        SelfHealingOutcome o4 = selfHealingAgent.reportAndHandle(sig("NIGHT_AGENT", "OLLAMA_DISCONNECTED", "Ollama down", "ollama:local"));
+    void test05_correlatesCascadingChatApiFailuresIntoSingleRootIncident() {
+        when(chatApiProvider.isAvailable()).thenReturn(false);
+        SelfHealingOutcome o1 = selfHealingAgent.reportAndHandle(sig("CHATBOT", "CHAT_API_DISCONNECTED", "ChatApi down", "chatApi:local"));
+        SelfHealingOutcome o2 = selfHealingAgent.reportAndHandle(sig("REFLECTION_AGENT", "CHAT_API_TIMEOUT", "ChatApi down", "chatApi:local"));
+        SelfHealingOutcome o3 = selfHealingAgent.reportAndHandle(sig("KNOWLEDGE_AGENT", "CHAT_API_DISCONNECTED", "ChatApi down", "chatApi:local"));
+        SelfHealingOutcome o4 = selfHealingAgent.reportAndHandle(sig("NIGHT_AGENT", "CHAT_API_DISCONNECTED", "ChatApi down", "chatApi:local"));
 
         assertFalse(o1.deduplicated());
         assertTrue(o2.deduplicated());
@@ -320,10 +317,10 @@ class SelfHealingAgentTest {
 
     @Test
     void test07_rcaDistinguishesVerifiedCauseVsUnknown() {
-        when(ollamaMonitor.inspect(false)).thenReturn(new ComponentHealthResult(
-                HealthComponent.OLLAMA_HEALTH, true, 0.0, 0.15, 0.0, true, "Ollama offline", "CRITICAL",
+        when(chatApiMonitor.inspect(false)).thenReturn(new ComponentHealthResult(
+                HealthComponent.CHAT_API_HEALTH, true, 0.0, 0.15, 0.0, true, "ChatApi offline", "CRITICAL",
                 Map.of(), List.of(), Instant.now().toString()));
-        SelfHealingOutcome known = selfHealingAgent.reportAndHandle(sig("OLLAMA", "OLLAMA_DISCONNECTED", "Down", "ollama:local"));
+        SelfHealingOutcome known = selfHealingAgent.reportAndHandle(sig("CHAT_API", "CHAT_API_DISCONNECTED", "Down", "chatApi:local"));
         assertEquals(RootCauseCertainty.VERIFIED_CAUSE, known.incident().rca().certainty());
 
         SelfHealingOutcome unk = selfHealingAgent.reportAndHandle(sig("MISC", "MYSTERY_999", "Unclassified failure", "misc:1"));
@@ -347,19 +344,19 @@ class SelfHealingAgentTest {
     // =========================================================================
 
     @Test
-    void test09_playbook01_ollamaConnectionRecoverySucceeds() {
-        SelfHealingOutcome out = selfHealingAgent.reportAndHandle(sig("OLLAMA", "OLLAMA_DISCONNECTED", "Transient drop", "ollama:local"));
+    void test09_playbook01_chatApiConnectionRecoverySucceeds() {
+        SelfHealingOutcome out = selfHealingAgent.reportAndHandle(sig("CHAT_API", "CHAT_API_DISCONNECTED", "Transient drop", "chatApi:local"));
         assertEquals(IncidentStatus.RESOLVED, out.incident().status());
-        assertEquals(RecoveryPlaybookRegistry.PB_01_OLLAMA_CONNECTION, out.incident().selectedPlaybookId());
+        assertEquals(RecoveryPlaybookRegistry.PB_01_CHAT_API_CONNECTION, out.incident().selectedPlaybookId());
         assertEquals(ResolutionMode.AUTO_RECOVERED, out.incident().resolutionMode());
     }
 
     @Test
     void test10_playbook02_modelLoadingRecoveryVerifiesWithoutPullingOtherModel() {
-        SelfHealingOutcome out = selfHealingAgent.reportAndHandle(sig("OLLAMA", "MODEL_LOAD_FAILED", "Model warm check", "ollama:model"));
+        SelfHealingOutcome out = selfHealingAgent.reportAndHandle(sig("CHAT_API", "MODEL_LOAD_FAILED", "Model warm check", "chatApi:model"));
         assertEquals(IncidentStatus.RESOLVED, out.incident().status());
         assertEquals(RecoveryPlaybookRegistry.PB_02_MODEL_LOADING, out.incident().selectedPlaybookId());
-        verify(ollamaProvider, atLeastOnce()).getActiveEduRepoModel();
+        verify(chatApiProvider, atLeastOnce()).model();
     }
 
     @Test
@@ -609,7 +606,7 @@ class SelfHealingAgentTest {
     void test33_safeModeActivatesWhenMultiplePlaybooksTripWithoutDisablingSecurity() {
         policy.setCircuitBreakerFailureThreshold(1);
         policy.setSafeModeTripThreshold(2);
-        circuitBreaker.recordFailure(RecoveryPlaybookRegistry.PB_01_OLLAMA_CONNECTION, "fp1", "fail");
+        circuitBreaker.recordFailure(RecoveryPlaybookRegistry.PB_01_CHAT_API_CONNECTION, "fp1", "fail");
         circuitBreaker.recordFailure(RecoveryPlaybookRegistry.PB_05_DATABASE_CONNECTION, "fp2", "fail");
         assertTrue(circuitBreaker.isSafeModeActive());
         // Auto-recovery is blocked while Safe Mode is active
@@ -852,7 +849,7 @@ class SelfHealingAgentTest {
 
     @Test
     void test54_schedulerAndGpuLockDeferHeavyHealingWithoutDeadlockWhenGpuBusy() throws Exception {
-        Optional<GpuExecutionManager.GpuLease> lease = gpuManager.tryAcquire("ollama-chat-active", "CHAT_AGENT", 500L);
+        Optional<GpuExecutionManager.GpuLease> lease = gpuManager.tryAcquire("chatApi-chat-active", "CHAT_AGENT", 500L);
         assertTrue(lease.isPresent());
         try (GpuExecutionManager.GpuLease active = lease.get()) {
             when(resourceMonitor.isHeavyMaintenanceAllowed()).thenReturn(false);
@@ -891,7 +888,7 @@ class SelfHealingAgentTest {
     @Test
     void test57_nightAgentIntegratesSelfHealingDigestWithoutDuplicateCron() {
         AutonomousNightAgentService night = new AutonomousNightAgentService(
-                documentRepository, ollamaProvider, assistantProperties, objectMapper,
+                documentRepository, assistantProperties, objectMapper,
                 indexingAdminService, embeddingBackfillService, true, "0 0 2 * * *", 5);
         night.setSelfHealingAgentService(selfHealingAgent);
 

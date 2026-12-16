@@ -104,6 +104,15 @@ public interface DocumentService {
                                    String languageCode, Pageable pageable);
 
     /**
+     * Tìm kiếm tài liệu đã công bố với bộ lọc mở rộng theo khoa và bộ môn.
+     */
+    default Page<Document> searchPublished(String keyword, Long categoryId, Long facultyId, Long departmentId,
+                                           LearningResourceType resourceType, EducationLevel educationLevel,
+                                           LicenseType licenseType, String languageCode, Pageable pageable) {
+        return searchPublished(keyword, categoryId, resourceType, educationLevel, licenseType, languageCode, pageable);
+    }
+
+    /**
      * Lấy danh sách tài liệu liên quan đã công bố (dùng cho gợi ý tài liệu tương tự).
      *
      * @param document Tài liệu gốc.

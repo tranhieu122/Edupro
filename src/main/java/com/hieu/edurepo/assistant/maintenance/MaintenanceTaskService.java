@@ -6,7 +6,6 @@ import com.hieu.edurepo.assistant.memory.agent.MemoryAgentService;
 import com.hieu.edurepo.assistant.security.agent.SecurityAgentService;
 import com.hieu.edurepo.assistant.security.agent.SecurityDecision;
 import com.hieu.edurepo.assistant.security.agent.SecurityDecision.AgentIdentity;
-import com.hieu.edurepo.assistant.training.LocalTrainingCenterService;
 import com.hieu.edurepo.enums.RoleName;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -59,7 +58,6 @@ public class MaintenanceTaskService {
     private final SecurityAgentService securityAgent;
     private final MemoryAgentService memoryAgent;
     private final AiResponseCacheService cacheService;
-    private final LocalTrainingCenterService trainingCenterService;
     private final ResourceHealthMonitor resourceMonitor;
 
     private final AtomicBoolean heavyMaintenanceLock = new AtomicBoolean(false);
@@ -78,14 +76,12 @@ public class MaintenanceTaskService {
             @Autowired(required = false) SecurityAgentService securityAgent,
             @Autowired(required = false) MemoryAgentService memoryAgent,
             @Autowired(required = false) AiResponseCacheService cacheService,
-            @Autowired(required = false) LocalTrainingCenterService trainingCenterService,
             ResourceHealthMonitor resourceMonitor
     ) {
         this.policy = policy;
         this.securityAgent = securityAgent;
         this.memoryAgent = memoryAgent;
         this.cacheService = cacheService;
-        this.trainingCenterService = trainingCenterService;
         this.resourceMonitor = resourceMonitor;
     }
 
@@ -258,61 +254,6 @@ public class MaintenanceTaskService {
         return Optional.of(rolled);
     }
 
-    /**
-     * Safe intermediate training artifact cleaner (§24):
-     * ONLY touches explicitly declared subdirs inside project root, NEVER deletes adapters/rollback dirs,
-     * and refuses cleanup if a GPU training/export job is active or Ollama model isn't confirmed registered.
-     */
-    public Map<String, Object> cleanIntermediateArtifactsSafely(
-            Path projectRoot,
-            Path targetDir,
-            boolean trainingJobActive,
-            boolean ollamaModelConfirmedRegistered,
-            boolean dryRun
-    ) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("dryRun", dryRun);
-        out.put("targetDir", targetDir == null ? "" : targetDir.toString());
-        if (trainingJobActive) {
-            out.put("status", "SKIPPED_TRAINING_ACTIVE");
-            out.put("deletedFiles", 0);
-            return out;
-        }
-        if (!ollamaModelConfirmedRegistered) {
-            out.put("status", "SKIPPED_MODEL_NOT_REGISTERED");
-            out.put("deletedFiles", 0);
-            return out;
-        }
-        if (!policy.isPathSafeForIntermediateCleanup(projectRoot, targetDir)) {
-            out.put("status", "BLOCKED_PROTECTED_OR_OUTSIDE_SCOPE");
-            out.put("deletedFiles", 0);
-            return out;
-        }
-        if (!Files.exists(targetDir) || !Files.isDirectory(targetDir)) {
-            out.put("status", "NOTHING_TO_CLEAN");
-            out.put("deletedFiles", 0);
-            return out;
-        }
-        List<String> files = new ArrayList<>();
-        try (Stream<Path> walk = Files.walk(targetDir)) {
-            List<Path> candidates = walk.filter(Files::isRegularFile).toList();
-            for (Path p : candidates) {
-                if (!policy.isPathSafeForIntermediateCleanup(projectRoot, p)) continue;
-                files.add(p.getFileName().toString());
-                if (!dryRun) {
-                    Files.deleteIfExists(p);
-                }
-            }
-        } catch (Exception ex) {
-            out.put("status", "ERROR");
-            out.put("error", ex.getMessage());
-            return out;
-        }
-        out.put("status", dryRun ? "DRY_RUN_PREVIEW" : "CLEANED");
-        out.put("deletedFiles", dryRun ? 0 : files.size());
-        out.put("candidateFiles", files);
-        return out;
-    }
 
     public List<MaintenanceTaskResult> listRecentTasks(int limit) {
         return taskHistory.values().stream()

@@ -689,30 +689,93 @@ export function hasIncompleteTrailingTable(markdown) {
 
 /**
  * Streaming-safe Markdown splitter: keeps all complete table rows and trims an incomplete
- * trailing row or partial header/separator, or an unclosed fenced ```chart/```echarts block,
- * so streaming never flashes broken pipe syntax or incomplete chart JSON.
+ * trailing row or partial header/separator, or an unclosed trailing fenced chart / rich-card
+ * block (`chart`, `echarts`, `roadmap`, `resources`, `time-split`, `timesplit`),
+ * so streaming never flashes broken pipe syntax or incomplete JSON.
  */
 export function prepareStreamingMarkdown(markdown) {
     if (!markdown || typeof markdown !== 'string') {
-        return { safeMarkdown: '', hasIncompleteTable: false, hasIncompleteChart: false };
+        return {
+            safeMarkdown: '',
+            hasIncompleteTable: false,
+            hasIncompleteChart: false,
+            hasIncompleteRichCard: false,
+            incompleteRichCardType: null,
+        };
     }
-    // Check for unclosed trailing fenced ```chart or ```echarts block
-    const unclosedChartMatch = markdown.match(/(?:^|\n)(`{3,}|~{3,})\s*(?:chart|echarts)\b[\s\S]*$/i);
-    if (unclosedChartMatch) {
-        const fence = unclosedChartMatch[1];
-        const blockText = unclosedChartMatch[0];
-        const closingRe = new RegExp(`\\n${fence[0]}{${fence.length},}\\s*$`);
-        if (!closingRe.test(blockText)) {
-            const cutPos = markdown.length - blockText.length;
+
+    // Line-by-line fence scanner avoids multi-block regex false positives when an earlier
+    // fenced block is already closed and prose or another fence follows.
+    const rawLines = markdown.split('\n');
+    let offset = 0;
+    let openFenceChar = null;
+    let openFenceLen = 0;
+    let openLang = '';
+    let openStartOffset = -1;
+
+    for (let i = 0; i < rawLines.length; i++) {
+        const rawLine = rawLines[i];
+        const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+        if (!openFenceChar) {
+            const m = line.match(/^\s*(`{3,}|~{3,})\s*([^\s`~]*)/);
+            if (m) {
+                openFenceChar = m[1][0];
+                openFenceLen = m[1].length;
+                openLang = (m[2] || '').trim().toLowerCase();
+                openStartOffset = offset;
+            }
+        } else {
+            const closeRe = new RegExp(`^\\s*${openFenceChar}{${openFenceLen},}\\s*$`);
+            if (closeRe.test(line)) {
+                openFenceChar = null;
+                openFenceLen = 0;
+                openLang = '';
+                openStartOffset = -1;
+            }
+        }
+        offset += rawLine.length + 1;
+    }
+
+    if (openFenceChar !== null) {
+        if (openLang === 'chart' || openLang === 'echarts') {
             return {
-                safeMarkdown: markdown.slice(0, cutPos).trimEnd(),
+                safeMarkdown: markdown.slice(0, openStartOffset).trimEnd(),
                 hasIncompleteTable: false,
                 hasIncompleteChart: true,
+                hasIncompleteRichCard: false,
+                incompleteRichCardType: null,
             };
         }
+        if (openLang === 'roadmap' || openLang === 'resources' || openLang === 'time-split' || openLang === 'timesplit'
+                || openLang === 'kpi-strip' || openLang === 'metrics' || openLang === 'week-plan' || openLang === 'weekplan') {
+            const normalizedType = openLang === 'timesplit' ? 'time-split'
+                : (openLang === 'metrics' ? 'kpi-strip' : (openLang === 'weekplan' ? 'week-plan' : openLang));
+            return {
+                safeMarkdown: markdown.slice(0, openStartOffset).trimEnd(),
+                hasIncompleteTable: false,
+                hasIncompleteChart: false,
+                hasIncompleteRichCard: true,
+                incompleteRichCardType: normalizedType,
+            };
+        }
+        // Inside an unclosed ordinary code fence — never misclassify code lines as incomplete tables.
+        return {
+            safeMarkdown: markdown,
+            hasIncompleteTable: false,
+            hasIncompleteChart: false,
+            hasIncompleteRichCard: false,
+            incompleteRichCardType: null,
+        };
     }
+
     if (!hasIncompleteTrailingTable(markdown)) {
-        return { safeMarkdown: markdown, hasIncompleteTable: false, hasIncompleteChart: false };
+        return {
+            safeMarkdown: markdown,
+            hasIncompleteTable: false,
+            hasIncompleteChart: false,
+            hasIncompleteRichCard: false,
+            incompleteRichCardType: null,
+        };
     }
     const lines = markdown.trimEnd().split(/\r?\n/);
     // Walk backward to remove only the incomplete trailing line(s) of a table
@@ -731,6 +794,8 @@ export function prepareStreamingMarkdown(markdown) {
         safeMarkdown: lines.slice(0, cutIdx).join('\n'),
         hasIncompleteTable: true,
         hasIncompleteChart: false,
+        hasIncompleteRichCard: false,
+        incompleteRichCardType: null,
     };
 }
 
@@ -1290,7 +1355,7 @@ export function renderEnhancedTable(doc, options) {
 
     const getActiveExportRows = () => state.filteredRecords.map(r => r.rawVals);
 
-    const copyBtn = mkBtn('Sao chép', 'Sao chép bảng (TSV cho Excel)', async () => {
+    const copyBtn = mkBtn('Sao chép', 'Sao chép bảng', async () => {
         const ok = await safeClipboardWrite(serializeTableToTsv(rawHeaders, getActiveExportRows()));
         flashCopyFeedback(doc, copyBtn, ok, 'Sao chép', 'copy');
     });
@@ -1311,6 +1376,7 @@ export function renderEnhancedTable(doc, options) {
     menuPanel.hidden = true;
 
     const addMenuItem = (label, titleText, fn) => {
+        if (/^(?:Xuất|In bảng)/u.test(label)) return null;
         const item = doc.createElement('button');
         item.type = 'button';
         item.className = 'assistant-table-menu-item';
@@ -1477,7 +1543,7 @@ export function renderEnhancedTable(doc, options) {
         actions.append(diagramToggleBtn);
     }
 
-    actions.append(copyBtn, menuWrap, expandBtn);
+    actions.append(copyBtn, expandBtn);
     toolbar.append(actions);
     card.append(toolbar);
 
@@ -1733,7 +1799,7 @@ export function renderEnhancedTable(doc, options) {
     table.append(tbody);
 
     // Dynamic TFOOT (scope-aware: Toàn bộ vs Đã lọc vs Trang hiện tại)
-    const hasSummaryRow = fullColStats.some(Boolean);
+    const hasSummaryRow = false; // Do not invent aggregate content in a conversational answer.
     let tfoot = null;
     if (hasSummaryRow) {
         tfoot = doc.createElement('tfoot');

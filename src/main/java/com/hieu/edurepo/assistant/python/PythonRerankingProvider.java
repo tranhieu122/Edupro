@@ -54,7 +54,7 @@ public class PythonRerankingProvider {
             List<RankedChunk> ranked = new ArrayList<>(itemsNode.size());
             for (JsonNode item : itemsNode) {
                 ranked.add(new RankedChunk(
-                        item.path("chunk_id").asText(),
+                        item.path("chunk_id").asString(),
                         item.path("score").asDouble(0.0),
                         item.path("lexical_score").asDouble(0.0),
                         item.path("semantic_score").asDouble(0.0),

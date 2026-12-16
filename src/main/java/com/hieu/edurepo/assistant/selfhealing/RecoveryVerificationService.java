@@ -5,7 +5,7 @@ import com.hieu.edurepo.assistant.knowledge.KnowledgeAgentService;
 import com.hieu.edurepo.assistant.maintenance.*;
 import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.ComponentHealthResult;
 import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.SystemHealthSnapshot;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
+import com.hieu.edurepo.assistant.provider.ChatApiReadiness;
 import com.hieu.edurepo.assistant.reflection.ReflectionAgentService;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.*;
 import com.hieu.edurepo.assistant.retrieval.DocumentIndexingAdminService;
@@ -30,7 +30,7 @@ import java.util.*;
 @Service
 public class RecoveryVerificationService {
 
-    private final OllamaChatProvider ollamaProvider;
+    private final ChatApiReadiness chatApiProvider;
     private final DatabaseHealthMonitor databaseMonitor;
     private final SystemHealthMonitor systemHealthMonitor;
     private final EmbeddingBackfillService embeddingBackfillService;
@@ -42,7 +42,7 @@ public class RecoveryVerificationService {
 
     @Autowired
     public RecoveryVerificationService(
-            @Autowired(required = false) OllamaChatProvider ollamaProvider,
+            @Autowired(required = false) ChatApiReadiness chatApiProvider,
             @Autowired(required = false) DatabaseHealthMonitor databaseMonitor,
             @Autowired(required = false) SystemHealthMonitor systemHealthMonitor,
             @Autowired(required = false) EmbeddingBackfillService embeddingBackfillService,
@@ -52,7 +52,7 @@ public class RecoveryVerificationService {
             @Lazy @Autowired(required = false) KnowledgeAgentService knowledgeAgent,
             SelfHealingPolicy policy
     ) {
-        this.ollamaProvider = ollamaProvider;
+        this.chatApiProvider = chatApiProvider;
         this.databaseMonitor = databaseMonitor;
         this.systemHealthMonitor = systemHealthMonitor;
         this.embeddingBackfillService = embeddingBackfillService;
@@ -98,21 +98,9 @@ public class RecoveryVerificationService {
         }
 
         switch (playbook.playbookId()) {
-            case RecoveryPlaybookRegistry.PB_01_OLLAMA_CONNECTION, RecoveryPlaybookRegistry.PB_02_MODEL_LOADING -> {
-                if (ollamaProvider != null) {
-                    boolean healthy = ollamaProvider.isHealthy();
-                    String model = ollamaProvider.getActiveEduRepoModel();
-                    List<String> installed = ollamaProvider.listInstalledModels(false);
-                    if (healthy) passedChecks.add("Ollama isHealthy() == true");
-                    else failedChecks.add("Ollama vẫn không kết nối được sau phục hồi.");
-                    if ("edurepo-qwen35:2b".equals(model) || (model != null && installed != null && installed.contains(model))) {
-                        passedChecks.add("Mô hình đúng phiên bản: " + model);
-                    } else {
-                        failedChecks.add("Không tìm thấy mô hình mục tiêu trên Ollama local: " + model);
-                    }
-                } else {
-                    passedChecks.add("Đã hoàn tất kiểm tra kết nối ở chế độ cục bộ.");
-                }
+            case RecoveryPlaybookRegistry.PB_01_CHAT_API_CONNECTION, RecoveryPlaybookRegistry.PB_02_MODEL_LOADING -> {
+                if (chatApiProvider != null && chatApiProvider.isAvailable()) passedChecks.add("API configured and circuit closed");
+                else failedChecks.add("Chat API unavailable");
             }
             case RecoveryPlaybookRegistry.PB_05_DATABASE_CONNECTION -> {
                 if (databaseMonitor != null) {

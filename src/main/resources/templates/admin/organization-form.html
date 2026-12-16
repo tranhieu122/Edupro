@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${editingFaculty} ? 'Cập nhật khoa | EduRepo' : 'Cập nhật bộ môn | EduRepo'">Cập nhật cơ cấu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -56,11 +57,11 @@
                 </div>
                 <div style="display: grid; gap: 1rem; margin-top: 1rem;">
                     <div style="padding: 1rem; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0;">
-                        <span style="font-size: 0.78rem; color: #64748b; font-weight: 750; text-transform: uppercase;">Bộ môn trực thuộc</span>
+                        <span style="font-size: 0.78rem; color: #000000; font-weight: 750; text-transform: uppercase;">Bộ môn trực thuộc</span>
                         <strong style="display: block; font-size: 1.75rem; color: #0f172a; margin-top: 0.25rem;" th:text="${departmentCount}">0</strong>
                     </div>
                     <div style="padding: 1rem; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0;">
-                        <span style="font-size: 0.78rem; color: #64748b; font-weight: 750; text-transform: uppercase;">Tài liệu liên quan</span>
+                        <span style="font-size: 0.78rem; color: #000000; font-weight: 750; text-transform: uppercase;">Tài liệu liên quan</span>
                         <strong style="display: block; font-size: 1.75rem; color: #4f46e5; margin-top: 0.25rem;" th:text="${documentCount}">0</strong>
                     </div>
                 </div>
@@ -107,7 +108,7 @@
                 </div>
                 <div style="display: grid; gap: 1rem; margin-top: 1rem;">
                     <div style="padding: 1rem; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0;">
-                        <span style="font-size: 0.78rem; color: #64748b; font-weight: 750; text-transform: uppercase;">Tài liệu thuộc bộ môn</span>
+                        <span style="font-size: 0.78rem; color: #000000; font-weight: 750; text-transform: uppercase;">Tài liệu thuộc bộ môn</span>
                         <strong style="display: block; font-size: 1.75rem; color: #4f46e5; margin-top: 0.25rem;" th:text="${documentCount}">0</strong>
                     </div>
                 </div>

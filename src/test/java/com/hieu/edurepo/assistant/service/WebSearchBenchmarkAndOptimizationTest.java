@@ -34,6 +34,61 @@ class WebSearchBenchmarkAndOptimizationTest {
 
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
+    @Test
+    void oneInitialQueryCanAddSupplementalEvidence() throws Exception {
+        AtomicInteger searches = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/responses", exchange -> {
+            JsonNode request = JSON.readTree(exchange.getRequestBody().readAllBytes());
+            String format = request.path("text").path("format").path("name").asString("");
+            if ("research_plan".equals(format)) {
+                sendJson(exchange, 200, wrapOutputText("""
+                        {"goal":"So sánh công nghệ","topics":["Java"],"queries":["Java official guide"],
+                        "sourceTypes":["docs"],"languages":["en"],"answerOutline":"So sánh",
+                        "learnerProfile":"Sinh viên","knowledgeMap":"Java","assumptions":[],"timeBudget":""}
+                        """));
+            } else if ("research_gap".equals(format)) {
+                sendJson(exchange, 200, wrapOutputText(
+                        "{\"needMore\":true,\"query\":\"Spring official guide\",\"reason\":\"Thiếu nguồn\"}"));
+            } else if (!request.path("tools").isEmpty()) {
+                int n = searches.incrementAndGet();
+                String url = "https://docs.example.org/guide-" + n;
+                String answer = "Tài liệu chính thức [1]";
+                String payload = """
+                        {"output":[{"type":"message","content":[{"type":"output_text","text":%s,
+                        "annotations":[{"type":"url_citation","start_index":%d,"end_index":%d,
+                        "title":"Official Guide %d","url":"%s"}]}]}]}
+                        """.formatted(JSON.writeValueAsString(answer), answer.indexOf("[1]"),
+                        answer.indexOf("[1]") + 3, n, url);
+                sendJson(exchange, 200, payload);
+            } else {
+                sendJson(exchange, 200, wrapOutputText("{\"answer\":\"Đọc [W1] và [W2].\"}"));
+            }
+        });
+        server.start();
+        try {
+            UserRepository users = mock(UserRepository.class);
+            when(users.findById(1L)).thenReturn(Optional.of(adminUser(1L)));
+            AssistantProperties assistant = new AssistantProperties();
+            assistant.setOpenAiApiKey("test-key-local");
+            assistant.setOpenAiBaseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+            WebSearchProperties web = new WebSearchProperties();
+            web.setModel("test-model");
+            var metrics = new WebSearchMetrics(new SimpleMeterRegistry(), web);
+            var service = new AdminWebResearchService(users, assistant, web,
+                    new WebSearchCacheService(web, metrics), new WebSearchResilience(web), metrics, JSON);
+
+            var result = service.search(1L, "So sánh Java và Spring Boot cho học tập",
+                    List.of(), ResearchIntent.Depth.STANDARD);
+
+            assertEquals(2, searches.get());
+            assertEquals(2, result.resources().size());
+            assertTrue(result.answer().contains("guide-2"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static final List<String> SIMPLE_QUESTIONS = List.of(
             "Spring Boot là gì?",
             "Java có phiên bản LTS nào?",

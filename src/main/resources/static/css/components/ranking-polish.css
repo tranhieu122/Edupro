@@ -45,7 +45,7 @@
 }
 .ranking-analytics-section .ranking-card-subtitle {
     margin-top: .2rem;
-    color: #475569;
+    color: #000000;
     font-size: .88rem;
 }
 
@@ -127,7 +127,7 @@
     border-top: 1px dashed #e2e8f0;
 }
 .ranking-analytics-section .ranking-column-gridline small {
-    color: #64748b;
+    color: #000000;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
 }
@@ -141,7 +141,7 @@
     padding: 0 .45rem;
     border-radius: 999px;
     background: #eef2f7;
-    color: #334155;
+    color: #000000;
     font-size: .72rem;
     font-weight: 800;
     transition: background-color .25s ease, color .25s ease, transform .3s var(--rk-ease);

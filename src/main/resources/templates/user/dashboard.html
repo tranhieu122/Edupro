@@ -2,11 +2,12 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Bảng điều khiển học tập cá nhân trên hệ thống học liệu số EduRepo.">
     <title>Bảng điều khiển cá nhân | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
 </head>
 <body class="user-dashboard-page">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -37,18 +38,23 @@
                 </div>
             </div>
             <div class="user-dash-hero-actions">
-                <a class="button user-dash-btn-primary" th:href="@{/repository}">
-                    Khám phá học liệu <span aria-hidden="true">→</span>
+                <a class="user-dash-btn user-dash-btn-primary" th:href="@{/explore}">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                    <span>Khám phá học liệu</span>
+                    <span aria-hidden="true">→</span>
                 </a>
-                <a class="button user-dash-btn-secondary" th:href="@{/library}">
-                    Thư viện của tôi
+                <a class="user-dash-btn user-dash-btn-secondary" th:href="@{/library}">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    <span>Thư viện của tôi</span>
                 </a>
-                <a class="button user-dash-btn-secondary" th:href="@{/assistant}">
-                    Trợ lý AI
+                <a class="user-dash-btn user-dash-btn-secondary" th:href="@{/assistant}">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.75l1.45 5.8L19.25 10l-5.8 1.45L12 17.25l-1.45-5.8L4.75 10l5.8-1.45L12 2.75Z"/></svg>
+                    <span>Trợ lý AI</span>
                 </a>
                 <a sec:authorize="hasRole('USER') and !hasAnyRole('SUBMITTER','ADMIN')"
-                   class="button user-dash-btn-ghost" th:href="@{/submitter-request}">
-                    Yêu cầu quyền nộp tài liệu
+                   class="user-dash-btn user-dash-btn-ghost" th:href="@{/submitter-request}">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span>Yêu cầu quyền nộp tài liệu</span>
                 </a>
             </div>
         </section>

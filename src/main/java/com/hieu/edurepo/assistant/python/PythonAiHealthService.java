@@ -60,7 +60,7 @@ public class PythonAiHealthService {
         }
         try {
             JsonNode health = client.get("/health", properties.getConnectTimeoutMillis(), false);
-            info.put("status", health.path("status").asText("UP"));
+            info.put("status", health.path("status").asString("UP"));
             info.put("uptimeSeconds", health.path("uptime_seconds").asDouble(0.0));
             info.put("ready", true);
 
@@ -75,7 +75,7 @@ public class PythonAiHealthService {
                 info.put("queuedRequests", metrics.path("queued_requests").asInt(0));
                 info.put("p50LatencyMs", metrics.path("p50_latency_ms").asDouble(0.0));
                 info.put("p95LatencyMs", metrics.path("p95_latency_ms").asDouble(0.0));
-                info.put("embeddingModel", metrics.path("embedding_model").path("model_id").asText(properties.getEmbeddingModelId()));
+                info.put("embeddingModel", metrics.path("embedding_model").path("model_id").asString(properties.getEmbeddingModelId()));
             } catch (Exception ignored) {
                 // Health is UP; metrics optional if token mismatch
             }

@@ -27,7 +27,7 @@
 
 .library-category-chart-heading p {
     margin: 0;
-    color: #334155;
+    color: #000000;
     font-size: .92rem;
     line-height: 1.55;
 }
@@ -190,7 +190,7 @@
 .library-category-chart-key { width: 11px; height: 11px; border-radius: 3px; background: var(--slice-color); }
 .library-category-chart-name { overflow-wrap: anywhere; color: #0f172a; }
 .library-category-chart-legend strong { color: #0b1220; font-weight: 750; font-variant-numeric: tabular-nums; }
-.library-category-chart-legend small { color: #334155; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.library-category-chart-legend small { color: #000000; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
 .library-category-chart-empty { grid-column: 2; margin: 0; padding: 2rem; border: 1px dashed #cedbf0; border-radius: 12px; color: #60708a; text-align: center; }
 
 @media (max-width: 900px) {

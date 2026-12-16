@@ -15,7 +15,7 @@ import {
     detectUnclosedTrailingCodeFence,
     getActiveEditorCount,
     disposeAllAssistantEditors,
-    createCodeBlockElement,
+    createCodeBlockElement, openCodeWorkspaceModal,
 } from '../../main/resources/static/js/assistant-code.js';
 import { renderMarkdown, renderStreamingMarkdown } from '../../main/resources/static/js/assistant-markdown.js';
 
@@ -208,10 +208,12 @@ test('Fullscreen Code Workspace supports Edit (with Monaco fallback), Undo/Redo,
     const block = createCodeBlockElement(doc, 'json:config.json', ['{"a":1,"b":2}']);
     host.appendChild(block);
 
-    const editBtn = flatten(block).find(e => e.tag === 'button' && e.textContent === 'Chỉnh sửa');
-    assert.ok(editBtn);
-    editBtn.events.click();
 
+    const copy = flatten(block).find(e => e.tag === 'button' && e.textContent === 'Sao chép');
+    assert.ok(copy);
+    assert.equal(flatten(block).some(e => e.textContent === 'Chỉnh sửa'), false);
+    openCodeWorkspaceModal(doc, { lang: 'json', filename: 'config.json',
+        originalCode: '{"a":1,"b":2}', editedCode: '{"a":1,"b":2}' }, { triggerBtn: copy });
     const modals = flatten(doc.body).filter(e => e.attributes.role === 'dialog');
     assert.equal(modals.length, 1);
 
@@ -241,7 +243,7 @@ test('Fullscreen Code Workspace supports Edit (with Monaco fallback), Undo/Redo,
     // Escape closes modal, disposes editor, restores focus
     doc.listeners.keydown({ key: 'Escape', preventDefault() {} });
     assert.equal(flatten(doc.body).filter(e => e.attributes.role === 'dialog').length, 0);
-    assert.equal(editBtn.focused, true);
+    assert.equal(copy.focused, true);
     disposeAllAssistantEditors();
     assert.equal(getActiveEditorCount(), 0);
 });

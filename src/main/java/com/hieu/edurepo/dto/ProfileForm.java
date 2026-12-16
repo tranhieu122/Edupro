@@ -3,6 +3,9 @@ package com.hieu.edurepo.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
 
 /**
  * Đối tượng truyền dữ liệu (DTO) biểu mẫu chỉnh sửa thông tin hồ sơ cá nhân của người dùng.
@@ -23,6 +26,18 @@ public class ProfileForm {
     @Pattern(regexp = "[0-9+() .-]*", message = "Số điện thoại không hợp lệ.")
     private String phoneNumber;
 
+    /** Ngày sinh (định dạng ISO yyyy-MM-dd) */
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate dateOfBirth;
+
+    /** Giới tính (MALE, FEMALE, OTHER) */
+    @Size(max = 20, message = "Giới tính không hợp lệ.")
+    private String gender;
+
+    /** Định hướng nghề nghiệp (mã enum CareerTrack) */
+    @Size(max = 64, message = "Định hướng nghề nghiệp không hợp lệ.")
+    private String careerTrack;
+
     /** Đơn vị công tác, trường đại học hoặc khoa (tối đa 150 ký tự) */
     @Size(max = 150, message = "Đơn vị tối đa 150 ký tự.")
     private String affiliation;
@@ -37,8 +52,21 @@ public class ProfileForm {
     public String getPhoneNumber() { return phoneNumber; }
     public void setPhoneNumber(String value) { phoneNumber = value; }
 
+    public LocalDate getDateOfBirth() { return dateOfBirth; }
+    public void setDateOfBirth(LocalDate value) { dateOfBirth = value; }
+
+    public String getGender() { return gender; }
+    public void setGender(String value) { gender = value; }
+
+    public String getCareerTrack() { return careerTrack; }
+    public void setCareerTrack(String value) { careerTrack = value; }
+
     public String getAffiliation() { return affiliation; }
     public void setAffiliation(String value) { affiliation = value; }
+
+    /** Alias cho {@code affiliation} để hỗ trợ trường {@code organization} từ giao diện. */
+    public String getOrganization() { return affiliation; }
+    public void setOrganization(String value) { affiliation = value; }
 
     public String getBio() { return bio; }
     public void setBio(String value) { bio = value; }

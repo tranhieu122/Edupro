@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Chi tiết nhật ký | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
 </head>
 <body class="audit-log-page">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -13,7 +14,7 @@
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
     <main id="main-content" class="content workspace-content">
-        <nav class="breadcrumb" style="display: flex; align-items: center; gap: 0.5rem; color: #64748b; font-size: 0.88rem; margin-bottom: 1.25rem;">
+        <nav class="breadcrumb" style="display: flex; align-items: center; gap: 0.5rem; color: #000000; font-size: 0.88rem; margin-bottom: 1.25rem;">
             <a th:href="@{/admin/audit-logs}" style="color: #4f46e5; text-decoration: none; font-weight: 700;">Nhật ký hệ thống</a>
             <span>/</span>
             <strong th:text="|Bản ghi #${log.id}|" style="color: #0f172a;">Chi tiết</strong>

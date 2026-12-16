@@ -129,7 +129,7 @@
 .notification-card p,
 .notification-body {
     margin: .35rem 0 0;
-    color: #475569;
+    color: #000000;
     line-height: 1.65;
     overflow-wrap: anywhere;
 }
@@ -145,7 +145,7 @@
 
 .notification-meta {
     margin-top: .65rem;
-    color: #64748b;
+    color: #000000;
     font-size: .76rem;
 }
 

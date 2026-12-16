@@ -88,7 +88,7 @@ public class RecoveryStrategyService {
         String fallbackId = switch (subCategory == null ? "" : subCategory) {
             case "PDF_EXTRACTION" -> RecoveryPlaybookRegistry.PB_11_OCR_RECOVERY;
             case "INDEXING_RECOVERY" -> RecoveryPlaybookRegistry.PB_10_PDF_EXTRACTION;
-            case "OLLAMA_CONNECTION" -> RecoveryPlaybookRegistry.PB_02_MODEL_LOADING;
+            case "CHAT_API_CONNECTION" -> RecoveryPlaybookRegistry.PB_02_MODEL_LOADING;
             case "GPU_OOM" -> RecoveryPlaybookRegistry.PB_04_RAM_PRESSURE;
             case "RAG_EMPTY_RESULT" -> RecoveryPlaybookRegistry.PB_07_INDEXING_RECOVERY;
             default -> null;

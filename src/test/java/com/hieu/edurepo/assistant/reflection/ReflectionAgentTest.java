@@ -7,7 +7,6 @@ import com.hieu.edurepo.assistant.agent.AgentToolHandler;
 import com.hieu.edurepo.assistant.agent.AgentToolRegistry;
 import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.dto.AssistantData;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.*;
 import com.hieu.edurepo.assistant.retrieval.CitationValidationService;
 import com.hieu.edurepo.assistant.retrieval.GroundedAnswerValidator;
@@ -41,7 +40,6 @@ class ReflectionAgentTest {
     private ReflectionMetricsService metricsService;
     private ReflectionEvaluationService evaluationService;
     private ReflectionAgentService reflectionAgent;
-    private OllamaChatProvider mockOllama;
     private AgentToolRegistry toolRegistry;
 
     @BeforeEach
@@ -55,7 +53,7 @@ class ReflectionAgentTest {
 
         policy = new ReflectionPolicy();
         AssistantProperties props = new AssistantProperties();
-        props.setLocalTrainerDir(tempDir.toString());
+        props.setAgentDataDir(tempDir.toString());
         metricsService = new ReflectionMetricsService(props, config, policy, new ObjectMapper());
 
         AgentPermissionGuard permGuard = new AgentPermissionGuard();
@@ -73,15 +71,12 @@ class ReflectionAgentTest {
         when(searchHandler.metadata()).thenReturn(searchMeta);
         toolRegistry = new AgentToolRegistry(permGuard, List.of(searchHandler));
 
-        mockOllama = Mockito.mock(OllamaChatProvider.class);
-        when(mockOllama.isEnabled()).thenReturn(false);
-        when(mockOllama.isHealthy()).thenReturn(false);
 
         CitationValidationService cit = new CitationValidationService();
         evaluationService = new ReflectionEvaluationService(
                 policy, new SelfRagEvaluator(), new GroundedAnswerValidator(cit), cit,
-                permGuard, argValidator, toolRegistry, mockOllama, config);
-        reflectionAgent = new ReflectionAgentService(config, policy, evaluationService, metricsService, mockOllama);
+                permGuard, argValidator, toolRegistry, config);
+        reflectionAgent = new ReflectionAgentService(config, policy, evaluationService, metricsService);
     }
 
     private static AssistantData.Chunk chunk(long docId, int page, String content) {
@@ -357,10 +352,8 @@ class ReflectionAgentTest {
     }
 
     @Test
-    void t24_ollamaOfflineStillWorksDeterministically() {
+    void t24_chatApiOfflineStillWorksDeterministically() {
         config.setLlmSemanticEnabled(true);
-        when(mockOllama.isEnabled()).thenReturn(true);
-        when(mockOllama.isHealthy()).thenReturn(false);
 
         var c = chunk(12L, 1, "Cơ sở dữ liệu quan hệ sử dụng bảng, khóa chính và khóa ngoại để đảm bảo toàn vẹn dữ liệu.");
         var out = reflectionAgent.reflect(ReflectionInput.builder(
@@ -380,7 +373,7 @@ class ReflectionAgentTest {
             return evaluationService.evaluate(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3));
         }).when(slowEval).evaluate(any(), anyString(), any(), Mockito.anyLong());
 
-        ReflectionAgentService slowAgent = new ReflectionAgentService(config, policy, slowEval, metricsService, mockOllama);
+        ReflectionAgentService slowAgent = new ReflectionAgentService(config, policy, slowEval, metricsService);
         var out = slowAgent.reflect(ReflectionInput.builder(
                 "Array là gì?", "Array là cấu trúc lưu phần tử liên tiếp trong bộ nhớ.", ReflectionFlowType.GENERAL_QA).build());
         assertTrue(out.timedOut());
@@ -394,7 +387,7 @@ class ReflectionAgentTest {
         ReflectionEvaluationService brokenSecEval = Mockito.mock(ReflectionEvaluationService.class);
         when(brokenSecEval.evaluateMandatorySecurity(any(), anyString())).thenThrow(new RuntimeException("Guard crash"));
 
-        ReflectionAgentService guardedAgent = new ReflectionAgentService(config, policy, brokenSecEval, metricsService, mockOllama);
+        ReflectionAgentService guardedAgent = new ReflectionAgentService(config, policy, brokenSecEval, metricsService);
         var out = guardedAgent.reflect(ReflectionInput.builder(
                 "Câu hỏi bất kỳ", "Câu trả lời chưa kiểm chứng an toàn", ReflectionFlowType.GENERAL_QA).build());
         assertTrue(out.securityBlocked());

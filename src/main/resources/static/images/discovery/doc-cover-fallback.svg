@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400" role="img" aria-label="Bìa tài liệu học thuật">
+  <defs>
+    <linearGradient id="doc-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#eef2ff"/>
+    </linearGradient>
+    <linearGradient id="doc-band" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Cover base -->
+  <rect width="300" height="400" fill="url(#doc-bg)"/>
+
+  <!-- Subtle book spine edge -->
+  <rect x="0" y="0" width="16" height="400" fill="#4f46e5" opacity="0.12"/>
+  <line x1="16" y1="0" x2="16" y2="400" stroke="#c7d2fe" stroke-width="1"/>
+
+  <!-- Top academic accent strip -->
+  <rect x="16" y="0" width="284" height="10" fill="url(#doc-band)"/>
+
+  <!-- Subtle corner rings -->
+  <circle cx="272" cy="56" r="54" fill="#4f46e5" opacity="0.06"/>
+  <circle cx="272" cy="56" r="32" fill="#4f46e5" opacity="0.06"/>
+
+  <!-- Central Document / Open Book Emblem -->
+  <g transform="translate(88, 96)">
+    <rect x="0" y="0" width="124" height="124" rx="28" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.5"/>
+    <g transform="translate(30, 32)">
+      <!-- Open book silhouette -->
+      <path d="M4 12 C16 6 26 8 32 14 C38 8 48 6 60 12 L60 52 C48 46 38 48 32 54 C26 48 16 46 4 52 Z" fill="#eef2ff" stroke="#4f46e5" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="32" y1="14" x2="32" y2="54" stroke="#4f46e5" stroke-width="2.2"/>
+      <line x1="12" y1="24" x2="24" y2="24" stroke="#818cf8" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="12" y1="33" x2="24" y2="33" stroke="#a5b4fc" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="40" y1="24" x2="52" y2="24" stroke="#818cf8" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="40" y1="33" x2="52" y2="33" stroke="#a5b4fc" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <!-- Abstract title & metadata bars -->
+  <rect x="48" y="254" width="204" height="12" rx="6" fill="#cbd5e1"/>
+  <rect x="70" y="276" width="160" height="10" rx="5" fill="#e2e8f0"/>
+  <rect x="96" y="302" width="108" height="8" rx="4" fill="#c7d2fe"/>
+
+  <!-- Bottom academic footer line -->
+  <line x1="44" y1="348" x2="256" y2="348" stroke="#cbd5e1" stroke-width="1"/>
+  <rect x="108" y="362" width="84" height="7" rx="3.5" fill="#94a3b8" opacity="0.6"/>
+</svg>

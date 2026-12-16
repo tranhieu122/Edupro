@@ -25,7 +25,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
  * Chuyển đổi mọi ngoại lệ thành ProblemDetail JSON thống nhất.
  * Tuyệt đối không trả về stack trace cho client, ghi log rõ ràng ở phía server.
  */
-@RestControllerAdvice(assignableTypes = {AssistantApiController.class, AssistantReindexConfirmationController.class, AdminRubricReviewController.class, ReviewAssistController.class, AiMetadataController.class, LearningMentorController.class, SmartDocumentUploadController.class})
+@RestControllerAdvice(assignableTypes = {AssistantApiController.class, AssistantReindexConfirmationController.class, AdminRubricReviewController.class, ReviewAssistController.class, AiMetadataController.class, LearningMentorController.class, SmartDocumentUploadController.class, com.hieu.edurepo.assistant.collaboration.CollaborationController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AssistantExceptionHandler {
 

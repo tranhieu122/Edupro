@@ -136,7 +136,7 @@
     justify-content: center;
     font-size: 0.84rem;
     font-weight: 600;
-    color: var(--er-rich-text-muted, #475569);
+    color: var(--er-rich-text-muted, #000000);
     background: rgba(255, 255, 255, 0.82);
     z-index: 2;
     pointer-events: none;
@@ -230,7 +230,7 @@
     border-radius: 10px;
     background: var(--er-rich-surface, #f8fafc);
     border: 1px dashed var(--er-rich-border-strong, #cbd5e1);
-    color: var(--er-rich-text-muted, #475569);
+    color: var(--er-rich-text-muted, #000000);
     font-family: var(--er-rich-font-mono, ui-monospace, monospace);
     font-size: 0.82rem;
 }
@@ -342,7 +342,7 @@
     padding: 8px 14px;
     border-bottom: 1px solid var(--er-rich-border, #e2e8f0);
     background: var(--er-rich-surface, #f8fafc);
-    color: var(--er-rich-text-muted, #475569);
+    color: var(--er-rich-text-muted, #000000);
     font-size: 0.78rem;
     font-weight: 600;
     flex-shrink: 0;

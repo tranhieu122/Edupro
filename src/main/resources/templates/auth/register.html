@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Tạo tài khoản học liệu số EduRepo.">
     <title>Đăng ký tài khoản | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
 </head>
 <body class="auth-page">
 <a class="skip-link" href="#register-form">Đi tới biểu mẫu đăng ký</a>
@@ -87,6 +88,40 @@
                                th:attr="aria-invalid=${#fields.hasErrors('email')},aria-describedby=${#fields.hasErrors('email') ? 'register-email-error' : null}">
                     </div>
                     <small id="register-email-error" class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></small>
+                </div>
+
+                <div class="form-field">
+                    <label for="phoneNumber">Số điện thoại</label>
+                    <div class="input-shell">
+                        <input id="phoneNumber" type="tel" th:field="*{phoneNumber}" placeholder="0912345678"
+                               maxlength="20" autocomplete="tel" inputmode="tel"
+                               th:attr="aria-invalid=${#fields.hasErrors('phoneNumber')},aria-describedby=${#fields.hasErrors('phoneNumber') ? 'phone-number-error' : null}">
+                    </div>
+                    <small id="phone-number-error" class="field-error" th:if="${#fields.hasErrors('phoneNumber')}" th:errors="*{phoneNumber}"></small>
+                </div>
+
+                <div class="form-row-2">
+                    <div class="form-field">
+                        <label for="dateOfBirth">Ngày sinh</label>
+                        <div class="input-shell">
+                            <input id="dateOfBirth" type="date" th:field="*{dateOfBirth}"
+                                   autocomplete="bday"
+                                   th:attr="aria-invalid=${#fields.hasErrors('dateOfBirth')},aria-describedby=${#fields.hasErrors('dateOfBirth') ? 'date-of-birth-error' : null}">
+                        </div>
+                        <small id="date-of-birth-error" class="field-error" th:if="${#fields.hasErrors('dateOfBirth')}" th:errors="*{dateOfBirth}"></small>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="gender">Giới tính</label>
+                        <div class="input-shell">
+                            <select id="gender" th:field="*{gender}"
+                                    th:attr="aria-invalid=${#fields.hasErrors('gender')},aria-describedby=${#fields.hasErrors('gender') ? 'gender-error' : null}">
+                                <option value="">-- Chọn giới tính --</option>
+                                <option th:each="opt : ${genderOptions}" th:value="${opt.key}" th:text="${opt.value}"></option>
+                            </select>
+                        </div>
+                        <small id="gender-error" class="field-error" th:if="${#fields.hasErrors('gender')}" th:errors="*{gender}"></small>
+                    </div>
                 </div>
 
                 <div class="form-field">

@@ -1,0 +1,1077 @@
+/* ==========================================================================
+   EduRepo Discovery Experience 12.0 — Clean Minimal Academic Styles
+   Pages: /explore & /explore/faculty/{id}
+   Light Mode + Dark Mode ([data-theme="dark"], .dark) · Responsive · A11y
+   ========================================================================== */
+
+:root {
+    --exp-bg: #f8fafc;
+    --exp-surface: #ffffff;
+    --exp-surface-subtle: #f1f5f9;
+    --exp-border: #cbd5e1;
+    --exp-border-hover: #6366f1;
+    --exp-ink: #000000;
+    --exp-ink-soft: #111111;
+    --exp-muted: #1a1a1a;
+    --exp-accent: #3730a3;
+    --exp-accent-hover: #312e81;
+    --exp-accent-soft: #eef2ff;
+    --exp-accent-border: rgba(55, 48, 163, 0.28);
+    --exp-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+    --exp-shadow-md: 0 12px 28px -12px rgba(79, 70, 229, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+    --exp-radius-sm: 10px;
+    --exp-radius-md: 14px;
+    --exp-radius-lg: 18px;
+    --exp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --exp-dur: 180ms;
+}
+
+[data-theme="dark"],
+.dark {
+    --exp-bg: #0b1120;
+    --exp-surface: #111827;
+    --exp-surface-subtle: #162033;
+    --exp-border: #334155;
+    --exp-border-hover: #818cf8;
+    --exp-ink: #ffffff;
+    --exp-ink-soft: #f1f5f9;
+    --exp-muted: #d1d5db;
+    --exp-accent: #a5b4fc;
+    --exp-accent-hover: #c7d2fe;
+    --exp-accent-soft: rgba(99, 102, 241, 0.2);
+    --exp-accent-border: rgba(165, 180, 252, 0.38);
+    --exp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 14px -4px rgba(0, 0, 0, 0.35);
+    --exp-shadow-md: 0 14px 30px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(129, 140, 248, 0.25);
+}
+
+/* --------------------------------------------------------------------------
+   1. Page Shell & Container
+   -------------------------------------------------------------------------- */
+body.explore-page {
+    background-color: var(--exp-bg);
+    color: var(--exp-ink);
+    overflow-x: clip;
+}
+
+body.explore-page .explore-section__subtitle,
+body.explore-page .explore-hero__subtitle,
+body.explore-page .faculty-card__desc,
+body.explore-page .faculty-card__stat,
+body.explore-page .department-card__faculty,
+body.explore-page .department-card__count,
+body.explore-page .category-discovery-card__count,
+body.explore-page .topic-pill,
+body.explore-page .topic-pill__count,
+body.explore-page .doc-card-v3__author,
+body.explore-page .doc-card-v3__meta,
+body.explore-page .doc-card-v3__stat {
+    color: var(--exp-ink);
+    font-weight: 600;
+}
+
+body.explore-page .category-discovery-card__name,
+body.explore-page .faculty-card__title,
+body.explore-page .department-card__name,
+body.explore-page .explore-section__title,
+body.explore-page .explore-hero__title,
+body.explore-page .doc-card-v3__title {
+    color: var(--exp-ink);
+    font-weight: 700;
+}
+
+.explore-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-bottom: 64px;
+}
+
+.explore-container {
+    width: 100%;
+    max-width: 1200px;
+    margin-inline: auto;
+    padding-inline: 24px;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+   2. Discovery Hero (Compact, Academic, No Heavy Gradients)
+   -------------------------------------------------------------------------- */
+.explore-hero {
+    background: var(--exp-surface);
+    border-bottom: 1px solid var(--exp-border);
+    padding: 40px 0 36px;
+}
+
+.explore-hero__inner {
+    max-width: 780px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.explore-hero__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--exp-accent-soft);
+    border: 1px solid var(--exp-accent-border);
+    color: var(--exp-accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.explore-hero__title {
+    margin: 0;
+    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    color: var(--exp-ink);
+}
+
+.explore-hero__subtitle {
+    margin: 0;
+    max-width: 640px;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--exp-muted);
+}
+
+/* Search Form */
+.explore-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 660px;
+    margin-top: 6px;
+    padding: 6px 6px 6px 14px;
+    background: var(--exp-bg);
+    border: 1px solid var(--exp-border);
+    border-radius: var(--exp-radius-md);
+    transition: border-color var(--exp-dur) var(--exp-ease), box-shadow var(--exp-dur) var(--exp-ease);
+}
+
+.explore-search:focus-within {
+    background: var(--exp-surface);
+    border-color: var(--exp-accent);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+}
+
+.explore-search__icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--exp-muted);
+}
+
+.explore-search__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 8px 4px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    color: var(--exp-ink);
+    outline: none;
+}
+
+.explore-search__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-shrink: 0;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: var(--exp-radius-sm);
+    background: #4f46e5;
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color var(--exp-dur) var(--exp-ease);
+}
+
+.explore-search__btn:hover {
+    background: #4338ca;
+}
+
+.explore-search__btn:focus-visible {
+    outline: 2px solid var(--exp-accent);
+    outline-offset: 2px;
+}
+
+/* Keyword Suggestion Chips */
+.explore-hero__chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.explore-hero__chips-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--exp-muted);
+    margin-right: 2px;
+}
+
+.explore-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--exp-surface-subtle);
+    border: 1px solid var(--exp-border);
+    color: var(--exp-ink-soft);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition:
+        background-color var(--exp-dur) var(--exp-ease),
+        border-color var(--exp-dur) var(--exp-ease),
+        color var(--exp-dur) var(--exp-ease);
+}
+
+.explore-chip:hover,
+.explore-chip:focus-visible {
+    background: var(--exp-accent-soft);
+    border-color: var(--exp-border-hover);
+    color: var(--exp-accent);
+    outline: none;
+}
+
+/* --------------------------------------------------------------------------
+   3. Section Structure & Headings
+   -------------------------------------------------------------------------- */
+.explore-section {
+    padding: 36px 0 0;
+    min-width: 0;
+}
+
+.explore-section--tinted {
+    margin-top: 36px;
+    padding: 36px 0;
+    background: var(--exp-surface);
+    border-top: 1px solid var(--exp-border);
+    border-bottom: 1px solid var(--exp-border);
+}
+
+.explore-section__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.explore-section__heading {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.explore-section__eyebrow {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--exp-accent);
+}
+
+.explore-section__title {
+    margin: 0;
+    font-size: clamp(1.25rem, 2vw, 1.55rem);
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--exp-ink);
+}
+
+.explore-section__subtitle {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--exp-muted);
+}
+
+.explore-section__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--exp-accent);
+    text-decoration: none;
+    white-space: nowrap;
+    padding: 6px 10px;
+    border-radius: 8px;
+    transition: background-color var(--exp-dur) var(--exp-ease), color var(--exp-dur) var(--exp-ease);
+}
+
+.explore-section__action:hover,
+.explore-section__action:focus-visible {
+    background: var(--exp-accent-soft);
+    color: var(--exp-accent-hover);
+    outline: none;
+}
+
+.explore-personalized-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--exp-accent-soft);
+    color: var(--exp-accent);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   4. Faculty Discovery 2.0 (4-col desktop, 2-col tablet, 1-col mobile)
+   -------------------------------------------------------------------------- */
+.faculty-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    min-width: 0;
+}
+
+.faculty-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--exp-surface);
+    border: 1px solid var(--exp-border);
+    border-radius: var(--exp-radius-md);
+    box-shadow: var(--exp-shadow-sm);
+    overflow: hidden;
+    color: var(--exp-ink);
+    text-decoration: none;
+    transition:
+        transform var(--exp-dur) var(--exp-ease),
+        border-color var(--exp-dur) var(--exp-ease),
+        box-shadow var(--exp-dur) var(--exp-ease);
+}
+
+.faculty-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--exp-border-hover);
+    box-shadow: var(--exp-shadow-md);
+}
+
+.faculty-card:focus-visible {
+    outline: 2px solid var(--exp-accent);
+    outline-offset: 2px;
+}
+
+.faculty-card__media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--exp-surface-subtle);
+    overflow: hidden;
+    border-bottom: 1px solid var(--exp-border);
+}
+
+.faculty-card__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 280ms var(--exp-ease);
+}
+
+.faculty-card:hover .faculty-card__media img {
+    transform: scale(1.03);
+}
+
+.faculty-card__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 16px;
+    gap: 8px;
+}
+
+.faculty-card__title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--exp-ink);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.faculty-card:hover .faculty-card__title {
+    color: var(--exp-accent);
+}
+
+.faculty-card__desc {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--exp-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.faculty-card__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--exp-border);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--exp-muted);
+}
+
+.faculty-card__stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    min-width: 0;
+}
+
+.faculty-card__stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.faculty-card__arrow {
+    flex-shrink: 0;
+    color: var(--exp-accent);
+    transition: transform var(--exp-dur) var(--exp-ease);
+}
+
+.faculty-card:hover .faculty-card__arrow {
+    transform: translateX(3px);
+}
+
+/* --------------------------------------------------------------------------
+   5. Department Discovery (Cards & Chips)
+   -------------------------------------------------------------------------- */
+.department-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    min-width: 0;
+}
+
+.department-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+}
+
+.department-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px 16px;
+    background: var(--exp-surface);
+    border: 1px solid var(--exp-border);
+    border-radius: var(--exp-radius-sm);
+    box-shadow: var(--exp-shadow-sm);
+    color: var(--exp-ink);
+    text-decoration: none;
+    transition:
+        transform var(--exp-dur) var(--exp-ease),
+        border-color var(--exp-dur) var(--exp-ease),
+        box-shadow var(--exp-dur) var(--exp-ease);
+}
+
+.department-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--exp-border-hover);
+    box-shadow: var(--exp-shadow-md);
+}
+
+.department-card:focus-visible {
+    outline: 2px solid var(--exp-accent);
+    outline-offset: 2px;
+}
+
+.department-card__info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.department-card__name {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--exp-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.department-card:hover .department-card__name {
+    color: var(--exp-accent);
+}
+
+.department-card__faculty {
+    font-size: 0.78rem;
+    color: var(--exp-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.department-card__count {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--exp-accent-soft);
+    color: var(--exp-accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   6. Category Discovery 2.0 Grid
+   -------------------------------------------------------------------------- */
+.category-discovery-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    min-width: 0;
+}
+
+.category-discovery-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    padding: 16px;
+    background: var(--exp-surface);
+    border: 1px solid var(--exp-border);
+    border-radius: var(--exp-radius-md);
+    box-shadow: var(--exp-shadow-sm);
+    color: var(--exp-ink);
+    text-decoration: none;
+    transition:
+        transform var(--exp-dur) var(--exp-ease),
+        border-color var(--exp-dur) var(--exp-ease),
+        box-shadow var(--exp-dur) var(--exp-ease);
+}
+
+.category-discovery-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--exp-border-hover);
+    box-shadow: var(--exp-shadow-md);
+}
+
+.category-discovery-card:focus-visible {
+    outline: 2px solid var(--exp-accent);
+    outline-offset: 2px;
+}
+
+.category-discovery-card__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: var(--exp-accent-soft);
+    color: var(--exp-accent);
+    font-size: 1.15rem;
+}
+
+.category-discovery-card__icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.category-discovery-card__content {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.category-discovery-card__name {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--exp-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.category-discovery-card:hover .category-discovery-card__name {
+    color: var(--exp-accent);
+}
+
+.category-discovery-card__count {
+    font-size: 0.8rem;
+    color: var(--exp-muted);
+}
+
+/* --------------------------------------------------------------------------
+   7. Intelligent Topic Pills
+   -------------------------------------------------------------------------- */
+.topic-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+}
+
+.topic-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--exp-surface);
+    border: 1px solid var(--exp-border);
+    color: var(--exp-ink-soft);
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: var(--exp-shadow-sm);
+    transition:
+        transform var(--exp-dur) var(--exp-ease),
+        background-color var(--exp-dur) var(--exp-ease),
+        border-color var(--exp-dur) var(--exp-ease),
+        color var(--exp-dur) var(--exp-ease);
+}
+
+.topic-pill:hover,
+.topic-pill:focus-visible {
+    transform: translateY(-1px);
+    background: var(--exp-accent-soft);
+    border-color: var(--exp-border-hover);
+    color: var(--exp-accent);
+    outline: none;
+}
+
+.topic-pill__hash {
+    color: var(--exp-accent);
+    font-weight: 700;
+}
+
+.topic-pill__count {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--exp-surface-subtle);
+    color: var(--exp-muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+.topic-pill:hover .topic-pill__count {
+    background: rgba(79, 70, 229, 0.14);
+    color: var(--exp-accent);
+}
+
+/* --------------------------------------------------------------------------
+   8. Trending Period Tabs (Ngày / Tuần / Tháng)
+   -------------------------------------------------------------------------- */
+.explore-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    background: var(--exp-surface-subtle);
+    border: 1px solid var(--exp-border);
+    border-radius: 11px;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.explore-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--exp-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+        background-color var(--exp-dur) var(--exp-ease),
+        color var(--exp-dur) var(--exp-ease),
+        box-shadow var(--exp-dur) var(--exp-ease);
+}
+
+.explore-tab:hover {
+    color: var(--exp-ink);
+}
+
+.explore-tab.is-active,
+.explore-tab[aria-current="page"],
+.explore-tab[aria-selected="true"] {
+    background: var(--exp-surface);
+    color: var(--exp-accent);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.explore-tab:focus-visible {
+    outline: 2px solid var(--exp-accent);
+    outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   9. Faculty Detail Breadcrumb & Hero (/explore/faculty/{id})
+   -------------------------------------------------------------------------- */
+.explore-breadcrumb {
+    padding: 18px 0 0;
+    font-size: 0.85rem;
+    color: var(--exp-muted);
+}
+
+.explore-breadcrumb__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.explore-breadcrumb__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.explore-breadcrumb a {
+    color: var(--exp-muted);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.explore-breadcrumb a:hover,
+.explore-breadcrumb a:focus-visible {
+    color: var(--exp-accent);
+    text-decoration: underline;
+    outline: none;
+}
+
+.explore-breadcrumb__sep {
+    opacity: 0.55;
+    user-select: none;
+}
+
+.explore-breadcrumb__current {
+    color: var(--exp-ink);
+    font-weight: 600;
+}
+
+.faculty-hero {
+    background: var(--exp-surface);
+    border-bottom: 1px solid var(--exp-border);
+    padding: 0 0 36px;
+}
+
+.faculty-hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: center;
+    margin-top: 20px;
+}
+
+.faculty-hero__content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.faculty-hero__badge {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--exp-accent-soft);
+    border: 1px solid var(--exp-accent-border);
+    color: var(--exp-accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.faculty-hero__title {
+    margin: 0;
+    font-size: clamp(1.65rem, 3vw, 2.3rem);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    color: var(--exp-ink);
+}
+
+.faculty-hero__desc {
+    margin: 0;
+    font-size: 0.98rem;
+    line-height: 1.65;
+    color: var(--exp-muted);
+}
+
+.faculty-hero__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    padding-top: 4px;
+}
+
+.faculty-hero__stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--exp-ink-soft);
+}
+
+.faculty-hero__stat strong {
+    color: var(--exp-ink);
+    font-weight: 800;
+}
+
+.faculty-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.faculty-hero__cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 20px;
+    border-radius: var(--exp-radius-sm);
+    background: #4f46e5;
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color var(--exp-dur) var(--exp-ease);
+}
+
+.faculty-hero__cta:hover {
+    background: #4338ca;
+    color: #ffffff;
+}
+
+.faculty-hero__cta:focus-visible {
+    outline: 2px solid var(--exp-accent);
+    outline-offset: 2px;
+}
+
+.faculty-hero__media {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--exp-radius-lg);
+    overflow: hidden;
+    border: 1px solid var(--exp-border);
+    background: var(--exp-surface-subtle);
+    box-shadow: var(--exp-shadow-sm);
+}
+
+.faculty-hero__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Empty State */
+.explore-empty {
+    padding: 32px 20px;
+    text-align: center;
+    background: var(--exp-surface);
+    border: 1px dashed var(--exp-border);
+    border-radius: var(--exp-radius-md);
+    color: var(--exp-muted);
+    font-size: 0.92rem;
+}
+
+/* --------------------------------------------------------------------------
+   10. Dark Mode Explicit Contrast Guards
+   -------------------------------------------------------------------------- */
+[data-theme="dark"] body.explore-page,
+.dark body.explore-page,
+[data-theme="dark"] .explore-hero__title,
+.dark .explore-hero__title,
+[data-theme="dark"] .explore-section__title,
+.dark .explore-section__title,
+[data-theme="dark"] .faculty-card__title,
+.dark .faculty-card__title,
+[data-theme="dark"] .department-card__name,
+.dark .department-card__name,
+[data-theme="dark"] .category-discovery-card__name,
+.dark .category-discovery-card__name,
+[data-theme="dark"] .faculty-hero__title,
+.dark .faculty-hero__title,
+[data-theme="dark"] .faculty-hero__stat strong,
+.dark .faculty-hero__stat strong,
+[data-theme="dark"] .explore-breadcrumb__current,
+.dark .explore-breadcrumb__current,
+[data-theme="dark"] .explore-search__input,
+.dark .explore-search__input {
+    color: var(--exp-ink);
+}
+
+[data-theme="dark"] .explore-hero__subtitle,
+.dark .explore-hero__subtitle,
+[data-theme="dark"] .explore-section__subtitle,
+.dark .explore-section__subtitle,
+[data-theme="dark"] .faculty-card__desc,
+.dark .faculty-card__desc,
+[data-theme="dark"] .faculty-card__meta,
+.dark .faculty-card__meta,
+[data-theme="dark"] .department-card__faculty,
+.dark .department-card__faculty,
+[data-theme="dark"] .category-discovery-card__count,
+.dark .category-discovery-card__count,
+[data-theme="dark"] .faculty-hero__desc,
+.dark .faculty-hero__desc,
+[data-theme="dark"] .explore-breadcrumb,
+.dark .explore-breadcrumb,
+[data-theme="dark"] .explore-breadcrumb a,
+.dark .explore-breadcrumb a {
+    color: var(--exp-muted);
+}
+
+[data-theme="dark"] .explore-search__input::placeholder,
+.dark .explore-search__input::placeholder {
+    color: #94a3b8;
+    opacity: 0.85;
+}
+
+/* --------------------------------------------------------------------------
+   11. Responsive Breakpoints (Zero Horizontal Overflow)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+    .faculty-grid,
+    .category-discovery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .department-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .faculty-hero__grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+    }
+}
+
+@media (max-width: 640px) {
+    .explore-container {
+        padding-inline: 16px;
+    }
+
+    .explore-hero {
+        padding: 28px 0 24px;
+    }
+
+    .explore-search {
+        flex-wrap: nowrap;
+        padding: 5px 5px 5px 12px;
+    }
+
+    .explore-search__btn {
+        padding: 0 14px;
+        font-size: 0.85rem;
+    }
+
+    .explore-section {
+        padding-top: 28px;
+    }
+
+    .explore-section--tinted {
+        margin-top: 28px;
+        padding: 28px 0;
+    }
+
+    .faculty-grid,
+    .department-grid,
+    .category-discovery-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .explore-section__header {
+        align-items: flex-start;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   12. Reduced Motion
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    .faculty-card,
+    .faculty-card__media img,
+    .faculty-card__arrow,
+    .department-card,
+    .category-discovery-card,
+    .topic-pill,
+    .explore-chip,
+    .explore-tab,
+    .explore-search,
+    .explore-search__btn,
+    .faculty-hero__cta {
+        transition: none;
+    }
+
+    .faculty-card:hover,
+    .faculty-card:hover .faculty-card__media img,
+    .faculty-card:hover .faculty-card__arrow,
+    .department-card:hover,
+    .category-discovery-card:hover,
+    .topic-pill:hover {
+        transform: none;
+    }
+}

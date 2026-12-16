@@ -42,6 +42,7 @@ public class PythonAiClient {
     private final PythonAiProperties properties;
     private final ObjectMapper json;
     private volatile HttpClient httpClient;
+    private volatile HttpClient directLocalClient;
 
     private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
     private final AtomicLong circuitOpenUntilMs = new AtomicLong(0L);
@@ -102,6 +103,11 @@ public class PythonAiClient {
         String requestId = nonBlankOrUuid(MDC.get("requestId"));
         String correlationId = nonBlankOrUuid(MDC.get("correlationId"));
         URI uri = URI.create(properties.getBaseUrl() + path);
+        if (com.hieu.edurepo.assistant.provider.LocalOnlyScope.active()
+                && (!isLoopbackBaseUrl(uri.toString())
+                    || uri.getUserInfo()!=null || uri.getQuery()!=null || uri.getFragment()!=null)) {
+            throw new PythonAiException("LOCAL_ONLY_ENDPOINT_REQUIRED",403,"Collaboration requires a loopback AI service endpoint");
+        }
 
         String bodyJson = null;
         if (payload != null) {
@@ -189,6 +195,16 @@ public class PythonAiClient {
     }
 
     private HttpClient client() {
+        if(com.hieu.edurepo.assistant.provider.LocalOnlyScope.active()) {
+            HttpClient local=directLocalClient;
+            if(local==null) synchronized(this) {
+                if(directLocalClient==null) directLocalClient=HttpClient.newBuilder()
+                        .connectTimeout(Duration.ofMillis(properties.getConnectTimeoutMillis()))
+                        .proxy(java.net.ProxySelector.of(null)).version(HttpClient.Version.HTTP_1_1).build();
+                local=directLocalClient;
+            }
+            return local;
+        }
         HttpClient current = httpClient;
         if (current == null) {
             synchronized (this) {
@@ -206,5 +222,17 @@ public class PythonAiClient {
 
     private static String nonBlankOrUuid(String value) {
         return (value != null && !value.isBlank()) ? value : UUID.randomUUID().toString();
+    }
+    private static boolean isLoopbackBaseUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isBlank()) return false;
+        try {
+            URI uri = URI.create(rawUrl.strip());
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (!"http".equalsIgnoreCase(scheme)) return false;
+            return "127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host) || "::1".equals(host);
+        } catch (Exception ex) {
+            return false;
+        }
     }
 }

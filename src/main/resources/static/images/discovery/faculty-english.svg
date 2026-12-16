@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Ngôn ngữ Anh">
+  <defs>
+    <linearGradient id="en-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="52%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#eef2ff"/>
+    </linearGradient>
+    <linearGradient id="en-accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="en-warm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#en-bg)"/>
+
+  <circle cx="530" cy="76" r="98" fill="#d97706" opacity="0.06"/>
+  <circle cx="96" cy="296" r="94" fill="#4f46e5" opacity="0.06"/>
+
+  <!-- Open Academic Book Card -->
+  <g transform="translate(82, 68)">
+    <rect x="0" y="8" width="332" height="222" rx="18" fill="#0f172a" opacity="0.06"/>
+    <rect x="0" y="0" width="332" height="222" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Spine divider -->
+    <line x1="166" y1="22" x2="166" y2="200" stroke="#e2e8f0" stroke-width="2"/>
+    <path d="M166 22 C166 22 152 16 140 16" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>
+    <path d="M166 22 C166 22 180 16 192 16" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>
+
+    <!-- Left Page -->
+    <rect x="24" y="28" width="52" height="14" rx="7" fill="#eef2ff"/>
+    <rect x="33" y="32" width="34" height="6" rx="3" fill="#4f46e5"/>
+    <rect x="24" y="56" width="116" height="9" rx="4.5" fill="#1e293b"/>
+    <rect x="24" y="74" width="108" height="7" rx="3.5" fill="#94a3b8"/>
+    <rect x="24" y="89" width="118" height="7" rx="3.5" fill="#cbd5e1"/>
+    <rect x="24" y="104" width="96" height="7" rx="3.5" fill="#cbd5e1"/>
+
+    <!-- Quote Callout -->
+    <rect x="24" y="128" width="118" height="58" rx="10" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+    <rect x="34" y="140" width="4" height="34" rx="2" fill="#d97706"/>
+    <rect x="46" y="144" width="84" height="7" rx="3.5" fill="#92400e" opacity="0.75"/>
+    <rect x="46" y="158" width="68" height="6" rx="3" fill="#b45309" opacity="0.5"/>
+
+    <!-- Right Page -->
+    <rect x="190" y="28" width="114" height="9" rx="4.5" fill="#1e293b"/>
+    <rect x="190" y="46" width="94" height="7" rx="3.5" fill="#94a3b8"/>
+    <rect x="190" y="64" width="118" height="7" rx="3.5" fill="#cbd5e1"/>
+    <rect x="190" y="79" width="104" height="7" rx="3.5" fill="#cbd5e1"/>
+    <rect x="190" y="94" width="112" height="7" rx="3.5" fill="#cbd5e1"/>
+
+    <!-- Linguistic tags -->
+    <rect x="190" y="120" width="52" height="22" rx="11" fill="#eef2ff"/>
+    <rect x="200" y="128" width="32" height="6" rx="3" fill="#4f46e5"/>
+    <rect x="250" y="120" width="56" height="22" rx="11" fill="#fef3c7"/>
+    <rect x="260" y="128" width="36" height="6" rx="3" fill="#d97706"/>
+
+    <rect x="190" y="154" width="116" height="7" rx="3.5" fill="#e2e8f0"/>
+    <rect x="190" y="169" width="88" height="7" rx="3.5" fill="#e2e8f0"/>
+  </g>
+
+  <!-- Typography / Academic Aa Card -->
+  <g transform="translate(390, 74)">
+    <rect x="0" y="6" width="176" height="122" rx="16" fill="#0f172a" opacity="0.06"/>
+    <rect x="0" y="0" width="176" height="122" rx="16" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.5"/>
+    <rect x="16" y="16" width="56" height="56" rx="14" fill="url(#en-accent)"/>
+    <!-- Crisp geometric "A" glyph -->
+    <path d="M44 30l-11 28h5.2l2.2-6h7.2l2.2 6H55L44 30Zm-2.1 17.5L44 41.2l2.1 6.3h-4.2Z" fill="#ffffff"/>
+    <rect x="84" y="24" width="72" height="9" rx="4.5" fill="#1e293b"/>
+    <rect x="84" y="40" width="54" height="7" rx="3.5" fill="#94a3b8"/>
+    <rect x="84" y="54" width="40" height="7" rx="3.5" fill="#cbd5e1"/>
+
+    <rect x="16" y="88" width="144" height="18" rx="9" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <circle cx="30" cy="97" r="4" fill="#d97706"/>
+    <rect x="42" y="94" width="96" height="6" rx="3" fill="#64748b"/>
+  </g>
+
+  <!-- Global Communication Pill -->
+  <g transform="translate(412, 218)">
+    <rect x="0" y="5" width="150" height="66" rx="14" fill="#0f172a" opacity="0.06"/>
+    <rect x="0" y="0" width="150" height="66" rx="14" fill="#ffffff" stroke="#fde68a" stroke-width="1.5"/>
+    <circle cx="34" cy="33" r="16" fill="url(#en-warm)"/>
+    <circle cx="34" cy="33" r="10" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+    <ellipse cx="34" cy="33" rx="5" ry="10" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+    <line x1="24" y1="33" x2="44" y2="33" stroke="#ffffff" stroke-width="1.5"/>
+    <rect x="60" y="22" width="70" height="8" rx="4" fill="#1e293b"/>
+    <rect x="60" y="36" width="48" height="6" rx="3" fill="#94a3b8"/>
+  </g>
+</svg>

@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Quản lý danh mục học liệu số EduRepo.">
     <title>Danh mục học liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.28')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -13,89 +14,149 @@
 <div class="page-shell">
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
-    <main id="main-content" class="content workspace-content">
-        <header class="workspace-heading">
-            <div>
-                <span class="workspace-kicker">Tổ chức nội dung</span>
+    <main id="main-content" class="content workspace-content aw-page">
+
+        <!-- Editorial Command Hero -->
+        <header class="aw-hero">
+            <div class="aw-hero-copy">
+                <span class="aw-eyebrow">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                    Tổ chức nội dung
+                </span>
                 <h1>Danh mục học liệu</h1>
-                <p class="subtitle">Xây dựng cây phân loại chủ đề nhất quán giúp người học dễ dàng tìm kiếm và tra cứu tài liệu liên quan.</p>
+                <p class="aw-hero-subtitle">Xây dựng hệ thống phân loại chủ đề nhất quán giúp người học tra cứu tài liệu và khám phá theo chuyên mục nhanh chóng.</p>
+            </div>
+            <div class="aw-hero-actions">
+                <a class="aw-btn-ghost" th:href="@{/admin/organization}">Khoa &amp; bộ môn →</a>
+                <a class="aw-btn-primary" th:href="@{/explore}">Xem trang Khám phá</a>
             </div>
         </header>
 
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
-        <div class="category-layout">
+        <!-- 3 Interactive KPI Cards -->
+        <section class="aw-kpi-grid aw-kpi-grid--3" aria-label="Thống kê danh mục">
+            <button type="button" class="aw-kpi-card is-active" data-cat-filter="all" aria-pressed="true">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--brand" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Tất cả</span>
+                </div>
+                <strong class="aw-kpi-value" data-cat-kpi="total" th:text="${#lists.size(categories)}">0</strong>
+                <span class="aw-kpi-label">Tổng số danh mục</span>
+            </button>
+
+            <button type="button" class="aw-kpi-card" data-cat-filter="active" aria-pressed="false">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--emerald" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Hoạt động</span>
+                </div>
+                <strong class="aw-kpi-value" data-cat-kpi="active">0</strong>
+                <span class="aw-kpi-label">Đang sử dụng</span>
+            </button>
+
+            <button type="button" class="aw-kpi-card" data-cat-filter="inactive" aria-pressed="false">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--amber" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Tạm ngừng</span>
+                </div>
+                <strong class="aw-kpi-value" data-cat-kpi="inactive">0</strong>
+                <span class="aw-kpi-label">Đã tạm ngừng</span>
+            </button>
+        </section>
+
+        <div class="aw-split">
             <!-- Add / Edit Form Aside -->
-            <aside class="form-card">
-                <div class="form-section-heading">
-                    <h2 th:text="${category.id == null ? 'Thêm danh mục mới' : 'Chỉnh sửa danh mục'}">Thêm danh mục</h2>
-                    <p>Thiết lập một nhóm chủ đề học liệu mới cho hệ thống.</p>
+            <aside class="aw-form-card">
+                <div>
+                    <h2 th:text="${category.id == null ? 'Thêm danh mục mới' : 'Chỉnh sửa danh mục'}">Thêm danh mục mới</h2>
+                    <p class="aw-form-sub">Thiết lập nhóm chủ đề học liệu mới hoặc cập nhật mô tả danh mục.</p>
                 </div>
 
                 <form th:action="${category.id == null} ? @{/admin/categories} : @{/admin/categories/{id}(id=${category.id})}"
-                      th:object="${category}" method="post" class="form-grid">
-                    <label>
-                        <span class="field-label">Tên danh mục</span>
-                        <input th:field="*{name}" placeholder="Ví dụ: Công nghệ thông tin" required
+                      th:object="${category}" method="post" style="display:flex;flex-direction:column;gap:0.95rem;">
+                    <label class="aw-field">
+                        <span class="aw-field-label">Tên danh mục</span>
+                        <input class="aw-input" th:field="*{name}" placeholder="Ví dụ: Công nghệ thông tin" required
                                th:attr="aria-invalid=${#fields.hasErrors('name')}">
                         <small class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></small>
                     </label>
 
-                    <label>
-                        <span class="field-label">Mô tả chủ đề</span>
-                        <textarea th:field="*{description}" rows="4" placeholder="Mô tả phạm vi nội dung và chuyên ngành của danh mục"
+                    <label class="aw-field">
+                        <span class="aw-field-label">Mô tả chủ đề</span>
+                        <textarea class="aw-textarea" th:field="*{description}" rows="4" placeholder="Mô tả phạm vi nội dung và chuyên ngành của danh mục"
                                   th:attr="aria-invalid=${#fields.hasErrors('description')}"></textarea>
                         <small class="field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></small>
                     </label>
 
-                    <button type="submit" th:text="${category.id == null ? 'Tạo danh mục mới' : 'Lưu thay đổi'}">Lưu danh mục</button>
-                    <a class="button button-secondary" th:if="${category.id != null}" th:href="@{/admin/categories}" style="text-align: center;">Hủy chỉnh sửa</a>
+                    <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+                        <button type="submit" class="aw-btn-primary" style="flex:1;justify-content:center;" th:text="${category.id == null ? 'Tạo danh mục mới' : 'Lưu thay đổi'}">Lưu danh mục</button>
+                        <a class="aw-btn-ghost" th:if="${category.id != null}" th:href="@{/admin/categories}">Hủy</a>
+                    </div>
                 </form>
             </aside>
 
-            <!-- Categories Data Table -->
-            <section class="data-panel" aria-labelledby="category-table-title">
-                <div class="data-panel-header">
-                    <strong id="category-table-title">Danh mục hiện có</strong>
-                    <span class="record-count" th:text="|${#lists.size(categories)} danh mục|">0 danh mục</span>
+            <!-- Categories Table Panel -->
+            <section class="aw-panel" aria-labelledby="category-table-title">
+                <header class="aw-panel-head">
+                    <div class="aw-panel-title-wrap">
+                        <h2 class="aw-panel-title" id="category-table-title">Danh mục hiện có</h2>
+                        <p class="aw-panel-desc">Tìm kiếm nhanh hoặc tạm ngừng / kích hoạt lại từng danh mục học liệu.</p>
+                    </div>
+                    <span class="aw-count-badge" data-cat-count th:text="|${#lists.size(categories)} danh mục|">0 danh mục</span>
+                </header>
+
+                <div class="aw-toolbar" th:if="${!#lists.isEmpty(categories)}">
+                    <div class="aw-search-wrap">
+                        <svg class="aw-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" class="aw-search-input" data-cat-search placeholder="Tìm theo tên hoặc mô tả danh mục..." aria-label="Tìm danh mục">
+                    </div>
                 </div>
 
-                <div class="table-scroll" th:if="${!#lists.isEmpty(categories)}" tabindex="0" aria-label="Bảng danh mục, có thể cuộn ngang trên màn hình hẹp">
-                    <table class="data-table">
+                <div class="aw-table-wrap" th:if="${!#lists.isEmpty(categories)}">
+                    <table class="aw-table">
                         <caption class="sr-only">Danh sách danh mục học liệu</caption>
                         <thead>
                         <tr>
                             <th>Danh mục</th>
                             <th>Trạng thái</th>
-                            <th style="text-align: right;">Thao tác</th>
+                            <th class="aw-align-right">Thao tác</th>
                         </tr>
                         </thead>
                         <tbody>
-                        <tr th:each="item : ${categories}">
+                        <tr th:each="item : ${categories}"
+                            th:attr="data-cat-row='1',
+                                     data-status=${item.active ? 'active' : 'inactive'},
+                                     data-search=${(item.name ?: '') + ' ' + (item.description ?: '')}">
                             <td>
-                                <div>
-                                    <strong th:text="${item.name}">Tên danh mục</strong>
-                                    <small class="field-hint" style="display:block; margin-top: 0.2rem;" th:text="${item.description ?: 'Chưa có mô tả'}">Mô tả chủ đề</small>
+                                <div style="display:flex;flex-direction:column;gap:0.22rem;">
+                                    <strong style="font-size:0.98rem;" th:text="${item.name}">Tên danh mục</strong>
+                                    <span style="font-size:0.86rem;line-height:1.45;" th:text="${item.description ?: 'Chưa có mô tả'}">Mô tả chủ đề</span>
                                 </div>
                             </td>
                             <td>
-                                <span class="status-pill" th:classappend="${item.active} ? ' is-active' : ''"
-                                      th:text="${item.active ? 'Đang sử dụng' : 'Đã tạm ngừng'}">Trạng thái</span>
+                                <span class="aw-status-pill" th:classappend="${item.active ? ' aw-status-pill--active' : ' aw-status-pill--hidden'}">
+                                    <span class="aw-status-dot" aria-hidden="true"></span>
+                                    <span th:text="${item.active ? 'Đang sử dụng' : 'Đã tạm ngừng'}">Trạng thái</span>
+                                </span>
                             </td>
-                            <td style="text-align: right;">
-                                <div class="category-row-actions">
-                                    <a class="table-action" th:href="@{/admin/categories/{id}/edit(id=${item.id})}">Sửa</a>
+                            <td class="aw-align-right">
+                                <div class="aw-action-group">
+                                    <a class="aw-btn-sm" th:href="@{/admin/categories/{id}/edit(id=${item.id})}">Sửa</a>
                                     <form th:if="${item.active}" th:action="@{/admin/categories/{id}/delete(id=${item.id})}" method="post" style="display:inline; margin: 0;">
-                                        <button class="button button-warning button-sm" type="submit"
+                                        <button class="aw-btn-sm aw-btn-sm--danger" type="submit"
                                                 data-confirm-label="Ngừng sử dụng"
                                                 data-confirm-message="Ngừng sử dụng danh mục này? Danh mục sẽ không còn xuất hiện trong lựa chọn cho các tài liệu mới.">
                                             Ngừng dùng
                                         </button>
                                     </form>
                                     <form th:unless="${item.active}" th:action="@{/admin/categories/{id}/activate(id=${item.id})}" method="post" style="display:inline; margin: 0;">
-                                        <button type="submit" class="button button-secondary button-sm">
-                                            Kích hoạt lại
-                                        </button>
+                                        <button type="submit" class="aw-btn-sm aw-btn-sm--brand">Kích hoạt lại</button>
                                     </form>
                                 </div>
                             </td>
@@ -104,9 +165,13 @@
                     </table>
                 </div>
 
-                <div class="empty-panel" th:if="${#lists.isEmpty(categories)}">
-                    <h2>Chưa có danh mục nào</h2>
-                    <p>Tạo danh mục đầu tiên để bắt đầu phân loại kho học liệu theo chủ đề.</p>
+                <div class="aw-empty" data-cat-empty hidden>
+                    <h3>Không tìm thấy danh mục phù hợp</h3>
+                    <p>Thử đổi từ khóa tìm kiếm hoặc chọn lại bộ lọc trạng thái.</p>
+                </div>
+                <div class="aw-empty" th:if="${#lists.isEmpty(categories)}">
+                    <h3>Chưa có danh mục nào</h3>
+                    <p>Tạo danh mục đầu tiên ở khung bên trái để bắt đầu phân loại kho học liệu.</p>
                 </div>
             </section>
         </div>
@@ -114,6 +179,38 @@
 </div>
 
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script type="module" th:src="@{/js/main.js(v='11.0')}"></script>
+<script>
+(() => {
+    const rows = Array.from(document.querySelectorAll('[data-cat-row]'));
+    const total = rows.length;
+    const activeCount = rows.filter((r) => r.dataset.status === 'active').length;
+    const inactiveCount = total - activeCount;
+    const set = (k, v) => { const el = document.querySelector(`[data-cat-kpi="${k}"]`); if (el) el.textContent = String(v); };
+    set('total', total); set('active', activeCount); set('inactive', inactiveCount);
+    if (!total) return;
+
+    const search = document.querySelector('[data-cat-search]');
+    const filters = Array.from(document.querySelectorAll('[data-cat-filter]'));
+    const countEl = document.querySelector('[data-cat-count]');
+    const emptyEl = document.querySelector('[data-cat-empty]');
+    let status = 'all'; let q = '';
+    const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const apply = () => {
+        const nq = norm(q); let shown = 0;
+        rows.forEach((r) => {
+            const ok = (status === 'all' || r.dataset.status === status) && (!nq || norm(r.dataset.search).includes(nq));
+            r.hidden = !ok; if (ok) shown += 1;
+        });
+        if (countEl) countEl.textContent = shown === total ? `${total} danh mục` : `Hiển thị ${shown} / ${total} danh mục`;
+        if (emptyEl) emptyEl.hidden = shown > 0;
+    };
+    filters.forEach((b) => b.addEventListener('click', () => {
+        status = b.dataset.catFilter || 'all';
+        filters.forEach((x) => { const a = x === b; x.classList.toggle('is-active', a); x.setAttribute('aria-pressed', a ? 'true' : 'false'); });
+        apply();
+    }));
+    if (search) search.addEventListener('input', (e) => { q = e.target.value || ''; apply(); });
+})();
+</script>
 </body>
 </html>

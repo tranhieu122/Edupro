@@ -39,13 +39,13 @@ public class PythonDocumentProvider {
             );
             List<String> kws = new ArrayList<>();
             if (resp.path("keywords").isArray()) {
-                for (JsonNode n : resp.path("keywords")) kws.add(n.asText());
+                for (JsonNode n : resp.path("keywords")) kws.add(n.asString());
             }
             return Optional.of(new ExtractiveSummary(
-                    resp.path("summary").asText(""),
-                    resp.path("summary_mode").asText("EXTRACTIVE_LOCAL"),
+                    resp.path("summary").asString(""),
+                    resp.path("summary_mode").asString("EXTRACTIVE_LOCAL"),
                     List.copyOf(kws),
-                    resp.path("language").asText("unknown")
+                    resp.path("language").asString("unknown")
             ));
         } catch (Exception ex) {
             return Optional.empty();

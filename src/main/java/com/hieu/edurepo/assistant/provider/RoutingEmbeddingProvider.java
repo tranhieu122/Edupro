@@ -24,12 +24,6 @@ public class RoutingEmbeddingProvider implements EmbeddingProvider {
     private final AssistantProperties properties;
     private final AiProcessingPolicyService policyService;
     private final PythonEmbeddingProvider pythonProvider;
-    private volatile OllamaEmbeddingProvider ollamaProvider;
-
-    @Autowired(required = false)
-    public void setOllamaProvider(@Qualifier("ollamaEmbeddingProvider") OllamaEmbeddingProvider ollamaProvider) {
-        this.ollamaProvider = ollamaProvider;
-    }
 
     /** Backward-compatible 4-arg constructor for unit tests without Python provider. */
     public RoutingEmbeddingProvider(
@@ -62,9 +56,6 @@ public class RoutingEmbeddingProvider implements EmbeddingProvider {
             return localProvider;
         }
         String mode = properties.getEmbeddingProviderMode();
-        if ("OLLAMA".equalsIgnoreCase(mode) && ollamaProvider != null && ollamaProvider.configured()) {
-            return ollamaProvider;
-        }
         boolean strictLocal = policyService.isStrictLocal() || "LOCAL".equalsIgnoreCase(mode);
         if (strictLocal) {
             if (pythonProvider != null && pythonProvider.configured()) {

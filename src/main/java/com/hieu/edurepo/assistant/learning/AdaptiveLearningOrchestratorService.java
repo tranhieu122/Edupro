@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   <li><b>Synchronous user path:</b> sub-millisecond Experience lookup, Adaptive RAG strategy selection,
  *       and Intelligent Tool Selection without adding latency to chatbot responses.</li>
  *   <li><b>Asynchronous learning path:</b> bounded single-thread background executor for post-turn experience
- *       scoring, feedback processing, and isolated dataset candidate staging.</li>
+ *       scoring and feedback processing.</li>
  *   <li><b>Adaptive Night Agent cycle:</b> lock-guarded, idempotent, checkpoint-resumable, cancellable
  *       maintenance &amp; evaluation job that NEVER auto-trains or auto-deploys models.</li>
  * </ul>
@@ -57,10 +57,7 @@ public class AdaptiveLearningOrchestratorService {
     private final FeedbackLearningService feedbackLearning;
     private final IntelligentToolSelectionService toolSelection;
     private final AdaptiveKnowledgeGapService knowledgeGap;
-    private final AutomatedDatasetService datasetService;
-    private final ControlledFineTuningService fineTuning;
     private final ContinuousEvaluationService evaluationService;
-    private final ModelRegistryService modelRegistry;
     private final ResourceHealthMonitor resourceMonitor;
     private final AssistantProperties assistantProperties;
     private final ObjectMapper objectMapper;
@@ -81,10 +78,7 @@ public class AdaptiveLearningOrchestratorService {
             FeedbackLearningService feedbackLearning,
             IntelligentToolSelectionService toolSelection,
             AdaptiveKnowledgeGapService knowledgeGap,
-            AutomatedDatasetService datasetService,
-            ControlledFineTuningService fineTuning,
             ContinuousEvaluationService evaluationService,
-            ModelRegistryService modelRegistry,
             @Autowired(required = false) ResourceHealthMonitor resourceMonitor,
             @Autowired(required = false) AssistantProperties assistantProperties,
             ObjectMapper objectMapper
@@ -96,10 +90,7 @@ public class AdaptiveLearningOrchestratorService {
         this.feedbackLearning = feedbackLearning;
         this.toolSelection = toolSelection;
         this.knowledgeGap = knowledgeGap;
-        this.datasetService = datasetService;
-        this.fineTuning = fineTuning;
         this.evaluationService = evaluationService;
-        this.modelRegistry = modelRegistry;
         this.resourceMonitor = resourceMonitor;
         this.assistantProperties = assistantProperties;
         this.objectMapper = objectMapper;
@@ -205,7 +196,7 @@ public class AdaptiveLearningOrchestratorService {
                 "STEP_1_PURGE_EXPIRED_EXPERIENCES",
                 "STEP_2_EVALUATE_RAG_REGRESSION",
                 "STEP_3_SUMMARIZE_FAILURES_AND_FEEDBACK",
-                "STEP_4_AUDIT_GAPS_AND_DATASETS",
+                "STEP_4_AUDIT_GAPS",
                 "STEP_5_VERIFY_MODEL_HEALTH"
         );
 
@@ -248,12 +239,9 @@ public class AdaptiveLearningOrchestratorService {
                     }
                     case "STEP_4_AUDIT_GAPS_AND_DATASETS" -> {
                         summary.put("knowledgeGapSummary", knowledgeGap.buildAdminGapReport());
-                        summary.put("datasetSummary", datasetService.getSummaryMetrics());
                     }
                     case "STEP_5_VERIFY_MODEL_HEALTH" -> {
-                        summary.put("activeProductionModel", modelRegistry.getActiveProductionModel().modelName());
                         summary.put("evaluationSummary", evaluationService.getSummaryMetrics());
-                        summary.put("adminApprovalRequiredForTraining", true);
                     }
                 }
                 currentStep = step;
@@ -295,17 +283,13 @@ public class AdaptiveLearningOrchestratorService {
     public Map<String, Object> getLearningDashboardOverview() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("enabled", policy.isEnabled());
-        out.put("autoFineTuningEnabled", false);
         out.put("experience", experienceMemory.getSummaryMetrics());
         out.put("failure", failureMemory.getSummaryMetrics());
         out.put("feedback", feedbackLearning.getSummaryMetrics());
         out.put("rag", adaptiveRag.getPerformanceSummary());
         out.put("tools", toolSelection.getSummaryMetrics());
         out.put("knowledgeGaps", knowledgeGap.buildAdminGapReport());
-        out.put("dataset", datasetService.getSummaryMetrics());
         out.put("evaluation", evaluationService.getSummaryMetrics());
-        out.put("activeProductionModel", modelRegistry.getActiveProductionModel());
-        out.put("deploymentHistory", modelRegistry.listDeploymentHistory());
         out.put("recentJobs", jobHistory.stream().limit(10).toList());
         if (resourceMonitor != null) {
             try {
@@ -370,8 +354,8 @@ public class AdaptiveLearningOrchestratorService {
 
     private Path checkpointPath(String key) {
         String safe = key.replaceAll("[^A-Za-z0-9._-]", "_");
-        String dir = (assistantProperties != null && assistantProperties.getLocalTrainerDir() != null)
-                ? assistantProperties.getLocalTrainerDir() : "local-trainer";
+        String dir = (assistantProperties != null && assistantProperties.getAgentDataDir() != null)
+                ? assistantProperties.getAgentDataDir() : ".data/agents";
         return Path.of(dir, "reports", "adaptive_checkpoint_" + safe + ".json");
     }
 
@@ -390,7 +374,7 @@ public class AdaptiveLearningOrchestratorService {
             Path p = checkpointPath(key);
             if (!Files.exists(p)) return null;
             var node = objectMapper.readTree(Files.readString(p, StandardCharsets.UTF_8));
-            return node.has("checkpointStep") ? node.get("checkpointStep").asText() : null;
+            return node.has("checkpointStep") ? node.get("checkpointStep").asString() : null;
         } catch (Exception ex) {
             return null;
         }

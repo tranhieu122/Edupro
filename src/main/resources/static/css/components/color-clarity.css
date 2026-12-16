@@ -1,15 +1,15 @@
 /* Brighter surfaces with dark, readable type. No additional iconography. */
 :root {
-    --v3-text: #121b35;
-    --v3-text-secondary: #35445f;
-    --v3-text-muted: #53617a;
+    --v3-text: #000000;
+    --v3-text-secondary: #000000;
+    --v3-text-muted: #000000;
     --color-primary: #3839b8;
     --color-primary-hover: #292a97;
     --color-focus: #3839b8;
 }
 
 body {
-    color: #121b35;
+    color: #000000;
 }
 
 :where(.section-kicker, .eyebrow, .bento-v3-eyebrow, .workspace-kicker) {
@@ -49,7 +49,7 @@ body {
 }
 
 .home-page .hero-v3-copy .hero-subheading {
-    color: #34435d;
+    color: #000000;
     font-weight: 600;
 }
 
@@ -129,7 +129,7 @@ body {
 
 .home-page .bento-v3-card p,
 .home-page .featured-slide-description {
-    color: #35445f;
+    color: #000000;
 }
 
 .home-page .stat-counter-card:nth-child(4n + 1) {
@@ -212,14 +212,12 @@ body {
     color: #16213e;
 }
 
-.library-hero,
 .workspace-hero {
     background: linear-gradient(120deg, #e7eaff, #eaf7fb 58%, #f9edff);
     color: #15213d;
     border-color: #cbd4f0;
 }
 
-.library-hero :is(h1, h2, p),
 .workspace-hero :is(h1, h2, p) {
     color: #15213d;
 }

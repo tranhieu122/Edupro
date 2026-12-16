@@ -12,8 +12,9 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
-import java.util.HashSet;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -78,6 +79,18 @@ public class User {
     @Column(length = 30)
     private String phoneNumber;
 
+    /** Ngày sinh của người dùng (tùy chọn). */
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth;
+
+    /** Giới tính của người dùng: MALE, FEMALE, OTHER (tùy chọn). */
+    @Column(name = "gender", length = 20)
+    private String gender;
+
+    /** Định hướng nghề nghiệp / chuyên môn công nghệ (tùy chọn). */
+    @Column(name = "career_track", length = 64)
+    private String careerTrack;
+
     /** Đơn vị công tác / trường / khoa (tùy chọn). */
     @Column(length = 150)
     private String affiliation;
@@ -121,6 +134,18 @@ public class User {
     /** @return Số điện thoại. */
     public String getPhoneNumber() { return phoneNumber; }
     public void setPhoneNumber(String value) { phoneNumber = value; }
+
+    /** @return Ngày sinh. */
+    public LocalDate getDateOfBirth() { return dateOfBirth; }
+    public void setDateOfBirth(LocalDate value) { dateOfBirth = value; }
+
+    /** @return Giới tính (MALE/FEMALE/OTHER). */
+    public String getGender() { return gender; }
+    public void setGender(String value) { gender = value; }
+
+    /** @return Định hướng nghề nghiệp. */
+    public String getCareerTrack() { return careerTrack; }
+    public void setCareerTrack(String value) { careerTrack = value; }
 
     /** @return Đơn vị công tác. */
     public String getAffiliation() { return affiliation; }

@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Per-Dependency Circuit Breaker Service (§18).
  *
- * <p>Protects MySQL, Ollama, Embedding, OCR, Extraction, Local RAG, and Internal Tools independently
+ * <p>Protects MySQL, ChatApi, Embedding, OCR, Extraction, Local RAG, and Internal Tools independently
  * with {@code CLOSED -> OPEN -> HALF_OPEN -> CLOSED} transitions so one failing dependency
  * never crashes or freezes the entire EduRepo AI stack.</p>
  */

@@ -6,7 +6,6 @@ import com.hieu.edurepo.assistant.agent.AgentPermissionGuard;
 import com.hieu.edurepo.assistant.agent.AgentToolRegistry;
 import com.hieu.edurepo.assistant.dto.AssistantData;
 import com.hieu.edurepo.assistant.model.QuestionDifficulty;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.*;
 import com.hieu.edurepo.assistant.retrieval.CitationValidationService;
 import com.hieu.edurepo.assistant.retrieval.DocumentChunker;
@@ -27,9 +26,6 @@ import java.util.regex.Pattern;
  *
  * <p>Prioritizes deterministic Java verification, metadata cross-checks, and reuses
  * {@link SelfRagEvaluator}, {@link GroundedAnswerValidator}, {@link CitationValidationService},
- * {@link AgentPermissionGuard}, and {@link AgentArgumentValidator}. Uses local Ollama
- * ({@code edurepo-qwen35:2b}) ONLY in {@code STANDARD}/{@code DEEP} modes when semantic
- * judgment is genuinely needed and within the time budget.</p>
  */
 @Service
 public class ReflectionEvaluationService {
@@ -53,7 +49,6 @@ public class ReflectionEvaluationService {
     private final AgentPermissionGuard permissionGuard;
     private final AgentArgumentValidator argumentValidator;
     private final AgentToolRegistry toolRegistry;
-    private final OllamaChatProvider ollamaChatProvider;
     private final ReflectionConfiguration config;
 
     @Autowired
@@ -65,7 +60,6 @@ public class ReflectionEvaluationService {
             @Autowired(required = false) AgentPermissionGuard permissionGuard,
             @Autowired(required = false) AgentArgumentValidator argumentValidator,
             @Autowired(required = false) AgentToolRegistry toolRegistry,
-            @Autowired(required = false) OllamaChatProvider ollamaChatProvider,
             ReflectionConfiguration config
     ) {
         this.policy = policy;
@@ -75,7 +69,6 @@ public class ReflectionEvaluationService {
         this.permissionGuard = permissionGuard != null ? permissionGuard : new AgentPermissionGuard();
         this.argumentValidator = argumentValidator != null ? argumentValidator : new AgentArgumentValidator();
         this.toolRegistry = toolRegistry;
-        this.ollamaChatProvider = ollamaChatProvider;
         this.config = config;
     }
 
@@ -187,18 +180,8 @@ public class ReflectionEvaluationService {
 
         List<CriterionCheck> criteria = List.of(c1, c2, c3, c4, c5, c6, c7, c8, c9, c10);
 
-        // Optional local LLM semantic verification (ONLY in STANDARD/DEEP when borderline & within timeout)
         boolean llmUsed = false;
         String llmFeedback = null;
-        if ((mode == ReflectionMode.DEEP || (mode == ReflectionMode.STANDARD && (!c1.passed() || !c3.passed())))
-                && config.isLlmSemanticEnabled()
-                && ollamaChatProvider != null && ollamaChatProvider.isEnabled() && ollamaChatProvider.isHealthy()
-                && (deadlineNanos - System.nanoTime()) > 1_200_000_000L) {
-            llmFeedback = runBoundedSemanticCheck(input, safeAnswer);
-            if (llmFeedback != null) {
-                llmUsed = true;
-            }
-        }
 
         // Compute 100-point weighted breakdown (§5)
         ScoreBreakdown score = computeScore(weights, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, selfRag);
@@ -555,18 +538,6 @@ public class ReflectionEvaluationService {
         return new ScoreBreakdown(acc, rel, comp, cit, cons, struct, total, w);
     }
 
-    private String runBoundedSemanticCheck(ReflectionInput input, String answer) {
-        try {
-            String prompt = "Đánh giá nhanh trong đúng 1 câu tiếng Việt: câu trả lời sau có đúng trọng tâm câu hỏi và không suy diễn sai lệch không?\n"
-                    + "Câu hỏi: " + truncate(input.question(), 240) + "\n"
-                    + "Câu trả lời: " + truncate(answer, 500);
-            var res = ollamaChatProvider.generate(prompt, "", "", QuestionDifficulty.SIMPLE);
-            return res != null && res.answer() != null ? truncate(res.answer().strip(), 220) : null;
-        } catch (Exception ex) {
-            log.debug("Bounded LLM semantic reflection skipped: {}", ex.getMessage());
-            return null;
-        }
-    }
 
     private static boolean looksLikePoliteRefusal(String answer) {
         String f = QueryNormalizationService.fold(answer == null ? "" : answer);

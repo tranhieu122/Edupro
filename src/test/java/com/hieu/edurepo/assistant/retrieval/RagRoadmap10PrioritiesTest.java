@@ -115,7 +115,7 @@ class RagRoadmap10PrioritiesTest {
         assertTrue(qElig.eligible());
         var unsupportedAnswer = new AssistantData.GlobalAnswer(
                 "Đây là một câu trả lời dài nhưng bị Self-RAG đánh dấu là chưa đủ căn cứ từ tài liệu gốc.",
-                "ANSWER", List.of(), "SELF_RAG_UNSUPPORTED", true, "KNOWLEDGE", "ollama", "", List.of(), 0);
+                "ANSWER", List.of(), "SELF_RAG_UNSUPPORTED", true, "KNOWLEDGE", "chatApi", "", List.of(), 0);
         assertFalse(policy.evaluateAnswerForWrite(unsupportedAnswer, qElig).eligible(),
                 "Unsupported Self-RAG answers must NEVER be written to Shared Semantic Cache");
     }

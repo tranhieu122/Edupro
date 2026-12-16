@@ -29,7 +29,7 @@
 .submission-studio .workspace-heading .subtitle {
     margin: 0;
     font-size: 0.9375rem;
-    color: var(--ink-600, #475569);
+    color: var(--ink-600, #000000);
     line-height: 1.55;
     max-width: 650px;
 }
@@ -89,7 +89,7 @@
     display: flex;
     gap: 0.65rem;
     align-items: center;
-    color: var(--ink-400, #94a3b8);
+    color: var(--ink-400, #000000);
     font-size: 0.8125rem;
     font-weight: 700;
 }
@@ -119,7 +119,7 @@
     place-items: center;
     border: 2px solid #cbd5e1;
     border-radius: 50%;
-    color: var(--ink-500, #64748b);
+    color: var(--ink-500, #000000);
     background: #ffffff;
     font-size: 0.8125rem;
     font-weight: 800;
@@ -193,7 +193,7 @@
 
 .submission-section-heading p {
     margin: 0;
-    color: var(--ink-500, #64748b);
+    color: var(--ink-500, #000000);
     font-size: 0.8125rem;
     line-height: 1.5;
 }
@@ -252,7 +252,7 @@
 }
 
 .field-counter {
-    color: var(--ink-400, #94a3b8);
+    color: var(--ink-400, #000000);
     font-size: 0.72rem;
     font-weight: 600;
 }
@@ -375,7 +375,7 @@
 
 .upload-zone p {
     margin: 0;
-    color: var(--ink-500, #64748b);
+    color: var(--ink-500, #000000);
     font-size: 0.8125rem;
     line-height: 1.55;
 }
@@ -465,7 +465,7 @@
 
 .upload-file-meta {
     margin-top: 0.2rem;
-    color: var(--ink-500, #64748b);
+    color: var(--ink-500, #000000);
     font-size: 0.72rem;
 }
 
@@ -509,7 +509,7 @@
     display: flex;
     gap: 0.45rem;
     align-items: center;
-    color: var(--ink-600, #475569);
+    color: var(--ink-600, #000000);
     font-size: 0.75rem;
     line-height: 1.45;
 }
@@ -533,7 +533,7 @@
 }
 
 .submission-actions-note {
-    color: var(--ink-500, #64748b);
+    color: var(--ink-500, #000000);
     font-size: 0.78rem;
     line-height: 1.5;
 }
@@ -634,7 +634,7 @@
 }
 
 .readiness-copy span {
-    color: var(--ink-500, #64748b);
+    color: var(--ink-500, #000000);
     font-size: 0.75rem;
     line-height: 1.45;
 }
@@ -651,7 +651,7 @@
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    color: var(--ink-500, #64748b);
+    color: var(--ink-500, #000000);
     font-size: 0.8125rem;
     font-weight: 600;
 }
@@ -687,7 +687,7 @@
     display: flex;
     gap: 0.75rem;
     align-items: flex-start;
-    color: var(--ink-600, #475569);
+    color: var(--ink-600, #000000);
     font-size: 0.8125rem;
     line-height: 1.5;
 }
@@ -710,7 +710,7 @@
     gap: 0.45rem;
     align-items: center;
     margin-top: 0.85rem;
-    color: var(--ink-400, #94a3b8);
+    color: var(--ink-400, #000000);
     font-size: 0.72rem;
 }
 
@@ -774,7 +774,7 @@
 .ai-trigger-copy p {
     margin: 0.25rem 0 0;
     font-size: 0.8125rem;
-    color: #475569;
+    color: #000000;
     line-height: 1.45;
 }
 
@@ -864,7 +864,7 @@
 .ai-panel-filename {
     margin: 0.15rem 0 0;
     font-size: 0.8125rem;
-    color: #64748b;
+    color: #000000;
     word-break: break-word;
 }
 
@@ -907,7 +907,7 @@
 .ai-progress-step {
     font-size: 0.78rem;
     font-weight: 700;
-    color: #475569;
+    color: #000000;
     white-space: nowrap;
 }
 
@@ -927,7 +927,7 @@
 .ai-metric-label {
     display: block;
     font-size: 0.72rem;
-    color: #64748b;
+    color: #000000;
     margin-bottom: 0.15rem;
 }
 
@@ -1012,7 +1012,7 @@
 .ai-suggestion-value {
     margin: 0;
     font-size: 0.825rem;
-    color: #334155;
+    color: #000000;
     line-height: 1.45;
     word-break: break-word;
 }
@@ -1021,7 +1021,7 @@
     display: block;
     margin-top: 0.25rem;
     font-size: 0.74rem;
-    color: #64748b;
+    color: #000000;
 }
 
 .ai-apply-one-btn {
@@ -1040,12 +1040,12 @@
 .ai-usage-meta {
     font-size: 0.76rem;
     font-weight: 600;
-    color: #334155;
+    color: #000000;
 }
 
 .ai-privacy-note {
     font-size: 0.74rem;
-    color: #64748b;
+    color: #000000;
     line-height: 1.4;
 }
 
@@ -1190,7 +1190,7 @@
     border: 1px solid transparent !important;
     border-radius: 9px !important;
     background: transparent !important;
-    color: #475569 !important;
+    color: #000000 !important;
     font-size: 0.82rem !important;
     font-weight: 650 !important;
     line-height: 1.2;
@@ -1239,7 +1239,7 @@
 .smart-analysis-label {
     font-size: 0.8rem;
     font-weight: 700;
-    color: #475569;
+    color: #000000;
     white-space: nowrap;
 }
 
@@ -1313,7 +1313,7 @@
 
 .smart-batch-dropzone span {
     font-size: 0.78rem;
-    color: #64748b;
+    color: #000000;
     max-width: 640px;
 }
 
@@ -1328,7 +1328,7 @@
 .smart-stats-line {
     font-size: 0.8rem;
     font-weight: 600;
-    color: #475569;
+    color: #000000;
 }
 
 @media (max-width: 760px) {

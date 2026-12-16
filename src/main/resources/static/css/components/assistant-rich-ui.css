@@ -118,7 +118,7 @@
     border: 1px solid var(--er-rich-border-strong);
     border-radius: var(--er-rich-radius-sm);
     background: var(--er-rich-bg);
-    color: #334155;
+    color: #000000;
     font-family: var(--er-rich-font-sans);
     font-size: 0.76rem;
     font-weight: 600;
@@ -261,7 +261,7 @@
     padding: 6px 14px;
     font-size: 0.74rem;
     font-weight: 500;
-    color: #334155;
+    color: #000000;
     background: #f1f5f9;
     border-top: 1px solid #cbd5e1;
     font-variant-numeric: tabular-nums;
@@ -279,7 +279,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    color: #475569;
+    color: #000000;
 }
 
 /* Refined Thin Custom Scrollbars for Rich Components */

@@ -125,7 +125,7 @@ public class KnowledgeGapVerificationService {
                             + gap.coverageScore() + " → " + in.coverageAfter(),
                     "RESOLVED",
                     true,
-                    "edurepo-qwen35:2b",
+                    "configured-chat",
                     (int) Math.round(gap.coverageScore()),
                     (int) Math.round(in.coverageAfter()),
                     true

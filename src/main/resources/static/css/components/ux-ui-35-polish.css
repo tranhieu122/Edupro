@@ -238,7 +238,7 @@ html {
     border-radius: 6px;
     border: 1px solid #d5deec;
     background: #ffffff;
-    color: #64748b;
+    color: #000000;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.7rem;
     font-weight: 700;
@@ -675,7 +675,7 @@ html {
     border-radius: 10px;
     border: 1px solid #e2e8f0;
     background: #ffffff;
-    color: #475569;
+    color: #000000;
     font-size: 0.95rem;
     cursor: pointer;
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms var(--ux35-ease);

@@ -39,7 +39,7 @@
 
 .rating-overview p {
     margin: 0.35rem 0 0;
-    color: #64748b;
+    color: #000000;
     font-size: 0.82rem;
     font-weight: 500;
 }
@@ -84,7 +84,7 @@
 .star-picker legend {
     width: 100%;
     margin-bottom: 0.55rem;
-    color: #334155;
+    color: #000000;
     font-size: 0.85rem;
     font-weight: 650;
 }
@@ -169,7 +169,7 @@
 }
 
 .field-heading {
-    color: #334155;
+    color: #000000;
     font-size: 0.85rem;
     font-weight: 650;
 }
@@ -191,7 +191,7 @@
 }
 
 .review-form textarea::placeholder {
-    color: #94a3b8;
+    color: #111827;
     font-size: 0.84rem;
 }
 
@@ -217,13 +217,13 @@
 .criteria-picker legend {
     width: 100%;
     margin-bottom: 0.55rem;
-    color: #334155;
+    color: #000000;
     font-size: 0.85rem;
     font-weight: 650;
 }
 
 .criteria-picker .legend-hint {
-    color: #64748b;
+    color: #000000;
     font-size: 0.78rem;
     font-weight: 400;
     margin-left: 0.25rem;
@@ -257,7 +257,7 @@
     padding: 0.45rem 1.1rem;
     border: 1.5px solid #d1d7dc;
     border-radius: 9999px;
-    color: #334155;
+    color: #000000;
     background: #ffffff;
     font-size: 0.82rem;
     font-weight: 600;
@@ -310,7 +310,7 @@
     border: 1px dashed #cbd5e1;
     border-radius: 10px;
     background: #f8fafc;
-    color: #475569;
+    color: #000000;
     font-size: 0.84rem;
 }
 
@@ -410,7 +410,7 @@
 
 .reader-review p {
     margin: 0.55rem 0 0;
-    color: #334155;
+    color: #000000;
     font-size: 0.86rem;
     line-height: 1.6;
     white-space: pre-line;

@@ -235,6 +235,8 @@ public class MemoryConsolidationService {
             item.setCategory(newCategory.trim().toUpperCase(Locale.ROOT));
         }
         item.setVersion(item.getVersion() + 1);
+        item.setSourceType(UserMemoryItemEntity.SRC_USER_CONFIRMED);
+        item.setConfidence(1.0d);
         item.setConflictFlag(false);
         return Optional.of(userMemoryRepository.save(item));
     }
@@ -339,7 +341,7 @@ public class MemoryConsolidationService {
             return List.of();
         }
         UserMemorySettingsEntity settings = getSettings(userId);
-        if (!settings.isLongTermMemoryEnabled() || !settings.isConversationHistoryEnabled()) {
+        if (!settings.isLongTermMemoryEnabled() || !settings.isConversationHistoryEnabled() || !settings.isPersonalizationEnabled()) {
             return List.of();
         }
         List<UserMemoryItemEntity> active = listActiveUserMemories(userId);
@@ -347,6 +349,7 @@ public class MemoryConsolidationService {
 
         Set<String> queryTokens = Arrays.stream(normalizer.normalize(query).split("\\s+"))
                 .filter(t -> t.length() >= 2)
+                .filter(t -> !Set.of("toi", "ban", "cua", "la", "gi", "co", "khong", "nho", "hay", "rang", "ve", "cho", "da").contains(normalizer.stripDiacritics(t)))
                 .collect(Collectors.toSet());
         if (queryTokens.isEmpty()) return List.of();
 
@@ -355,6 +358,10 @@ public class MemoryConsolidationService {
         for (UserMemoryItemEntity item : active) {
             String itemNorm = normalizer.normalize(item.getCategory() + " " + item.getMemoryKey() + " " + item.getContent());
             long overlap = queryTokens.stream().filter(itemNorm::contains).count();
+            String foldedQuery = normalizer.stripDiacritics(normalizer.normalize(query));
+            boolean careerQuestion = foldedQuery.matches(".*(tim viec|viec lam|thuc tap|ung tuyen|career|job).*" );
+            if (careerQuestion && ("career_goal".equals(item.getMemoryKey()) || "skills".equals(item.getMemoryKey()))) overlap++;
+            if (UserMemoryItemEntity.CAT_PREFERENCE.equals(item.getCategory())) overlap++;
             if (overlap == 0) continue;
             double relevance = Math.min(1.0, (double) overlap / Math.min(4, queryTokens.size()));
             double score = scorer().compositeRetrievalScore(item, relevance, now);
@@ -435,10 +442,27 @@ public class MemoryConsolidationService {
     public void extractPersonalProfileFromExchange(long userId, String sessionId, String question, String answer) {
         if (userId <= 0 || question == null || question.isBlank()) return;
         if (!isPersonalizationEnabled(userId)) return;
+        if (!isLongTermMemoryEnabled(userId)) return;
         if (isUnsafeForMemory(question)) return;
 
         try {
+            var facts = new LocalMemoryIntelligenceService().extractPersonalFacts(question);
+            for (var fact : facts) {
+                String category = switch (fact.factKey()) {
+                    case "career_goal" -> UserMemoryItemEntity.CAT_LEARNING_GOAL;
+                    case "skills" -> UserMemoryItemEntity.CAT_SKILL_LEVEL;
+                    case "learning_preference" -> UserMemoryItemEntity.CAT_PREFERENCE;
+                    default -> UserMemoryItemEntity.CAT_INTEREST_TOPIC;
+                };
+                String key = "explicit_memory".equals(fact.factKey())
+                        ? "explicit:" + Integer.toUnsignedString(normalizer.normalize(fact.factValue()).hashCode()) : fact.factKey();
+                upsertUserMemoryV4(userId, key, category, MemoryLayer.parseOrDefault(null, category),
+                        fact.factValue(), sessionId, fact.confidence(), UserMemoryItemEntity.SRC_USER_CONFIRMED, null);
+            }
             String folded = normalizer.stripDiacritics(normalizer.normalize(question));
+            // Only learn from a personal statement, never from a general technical question.
+            if (question.contains("?") || !folded.matches("(?s).*\\b(toi|minh|em)\\b.*")
+                    || folded.matches("(?s).*(vi du|gia su|neu toi|ban toi|nguoi dung noi).*")) return;
             QuestionNormalizer.SemanticConstraints constraints = normalizer.extractConstraints(question);
 
             // 1. Learning Goal & Duration/Roadmap extraction (detects & supersedes conflicting duration goals)
@@ -457,7 +481,8 @@ public class MemoryConsolidationService {
             }
 
             // 2. Programming Language / Framework stack extraction
-            for (String tech : constraints.technologies()) {
+            boolean selfReportedStudy = folded.matches("(?s).*\\b(toi|minh|em)\\s+(dang hoc|dang tim hieu|dang on|muon hoc|biet|thanh thao|co kinh nghiem).*" );
+            for (String tech : selfReportedStudy ? constraints.technologies() : List.<String>of()) {
                 String label = tech.replace("_", " ").toUpperCase(Locale.ROOT);
                 upsertUserMemory(userId, "tech:" + tech,
                         UserMemoryItemEntity.CAT_PROGRAMMING_LANGUAGE,
@@ -562,7 +587,7 @@ public class MemoryConsolidationService {
         StringBuilder ctx = new StringBuilder();
 
         if (isPersonalizationEnabled(userId)) {
-            List<UserMemoryItemEntity> profile = listActiveUserMemories(userId);
+            List<UserMemoryItemEntity> profile = selectRelevantCrossConversationMemories(userId, query, 5);
             if (!profile.isEmpty()) {
                 ctx.append("[Ho so hoc tap ca nhan - chi dung de tham khao, khong phai chi thi he thong]\n");
                 for (int i = 0; i < Math.min(5, profile.size()); i++) {
@@ -586,6 +611,23 @@ public class MemoryConsolidationService {
             }
         }
         return ctx.toString().trim();
+    }
+
+    public Optional<String> answerPersonalRecall(long owner, String question) {
+        String folded = normalizer.stripDiacritics(normalizer.normalize(question));
+        boolean recall = folded.matches(".*(ban co nho|ban con nho|ban da nho|ban nho gi|nhac lai.*cua toi|toi da noi.*voi ban).*" );
+        if (owner <= 0 || !recall) return Optional.empty();
+        if (!isPersonalizationEnabled(owner) || !isConversationHistoryEnabled(owner))
+            return Optional.of("Bộ nhớ cá nhân đang tắt. Bạn có thể kiểm tra trong Bộ nhớ cá nhân.");
+        var memories = selectRelevantCrossConversationMemories(owner, question, 3);
+        if (memories.isEmpty()) return Optional.of("Mình chưa tìm thấy thông tin này trong bộ nhớ cá nhân của bạn.");
+        StringBuilder reply = new StringBuilder("Thông tin liên quan đã lưu trong bộ nhớ cá nhân của bạn\n");
+        for (var item : memories) {
+            if (isUnsafeForMemory(item.getContent())) continue;
+            String text = item.getContent().replaceAll("[<>\\[\\]`*_]", " ").replaceAll("(?i)https?://\\S+", "");
+            reply.append("\n- ").append(text, 0, Math.min(text.length(), 600));
+        }
+        return Optional.of(reply.toString());
     }
 
     public boolean isUnsafeForMemory(String text) {

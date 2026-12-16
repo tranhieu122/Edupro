@@ -16,7 +16,7 @@
 
 import { decorateButtonIcon, flashCopyFeedback } from './assistant-ui-icons.js';
 import { bindImeSafeInput, closeActiveRichModal, getActiveRichModal, openManagedRichModal, toggleRichDropdown } from './assistant-modal-manager.js';
-import { computeLineDiff, loadMonacoLibrary, sanitizeExportFilename } from './assistant-code.js';
+import { computeLineDiff, loadMonacoLibrary, sanitizeExportFilename } from './assistant-code.js?v=10.0';
 
 export const DIAGRAM_LIMITS = Object.freeze({
     MAX_SOURCE_CHARS: 32_768,
@@ -1635,6 +1635,7 @@ export function renderDiagramCard(doc, rawSource, options = {}) {
     menuPanel.hidden = true;
 
     const addMenu = (label, tip, fn) => {
+        if (/^(?:Tải|Xuất|In\b)/u.test(label)) return null;
         const it = doc.createElement('button');
         it.type = 'button';
         it.className = 'assistant-table-menu-item';
@@ -1700,12 +1701,8 @@ export function renderDiagramCard(doc, rawSource, options = {}) {
     if (!isStreaming) {
         toolbar.append(
             zoomOutBtn,
-            zoomLbl,
             zoomInBtn,
-            sourceBtn,
-            editBtn,
             copyBtn,
-            menuWrap,
             expandBtn
         );
     } else {

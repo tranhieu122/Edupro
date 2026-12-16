@@ -1,0 +1,480 @@
+/* ==========================================================================
+   EduRepo Document Card 3.0 — Unified Academic Card System
+   Variants: --vertical | --horizontal | --compact | --featured
+   Consistent 3:4 cover frame, 2-line clamped title, clean metadata, Light + Dark
+   ========================================================================== */
+
+:root {
+    --dc3-bg: #ffffff;
+    --dc3-bg-hover: #ffffff;
+    --dc3-media-bg: #f1f5f9;
+    --dc3-border: #cbd5e1;
+    --dc3-border-hover: #6366f1;
+    --dc3-divider: #e2e8f0;
+    --dc3-ink: #000000;
+    --dc3-ink-soft: #111111;
+    --dc3-muted: #1a1a1a;
+    --dc3-accent: #3730a3;
+    --dc3-accent-soft: #eef2ff;
+    --dc3-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+    --dc3-shadow-hover: 0 10px 24px -10px rgba(79, 70, 229, 0.2), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+    --dc3-radius: 14px;
+    --dc3-media-radius: 10px;
+    --dc3-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --dc3-dur: 180ms;
+}
+
+/* Dark Mode Tokens */
+[data-theme="dark"],
+.dark {
+    --dc3-bg: #111827;
+    --dc3-bg-hover: #162033;
+    --dc3-media-bg: #1e293b;
+    --dc3-border: #334155;
+    --dc3-border-hover: #818cf8;
+    --dc3-divider: #1f2937;
+    --dc3-ink: #ffffff;
+    --dc3-ink-soft: #f1f5f9;
+    --dc3-muted: #d1d5db;
+    --dc3-accent: #a5b4fc;
+    --dc3-accent-soft: rgba(99, 102, 241, 0.2);
+    --dc3-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 14px -4px rgba(0, 0, 0, 0.35);
+    --dc3-shadow-hover: 0 14px 28px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(129, 140, 248, 0.25);
+}
+
+/* --------------------------------------------------------------------------
+   Grid Containers
+   -------------------------------------------------------------------------- */
+.doc-grid-v3 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    min-width: 0;
+}
+
+.doc-grid-v3--3col {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.doc-grid-v3--horizontal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   Base Card (.doc-card-v3)
+   -------------------------------------------------------------------------- */
+.doc-card-v3 {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--dc3-bg);
+    border: 1px solid var(--dc3-border);
+    border-radius: var(--dc3-radius);
+    box-shadow: var(--dc3-shadow);
+    overflow: hidden;
+    color: var(--dc3-ink);
+    text-decoration: none;
+    transition:
+        transform var(--dc3-dur) var(--dc3-ease),
+        border-color var(--dc3-dur) var(--dc3-ease),
+        box-shadow var(--dc3-dur) var(--dc3-ease),
+        background-color var(--dc3-dur) var(--dc3-ease);
+}
+
+.doc-card-v3:hover {
+    transform: translateY(-3px);
+    background: var(--dc3-bg-hover);
+    border-color: var(--dc3-border-hover);
+    box-shadow: var(--dc3-shadow-hover);
+}
+
+.doc-card-v3:focus-within,
+.doc-card-v3:focus-visible {
+    outline: 2px solid var(--dc3-accent);
+    outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Cover Frame (Consistent 3:4 Ratio)
+   -------------------------------------------------------------------------- */
+.doc-card-v3__media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    background: var(--dc3-media-bg);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.doc-card-v3__media-link {
+    display: block;
+    width: 100%;
+    height: 100%;
+    color: inherit;
+    text-decoration: none;
+}
+
+.doc-card-v3__img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+    transition: transform 280ms var(--dc3-ease);
+}
+
+.doc-card-v3__img--contain {
+    object-fit: contain;
+    object-position: center;
+    padding: 8px;
+}
+
+.doc-card-v3:hover .doc-card-v3__img {
+    transform: scale(1.03);
+}
+
+/* Error / Fallback State */
+.doc-card-v3__media.is-fallback {
+    background: var(--dc3-accent-soft);
+}
+
+.doc-card-v3__img.is-fallback {
+    object-fit: cover;
+    object-position: center;
+}
+
+/* Format Badge (Overlay or Inline) */
+.doc-card-v3__format {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    background: rgba(15, 23, 42, 0.78);
+    color: #ffffff;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+.doc-card-v3__media .doc-card-v3__format {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+}
+
+.doc-card-v3__format--pdf {
+    background: rgba(220, 38, 38, 0.9);
+    color: #ffffff;
+}
+
+.doc-card-v3__format--docx,
+.doc-card-v3__format--doc {
+    background: rgba(37, 99, 235, 0.9);
+    color: #ffffff;
+}
+
+.doc-card-v3__format--pptx,
+.doc-card-v3__format--ppt {
+    background: rgba(217, 119, 6, 0.92);
+    color: #ffffff;
+}
+
+.doc-card-v3__format--xlsx,
+.doc-card-v3__format--xls {
+    background: rgba(5, 150, 105, 0.92);
+    color: #ffffff;
+}
+
+/* Optional Rank Badge for Trending / Featured */
+.doc-card-v3__rank {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 8px;
+    background: #4f46e5;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    box-shadow: 0 4px 10px rgba(79, 70, 229, 0.35);
+}
+
+/* --------------------------------------------------------------------------
+   Card Body, Title, Author & Metadata
+   -------------------------------------------------------------------------- */
+.doc-card-v3__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 14px 16px 14px;
+    gap: 8px;
+}
+
+.doc-card-v3__top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
+.doc-card-v3__category {
+    display: inline-block;
+    max-width: 100%;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--dc3-accent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.doc-card-v3__title {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--dc3-ink);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    min-height: 2.68em;
+}
+
+.doc-card-v3__title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.doc-card-v3__title a:hover {
+    color: var(--dc3-accent);
+}
+
+.doc-card-v3__author {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--dc3-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.doc-card-v3__author svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    opacity: 0.8;
+}
+
+.doc-card-v3__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--dc3-divider);
+    font-size: 0.78rem;
+    color: var(--dc3-muted);
+}
+
+.doc-card-v3__stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.doc-card-v3__stat svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    opacity: 0.8;
+}
+
+/* Inline Format Badge when placed inside meta row */
+.doc-card-v3__meta .doc-card-v3__format {
+    margin-left: auto;
+    padding: 2px 7px;
+    font-size: 0.68rem;
+    background: var(--dc3-accent-soft);
+    color: var(--dc3-accent);
+    backdrop-filter: none;
+}
+
+/* --------------------------------------------------------------------------
+   Variants
+   -------------------------------------------------------------------------- */
+
+/* 1. Vertical (Default) */
+.doc-card-v3--vertical {
+    flex-direction: column;
+}
+
+/* 2. Horizontal */
+.doc-card-v3--horizontal {
+    flex-direction: row;
+    align-items: stretch;
+    padding: 12px;
+    gap: 14px;
+}
+
+.doc-card-v3--horizontal .doc-card-v3__media {
+    width: 108px;
+    aspect-ratio: 3 / 4;
+    border-radius: var(--dc3-media-radius);
+}
+
+.doc-card-v3--horizontal .doc-card-v3__body {
+    padding: 2px 2px 2px 0;
+    gap: 6px;
+}
+
+.doc-card-v3--horizontal .doc-card-v3__title {
+    min-height: auto;
+}
+
+.doc-card-v3--horizontal .doc-card-v3__media .doc-card-v3__format {
+    top: 6px;
+    right: 6px;
+    padding: 2px 6px;
+    font-size: 0.64rem;
+}
+
+/* 3. Compact */
+.doc-card-v3--compact {
+    border-radius: 12px;
+}
+
+.doc-card-v3--compact .doc-card-v3__body {
+    padding: 11px 12px;
+    gap: 6px;
+}
+
+.doc-card-v3--compact .doc-card-v3__title {
+    font-size: 0.88rem;
+    line-height: 1.35;
+    min-height: 2.38em;
+}
+
+.doc-card-v3--compact .doc-card-v3__meta {
+    padding-top: 8px;
+    gap: 6px 10px;
+    font-size: 0.74rem;
+}
+
+/* 4. Featured */
+.doc-card-v3--featured {
+    border-color: rgba(79, 70, 229, 0.28);
+    box-shadow:
+        0 2px 6px rgba(79, 70, 229, 0.08),
+        0 10px 24px -12px rgba(79, 70, 229, 0.16);
+}
+
+.doc-card-v3--featured::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: linear-gradient(90deg, #4f46e5 0%, #6366f1 100%);
+    z-index: 3;
+}
+
+/* Dark Mode Explicit Contrast Guards (protects against solid-black-text.css) */
+[data-theme="dark"] .doc-card-v3,
+.dark .doc-card-v3,
+[data-theme="dark"] .doc-card-v3__title,
+.dark .doc-card-v3__title,
+[data-theme="dark"] .doc-card-v3__title a,
+.dark .doc-card-v3__title a {
+    color: var(--dc3-ink);
+}
+
+[data-theme="dark"] .doc-card-v3__author,
+.dark .doc-card-v3__author,
+[data-theme="dark"] .doc-card-v3__meta,
+.dark .doc-card-v3__meta,
+[data-theme="dark"] .doc-card-v3__stat,
+.dark .doc-card-v3__stat {
+    color: var(--dc3-muted);
+}
+
+[data-theme="dark"] .doc-card-v3__category,
+.dark .doc-card-v3__category {
+    color: var(--dc3-accent);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Breakpoints
+   -------------------------------------------------------------------------- */
+@media (max-width: 1100px) {
+    .doc-grid-v3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .doc-grid-v3,
+    .doc-grid-v3--3col {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .doc-grid-v3--horizontal {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 560px) {
+    .doc-grid-v3,
+    .doc-grid-v3--3col {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .doc-card-v3--horizontal {
+        padding: 10px;
+        gap: 12px;
+    }
+
+    .doc-card-v3--horizontal .doc-card-v3__media {
+        width: 88px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced Motion
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    .doc-card-v3,
+    .doc-card-v3__img {
+        transition: none;
+    }
+
+    .doc-card-v3:hover,
+    .doc-card-v3:hover .doc-card-v3__img {
+        transform: none;
+    }
+}

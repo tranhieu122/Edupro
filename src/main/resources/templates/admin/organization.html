@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Quản lý cơ cấu khoa và bộ môn đào tạo trên EduRepo.">
     <title>Khoa và bộ môn | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.28')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -13,178 +14,252 @@
 <div class="page-shell">
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
-    <main id="main-content" class="content workspace-content organization-page">
-        <header class="workspace-heading">
-            <div>
-                <span class="workspace-kicker">Cấu trúc đào tạo</span>
+    <main id="main-content" class="content workspace-content organization-page aw-page">
+
+        <!-- Editorial Command Hero -->
+        <header class="aw-hero">
+            <div class="aw-hero-copy">
+                <span class="aw-eyebrow">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v4H5v4m7-4h7v4"/></svg>
+                    Cấu trúc đào tạo
+                </span>
                 <h1>Khoa và bộ môn</h1>
-                <p class="subtitle">Thiết lập cơ cấu đơn vị đào tạo nhất quán cho việc nộp tài liệu, phân quyền và thống kê học liệu.</p>
+                <p class="aw-hero-subtitle">Thiết lập cơ cấu đơn vị đào tạo nhất quán cho việc nộp tài liệu, phân loại khám phá và thống kê học liệu.</p>
+            </div>
+            <div class="aw-hero-actions">
+                <a class="aw-btn-ghost" th:href="@{/admin/categories}">Danh mục học liệu →</a>
+                <a class="aw-btn-primary" th:href="@{/explore}">Xem trên trang Khám phá</a>
             </div>
         </header>
 
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
-        <!-- Filter bar -->
-        <form class="audit-filter-panel" method="get" th:action="@{/admin/organization}" style="margin-top: 0; margin-bottom: 1.5rem;">
-            <label class="audit-keyword">
-                <span>Tên khoa hoặc bộ môn</span>
-                <input type="search" name="keyword" th:value="${keyword}" placeholder="Tìm theo tên khoa hoặc bộ môn...">
-            </label>
-            <label>
-                <span>Trạng thái</span>
-                <select name="active">
+        <!-- 4 KPI Cards -->
+        <section class="aw-kpi-grid" aria-label="Thống kê khoa và bộ môn">
+            <div class="aw-kpi-card is-static">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--brand" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Khoa</span>
+                </div>
+                <strong class="aw-kpi-value" th:text="${#lists.size(faculties)}">0</strong>
+                <span class="aw-kpi-label">Tổng số Khoa</span>
+            </div>
+
+            <div class="aw-kpi-card is-static">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--emerald" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Hoạt động</span>
+                </div>
+                <strong class="aw-kpi-value" th:text="${#lists.size(activeFaculties)}">0</strong>
+                <span class="aw-kpi-label">Khoa đang hoạt động</span>
+            </div>
+
+            <div class="aw-kpi-card is-static">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--blue" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Bộ môn</span>
+                </div>
+                <strong class="aw-kpi-value" th:text="${#lists.size(departments)}">0</strong>
+                <span class="aw-kpi-label">Tổng số Bộ môn</span>
+            </div>
+
+            <div class="aw-kpi-card is-static">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--amber" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Trạng thái</span>
+                </div>
+                <strong class="aw-kpi-value" data-org-active-depts>0</strong>
+                <span class="aw-kpi-label">Bộ môn đang hoạt động</span>
+            </div>
+        </section>
+
+        <!-- Server-Side Filter Bar -->
+        <form class="aw-panel" method="get" th:action="@{/admin/organization}">
+            <div class="aw-toolbar" style="border-bottom:none;">
+                <div class="aw-search-wrap">
+                    <svg class="aw-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input class="aw-search-input" type="search" name="keyword" th:value="${keyword}" placeholder="Tìm theo tên khoa hoặc bộ môn..." aria-label="Tìm theo tên khoa hoặc bộ môn">
+                </div>
+                <select class="aw-select" name="active" aria-label="Lọc trạng thái">
                     <option value="">Tất cả trạng thái</option>
                     <option value="true" th:selected="${selectedActive == true}">Đang hoạt động</option>
                     <option value="false" th:selected="${selectedActive == false}">Đã tạm dừng</option>
                 </select>
-            </label>
-            <div class="audit-filter-actions">
-                <button class="button" type="submit">Tìm kiếm</button>
-                <a class="button button-secondary" th:href="@{/admin/organization}">Xóa lọc</a>
+                <div class="aw-action-group">
+                    <button class="aw-btn-sm aw-btn-sm--brand" type="submit">Tìm kiếm</button>
+                    <a class="aw-btn-sm" th:href="@{/admin/organization}">Xóa lọc</a>
+                </div>
             </div>
         </form>
 
         <!-- Quick Creation Forms -->
-        <div class="organization-forms">
-            <section class="form-card">
-                <div class="form-section-heading">
+        <div class="aw-split-two">
+            <section class="aw-form-card">
+                <div>
                     <h2>Thêm khoa mới</h2>
-                    <p>Tạo đơn vị cấp khoa trực thuộc cơ sở đào tạo.</p>
+                    <p class="aw-form-sub">Tạo đơn vị cấp khoa trực thuộc cơ sở đào tạo.</p>
                 </div>
-                <form th:action="@{/admin/organization/faculties}" th:object="${faculty}" method="post" class="form-grid">
-                    <label>
-                        <span class="field-label">Tên khoa</span>
-                        <input th:field="*{name}" placeholder="Ví dụ: Khoa Công nghệ thông tin" required>
+                <form th:action="@{/admin/organization/faculties}" th:object="${faculty}" method="post" style="display:flex;flex-direction:column;gap:0.9rem;">
+                    <label class="aw-field">
+                        <span class="aw-field-label">Tên khoa</span>
+                        <input class="aw-input" th:field="*{name}" placeholder="Ví dụ: Khoa Công nghệ thông tin" required>
                         <small class="field-error" th:errors="*{name}"></small>
                     </label>
-                    <label>
-                        <span class="field-label">Mô tả</span>
-                        <textarea th:field="*{description}" rows="3" placeholder="Mô tả tóm tắt về khoa"></textarea>
+                    <label class="aw-field">
+                        <span class="aw-field-label">Mô tả</span>
+                        <textarea class="aw-textarea" th:field="*{description}" rows="3" placeholder="Mô tả tóm tắt về khoa"></textarea>
                     </label>
-                    <button type="submit">Tạo khoa mới</button>
+                    <button type="submit" class="aw-btn-primary" style="justify-content:center;">Tạo khoa mới</button>
                 </form>
             </section>
 
-            <section class="form-card">
-                <div class="form-section-heading">
+            <section class="aw-form-card">
+                <div>
                     <h2>Thêm bộ môn mới</h2>
-                    <p>Tạo đơn vị bộ môn trực thuộc khoa tương ứng.</p>
+                    <p class="aw-form-sub">Tạo đơn vị bộ môn trực thuộc khoa tương ứng.</p>
                 </div>
-                <form th:action="@{/admin/organization/departments}" th:object="${department}" method="post" class="form-grid">
-                    <label>
-                        <span class="field-label">Khoa trực thuộc</span>
+                <form th:action="@{/admin/organization/departments}" th:object="${department}" method="post" style="display:flex;flex-direction:column;gap:0.9rem;">
+                    <label class="aw-field">
+                        <span class="aw-field-label">Khoa trực thuộc</span>
                         <select th:field="*{faculty.id}" required>
                             <option value="">Chọn khoa chủ quản</option>
                             <option th:each="item : ${activeFaculties}" th:value="${item.id}" th:text="${item.name}"></option>
                         </select>
                         <small class="field-error" th:errors="*{faculty}"></small>
                     </label>
-                    <label>
-                        <span class="field-label">Tên bộ môn</span>
-                        <input th:field="*{name}" placeholder="Ví dụ: Kỹ thuật phần mềm" required>
+                    <label class="aw-field">
+                        <span class="aw-field-label">Tên bộ môn</span>
+                        <input class="aw-input" th:field="*{name}" placeholder="Ví dụ: Kỹ thuật phần mềm" required>
                         <small class="field-error" th:errors="*{name}"></small>
                     </label>
-                    <label>
-                        <span class="field-label">Mô tả</span>
-                        <textarea th:field="*{description}" rows="3" placeholder="Mô tả tóm tắt về bộ môn"></textarea>
+                    <label class="aw-field">
+                        <span class="aw-field-label">Mô tả</span>
+                        <textarea class="aw-textarea" th:field="*{description}" rows="2" placeholder="Mô tả tóm tắt về bộ môn"></textarea>
                     </label>
-                    <button type="submit">Tạo bộ môn mới</button>
+                    <button type="submit" class="aw-btn-primary" style="justify-content:center;">Tạo bộ môn mới</button>
                 </form>
             </section>
         </div>
 
-        <!-- Data Tables -->
-        <section class="organization-tables">
-            <!-- Faculties Table -->
-            <article class="data-panel">
-                <div class="data-panel-header">
-                    <strong>Danh sách các Khoa</strong>
-                    <span class="record-count" th:text="|${#lists.size(faculties)} khoa|">0 khoa</span>
+        <!-- Faculties Table -->
+        <section class="aw-panel">
+            <header class="aw-panel-head">
+                <div class="aw-panel-title-wrap">
+                    <h2 class="aw-panel-title">Danh sách các Khoa</h2>
+                    <p class="aw-panel-desc">Quản lý tên hiển thị, mô tả và trạng thái sử dụng của từng khoa.</p>
                 </div>
-                <div class="table-scroll">
-                    <table class="data-table faculty-table">
-                        <thead>
-                        <tr>
-                            <th>Tên khoa</th>
-                            <th>Trạng thái</th>
-                            <th style="text-align: right;">Thao tác</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:each="item : ${faculties}">
-                            <td>
-                                <strong th:text="${item.name}">Khoa</strong>
-                                <small class="field-hint" style="display:block; margin-top: 0.2rem;" th:text="${item.description}">Mô tả</small>
-                            </td>
-                            <td>
-                                <span class="status-pill" th:classappend="${item.active} ? ' is-active' : ''"
-                                      th:text="${item.active ? 'Đang dùng' : 'Tạm ngừng'}"></span>
-                            </td>
-                            <td style="text-align: right;">
-                                <div class="organization-actions" style="justify-content: flex-end;">
-                                    <a class="table-action" th:href="@{/admin/organization/faculties/{id}/edit(id=${item.id})}">Sửa</a>
-                                    <form th:action="@{/admin/organization/faculties/{id}/disable(id=${item.id})}" method="post" style="display:inline; margin: 0;">
-                                        <button type="submit" class="button button-warning button-sm" th:text="${item.active ? 'Ngừng dùng' : 'Kích hoạt'}"></button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(faculties)}">
-                            <td colspan="3" class="empty-cell">Chưa có khoa nào được ghi nhận.</td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </article>
+                <span class="aw-count-badge" th:text="|${#lists.size(faculties)} khoa|">0 khoa</span>
+            </header>
+            <div class="aw-table-wrap">
+                <table class="aw-table">
+                    <thead>
+                    <tr>
+                        <th>Tên khoa</th>
+                        <th>Trạng thái</th>
+                        <th class="aw-align-right">Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="item : ${faculties}">
+                        <td>
+                            <div style="display:flex;flex-direction:column;gap:0.2rem;">
+                                <strong style="font-size:0.98rem;" th:text="${item.name}">Khoa</strong>
+                                <span style="font-size:0.86rem;" th:text="${item.description ?: 'Chưa có mô tả'}">Mô tả</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="aw-status-pill" th:classappend="${item.active ? ' aw-status-pill--active' : ' aw-status-pill--hidden'}">
+                                <span class="aw-status-dot" aria-hidden="true"></span>
+                                <span th:text="${item.active ? 'Đang dùng' : 'Tạm ngừng'}">Trạng thái</span>
+                            </span>
+                        </td>
+                        <td class="aw-align-right">
+                            <div class="aw-action-group">
+                                <a class="aw-btn-sm" th:href="@{/admin/organization/faculties/{id}/edit(id=${item.id})}">Sửa</a>
+                                <form th:action="@{/admin/organization/faculties/{id}/disable(id=${item.id})}" method="post" style="display:inline; margin: 0;">
+                                    <button type="submit" class="aw-btn-sm" th:classappend="${item.active ? ' aw-btn-sm--danger' : ' aw-btn-sm--brand'}" th:text="${item.active ? 'Ngừng dùng' : 'Kích hoạt'}"></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(faculties)}">
+                        <td colspan="3" class="aw-empty">Chưa có khoa nào được ghi nhận.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-            <!-- Departments Table -->
-            <article class="data-panel">
-                <div class="data-panel-header">
-                    <strong>Danh sách các Bộ môn</strong>
-                    <span class="record-count" th:text="|${#lists.size(departments)} bộ môn|">0 bộ môn</span>
+        <!-- Departments Table -->
+        <section class="aw-panel">
+            <header class="aw-panel-head">
+                <div class="aw-panel-title-wrap">
+                    <h2 class="aw-panel-title">Danh sách các Bộ môn</h2>
+                    <p class="aw-panel-desc">Các bộ môn trực thuộc khoa phục vụ phân loại học liệu chi tiết.</p>
                 </div>
-                <div class="table-scroll">
-                    <table class="data-table department-table">
-                        <thead>
-                        <tr>
-                            <th>Bộ môn</th>
-                            <th>Khoa trực thuộc</th>
-                            <th>Trạng thái</th>
-                            <th style="text-align: right;">Thao tác</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:each="item : ${departments}">
-                            <td>
-                                <strong th:text="${item.name}">Bộ môn</strong>
-                                <small class="field-hint" style="display:block; margin-top: 0.2rem;" th:text="${item.description}">Mô tả</small>
-                            </td>
-                            <td th:text="${item.faculty != null ? item.faculty.name : 'Chưa gán khoa'}">Khoa</td>
-                            <td>
-                                <span class="status-pill" th:classappend="${item.active} ? ' is-active' : ''"
-                                      th:text="${item.active ? 'Đang dùng' : 'Tạm ngừng'}"></span>
-                            </td>
-                            <td style="text-align: right;">
-                                <div class="organization-actions" style="justify-content: flex-end;">
-                                    <a class="table-action" th:href="@{/admin/organization/departments/{id}/edit(id=${item.id})}">Sửa</a>
-                                    <form th:action="@{/admin/organization/departments/{id}/disable(id=${item.id})}" method="post" style="display:inline; margin: 0;">
-                                        <button type="submit" class="button button-warning button-sm" th:text="${item.active ? 'Ngừng dùng' : 'Kích hoạt'}"></button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(departments)}">
-                            <td colspan="4" class="empty-cell">Chưa có bộ môn nào được ghi nhận.</td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </article>
+                <span class="aw-count-badge" th:text="|${#lists.size(departments)} bộ môn|">0 bộ môn</span>
+            </header>
+            <div class="aw-table-wrap">
+                <table class="aw-table">
+                    <thead>
+                    <tr>
+                        <th>Bộ môn</th>
+                        <th>Khoa trực thuộc</th>
+                        <th>Trạng thái</th>
+                        <th class="aw-align-right">Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="item : ${departments}" th:attr="data-org-dept-active=${item.active ? '1' : '0'}">
+                        <td>
+                            <div style="display:flex;flex-direction:column;gap:0.2rem;">
+                                <strong style="font-size:0.98rem;" th:text="${item.name}">Bộ môn</strong>
+                                <span style="font-size:0.86rem;" th:text="${item.description ?: 'Chưa có mô tả'}">Mô tả</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="aw-reason-tag" th:text="${item.faculty != null ? item.faculty.name : 'Chưa gán khoa'}">Khoa</span>
+                        </td>
+                        <td>
+                            <span class="aw-status-pill" th:classappend="${item.active ? ' aw-status-pill--active' : ' aw-status-pill--hidden'}">
+                                <span class="aw-status-dot" aria-hidden="true"></span>
+                                <span th:text="${item.active ? 'Đang dùng' : 'Tạm ngừng'}">Trạng thái</span>
+                            </span>
+                        </td>
+                        <td class="aw-align-right">
+                            <div class="aw-action-group">
+                                <a class="aw-btn-sm" th:href="@{/admin/organization/departments/{id}/edit(id=${item.id})}">Sửa</a>
+                                <form th:action="@{/admin/organization/departments/{id}/disable(id=${item.id})}" method="post" style="display:inline; margin: 0;">
+                                    <button type="submit" class="aw-btn-sm" th:classappend="${item.active ? ' aw-btn-sm--danger' : ' aw-btn-sm--brand'}" th:text="${item.active ? 'Ngừng dùng' : 'Kích hoạt'}"></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(departments)}">
+                        <td colspan="4" class="aw-empty">Chưa có bộ môn nào được ghi nhận.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
     </main>
 </div>
 
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script type="module" th:src="@{/js/main.js(v='11.0')}"></script>
+<script>
+(() => {
+    const activeDepts = document.querySelectorAll('[data-org-dept-active="1"]').length;
+    const el = document.querySelector('[data-org-active-depts]');
+    if (el) el.textContent = String(activeDepts);
+})();
+</script>
 </body>
 </html>

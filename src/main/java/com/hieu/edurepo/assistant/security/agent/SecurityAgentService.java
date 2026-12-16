@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 /**
  * EduRepo Agent 7.0 – Phase 02: Centralized Intelligent Security Agent Service.
  *
- * <p>Operates 100% independently of LLMs and Ollama availability. Enforces:
+ * <p>Operates 100% independently of LLMs and ChatApi availability. Enforces:
  * <ul>
  *   <li>Per-actor sliding-window rate limiting ({@code RATE_LIMITED}).</li>
  *   <li>Multi-channel Prompt Injection defense (user prompt, PDF/DOCX/TXT, RAG, tool output, history, cache, web, inter-agent).</li>

@@ -2,7 +2,6 @@ package com.hieu.edurepo.upload;
 
 import com.hieu.edurepo.assistant.dto.AssistantData.Chunk;
 import com.hieu.edurepo.assistant.metadata.AiMetadataDtos.*;
-import com.hieu.edurepo.assistant.metadata.AiMetadataProperties;
 import com.hieu.edurepo.assistant.metadata.RepresentativeChunkSelector;
 import com.hieu.edurepo.upload.SmartUploadDtos.*;
 import org.junit.jupiter.api.Test;

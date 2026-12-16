@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class RecoveryPlaybookRegistry {
 
-    public static final String PB_01_OLLAMA_CONNECTION = "PB_01_OLLAMA_CONNECTION";
+    public static final String PB_01_CHAT_API_CONNECTION = "PB_01_CHAT_API_CONNECTION";
     public static final String PB_02_MODEL_LOADING = "PB_02_MODEL_LOADING";
     public static final String PB_03_GPU_OOM = "PB_03_GPU_OOM";
     public static final String PB_04_RAM_PRESSURE = "PB_04_RAM_PRESSURE";
@@ -50,32 +50,32 @@ public class RecoveryPlaybookRegistry {
     }
 
     private void registerBuiltInPlaybooks() {
-        // 9.1 Ollama Connection Recovery (Priority #1)
+        // 9.1 ChatApi Connection Recovery (Priority #1)
         put(new RecoveryPlaybook(
-                PB_01_OLLAMA_CONNECTION, "Ollama Connection Recovery",
-                IncidentType.OLLAMA_FAILURE, "OLLAMA_CONNECTION",
-                List.of("Ollama health check lỗi hoặc timeout kết nối local"),
+                PB_01_CHAT_API_CONNECTION, "ChatApi Connection Recovery",
+                IncidentType.CHAT_API_FAILURE, "CHAT_API_CONNECTION",
+                List.of("Dịch vụ sinh câu trả lời chưa sẵn sàng"),
                 List.of("Không tự cài đặt lại hoặc đổi mô hình khác"),
                 List.of("self_healing_safe_recovery"),
-                List.of("Kiểm tra kết nối Ollama local", "Tạm dừng hàng đợi phụ thuộc Ollama", "Thử kết nối lại có giới hạn", "Khôi phục hàng đợi khi Ollama sẵn sàng"),
+                List.of("Kiểm tra cấu hình API và trạng thái ngắt mạch"),
                 HealingLevel.LEVEL_1_SAFE_AUTO_RECOVERY, RiskLevel.LOW, ADMIN_ONLY,
                 TaskResourceClass.CPU_LIGHT, 20_000L, 3, true, false,
                 "Khôi phục trạng thái pause hàng đợi trước khi xử lý.",
-                "Ollama isHealthy() == true và mô hình edurepo-qwen35:2b sẵn sàng.",
+                "API được cấu hình và mạch không bị ngắt.",
                 "1.0.0", PlaybookStatus.ACTIVE, true));
 
         // 9.2 Model Loading Recovery
         put(new RecoveryPlaybook(
                 PB_02_MODEL_LOADING, "Model Loading Recovery",
-                IncidentType.OLLAMA_FAILURE, "MODEL_LOADING",
-                List.of("Mô hình edurepo-qwen35:2b chưa nạp hoặc sai trạng thái"),
-                List.of("CẤM tải thêm mô hình mới hoặc thay thế edurepo-qwen35:2b"),
+                IncidentType.CHAT_API_FAILURE, "MODEL_LOADING",
+                List.of("Tên mô hình chưa được cấu hình"),
+                List.of("Không tự ý thay đổi mô hình"),
                 List.of("self_healing_controlled_recovery"),
-                List.of("Kiểm tra tên mô hình hiện tại (edurepo-qwen35:2b)", "Kiểm tra danh sách model đã cài & VRAM", "Xác nhận mô hình khả dụng trên Ollama local"),
+                List.of("Kiểm tra tên mô hình và cấu hình API"),
                 HealingLevel.LEVEL_2_CONTROLLED_RECOVERY, RiskLevel.MEDIUM, ADMIN_ONLY,
                 TaskResourceClass.CPU_LIGHT, 25_000L, 2, true, false,
                 "Giữ nguyên cấu hình mô hình hiện hành, chuyển Admin nếu model bị mất.",
-                "listInstalledModels() chứa đúng edurepo-qwen35:2b và Ollama healthy.",
+                "Tên mô hình hợp lệ và API được cấu hình.",
                 "1.0.0", PlaybookStatus.ACTIVE, true));
 
         // 9.3 GPU OOM Recovery (Priority #7)

@@ -2,7 +2,6 @@ package com.hieu.edurepo.assistant.memory;
 
 import com.hieu.edurepo.assistant.cache.QuestionNormalizer;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 import java.time.LocalDateTime;
 import java.util.*;

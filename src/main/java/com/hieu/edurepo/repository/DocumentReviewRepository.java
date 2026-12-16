@@ -22,7 +22,12 @@ public interface DocumentReviewRepository extends JpaRepository<DocumentReview, 
     @EntityGraph(attributePaths = {"document", "user"})
     List<DocumentReview> findAllByOrderByCreatedAtDesc();
     @EntityGraph(attributePaths = {"document", "user"})
+    List<DocumentReview> findTop100ByOrderByCreatedAtDesc();
+    @EntityGraph(attributePaths = {"document", "user"})
+    List<DocumentReview> findTop100ByModerationStatusIgnoreCaseOrderByCreatedAtDesc(String moderationStatus);
+    @EntityGraph(attributePaths = {"document", "user"})
     List<DocumentReview> findTop200ByOrderByCreatedAtDesc();
+    long countByModerationStatus(String moderationStatus);
     @EntityGraph(attributePaths = "document")
     List<DocumentReview> findByUserIdOrderByUpdatedAtDesc(Long userId);
 

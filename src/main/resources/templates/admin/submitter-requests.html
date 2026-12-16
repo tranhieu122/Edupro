@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Quản lý và xét duyệt các yêu cầu cấp quyền người nộp tài liệu trên EduRepo.">
     <title>Yêu cầu quyền nộp tài liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.23')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -13,68 +14,196 @@
 <div class="page-shell">
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
-    <main id="main-content" class="content workspace-content submitter-request-admin">
-        <header class="workspace-heading">
-            <div>
-                <span class="workspace-kicker">Quản trị truy cập</span>
+    <main id="main-content" class="content workspace-content submitter-request-admin sr-workspace"
+          th:with="totalCount=${#lists.size(requests)},
+                   pendingCount=${#lists.size(requests.?[status.name() == 'PENDING'])},
+                   approvedCount=${#lists.size(requests.?[status.name() == 'APPROVED'])},
+                   rejectedCount=${#lists.size(requests.?[status.name() == 'REJECTED'])}">
+
+        <!-- 1. Editorial Command Hero -->
+        <header class="sr-hero">
+            <div class="sr-hero-copy">
+                <span class="sr-hero-eyebrow"><i aria-hidden="true"></i>Quản trị truy cập</span>
                 <h1>Yêu cầu quyền nộp học liệu</h1>
-                <p class="subtitle">Xem xét nguyện vọng đóng góp học liệu của người dùng trước khi cấp thêm vai trò SUBMITTER.</p>
+                <p>Xem xét nguyện vọng đóng góp học liệu của thành viên trước khi cấp thêm vai trò <strong>SUBMITTER</strong>.</p>
+            </div>
+            <div class="sr-hero-actions">
+                <a class="sr-nav-btn" th:href="@{/dashboard}">
+                    <span aria-hidden="true">←</span>
+                    <span>Bảng điều khiển</span>
+                </a>
+                <a class="sr-nav-btn" th:href="@{/admin/users}">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <span>Quản lý người dùng</span>
+                </a>
             </div>
         </header>
 
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
-        <section class="data-panel">
-            <div class="data-panel-header">
-                <strong>Danh sách yêu cầu nộp tài liệu</strong>
-                <span class="record-count" th:text="|${#lists.size(requests)} yêu cầu|">0 yêu cầu</span>
+        <!-- 2. Interactive 4-Column KPI Cards -->
+        <section class="sr-kpi-grid" aria-label="Tổng quan trạng thái yêu cầu">
+            <button type="button" class="sr-kpi-card sr-kpi-card--all is-active" data-sr-filter="ALL">
+                <span class="sr-kpi-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+                </span>
+                <span class="sr-kpi-tag">Tất cả</span>
+                <div class="sr-kpi-body">
+                    <strong th:text="${totalCount}">0</strong>
+                    <span>Tổng yêu cầu</span>
+                </div>
+            </button>
+
+            <button type="button" class="sr-kpi-card sr-kpi-card--pending" data-sr-filter="PENDING">
+                <span class="sr-kpi-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                </span>
+                <span class="sr-kpi-tag">Chờ xử lý</span>
+                <div class="sr-kpi-body">
+                    <strong th:text="${pendingCount}">0</strong>
+                    <span>Đang chờ duyệt</span>
+                </div>
+            </button>
+
+            <button type="button" class="sr-kpi-card sr-kpi-card--approved" data-sr-filter="APPROVED">
+                <span class="sr-kpi-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </span>
+                <span class="sr-kpi-tag">Đã duyệt</span>
+                <div class="sr-kpi-body">
+                    <strong th:text="${approvedCount}">0</strong>
+                    <span>Đã cấp quyền</span>
+                </div>
+            </button>
+
+            <button type="button" class="sr-kpi-card sr-kpi-card--rejected" data-sr-filter="REJECTED">
+                <span class="sr-kpi-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                </span>
+                <span class="sr-kpi-tag">Từ chối</span>
+                <div class="sr-kpi-body">
+                    <strong th:text="${rejectedCount}">0</strong>
+                    <span>Đã từ chối</span>
+                </div>
+            </button>
+        </section>
+
+        <!-- 3. Request List Panel -->
+        <section class="sr-panel" aria-labelledby="sr-list-title">
+            <h2 id="sr-list-title" class="sr-only">Danh sách yêu cầu quyền nộp học liệu</h2>
+
+            <div class="sr-toolbar" th:if="${!#lists.isEmpty(requests)}">
+                <div class="sr-search-box">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="search" class="sr-search-input" id="sr-search-input"
+                           placeholder="Tìm theo họ tên, email hoặc lý do đăng ký…"
+                           aria-label="Tìm kiếm yêu cầu quyền nộp học liệu">
+                </div>
+
+                <div class="sr-toolbar-right">
+                    <div class="sr-filter-tabs" role="tablist" aria-label="Lọc theo trạng thái">
+                        <button type="button" class="sr-filter-tab is-active" data-sr-filter="ALL">Tất cả</button>
+                        <button type="button" class="sr-filter-tab" data-sr-filter="PENDING">Chờ duyệt</button>
+                        <button type="button" class="sr-filter-tab" data-sr-filter="APPROVED">Đã duyệt</button>
+                        <button type="button" class="sr-filter-tab" data-sr-filter="REJECTED">Từ chối</button>
+                    </div>
+                    <span class="sr-count-pill" id="sr-visible-count" th:text="|${totalCount} yêu cầu|">0 yêu cầu</span>
+                </div>
             </div>
 
-            <div class="admin-request-list" th:if="${!#lists.isEmpty(requests)}">
-                <article class="admin-request-row" th:each="request : ${requests}">
-                    <div class="request-user">
-                        <strong th:text="${request.requester.fullName}">Họ và tên</strong>
-                        <small th:text="${request.requester.email}">email@example.com</small>
-                        <time th:text="${#temporals.format(request.createdAt, 'dd/MM/yyyy HH:mm')}">Thời gian</time>
-                    </div>
+            <div class="sr-card-list" id="sr-card-list" th:if="${!#lists.isEmpty(requests)}">
+                <article class="sr-card"
+                         th:each="request : ${requests}"
+                         th:attr="data-status=${request.status.name()},
+                                  data-search=${#strings.toLowerCase((request.requester.fullName ?: '') + ' ' + (request.requester.email ?: '') + ' ' + (request.reason ?: ''))}">
 
-                    <div class="request-reason">
+                    <div class="sr-card-head">
+                        <div class="sr-requester">
+                            <span class="sr-avatar" aria-hidden="true"
+                                  th:text="${!#strings.isEmpty(request.requester.fullName) ? #strings.substring(request.requester.fullName, 0, 1).toUpperCase() : 'U'}">U</span>
+                            <div class="sr-requester-info">
+                                <strong th:text="${request.requester.fullName}">Họ và tên</strong>
+                                <div class="sr-requester-meta">
+                                    <span>
+                                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+                                        <span th:text="${request.requester.email}">email@example.com</span>
+                                    </span>
+                                    <span>
+                                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                                        <time th:text="${#temporals.format(request.createdAt, 'dd/MM/yyyy HH:mm')}">Thời gian</time>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
                         <span class="status-pill"
                               th:classappend="|status-${#strings.toLowerCase(request.status.name())}|"
                               th:text="${request.status.label}">Trạng thái</span>
+                    </div>
+
+                    <div class="sr-reason-box">
+                        <span class="sr-reason-label">Nguyện vọng &amp; Lý do đóng góp</span>
                         <p th:text="${request.reason}">Lý do mong muốn trở thành Submitter...</p>
-                        <small th:if="${request.rejectionReason != null}" th:text="|Lý do từ chối: ${request.rejectionReason}|">Lý do từ chối</small>
+                    </div>
+
+                    <div class="sr-rejection-callout" th:if="${request.rejectionReason != null}">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" style="flex:0 0 16px;margin-top:2px;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        <span th:text="|Lý do từ chối: ${request.rejectionReason}|">Lý do từ chối</span>
                     </div>
 
                     <!-- Actions if Pending -->
-                    <div class="request-actions" th:if="${request.status.name() == 'PENDING'}">
-                        <form th:action="@{/admin/submitter-requests/{id}/approve(id=${request.id})}" method="post" style="display:inline; margin: 0;">
-                            <button type="submit" class="button button-sm"
+                    <div class="sr-card-foot" th:if="${request.status.name() == 'PENDING'}">
+                        <form class="sr-approve-form" th:action="@{/admin/submitter-requests/{id}/approve(id=${request.id})}" method="post">
+                            <button type="submit" class="sr-btn-approve"
                                     data-confirm-label="Cấp quyền nộp"
                                     data-confirm-message="Duyệt yêu cầu và cấp vai trò SUBMITTER cho tài khoản này?">
-                                Duyệt cấp quyền
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                                <span>Duyệt cấp quyền SUBMITTER</span>
                             </button>
                         </form>
-                        <form th:action="@{/admin/submitter-requests/{id}/reject(id=${request.id})}" method="post" style="display:flex; align-items: center; gap: 0.5rem; margin: 0;">
-                            <input name="rejectionReason" maxlength="1000" required placeholder="Lý do từ chối..." style="min-height: 36px; padding: 0.35rem 0.65rem; font-size: 0.82rem; border-radius: 8px; width: 180px;">
-                            <button type="submit" class="button button-danger button-sm"
+
+                        <form class="sr-reject-form" th:action="@{/admin/submitter-requests/{id}/reject(id=${request.id})}" method="post">
+                            <input class="sr-reject-input" name="rejectionReason" maxlength="1000" required
+                                   placeholder="Nhập lý do từ chối..." aria-label="Lý do từ chối">
+                            <button type="submit" class="sr-btn-reject"
                                     data-confirm-label="Xác nhận từ chối"
                                     data-confirm-message="Từ chối yêu cầu quyền nộp tài liệu này?">
-                                Từ chối
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                <span>Từ chối</span>
                             </button>
                         </form>
                     </div>
 
-                    <!-- Meta if already reviewed -->
-                    <div class="activity-meta" th:if="${request.status.name() != 'PENDING'}" style="text-align: right;">
-                        <strong th:text="${request.reviewedBy != null ? request.reviewedBy.fullName : 'Quản trị viên'}" style="display: block; color: #0f172a; font-size: 0.88rem;">Người xử lý</strong>
-                        <small th:text="${request.reviewedAt != null ? #temporals.format(request.reviewedAt, 'dd/MM/yyyy HH:mm') : ''}" style="color: #64748b; font-size: 0.78rem;">Thời gian</small>
+                    <!-- Audit Meta if already reviewed -->
+                    <div class="sr-card-foot" th:if="${request.status.name() != 'PENDING'}">
+                        <div class="sr-audit-meta">
+                            <span>
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                <span>Xử lý bởi: <strong th:text="${request.reviewedBy != null ? request.reviewedBy.fullName : 'Quản trị viên'}">Quản trị viên</strong></span>
+                            </span>
+                            <span th:if="${request.reviewedAt != null}">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                                <time th:text="${#temporals.format(request.reviewedAt, 'dd/MM/yyyy HH:mm')}">Thời gian</time>
+                            </span>
+                        </div>
                     </div>
                 </article>
             </div>
 
-            <div class="empty-panel" th:if="${#lists.isEmpty(requests)}">
-                <h2>Không có yêu cầu nào</h2>
+            <div class="sr-empty" id="sr-filter-empty" hidden>
+                <span class="sr-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </span>
+                <h2>Không tìm thấy yêu cầu phù hợp</h2>
+                <p>Thử đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm để xem các yêu cầu khác.</p>
+                <button type="button" class="sr-reset-btn" id="sr-reset-filters">Đặt lại bộ lọc</button>
+            </div>
+
+            <div class="sr-empty" th:if="${#lists.isEmpty(requests)}">
+                <span class="sr-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </span>
+                <h2>Chưa có yêu cầu nào</h2>
                 <p>Các yêu cầu xin cấp quyền nộp học liệu của thành viên sẽ hiển thị tại đây.</p>
             </div>
         </section>
@@ -82,6 +211,48 @@
 </div>
 
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script type="module" th:src="@{/js/main.js}"></script>
+<script>
+(() => {
+    const list = document.getElementById('sr-card-list');
+    if (!list) return;
+    const cards = [...list.querySelectorAll('.sr-card')];
+    const searchInput = document.getElementById('sr-search-input');
+    const countPill = document.getElementById('sr-visible-count');
+    const emptyState = document.getElementById('sr-filter-empty');
+    const resetBtn = document.getElementById('sr-reset-filters');
+    const filterButtons = [...document.querySelectorAll('[data-sr-filter]')];
+    let activeStatus = 'ALL';
+
+    function applyFilters() {
+        const q = (searchInput?.value || '').trim().toLowerCase();
+        let visible = 0;
+        for (const card of cards) {
+            const matchStatus = activeStatus === 'ALL' || card.dataset.status === activeStatus;
+            const matchSearch = !q || (card.dataset.search || '').includes(q);
+            const show = matchStatus && matchSearch;
+            card.hidden = !show;
+            if (show) visible++;
+        }
+        if (countPill) countPill.textContent = `${visible} yêu cầu`;
+        if (emptyState) emptyState.hidden = visible > 0;
+    }
+
+    filterButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            activeStatus = btn.dataset.srFilter || 'ALL';
+            filterButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.srFilter === activeStatus));
+            applyFilters();
+        });
+    });
+
+    searchInput?.addEventListener('input', applyFilters);
+    resetBtn?.addEventListener('click', () => {
+        activeStatus = 'ALL';
+        if (searchInput) searchInput.value = '';
+        filterButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.srFilter === 'ALL'));
+        applyFilters();
+    });
+})();
+</script>
 </body>
 </html>

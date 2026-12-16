@@ -19,9 +19,13 @@ final class ResearchIntent {
                 .replaceAll("\\p{M}+", "").replace('đ', 'd').replaceAll("\\s+", " ").strip();
         boolean authorUploadQuery = contains(rawLower, "tôi đăng", "tôi đã đăng")
                 || contains(q, "toi da dang", "tai lieu toi dang", "toi dang tai", "toi dang bai", "toi dang tai lieu");
+        boolean personalStudySelfRef = contains(q, "cua toi") && contains(q,
+                "nganh", "chuyen nganh", "dinh huong", "lo trinh", "khoa hoc", "giao trinh", "nghe", "linh vuc");
+        boolean privateCuaToi = contains(q, "cua toi") && !personalStudySelfRef;
         if (q.matches("^(xin chao|chao|hello|hi|cam on|thanks)[!?. ]*$")
                 || authorUploadQuery
-                || contains(q, "cua toi", "tai khoan", "mat khau", "dang nhap", "nguoi dung",
+                || privateCuaToi
+                || contains(q, "tai khoan", "mat khau", "dang nhap", "nguoi dung",
                     "kiem duyet", "cho duyet", "gui duyet", "da duyet", "chua duyet", "bi tu choi",
                     "chua cong bo", "da cong bo", "ban nhap", "can chinh sua", "can sua", "da luu tru",
                     "hang cho", "chi muc", "submitter", "reviewer",

@@ -31,7 +31,7 @@ public class MaintenanceAgentService {
     private final SystemHealthMonitor systemHealthMonitor;
     private final ResourceHealthMonitor resourceMonitor;
     private final DatabaseHealthMonitor databaseMonitor;
-    private final OllamaHealthMonitor ollamaMonitor;
+    private final ChatApiHealthMonitor chatApiMonitor;
     private final CacheHealthMonitor cacheMonitor;
     private final RagHealthMonitor ragMonitor;
     private final MaintenanceTaskService taskService;
@@ -43,7 +43,7 @@ public class MaintenanceAgentService {
 
     private final Deque<MaintenanceRunReport> runHistory = new ConcurrentLinkedDeque<>();
     private volatile String lastMaintenanceAtUtc = null;
-    private volatile String nextScheduledSummary = "1m tài nguyên · 5m MySQL/Ollama · 15m hàng đợi · 1h cache · 02:00 Night Agent";
+    private volatile String nextScheduledSummary = "1m tài nguyên · 5m MySQL/ChatApi · 15m hàng đợi · 1h cache · 02:00 Night Agent";
 
     @Autowired
     public MaintenanceAgentService(
@@ -51,7 +51,7 @@ public class MaintenanceAgentService {
             SystemHealthMonitor systemHealthMonitor,
             ResourceHealthMonitor resourceMonitor,
             DatabaseHealthMonitor databaseMonitor,
-            OllamaHealthMonitor ollamaMonitor,
+            ChatApiHealthMonitor chatApiMonitor,
             CacheHealthMonitor cacheMonitor,
             RagHealthMonitor ragMonitor,
             MaintenanceTaskService taskService,
@@ -65,7 +65,7 @@ public class MaintenanceAgentService {
         this.systemHealthMonitor = systemHealthMonitor;
         this.resourceMonitor = resourceMonitor;
         this.databaseMonitor = databaseMonitor;
-        this.ollamaMonitor = ollamaMonitor;
+        this.chatApiMonitor = chatApiMonitor;
         this.cacheMonitor = cacheMonitor;
         this.ragMonitor = ragMonitor;
         this.taskService = taskService;
@@ -92,15 +92,15 @@ public class MaintenanceAgentService {
         }
     }
 
-    /** Every 5 minutes: fast MySQL + Ollama connectivity probe. */
+    /** Every 5 minutes: fast MySQL + ChatApi connectivity probe. */
     @Scheduled(fixedDelayString = "${app.assistant.maintenance.core-probe-interval-ms:300000}", initialDelayString = "90000")
     public void scheduledCoreConnectivityProbe() {
         if (!schedulingEnabled) return;
         try {
             databaseMonitor.inspect();
-            ollamaMonitor.inspect(false);
+            chatApiMonitor.inspect(false);
         } catch (Exception ex) {
-            log.debug("Core DB/Ollama probe skipped: {}", ex.getMessage());
+            log.debug("Core DB/ChatApi probe skipped: {}", ex.getMessage());
         }
     }
 
@@ -158,8 +158,8 @@ public class MaintenanceAgentService {
         return snap;
     }
 
-    public SystemHealthSnapshot runFullCheck(String trigger, String actor, boolean includeOllamaSmoke) {
-        SystemHealthSnapshot snap = systemHealthMonitor.runFullCheck(resolveUploadsBaseDir(), includeOllamaSmoke);
+    public SystemHealthSnapshot runFullCheck(String trigger, String actor, boolean includeChatApiSmoke) {
+        SystemHealthSnapshot snap = systemHealthMonitor.runFullCheck(resolveUploadsBaseDir(), includeChatApiSmoke);
         metricsService.recordHealthSnapshot(snap);
         return snap;
     }
@@ -172,7 +172,7 @@ public class MaintenanceAgentService {
             String runMode,
             String actor,
             boolean dryRun,
-            boolean includeOllamaSmoke,
+            boolean includeChatApiSmoke,
             Set<RoleName> actorRoles,
             long actorId
     ) {
@@ -198,7 +198,7 @@ public class MaintenanceAgentService {
                 return deferred;
             }
 
-            SystemHealthSnapshot before = systemHealthMonitor.runFullCheck(resolveUploadsBaseDir(), includeOllamaSmoke);
+            SystemHealthSnapshot before = systemHealthMonitor.runFullCheck(resolveUploadsBaseDir(), includeChatApiSmoke);
             metricsService.recordHealthSnapshot(before);
 
             List<MaintenanceTaskResult> executed = new ArrayList<>();

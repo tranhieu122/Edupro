@@ -225,7 +225,7 @@ test('CSV Formula Injection neutralization, Markdown, TSV and Excel XML exports 
     assert.ok(xls.includes('<Data ss:Type="Number">9.5</Data>'));
 });
 
-test('interactive table supports Vietnamese accent-insensitive search, column search, 3-state sort, multi-filter, and scope-aware stats', () => {
+test('interactive table supports Vietnamese accent-insensitive search, column search, 3-state sort, multi-filter, and filtered row values', () => {
     const headers = ['Tên tài liệu', 'Danh mục', 'Lượt tải', 'Trạng thái'];
     const rows = [
         ['Giáo trình Tiếng Việt', 'Văn học', '2', 'Hoàn thành'],
@@ -278,10 +278,8 @@ test('interactive table supports Vietnamese accent-insensitive search, column se
     minNum.events.input();
     assert.equal(tbody.children.length, 2); // 100 and 80
 
-    // Footer reflects filtered scope ('đã lọc') and sum = 180
-    const tfoot = all.find(e => e.tag === 'tfoot');
-    assert.ok(flatten(tfoot).some(e => e.textContent.includes('đã lọc')));
-    assert.ok(flatten(tfoot).some(e => e.textContent.includes('180')));
+    assert.equal(all.find(e => e.tag === 'tfoot'), undefined);
+    assert.deepEqual(tbody.children.map(row => row.children[2].attributes['data-raw-value']).sort(), ['100','80']);
 
     // Reset button restores full 5 rows
     const resetBtn = all.find(e => e.tag === 'button' && e.className.includes('is-reset-btn'));
@@ -374,7 +372,7 @@ test('Markdown renderer preserves code blocks containing pipe tables, multiple c
     assert.ok(all.some(e => e.tag === 'th' && e.className.includes('at-align-right')));
 });
 
-test('adaptive pagination keeps DOM node count O(pageSize) for 1,000-row datasets while searching full dataset', () => {
+test('adaptive pagination keeps DOM node count O(pageSize) for 1,000-row datasets while searching full dataset', async () => {
     const headers = ['Mã', 'Tài liệu', 'Điểm', 'Tiến độ'];
     const rows = Array.from({ length: 1000 }, (_, i) => [
         `DOC-${String(i + 1).padStart(4, '0')}`,
@@ -394,9 +392,13 @@ test('adaptive pagination keeps DOM node count O(pageSize) for 1,000-row dataset
     nextBtn.events.click();
     assert.equal(tbody.children[0].children[0].attributes['data-raw-value'], 'DOC-0026');
 
-    // Footer summarizes full 1,000 rows (not just 25!)
-    const tfoot = all.find(e => e.tag === 'tfoot');
-    assert.ok(flatten(tfoot).some(e => e.textContent.includes('5.500')));
+    assert.equal(all.find(e => e.tag === 'tfoot'), undefined);
+    const search = all.find(e => e.tag === 'input' && e.type === 'search');
+    search.value = 'DOC-0999';
+    search.events.input();
+    await new Promise(resolve => setTimeout(resolve, 200));
+    assert.equal(tbody.children.length, 1);
+    assert.equal(tbody.children[0].children[0].attributes['data-raw-value'], 'DOC-0999');
 });
 
 test('buildTableFromTemplate and stripVietnameseDiacritics work reliably with zero API calls', () => {

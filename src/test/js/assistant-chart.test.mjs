@@ -15,9 +15,8 @@ import {
     computeChartStatistics,
     buildEChartsOption,
     renderChartCard,
-    disposeAllAssistantCharts,
 } from '../../main/resources/static/js/assistant-chart.js';
-import { renderMarkdown, renderStreamingMarkdown } from '../../main/resources/static/js/assistant-markdown.js';
+import { disposeAllAssistantCharts as disposeRenderedCharts, updateStreamingMarkdown, renderMarkdown, renderStreamingMarkdown } from '../../main/resources/static/js/assistant-markdown.js';
 
 class FakeEl {
     constructor(tag, text = '') {
@@ -42,6 +41,7 @@ class FakeEl {
             this.children.push(n);
         }
     }
+    replaceChildren(...nodes) { for (const child of [...this.children]) child.remove(); this.append(...nodes); }
     appendChild(n) { this.append(n); return n; }
     contains(target) {
         if (this === target) return true;
@@ -278,7 +278,7 @@ test('fenced ```chart JSON renders directly in Markdown (live, cache, F5) with C
     assert.equal(expandBtn.focused, true);
 
     // Cleanup disposes registered chart cleanly (zero leak)
-    disposeAllAssistantCharts(host);
+    disposeRenderedCharts(host);
     assert.equal(chartCard._chartCleanup, null);
 });
 
@@ -338,4 +338,16 @@ test('analyzeTableForChart and buildChartSpecFromTable handle CSV/MySQL tabular 
     const spec = buildChartSpecFromTable({ headers, rows, xColIdx: 0, yColIndices: [1, 2] });
     assert.equal(spec.series.length, 2);
     assert.equal(spec.chartType, 'line');
+});
+
+test('stream deltas preserve complete blocks and replace only the growing tail', () => {
+    const doc = makeFakeDoc();
+    const root = doc.createElement('div');
+    updateStreamingMarkdown(doc, root, 'First paragraph.\n\nPartial');
+    const [first, tail] = root.children;
+    updateStreamingMarkdown(doc, root, 'First paragraph.\n\nPartial text.');
+    assert.equal(root.children.length, 2);
+    assert.equal(root.children[0], first);
+    assert.notEqual(root.children[1], tail);
+    assert.ok(flatten(root.children[1]).some(el => el.textContent === 'Partial text.'));
 });

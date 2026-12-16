@@ -1,10 +1,13 @@
 import { Marked } from './vendor/marked.esm.js';
-import { detectStructuredTable, prepareStreamingMarkdown, registerTableChartBridge, registerTableDiagramBridge, renderEnhancedTable } from './assistant-table.js';
-import { analyzeTableForChart, createTableToChartPanel, disposeAllAssistantCharts, parseChartJsonBlock, renderChartCard } from './assistant-chart.js';
+import { createResponseImage } from './assistant-images.js?v=11.0';
+import { chooseDocumentLayoutMode } from './assistant-adaptive-layout.js?v=11.0';
+import { detectStructuredTable, prepareStreamingMarkdown, registerTableChartBridge, registerTableDiagramBridge, renderEnhancedTable } from './assistant-table.js?v=12.1';
+import { analyzeTableForChart, createTableToChartPanel, disposeAllAssistantCharts, parseChartJsonBlock, renderChartCard } from './assistant-chart.js?v=10.0';
 import { createMathMarkedExtensions, renderMathBlockNode, renderMathInlineNode, splitIncompleteTrailingMath } from './assistant-math.js';
-import { createCodeBlockElement, createMultiFileCodeViewer, detectUnclosedTrailingCodeFence, disposeAllAssistantEditors, parseFenceMeta } from './assistant-code.js';
-import { analyzeTableForDiagram, buildMermaidFromTable, disposeAllAssistantDiagrams, disposeDiagramCard, jsonToMermaid, renderDiagramCard, renderMermaidDiagrams } from './assistant-mermaid.js';
+import { createCodeBlockElement, createMultiFileCodeViewer, detectUnclosedTrailingCodeFence, disposeAllAssistantEditors, parseFenceMeta } from './assistant-code.js?v=10.0';
+import { analyzeTableForDiagram, buildMermaidFromTable, disposeAllAssistantDiagrams, disposeDiagramCard, jsonToMermaid, renderDiagramCard, renderMermaidDiagrams } from './assistant-mermaid.js?v=10.0';
 import { closeActiveRichModal } from './assistant-modal-manager.js';
+import { parseKpiStripJsonBlock, parseResourcesJsonBlock, parseRoadmapJsonBlock, parseTimeSplitJsonBlock, parseWeekPlanJsonBlock, renderKpiStripCard, renderResourcesCard, renderRoadmapCard, renderTimeSplitCard, renderWeekPlanCard } from './assistant-roadmap-cards.js?v=12.7';
 
 const mathMarked = new Marked({ gfm: true, breaks: false });
 mathMarked.use({ extensions: createMathMarkedExtensions() });
@@ -102,7 +105,10 @@ function renderMarkedInline(document, parent, tokens, sourceNumbers, onSource, m
                 : token.text;
             appendMarkedText(document, parent, cleanedText, sourceNumbers, onSource, token.escaped);
         } else if (token.type === 'strong' || token.type === 'em' || token.type === 'del') {
-            const node = document.createElement(token.type === 'strong' ? 'strong' : token.type === 'del' ? 'del' : 'em');
+            const excessiveBold = token.type === 'strong' && (String(token.text || '').length > 96
+                || String(token.text || '').trim().split(/\s+/).length > 14);
+            const node = document.createElement(excessiveBold ? 'span' : token.type === 'strong' ? 'strong' : token.type === 'del' ? 'del' : 'em');
+            if (excessiveBold) node.className = 'assistant-prose-emphasis';
             renderMarkedInline(document, node, token.tokens, sourceNumbers, onSource, mathCounter);
             parent.append(node);
         } else if (token.type === 'codespan') {
@@ -131,10 +137,15 @@ function renderMarkedInline(document, parent, tokens, sourceNumbers, onSource, m
                 link.setAttribute('rel', 'noopener noreferrer');
             }
             parent.append(link);
+        } else if (token.type === 'image') {
+            if (!mathCounter.deferImages && (mathCounter.images || 0) < 6) {
+                const image = createResponseImage(document, token);
+                if (image) { mathCounter.images = (mathCounter.images || 0) + 1; parent.append(image); }
+            }
         } else if (token.type === 'br') {
             parent.append(document.createElement('br'));
         } else {
-            // Raw HTML and Markdown images remain inert text, including their attributes.
+            // Raw HTML always remains inert text, including its attributes.
             appendMarkedText(document, parent, token.raw || token.text, sourceNumbers, onSource, true);
         }
     }
@@ -147,6 +158,18 @@ function renderMarkedBlocks(document, container, tokens, sourceNumbers, onSource
         if (token.type === 'space' || token.type === 'def') continue;
         if (token.type === 'mathBlock') {
             container.append(renderMathBlockNode(document, token.latex, mathCounter));
+        } else if (token.type === 'paragraph' && token.tokens?.some(part => part.type === 'image')) {
+            const imageTokens = token.tokens.filter(part => part.type === 'image');
+            const textTokens = token.tokens.filter(part => part.type !== 'image');
+            const gallery = document.createElement('span');
+            gallery.className = 'assistant-media-gallery';
+            renderMarkedInline(document, gallery, imageTokens, sourceNumbers, onSource, mathCounter);
+            if (textTokens.some(part => String(part.raw || part.text || '').trim())) {
+                const row = document.createElement('div'); row.className = 'assistant-media-row';
+                const paragraph = document.createElement('p');
+                renderMarkedInline(document, paragraph, textTokens, sourceNumbers, onSource, mathCounter);
+                row.append(paragraph, gallery); container.append(row);
+            } else if (gallery.children.length) container.append(gallery);
         } else if (token.type === 'paragraph' || token.type === 'heading') {
             const node = document.createElement(token.type === 'heading' ? `h${Math.min(6, token.depth)}` : 'p');
             renderMarkedInline(document, node, token.tokens, sourceNumbers, onSource, mathCounter);
@@ -155,6 +178,76 @@ function renderMarkedBlocks(document, container, tokens, sourceNumbers, onSource
             renderMarkedInline(document, container, token.tokens || mathMarked.Lexer.lexInline(token.text), sourceNumbers, onSource, mathCounter);
         } else if (token.type === 'code') {
             const langKey = String(token.lang || '').trim().toLowerCase();
+            if (langKey === 'kpi-strip' || langKey === 'metrics') {
+                try {
+                    const kpiSpec = parseKpiStripJsonBlock(token.text);
+                    if (kpiSpec) {
+                        const kpiCard = renderKpiStripCard(document, kpiSpec);
+                        if (kpiCard) {
+                            container.append(kpiCard);
+                            continue;
+                        }
+                    }
+                } catch {
+                    // Fallback safely to code block if kpi-strip JSON invalid
+                }
+            }
+            if (langKey === 'week-plan' || langKey === 'weekplan') {
+                try {
+                    const weekSpec = parseWeekPlanJsonBlock(token.text);
+                    if (weekSpec) {
+                        const weekCard = renderWeekPlanCard(document, weekSpec);
+                        if (weekCard) {
+                            container.append(weekCard);
+                            continue;
+                        }
+                    }
+                } catch {
+                    // Fallback safely to code block if week-plan JSON invalid
+                }
+            }
+            if (langKey === 'roadmap') {
+                try {
+                    const roadmapSpec = parseRoadmapJsonBlock(token.text);
+                    if (roadmapSpec) {
+                        const roadmapCard = renderRoadmapCard(document, roadmapSpec);
+                        if (roadmapCard) {
+                            container.append(roadmapCard);
+                            continue;
+                        }
+                    }
+                } catch {
+                    // Fallback safely to code block if roadmap JSON invalid
+                }
+            }
+            if (langKey === 'resources') {
+                try {
+                    const resourcesSpec = parseResourcesJsonBlock(token.text);
+                    if (resourcesSpec) {
+                        const resourcesCard = renderResourcesCard(document, resourcesSpec);
+                        if (resourcesCard) {
+                            container.append(resourcesCard);
+                            continue;
+                        }
+                    }
+                } catch {
+                    // Fallback safely to code block if resources JSON invalid
+                }
+            }
+            if (langKey === 'time-split' || langKey === 'timesplit') {
+                try {
+                    const timeSplitSpec = parseTimeSplitJsonBlock(token.text);
+                    if (timeSplitSpec) {
+                        const timeSplitCard = renderTimeSplitCard(document, timeSplitSpec);
+                        if (timeSplitCard) {
+                            container.append(timeSplitCard);
+                            continue;
+                        }
+                    }
+                } catch {
+                    // Fallback safely to code block if time-split JSON invalid
+                }
+            }
             if (langKey === 'chart' || langKey === 'echarts') {
                 try {
                     const chartSpec = parseChartJsonBlock(token.text);
@@ -213,7 +306,7 @@ function renderMarkedBlocks(document, container, tokens, sourceNumbers, onSource
                     if (tokenList[look].type === 'space') { look++; continue; }
                     if (tokenList[look].type === 'code') {
                         const nextMeta = parseFenceMeta(tokenList[look].lang);
-                        if (nextMeta.filename && !['chart', 'echarts', 'csv', 'tsv', 'table', 'mermaid', 'diagram', 'diagram-json'].includes(nextMeta.lang)) {
+                        if (nextMeta.filename && !['chart', 'echarts', 'csv', 'tsv', 'table', 'mermaid', 'diagram', 'diagram-json', 'roadmap', 'resources', 'time-split', 'timesplit', 'kpi-strip', 'metrics', 'week-plan', 'weekplan'].includes(nextMeta.lang)) {
                             fileGroup.push({
                                 filename: nextMeta.filename,
                                 langInfo: tokenList[look].lang,
@@ -247,6 +340,7 @@ function renderMarkedBlocks(document, container, tokens, sourceNumbers, onSource
             const list = document.createElement(token.ordered ? 'ol' : 'ul');
             if (token.ordered && Number(token.start) > 1) list.setAttribute('start', String(token.start));
             const tasks = [];
+            const taskRows = [];
             for (const item of token.items || []) {
                 const li = document.createElement('li');
                 if (item.task) {
@@ -255,30 +349,52 @@ function renderMarkedBlocks(document, container, tokens, sourceNumbers, onSource
                     checkbox.type = 'checkbox';
                     checkbox.checked = !!item.checked;
                     checkbox.setAttribute('aria-label', item.text.replace(/^\[[ xX]\]\s*/, '').slice(0, 180));
+                    li.setAttribute('data-checked', checkbox.checked ? 'true' : 'false');
                     li.append(checkbox);
                     tasks.push(checkbox);
+                    taskRows.push({ li, checkbox });
                 }
                 renderMarkedBlocks(document, li, item.tokens, sourceNumbers, onSource, mathCounter);
                 list.append(li);
             }
             if (tasks.length) {
                 list.className = 'assistant-checklist';
+                const card = document.createElement('section');
+                card.className = 'assistant-checklist-card';
+                card.setAttribute('aria-label', 'Danh sách mục tiêu cần hoàn thành');
                 const summary = document.createElement('div');
                 summary.className = 'assistant-checklist-progress';
+                const header = document.createElement('div');
+                header.className = 'assistant-checklist-header';
                 const label = document.createElement('span');
+                label.className = 'assistant-checklist-count';
+                const pctEl = document.createElement('span');
+                pctEl.className = 'assistant-checklist-pct';
+                header.append(label, pctEl);
                 const progress = document.createElement('progress');
+                progress.className = 'assistant-checklist-bar';
                 progress.max = tasks.length;
                 const update = () => {
-                    const done = tasks.filter(checkbox => checkbox.checked).length;
-                    label.textContent = `${done}/${tasks.length} bước đã hoàn thành (${Math.round(done * 100 / tasks.length)}%)`;
+                    let done = 0;
+                    for (const row of taskRows) {
+                        const checked = !!row.checkbox.checked;
+                        if (checked) done++;
+                        row.li.setAttribute('data-checked', checked ? 'true' : 'false');
+                    }
+                    const pct = Math.round(done * 100 / tasks.length);
+                    label.textContent = `${done}/${tasks.length} mục tiêu`;
+                    pctEl.textContent = `${pct}%`;
                     progress.value = done;
                 };
                 update();
-                summary.append(label, progress);
+                summary.append(header, progress);
                 list.addEventListener('change', update);
-                container.append(summary);
+                // Keep summary as immediate previousElementSibling of list for checklist persistence status hook
+                card.append(summary, list);
+                container.append(card);
+            } else {
+                container.append(list);
             }
-            container.append(list);
         } else if (token.type === 'table') {
             try {
                 container.append(renderEnhancedTable(document, {
@@ -537,12 +653,79 @@ export function renderMarkdown(document, container, text, sourceNumbers = new Se
 
 export { prepareStreamingMarkdown };
 
+const streamingLayouts = new WeakMap();
+
+function getRichCardStreamingHint(type, stopped = false) {
+    if (type === 'roadmap') {
+        return stopped
+            ? 'Lộ trình học chưa hoàn thành do đã dừng tạo câu trả lời.'
+            : 'Đang dựng lộ trình học…';
+    }
+    if (type === 'resources') {
+        return stopped
+            ? 'Danh sách khóa học & giáo trình chưa hoàn thành do đã dừng tạo câu trả lời.'
+            : 'Đang tải danh sách khóa học & giáo trình…';
+    }
+    if (type === 'time-split') {
+        return stopped
+            ? 'Biểu đồ phân bổ thời gian chưa hoàn thành do đã dừng tạo câu trả lời.'
+            : 'Đang tạo biểu đồ phân bổ thời gian…';
+    }
+    return stopped
+        ? 'Thẻ nội dung chưa hoàn thành do đã dừng tạo câu trả lời.'
+        : 'Đang dựng nội dung trực quan…';
+}
+
+/** Keep completed blocks mounted. Only the changing tail is rendered again. */
+export function updateStreamingMarkdown(document, container, text, sourceNumbers = new Set(), onSource = () => {}) {
+    const prepared = prepareStreamingMarkdown(text);
+    const math = splitIncompleteTrailingMath(prepared.safeMarkdown);
+    const { hasUnclosedFence } = detectUnclosedTrailingCodeFence(math.safeMarkdown);
+    const tokens = mathMarked.lexer(normalizeMarkdownForDisplay(math.safeMarkdown))
+        .filter(token => token.type !== 'space' && token.type !== 'def');
+    let state = streamingLayouts.get(container);
+    if (!state) { container.replaceChildren(); state = { blocks: [], notice: null }; }
+    if (state.notice) {
+        state.notice.remove();
+        state.notice = null;
+    }
+    let common = 0;
+    while (common < tokens.length && common < state.blocks.length
+        && state.blocks[common].raw === tokens[common].raw
+        && state.blocks[common].unfinished === (hasUnclosedFence && common === tokens.length - 1)) common++;
+    for (const entry of state.blocks.splice(common)) entry.node.remove();
+    const counter = { count: state.blocks.at(-1)?.mathEnd || 0, images: state.blocks.at(-1)?.imageEnd || 0, deferImages: true };
+    for (let index = common; index < tokens.length; index++) {
+        const node = document.createElement('div');
+        node.className = 'assistant-stream-block';
+        const unfinished = hasUnclosedFence && index === tokens.length - 1;
+        renderMarkedBlocks(document, node, [tokens[index]], sourceNumbers, onSource, counter, { isStreaming: unfinished });
+        container.append(node);
+        state.blocks.push({ raw: tokens[index].raw, node, unfinished, mathEnd: counter.count, imageEnd: counter.images || 0 });
+    }
+    if (prepared.hasIncompleteRichCard) {
+        const notice = document.createElement('p');
+        notice.className = 'assistant-table-streaming-hint';
+        notice.setAttribute('role', 'status');
+        notice.textContent = getRichCardStreamingHint(prepared.incompleteRichCardType, false);
+        container.append(notice);
+        state.notice = notice;
+    }
+    streamingLayouts.set(container, state);
+}
+
 /**
  * Streaming-safe Markdown renderer: renders all complete blocks/tables/charts/formulas/code cleanly
- * without flashing broken pipe syntax, incomplete chart JSON, broken red LaTeX, or premature Monaco init.
+ * without flashing broken pipe syntax, incomplete chart/rich-card JSON, broken red LaTeX, or premature Monaco init.
  */
 export function renderStreamingMarkdown(document, container, text, sourceNumbers = new Set(), onSource = () => {}, options = {}) {
-    const { safeMarkdown: afterStruct, hasIncompleteTable, hasIncompleteChart } = prepareStreamingMarkdown(text);
+    const {
+        safeMarkdown: afterStruct,
+        hasIncompleteTable,
+        hasIncompleteChart,
+        hasIncompleteRichCard,
+        incompleteRichCardType,
+    } = prepareStreamingMarkdown(text);
     const { safeMarkdown, hasIncompleteMath, trailingFragment } = splitIncompleteTrailingMath(afterStruct);
     const { hasUnclosedFence } = detectUnclosedTrailingCodeFence(safeMarkdown);
 
@@ -557,7 +740,7 @@ export function renderStreamingMarkdown(document, container, text, sourceNumbers
         rawKeep.append(code);
         container.append(rawKeep);
     }
-    if (hasIncompleteTable || hasIncompleteChart || hasIncompleteMath || (hasUnclosedFence && options.stopped)) {
+    if (hasIncompleteTable || hasIncompleteChart || hasIncompleteRichCard || hasIncompleteMath || (hasUnclosedFence && options.stopped)) {
         const notice = document.createElement('p');
         notice.className = 'assistant-table-streaming-hint';
         notice.setAttribute('role', 'status');
@@ -565,6 +748,8 @@ export function renderStreamingMarkdown(document, container, text, sourceNumbers
             notice.textContent = options.stopped
                 ? 'Công thức chưa hoàn thành do đã dừng tạo câu trả lời.'
                 : 'Đang nhận công thức toán học…';
+        } else if (hasIncompleteRichCard) {
+            notice.textContent = getRichCardStreamingHint(incompleteRichCardType, Boolean(options.stopped));
         } else if (hasIncompleteChart) {
             notice.textContent = options.stopped
                 ? 'Dữ liệu biểu đồ chưa hoàn thành do đã dừng tạo câu trả lời.'
@@ -661,11 +846,16 @@ function createDocumentLink(document, label, href, className) {
     return link;
 }
 
-/** Render response tài liệu có cấu trúc; không phân tích dữ liệu ngược từ Markdown. */
-export function renderDocumentCards(document, container, documents, message = '') {
+/** Render response tài liệu có cấu trúc (Intelligent Document Card 2.0); không phân tích ngược từ Markdown. */
+export function renderDocumentCards(document, container, documents, message = '', options = {}) {
     if (!Array.isArray(documents) || documents.length === 0) return false;
+    const layoutMode = chooseDocumentLayoutMode(documents.length);
+    const INITIAL_COLLECTION_LIMIT = 4;
+    const onOpenDetail = typeof options?.onOpenDetail === 'function' ? options.onOpenDetail : null;
+
     const section = document.createElement('section');
-    section.className = 'assistant-document-results';
+    section.className = `assistant-document-results assistant-doc-layout-${layoutMode}`;
+    section.setAttribute('data-doc-layout', layoutMode);
     section.setAttribute('aria-label', 'Kết quả tài liệu');
     if (message) {
         const isRichMarkdown = /(?:^|\n)\s*(?:#{1,6}\s|```|\|[^\n]+\||[-*]\s)/.test(message)
@@ -683,46 +873,92 @@ export function renderDocumentCards(document, container, documents, message = ''
         }
     }
     const list = document.createElement('div');
-    list.className = 'assistant-document-results-list';
-    documents.forEach(item => {
-        const card = document.createElement('article');
-        card.className = 'assistant-document-result-card';
+    list.className = `assistant-document-results-list is-layout-${layoutMode}`;
+    const collapsibleCards = [];
 
-        const header = document.createElement('div');
-        header.className = 'assistant-document-header';
-        if (Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0
-                && typeof item.viewUrl === 'string' && /^\/(?:repository|view)\/\d+\/?$/.test(item.viewUrl)) {
-            const cover = document.createElement('img');
-            cover.className = 'assistant-document-cover document-cover-image';
-            cover.src = `/repository/${Number(item.id)}/cover`;
-            cover.alt = '';
-            cover.loading = 'lazy';
-            cover.decoding = 'async';
-            header.append(cover);
-        } else {
+    documents.forEach((item, index) => {
+        const card = document.createElement('article');
+        card.className = 'assistant-document-result-card assistant-doc-card-v2';
+        if (layoutMode === 'collection' && index >= INITIAL_COLLECTION_LIMIT) {
+            card.hidden = true;
+            card.setAttribute('data-doc-overflow', 'true');
+            collapsibleCards.push(card);
+        }
+
+        const displayTitle = splitDocumentTitle(item.title || 'Tài liệu chưa đặt tên');
+        const hasInternalCover = Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0
+            && typeof item.viewUrl === 'string' && /^\/(?:repository|view)\/\d+\/?$/.test(item.viewUrl);
+
+        // Left media slot: cover image ONLY (zero caption or duplicate title below cover)
+        const mediaWrap = document.createElement('div');
+        mediaWrap.className = 'assistant-document-media';
+
+        const createFallbackIcon = () => {
             const iconWrap = document.createElement('span');
             iconWrap.className = 'assistant-document-file-icon';
             iconWrap.append(createDocumentIcon(document, 'file'));
-            header.append(iconWrap);
+            return iconWrap;
+        };
+
+        if (hasInternalCover) {
+            const cover = document.createElement('img');
+            cover.className = 'assistant-document-cover document-cover-image is-loading';
+            cover.src = `/repository/${Number(item.id)}/cover`;
+            cover.alt = displayTitle.title;
+            cover.loading = 'lazy';
+            cover.decoding = 'async';
+            cover.addEventListener?.('load', () => {
+                cover.classList?.remove('is-loading');
+            });
+            cover.addEventListener?.('error', () => {
+                mediaWrap.replaceChildren?.(createFallbackIcon());
+            });
+            const coverHref = safeHref(item.viewUrl);
+            if (coverHref) {
+                const coverLink = document.createElement('a');
+                coverLink.className = 'assistant-document-cover-link';
+                coverLink.href = coverHref;
+                coverLink.setAttribute('aria-label', `Mở tài liệu: ${displayTitle.title}`);
+                if (onOpenDetail) {
+                    coverLink.addEventListener?.('click', event => {
+                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1) return;
+                        event.preventDefault();
+                        onOpenDetail(item, coverLink);
+                    });
+                }
+                coverLink.append(cover);
+                mediaWrap.append(coverLink);
+            } else {
+                mediaWrap.append(cover);
+            }
+        } else {
+            mediaWrap.append(createFallbackIcon());
         }
+
+        // Right body slot: single title + metadata + actions
+        const bodyWrap = document.createElement('div');
+        bodyWrap.className = 'assistant-document-body';
+
+        const header = document.createElement('div');
+        header.className = 'assistant-document-header';
 
         const identity = document.createElement('div');
         identity.className = 'assistant-document-identity';
         const title = document.createElement('h4');
         title.className = 'assistant-document-result-title';
-        const displayTitle = splitDocumentTitle(item.title || 'Tài liệu chưa đặt tên');
         const titleLink = createDocumentLink(document, displayTitle.title, item.viewUrl, 'assistant-document-title-link');
         title.setAttribute('title', item.title || displayTitle.title);
         if (titleLink) title.append(titleLink);
         else title.textContent = displayTitle.title;
         identity.append(title);
 
-        const subtitleValue = displayTitle.subtitle;
+        const subtitleValue = displayTitle.subtitle || item.summary || item.description;
         if (subtitleValue !== null && subtitleValue !== undefined && String(subtitleValue).trim() !== '') {
             const subtitle = document.createElement('p');
             subtitle.className = 'assistant-document-subtitle';
-            subtitle.textContent = String(subtitleValue).trim();
-            subtitle.setAttribute('title', String(subtitleValue).trim());
+            const cleanSub = String(subtitleValue).trim();
+            subtitle.textContent = cleanSub;
+            subtitle.setAttribute('title', cleanSub);
             identity.append(subtitle);
         }
         if (item.authorName !== null && item.authorName !== undefined && String(item.authorName).trim() !== '') {
@@ -735,15 +971,21 @@ export function renderDocumentCards(document, container, documents, message = ''
             identity.append(author);
         }
         header.append(identity);
-        card.append(header);
+        bodyWrap.append(header);
 
         const badges = document.createElement('div');
         badges.className = 'assistant-document-badges';
+        const formatBadge = createBadge(document, item.fileFormat ? String(item.fileFormat).toUpperCase() : null);
         const category = createBadge(document, item.categoryName);
         const department = createBadge(document, item.departmentName);
+        if (formatBadge) {
+            formatBadge.className += ' assistant-document-format-badge';
+            badges.append(formatBadge);
+        }
         if (category) badges.append(category);
         if (department) badges.append(department);
-        if (badges.children.length) card.append(badges);
+        if (badges.children.length) bodyWrap.append(badges);
+
         const metadata = document.createElement('div');
         metadata.className = 'assistant-document-metadata';
         const stats = document.createElement('div');
@@ -774,24 +1016,57 @@ export function renderDocumentCards(document, container, documents, message = ''
             published.setAttribute('title', 'Ngày đăng ' + String(item.publishedAt));
             metadata.append(published);
         }
-        if (metadata.children.length) card.append(metadata);
+        if (metadata.children.length) bodyWrap.append(metadata);
 
         const actions = document.createElement('div');
         actions.className = 'assistant-document-actions';
         const view = createDocumentLink(document, 'Xem tài liệu', item.viewUrl, 'assistant-document-action assistant-document-action-primary');
         const download = createDocumentLink(document, 'Tải xuống', item.downloadUrl, 'assistant-document-action assistant-document-action-secondary');
-        if (download) {
-            download.prepend(createDocumentIcon(document, 'downloads'));
-            actions.append(download);
-        }
         if (view) {
             view.append(createDocumentIcon(document, 'arrow'));
             actions.append(view);
         }
-        if (actions.children.length) card.append(actions);
+        if (download) {
+            download.prepend(createDocumentIcon(document, 'downloads'));
+            actions.append(download);
+        }
+        if (onOpenDetail) {
+            const detailBtn = document.createElement('button');
+            detailBtn.type = 'button';
+            detailBtn.className = 'assistant-document-action assistant-document-action-ghost';
+            detailBtn.textContent = 'Chi tiết';
+            detailBtn.setAttribute('aria-label', `Xem nhanh chi tiết: ${displayTitle.title}`);
+            detailBtn.addEventListener?.('click', () => onOpenDetail(item, detailBtn));
+            actions.append(detailBtn);
+        }
+        if (actions.children.length) bodyWrap.append(actions);
+
+        card.append(mediaWrap, bodyWrap);
         list.append(card);
     });
     section.append(list);
+
+    if (collapsibleCards.length > 0) {
+        const moreWrap = document.createElement('div');
+        moreWrap.className = 'assistant-document-more-wrap';
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'assistant-document-more-btn';
+        moreBtn.setAttribute('aria-expanded', 'false');
+        moreBtn.textContent = `Xem thêm ${collapsibleCards.length} tài liệu`;
+        let expanded = false;
+        moreBtn.addEventListener?.('click', () => {
+            expanded = !expanded;
+            collapsibleCards.forEach(c => { c.hidden = !expanded; });
+            moreBtn.setAttribute('aria-expanded', String(expanded));
+            moreBtn.textContent = expanded
+                ? 'Thu gọn danh sách'
+                : `Xem thêm ${collapsibleCards.length} tài liệu`;
+        });
+        moreWrap.append(moreBtn);
+        section.append(moreWrap);
+    }
+
     container.append(section);
     return true;
 }

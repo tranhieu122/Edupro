@@ -70,14 +70,14 @@ public class KnowledgeGapDetectionService {
         if (signal.unauthorizedAccessAttempt()) {
             return excluded("UNAUTHORIZED_ACCESS_EXCLUDED", false);
         }
-        // 2. Infrastructure outage exclusion — NEVER blame missing knowledge when MySQL or Ollama is down (§6)
+        // 2. Infrastructure outage exclusion — NEVER blame missing knowledge when MySQL or ChatApi is down (§6)
         if (!signal.mysqlHealthy()) {
             routeTechnicalIssueToMaintenance("MySQL unavailable during knowledge gap check");
             return excluded("MYSQL_OUTAGE_TECHNICAL_ERROR", true);
         }
-        if (!signal.ollamaHealthy()) {
-            routeTechnicalIssueToMaintenance("Ollama unavailable during knowledge gap check");
-            return excluded("OLLAMA_OUTAGE_TECHNICAL_ERROR", true);
+        if (!signal.chatApiHealthy()) {
+            routeTechnicalIssueToMaintenance("ChatApi unavailable during knowledge gap check");
+            return excluded("CHAT_API_OUTAGE_TECHNICAL_ERROR", true);
         }
 
         // 3. Query validity & academic scope check (§4, §6)

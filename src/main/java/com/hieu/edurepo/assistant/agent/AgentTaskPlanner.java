@@ -162,6 +162,28 @@ public class AgentTaskPlanner {
         return PlanningOutcome.passThroughToRag(taskId, "preserve_existing_rag5_and_cache_pipeline");
     }
 
+    private static final Pattern STUDY_MONTHS = Pattern.compile("\\b([1-9][0-9]?)\\s*(?:thang|months?)\\b");
+    private static final Pattern WEEKLY_STUDY_PLAN = Pattern.compile(
+            "\\b(tuan\\s*nay|tuan\\s*1|tuan\\s*dau|ke\\s*hoach(?:\\s*hoc)?\\s*tuan|lich\\s*hoc\\s*tuan|this\\s*week|weekly\\s*plan|week\\s*1)\\b");
+
+    static int studyMonths(String goal) {
+        var match = STUDY_MONTHS.matcher(QueryNormalizationService.fold(goal));
+        return match.find() ? Integer.parseInt(match.group(1)) : 0;
+    }
+
+    static boolean isWeeklyStudyPlan(String goal) {
+        if (goal == null || goal.isBlank() || studyMonths(goal) > 0) return false;
+        return WEEKLY_STUDY_PLAN.matcher(QueryNormalizationService.fold(goal)).find();
+    }
+
+    boolean studyRequest(String question, Long scope) {
+        if (scope != null || question == null || !properties.isMultiToolExecutionEnabled()) return false;
+        String q = QueryNormalizationService.fold(question);
+        if (isExplicitInternetSearchRequest(q) || isSubmissionDraftRequest(q)) return false;
+        return StudyActions.command(question) || (q.matches(".*(tai lieu|hoc lieu|giao trinh|sach|textbooks?|documents?|resources?).*")
+                && q.matches(".*(lo trinh|ke hoach(?: hoc)?|lich hoc|learning path|roadmap|study plan|weekly plan).*"));
+    }
+
     /** Validates a TaskPlan DAG: max step budget, no duplicate IDs, valid dependencies, acyclic, no forbidden tools. */
     public PlanValidation validatePlan(TaskPlan plan) {
         if (plan == null) {

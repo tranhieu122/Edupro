@@ -2,12 +2,13 @@
 // EduRepo Assistant Chatbot Widget (Authentic ChatGPT Web Experience)
 // Giao diện Chat thuần túy, kết nối trực tiếp AI Global Chat
 // ==========================================================================
-import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, renderDocumentCards, renderMarkdown, renderMermaidDiagrams } from './assistant-markdown.js?v=5.3';
+import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, renderDocumentCards, renderMarkdown, renderMermaidDiagrams } from './assistant-markdown.js?v=12.7';
 import { readAssistantResponse, requestWithFreshSession } from './assistant-widget-response.js';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
-import { mountAssistantVoice } from './assistant-voice.js?v=21.0';
+import { mountAssistantVoice } from './assistant-voice.js?v=22.0';
 import { Toast } from './modules/toast.js?v=1.1';
+import { insertResourceCard } from './assistant-resource-layout.js?v=10.2';
 
 (() => {
     // ----------------------------------------------------------------------
@@ -34,6 +35,7 @@ import { Toast } from './modules/toast.js?v=1.1';
     }
 
     const closeBtn = panel.querySelector('[data-assistant-close]');
+    const newChatBtn = panel.querySelector('[data-assistant-new-chat]');
     const statusBanner = panel.querySelector('[data-assistant-widget-status]');
     const heroView = panel.querySelector('[data-assistant-hero-view]');
     const messagesContainer = panel.querySelector('[data-assistant-widget-messages]');
@@ -49,6 +51,7 @@ import { Toast } from './modules/toast.js?v=1.1';
         textarea: questionTextarea,
         form,
         scope: 'widget',
+        autoSendOnSilence: true,
         getLatestAnswer: () => {
             const answers = messagesContainer?.querySelectorAll('.assistant-msg-bot .chatgpt-msg-content, .chatgpt-message-assistant .chatgpt-msg-content');
             return answers?.length ? answers[answers.length - 1].textContent || '' : '';
@@ -247,6 +250,53 @@ import { Toast } from './modules/toast.js?v=1.1';
         closeWidget();
     });
 
+    function startNewWidgetChat() {
+        if (activeCancelId) {
+            const { token, header } = getCsrf();
+            const headers = {};
+            if (token && header) headers[header] = token;
+            void fetch(`/api/assistant/requests/${encodeURIComponent(activeCancelId)}/cancel`, {
+                method: 'POST', credentials: 'same-origin', cache: 'no-store', headers
+            }).catch(() => {});
+            activeCancelId = null;
+        }
+        activeChatController?.abort('user-stop');
+        voiceMode?.close?.();
+        sessionStorage.removeItem('edurepo_widget_session_id');
+        if (typeof closeActiveRichModal === 'function') closeActiveRichModal();
+        if (typeof disposeAllAssistantCharts === 'function') disposeAllAssistantCharts(messagesContainer);
+        if (typeof disposeAllAssistantDiagrams === 'function') disposeAllAssistantDiagrams(messagesContainer);
+        if (typeof disposeAllAssistantEditors === 'function') disposeAllAssistantEditors();
+        messagesContainer?.replaceChildren();
+        messageCount = 0;
+        lastQuestion = '';
+        lastClientMsgId = '';
+        retryCount = 0;
+        restoredWidgetSession = true;
+        isWaitingAnswer = false;
+        form?.removeAttribute('aria-busy');
+        clearWidgetPendingImage(true);
+        setStatus('', 'normal');
+        if (scrollBottomBtn) scrollBottomBtn.hidden = true;
+        if (questionTextarea) {
+            questionTextarea.value = '';
+            questionTextarea.style.height = '22px';
+            const box = questionTextarea.closest('.chatgpt-capsule-box');
+            if (box) {
+                box.style.borderRadius = '22px';
+                box.style.height = '42px';
+                box.style.maxHeight = '46px';
+            }
+            questionTextarea.focus();
+        }
+        updateComposerState();
+    }
+
+    newChatBtn?.addEventListener('click', (event) => {
+        event.preventDefault();
+        startNewWidgetChat();
+    });
+
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && !panel.hidden) {
             event.preventDefault();
@@ -354,17 +404,17 @@ import { Toast } from './modules/toast.js?v=1.1';
     questionTextarea?.addEventListener('input', () => {
         const box = questionTextarea.closest('.chatgpt-capsule-box');
         questionTextarea.style.height = 'auto';
-        const newHeight = Math.min(questionTextarea.scrollHeight, 120);
-        questionTextarea.style.height = (newHeight > 24 ? newHeight : 24) + 'px';
+        const newHeight = Math.min(questionTextarea.scrollHeight, 108);
+        questionTextarea.style.height = (newHeight > 22 ? newHeight : 22) + 'px';
         if (box) {
-            if (newHeight > 32) {
-                box.style.borderRadius = '24px';
+            if (newHeight > 28) {
+                box.style.borderRadius = '16px';
                 box.style.height = 'auto';
-                box.style.maxHeight = '140px';
+                box.style.maxHeight = '128px';
             } else {
-                box.style.borderRadius = '9999px';
-                box.style.height = '48px';
-                box.style.maxHeight = '52px';
+                box.style.borderRadius = '22px';
+                box.style.height = '42px';
+                box.style.maxHeight = '46px';
             }
         }
         updateComposerState();
@@ -428,7 +478,7 @@ import { Toast } from './modules/toast.js?v=1.1';
 
         isWaitingAnswer = true;
         form.setAttribute('aria-busy', 'true');
-        setStatus(imageFile ? 'Đang đọc hình ảnh và phân tích…' : 'Đang xử lý…');
+        setStatus('');
 
         // Ẩn hero view và suggestions khi đã bắt đầu chat
         if (heroView) heroView.hidden = true;
@@ -441,12 +491,12 @@ import { Toast } from './modules/toast.js?v=1.1';
 
         // Dọn input
         questionTextarea.value = '';
-        questionTextarea.style.height = '24px';
+        questionTextarea.style.height = '22px';
         const box = questionTextarea.closest('.chatgpt-capsule-box');
         if (box) {
-            box.style.borderRadius = '9999px';
-            box.style.height = '48px';
-            box.style.maxHeight = '52px';
+            box.style.borderRadius = '22px';
+            box.style.height = '42px';
+            box.style.maxHeight = '46px';
         }
         updateComposerState();
 
@@ -522,6 +572,9 @@ import { Toast } from './modules/toast.js?v=1.1';
             } else {
                 if (!questionTextarea.value.trim()) questionTextarea.value = question;
                 setStatus('Không nhận được phản hồi. Hãy thử lại.', 'error');
+                document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+                    detail: { scope: 'widget', code: 'EMPTY_RESPONSE', message: 'Không nhận được phản hồi từ EduRepo AI. Hãy thử lại.' }
+                }));
             }
         } catch (error) {
             typingEl.remove();
@@ -618,7 +671,7 @@ import { Toast } from './modules/toast.js?v=1.1';
 
         // Nội dung parse bằng renderMarkdown an toàn
         const content = document.createElement('div');
-        content.className = 'assistant-msg-bot-content';
+        content.className = 'assistant-msg-bot-content assistant-response';
         if (!renderDocumentCards(document, content, documents, resultMessage)) {
             const sourceByNum = new Map((sources || []).map(s => [Number(s.number), s]));
             const openWidgetSource = num => {
@@ -752,15 +805,14 @@ import { Toast } from './modules/toast.js?v=1.1';
                         .find(sourceLink => sourceLink.href === link.href);
                     if (citation) {
                         citation.classList.add('assistant-resource-citation');
-                        citation.textContent = sourceTitle;
                         citation.title = `${sourceTitle} · ${url.hostname}`;
-                        const block = citation.closest('li')?.parentElement || citation.closest('p') || citation.parentElement;
                         const inlineCard = document.createElement('div');
                         inlineCard.className = 'assistant-widget-resource-card';
                         inlineCard.append(link);
                         item.remove();
-                        (lastCardByBlock.get(block) || block)?.insertAdjacentElement('afterend', inlineCard);
-                        if (block) lastCardByBlock.set(block, inlineCard);
+                        if (!insertResourceCard(citation, inlineCard, lastCardByBlock)) {
+                            content.append(inlineCard);
+                        }
                     }
                 });
                 content.querySelectorAll('h3, h4').forEach(heading => {
@@ -1071,20 +1123,16 @@ import { Toast } from './modules/toast.js?v=1.1';
 
     function appendErrorCard(message, retryCallback) {
         const card = document.createElement('div');
-        card.className = 'assistant-auth-card';
-        card.style.background = '#fef2f2';
-        card.style.borderColor = '#fca5a5';
+        card.className = 'assistant-auth-card assistant-error-card';
 
         const p = document.createElement('p');
-        p.style.color = '#991b1b';
         p.textContent = message;
         card.append(p);
 
         if (retryCallback) {
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'assistant-btn-primary';
-            btn.style.background = '#dc2626';
+            btn.className = 'assistant-btn-primary assistant-error-retry-btn';
             btn.textContent = 'Thử lại';
             btn.addEventListener('click', () => {
                 card.remove();

@@ -190,7 +190,7 @@ public class IncidentDetectionService {
 
     private static String mapComponentToErrorCode(String component, boolean critical) {
         String c = normalize(component);
-        if (c.contains("OLLAMA")) return "OLLAMA_DISCONNECTED";
+        if (c.contains("CHAT_API")) return "CHAT_API_DISCONNECTED";
         if (c.contains("DATABASE") || c.contains("MYSQL")) return "MYSQL_CONNECTION_FAILED";
         if (c.contains("EMBEDDING")) return "EMBEDDING_MISSING_OR_INVALID";
         if (c.contains("CACHE")) return "CACHE_INVALIDATION_NEEDED";

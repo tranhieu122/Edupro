@@ -26,16 +26,16 @@
     display: block;
     margin-top: -0.2rem;
     margin-bottom: 0.5rem;
-    color: #475569;
+    color: #000000;
     font-size: 0.82rem;
     font-weight: 500;
 }
 
 .user-table-subtitle {
     margin: 0.2rem 0 0;
-    color: #64748b;
+    color: #000000;
     font-size: 0.85rem;
-    font-weight: 400;
+    font-weight: 500;
 }
 
 .user-table-actions {
@@ -47,7 +47,7 @@
 
 .table-doc-link {
     font-weight: 600;
-    color: #0f172a;
+    color: #000000;
     text-decoration: none;
 }
 
@@ -78,91 +78,172 @@
 }
 
 /* ==========================================================================
-   PERSONAL LEARNING DASHBOARD (/user/dashboard)
+   PERSONAL LEARNING DASHBOARD (/user/dashboard) — Modern Clean SaaS Hero
    ========================================================================== */
 .user-dash-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 1.75rem;
-    padding: clamp(1.5rem, 3vw, 2.25rem);
+    gap: 2rem;
+    padding: clamp(1.5rem, 2.8vw, 2.2rem) clamp(1.6rem, 3vw, 2.5rem);
     margin-bottom: 1.5rem;
-    border-radius: 24px;
-    border: 1px solid #dbeafe;
-    background: linear-gradient(135deg, #eff6ff 0%, #ffffff 55%, #f0fdf4 100%);
-    box-shadow: 0 12px 30px -18px rgba(37, 99, 235, 0.25);
+    border-radius: 18px;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #4f46e5;
+    background: #ffffff;
+    box-shadow: 0 4px 20px -10px rgba(15, 23, 42, 0.08);
+}
+
+.user-dash-hero .dashboard-v2-kicker {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    color: #3730a3 !important;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
 }
 
 .user-dash-hero-copy h1 {
-    margin: 0.4rem 0 0.65rem;
-    font-size: clamp(1.65rem, 2.6vw, 2.25rem);
-    line-height: 1.18;
-    color: #0f172a;
+    margin: 0.65rem 0 0.6rem;
+    font-size: clamp(1.65rem, 2.6vw, 2.2rem);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: #000000;
 }
 
 .user-dash-hero-copy h1 em {
     font-style: normal;
-    background: linear-gradient(120deg, #0056d2, #0d9488);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    background: none;
+    -webkit-background-clip: initial;
+    background-clip: initial;
+    color: #4f46e5;
 }
 
 .user-dash-subtitle {
-    margin: 0 0 0.9rem;
+    margin: 0 0 1rem;
     max-width: 58ch;
-    color: #475569;
-    font-size: 0.95rem;
-    line-height: 1.55;
+    color: #000000;
+    font-size: 0.96rem;
+    font-weight: 500;
+    line-height: 1.6;
+}
+
+.user-dash-hero .dashboard-online {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    border: 1px solid #6ee7b7;
+    color: #065f46 !important;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.user-dash-hero .dashboard-online i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
 }
 
 .user-dash-hero-actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, max-content));
     gap: 0.65rem;
-    justify-content: flex-end;
-    max-width: 360px;
+    justify-content: end;
+    align-items: stretch;
+}
+
+.user-dash-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0.62rem 1.1rem;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
 
 .user-dash-btn-primary {
-    background: linear-gradient(135deg, #0056d2, #2563eb);
-    color: #ffffff;
-    border: none;
-    border-radius: 12px;
-    padding: 0.68rem 1.15rem;
-    font-weight: 700;
-    text-decoration: none;
-    box-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.6);
+    background: #4f46e5 !important;
+    color: #ffffff !important;
+    border: 1px solid #4f46e5 !important;
+    box-shadow: 0 4px 12px -4px rgba(79, 70, 229, 0.55);
 }
 
 .user-dash-btn-primary:hover {
-    color: #ffffff;
-    filter: brightness(1.05);
+    background: #4338ca !important;
+    border-color: #4338ca !important;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -6px rgba(79, 70, 229, 0.6);
 }
 
 .user-dash-btn-secondary {
-    background: #ffffff;
-    color: #1e293b;
-    border: 1px solid #cbd5e1;
-    border-radius: 12px;
-    padding: 0.65rem 1.05rem;
-    font-weight: 600;
-    text-decoration: none;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .user-dash-btn-secondary:hover {
-    border-color: #2563eb;
-    color: #1d4ed8;
+    background: #f8fafc !important;
+    border-color: #4f46e5 !important;
+    color: #4338ca !important;
+    transform: translateY(-1px);
 }
 
 .user-dash-btn-ghost {
-    background: #eff6ff;
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
-    border-radius: 12px;
-    padding: 0.62rem 1rem;
-    font-weight: 600;
-    text-decoration: none;
+    background: #eef2ff !important;
+    color: #3730a3 !important;
+    border: 1px solid #c7d2fe !important;
+}
+
+.user-dash-btn-ghost:hover {
+    background: #e0e7ff !important;
+    border-color: #818cf8 !important;
+    color: #312e81 !important;
+    transform: translateY(-1px);
+}
+
+:is([data-theme="dark"], .dark) .user-dash-hero {
+    background: #111827;
+    border-color: #263248;
+    border-left-color: #818cf8;
+}
+:is([data-theme="dark"], .dark) .user-dash-hero-copy h1 { color: #ffffff; }
+:is([data-theme="dark"], .dark) .user-dash-hero-copy h1 em { color: #a5b4fc; }
+:is([data-theme="dark"], .dark) .user-dash-subtitle { color: #d1d5db; }
+:is([data-theme="dark"], .dark) .user-dash-hero .dashboard-v2-kicker {
+    background: rgba(129, 140, 248, 0.18);
+    border-color: rgba(165, 180, 252, 0.35);
+    color: #c7d2fe !important;
+}
+:is([data-theme="dark"], .dark) .user-dash-btn-secondary {
+    background: #1e293b !important;
+    border-color: #334155 !important;
+    color: #f8fafc !important;
+}
+:is([data-theme="dark"], .dark) .user-dash-btn-ghost {
+    background: rgba(99, 102, 241, 0.18) !important;
+    border-color: rgba(129, 140, 248, 0.35) !important;
+    color: #c7d2fe !important;
 }
 
 .user-dash-kpi-grid {
@@ -190,13 +271,14 @@
 .user-dash-list-panel .dashboard-panel-heading h2 {
     margin: 0;
     font-size: 1.05rem;
-    color: #0f172a;
+    color: #000000;
 }
 
 .user-dash-list-panel .dashboard-panel-heading p {
     margin: 0.2rem 0 0;
     font-size: 0.84rem;
-    color: #64748b;
+    font-weight: 500;
+    color: #000000;
 }
 
 .user-dash-panel-link {
@@ -247,7 +329,7 @@
 }
 
 .user-dash-item-main strong {
-    color: #0f172a;
+    color: #000000;
     font-size: 0.92rem;
     font-weight: 600;
     overflow: hidden;
@@ -256,15 +338,16 @@
 }
 
 .user-dash-item-main span {
-    color: #64748b;
+    color: #000000;
     font-size: 0.8rem;
+    font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .user-dash-item-meta {
-    color: #64748b;
+    color: #000000;
     font-size: 0.78rem;
     font-weight: 600;
     white-space: nowrap;
@@ -288,8 +371,9 @@
     border-radius: 12px;
     background: #f8fafc;
     border: 1px dashed #cbd5e1;
-    color: #64748b;
+    color: #000000;
     font-size: 0.88rem;
+    font-weight: 500;
 }
 
 .user-dash-empty a {

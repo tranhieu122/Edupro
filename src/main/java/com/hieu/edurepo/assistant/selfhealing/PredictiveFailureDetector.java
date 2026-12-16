@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Lightweight Statistical Predictive Failure Detector (§26).
  *
  * <p>Uses Moving Average, Linear Trend Slope, Threshold Detection, and Consecutive Exceed Count
- * over real historical samples (RAM, JVM Heap, VRAM, Disk, Ollama timeout, RAG latency, Queue size,
+ * over real historical samples (RAM, JVM Heap, VRAM, Disk, ChatApi timeout, RAG latency, Queue size,
  * DB pool saturation, Indexing failure rate, Stuck tasks). Zero extra AI models.</p>
  */
 @Service

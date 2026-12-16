@@ -3,7 +3,6 @@ package com.hieu.edurepo.assistant;
 import com.hieu.edurepo.assistant.cache.MultilingualLocalEmbeddingService;
 import com.hieu.edurepo.assistant.cache.QuestionNormalizer;
 import com.hieu.edurepo.assistant.config.AssistantProperties;
-import com.hieu.edurepo.assistant.dto.AssistantData;
 import com.hieu.edurepo.assistant.dto.AssistantData.Chunk;
 import com.hieu.edurepo.assistant.dto.AssistantData.ProviderAnswer;
 import com.hieu.edurepo.assistant.memory.LocalMemoryIntelligenceService;

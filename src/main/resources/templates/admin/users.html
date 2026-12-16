@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Quản lý danh sách tài khoản người dùng và phân quyền EduRepo.">
     <title>Quản lý người dùng | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.26')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -13,46 +14,107 @@
 <div class="page-shell">
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
-    <main id="main-content" class="content workspace-content">
-        <header class="workspace-heading">
-            <div>
-                <span class="workspace-kicker">Quản trị truy cập</span>
+    <main id="main-content" class="content workspace-content aw-page">
+
+        <!-- Editorial Command Hero -->
+        <header class="aw-hero">
+            <div class="aw-hero-copy">
+                <span class="aw-eyebrow">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3"/><path d="M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5"/></svg>
+                    Quản trị truy cập
+                </span>
                 <h1>Quản lý người dùng</h1>
-                <p class="subtitle">Theo dõi tài khoản, phân quyền vai trò và quản lý trạng thái hoạt động trên toàn hệ thống.</p>
+                <p class="aw-hero-subtitle">Theo dõi tài khoản, phân quyền vai trò và kiểm soát trạng thái hoạt động trên toàn hệ thống EduRepo.</p>
             </div>
-            <div class="workspace-actions">
-                <a class="button" th:href="@{/admin/users/new}">Thêm người dùng mới</a>
+            <div class="aw-hero-actions">
+                <a class="aw-btn-ghost" th:href="@{/admin/submitter-requests}">Yêu cầu quyền nộp →</a>
+                <a class="aw-btn-primary" th:href="@{/admin/users/new}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Thêm người dùng mới
+                </a>
             </div>
         </header>
 
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
-        <!-- Reset Password Requests Section -->
-        <section class="data-panel" th:if="${!#lists.isEmpty(resetRequests)}" aria-label="Yêu cầu khôi phục mật khẩu">
-            <div class="data-panel-header">
-                <strong>Yêu cầu khôi phục mật khẩu đang chờ</strong>
-                <span class="record-count" th:text="|${#lists.size(resetRequests)} yêu cầu|">0 yêu cầu</span>
-            </div>
-            <div style="padding: 0 1.5rem 1rem;">
-                <p class="field-hint" style="margin: 0;">Xác minh danh tính qua kênh liên lạc chính thức trước khi cấp lại mật khẩu. Yêu cầu sẽ tự động hoàn tất khi mật khẩu được cập nhật.</p>
-            </div>
-            <div class="table-scroll">
-                <table class="data-table">
+        <!-- 4 Interactive KPI Cards -->
+        <section class="aw-kpi-grid" aria-label="Thống kê người dùng">
+            <button type="button" class="aw-kpi-card is-active" data-au-status-filter="all" aria-pressed="true">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--brand" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Tất cả</span>
+                </div>
+                <strong class="aw-kpi-value" data-au-kpi="total" th:text="${#lists.size(users)}">0</strong>
+                <span class="aw-kpi-label">Tổng số tài khoản</span>
+            </button>
+
+            <button type="button" class="aw-kpi-card" data-au-status-filter="active" aria-pressed="false">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--emerald" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Hoạt động</span>
+                </div>
+                <strong class="aw-kpi-value" data-au-kpi="active">0</strong>
+                <span class="aw-kpi-label">Đang hoạt động</span>
+            </button>
+
+            <button type="button" class="aw-kpi-card" data-au-status-filter="locked" aria-pressed="false">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--red" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Đã khóa</span>
+                </div>
+                <strong class="aw-kpi-value" data-au-kpi="locked">0</strong>
+                <span class="aw-kpi-label">Tài khoản bị khóa</span>
+            </button>
+
+            <button type="button" class="aw-kpi-card" data-au-status-filter="staff" aria-pressed="false">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--blue" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Quản trị</span>
+                </div>
+                <strong class="aw-kpi-value" data-au-kpi="staff">0</strong>
+                <span class="aw-kpi-label">Admin &amp; Reviewer</span>
+            </button>
+        </section>
+
+        <!-- Reset Password Requests Alert Panel -->
+        <section class="aw-panel aw-panel--alert" th:if="${!#lists.isEmpty(resetRequests)}" aria-label="Yêu cầu khôi phục mật khẩu">
+            <header class="aw-panel-head">
+                <div class="aw-panel-title-wrap">
+                    <h2 class="aw-panel-title">Yêu cầu khôi phục mật khẩu đang chờ</h2>
+                    <p class="aw-panel-desc">Xác minh danh tính qua kênh liên lạc chính thức trước khi cấp lại mật khẩu. Yêu cầu tự động hoàn tất sau khi cập nhật.</p>
+                </div>
+                <span class="aw-count-badge" th:text="|${#lists.size(resetRequests)} yêu cầu|">0 yêu cầu</span>
+            </header>
+            <div class="aw-table-wrap">
+                <table class="aw-table">
                     <thead>
                     <tr>
                         <th>Tài khoản yêu cầu</th>
                         <th>Thời gian gửi</th>
-                        <th>Thao tác</th>
+                        <th class="aw-align-right">Thao tác</th>
                     </tr>
                     </thead>
                     <tbody>
                     <tr th:each="requester : ${resetRequests}">
-                        <td><strong th:text="${requester.email}">email@example.com</strong></td>
-                        <td><time th:text="${#temporals.format(requester.passwordResetRequestedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</time></td>
                         <td>
-                            <a class="table-action" th:href="@{/admin/users/{id}/edit(id=${requester.id})}">
-                                Đặt mật khẩu mới →
-                            </a>
+                            <div class="aw-person">
+                                <span class="aw-avatar" th:text="${!#strings.isEmpty(requester.email) ? #strings.substring(requester.email, 0, 1) : 'U'}">U</span>
+                                <div class="aw-person-info">
+                                    <span class="aw-person-name" th:text="${requester.email}">email@example.com</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td><time class="aw-time" th:text="${#temporals.format(requester.passwordResetRequestedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</time></td>
+                        <td class="aw-align-right">
+                            <a class="aw-btn-sm aw-btn-sm--brand" th:href="@{/admin/users/{id}/edit(id=${requester.id})}">Đặt mật khẩu mới →</a>
                         </td>
                     </tr>
                     </tbody>
@@ -60,52 +122,75 @@
             </div>
         </section>
 
-        <!-- Main Users List -->
-        <section class="data-panel" aria-labelledby="users-table-title">
-            <div class="data-panel-header">
-                <strong id="users-table-title">Danh sách tài khoản</strong>
-                <span class="record-count" th:text="|${#lists.size(users)} thành viên|">0 thành viên</span>
+        <!-- Main Users List Panel -->
+        <section class="aw-panel" aria-labelledby="users-table-title">
+            <header class="aw-panel-head">
+                <div class="aw-panel-title-wrap">
+                    <h2 class="aw-panel-title" id="users-table-title">Danh sách tài khoản</h2>
+                    <p class="aw-panel-desc">Tìm nhanh theo họ tên, email hoặc lọc theo vai trò và trạng thái hoạt động.</p>
+                </div>
+                <span class="aw-count-badge" data-au-count th:text="|${#lists.size(users)} thành viên|">0 thành viên</span>
+            </header>
+
+            <div class="aw-toolbar" th:if="${!#lists.isEmpty(users)}">
+                <div class="aw-search-wrap">
+                    <svg class="aw-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="search" class="aw-search-input" data-au-search placeholder="Tìm theo họ tên hoặc email người dùng..." aria-label="Tìm theo họ tên hoặc email">
+                </div>
+                <div class="aw-pills" role="group" aria-label="Lọc theo vai trò">
+                    <button type="button" class="aw-pill is-active" data-au-role-filter="all">Tất cả vai trò</button>
+                    <button type="button" class="aw-pill" data-au-role-filter="ADMIN">ADMIN</button>
+                    <button type="button" class="aw-pill" data-au-role-filter="REVIEWER">REVIEWER</button>
+                    <button type="button" class="aw-pill" data-au-role-filter="SUBMITTER">SUBMITTER</button>
+                    <button type="button" class="aw-pill" data-au-role-filter="USER">USER</button>
+                </div>
             </div>
 
-            <div class="table-scroll" th:if="${!#lists.isEmpty(users)}">
-                <table class="data-table">
+            <div class="aw-table-wrap" th:if="${!#lists.isEmpty(users)}">
+                <table class="aw-table">
                     <caption class="sr-only">Danh sách tài khoản và quyền truy cập</caption>
                     <thead>
                     <tr>
                         <th>Thành viên</th>
                         <th>Vai trò hệ thống</th>
                         <th>Trạng thái</th>
-                        <th style="text-align: right;">Thao tác</th>
+                        <th class="aw-align-right">Thao tác</th>
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="user : ${users}">
+                    <tr th:each="user : ${users}"
+                        th:attr="data-au-row='1',
+                                 data-status=${user.enabled ? 'active' : 'locked'},
+                                 data-roles=${user.roles != null ? #strings.listJoin(user.roles.![name], ',') : ''},
+                                 data-search=${(user.fullName ?: '') + ' ' + (user.email ?: '')}">
                         <td>
-                            <div class="entity-cell">
-                                <span class="entity-avatar" th:text="${#strings.substring(user.fullName != null && !#strings.isEmpty(user.fullName) ? user.fullName : user.email, 0, 1)}">U</span>
-                                <div class="entity-copy">
-                                    <strong th:text="${user.fullName}">Họ và tên</strong>
-                                    <small th:text="${user.email}">email@example.com</small>
+                            <div class="aw-person">
+                                <span class="aw-avatar" th:text="${!#strings.isEmpty(user.fullName) ? #strings.substring(user.fullName, 0, 1) : (!#strings.isEmpty(user.email) ? #strings.substring(user.email, 0, 1) : 'U')}">U</span>
+                                <div class="aw-person-info">
+                                    <span class="aw-person-name" th:text="${user.fullName}">Họ và tên</span>
+                                    <span class="aw-person-email" th:text="${user.email}">email@example.com</span>
                                 </div>
                             </div>
                         </td>
                         <td>
-                            <div class="role-badges" th:if="${!#sets.isEmpty(user.roles)}">
-                                <span class="status-pill" th:each="role : ${user.roles}"
+                            <div class="aw-role-list" th:if="${!#sets.isEmpty(user.roles)}">
+                                <span class="aw-role-pill" th:each="role : ${user.roles}"
                                       th:attr="data-role=${role.name}"
                                       th:text="${role.name}">USER</span>
                             </div>
-                            <span class="field-hint" th:if="${#sets.isEmpty(user.roles)}">Chưa cấp vai trò</span>
+                            <span class="aw-person-email" th:if="${#sets.isEmpty(user.roles)}">Chưa cấp vai trò</span>
                         </td>
                         <td>
-                            <span class="status-pill" th:classappend="${user.enabled} ? ' is-active' : ''"
-                                  th:text="${user.enabled ? 'Đang hoạt động' : 'Đã khóa'}">Trạng thái</span>
+                            <span class="aw-status-pill" th:classappend="${user.enabled ? ' aw-status-pill--active' : ' aw-status-pill--locked'}">
+                                <span class="aw-status-dot" aria-hidden="true"></span>
+                                <span th:text="${user.enabled ? 'Đang hoạt động' : 'Đã khóa'}">Đang hoạt động</span>
+                            </span>
                         </td>
-                        <td style="text-align: right;">
-                            <div style="display: inline-flex; align-items: center; gap: 0.5rem;">
-                                <a class="table-action" th:href="@{/admin/users/{id}/edit(id=${user.id})}">Sửa</a>
+                        <td class="aw-align-right">
+                            <div class="aw-action-group">
+                                <a class="aw-btn-sm" th:href="@{/admin/users/{id}/edit(id=${user.id})}">Chỉnh sửa</a>
                                 <form th:action="@{/admin/users/{id}/delete(id=${user.id})}" method="post" data-confirm-native-submit="true" style="display:inline; margin: 0;">
-                                    <button type="submit" class="button button-danger button-sm"
+                                    <button type="submit" class="aw-btn-sm aw-btn-sm--danger"
                                             data-confirm-message="Xóa tài khoản này? Thông tin cá nhân sẽ được ẩn danh; tài liệu và lịch sử duyệt vẫn được giữ lại.">
                                         Xóa
                                     </button>
@@ -117,8 +202,12 @@
                 </table>
             </div>
 
-            <div class="empty-panel" th:if="${#lists.isEmpty(users)}">
-                <h2>Chưa có người dùng nào</h2>
+            <div class="aw-empty" data-au-empty-filter hidden>
+                <h3>Không tìm thấy thành viên phù hợp</h3>
+                <p>Thử đổi từ khóa tìm kiếm hoặc chọn lại vai trò / trạng thái.</p>
+            </div>
+            <div class="aw-empty" th:if="${#lists.isEmpty(users)}">
+                <h3>Chưa có người dùng nào</h3>
                 <p>Tạo tài khoản đầu tiên để bắt đầu phân quyền quản trị và nộp học liệu cho hệ thống.</p>
             </div>
         </section>
@@ -126,6 +215,82 @@
 </div>
 
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script type="module" th:src="@{/js/main.js(v='11.0')}"></script>
+<script>
+(() => {
+    const rows = Array.from(document.querySelectorAll('[data-au-row]'));
+    const total = rows.length;
+    const kpiTotal = document.querySelector('[data-au-kpi="total"]');
+    const kpiActive = document.querySelector('[data-au-kpi="active"]');
+    const kpiLocked = document.querySelector('[data-au-kpi="locked"]');
+    const kpiStaff = document.querySelector('[data-au-kpi="staff"]');
+
+    let activeCount = 0;
+    let lockedCount = 0;
+    let staffCount = 0;
+    rows.forEach((row) => {
+        if (row.dataset.status === 'active') activeCount += 1;
+        else lockedCount += 1;
+        const roles = (row.dataset.roles || '').split(',');
+        if (roles.includes('ADMIN') || roles.includes('REVIEWER')) staffCount += 1;
+    });
+    if (kpiTotal) kpiTotal.textContent = String(total);
+    if (kpiActive) kpiActive.textContent = String(activeCount);
+    if (kpiLocked) kpiLocked.textContent = String(lockedCount);
+    if (kpiStaff) kpiStaff.textContent = String(staffCount);
+
+    if (!total) return;
+
+    const searchInput = document.querySelector('[data-au-search]');
+    const statusBtns = Array.from(document.querySelectorAll('[data-au-status-filter]'));
+    const roleBtns = Array.from(document.querySelectorAll('[data-au-role-filter]'));
+    const countEl = document.querySelector('[data-au-count]');
+    const emptyEl = document.querySelector('[data-au-empty-filter]');
+
+    let statusFilter = 'all';
+    let roleFilter = 'all';
+    let query = '';
+    const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+    function applyFilters() {
+        const q = norm(query);
+        let shown = 0;
+        rows.forEach((row) => {
+            const roles = (row.dataset.roles || '').split(',').filter(Boolean);
+            const matchStatus = statusFilter === 'all'
+                || (statusFilter === 'staff' ? (roles.includes('ADMIN') || roles.includes('REVIEWER')) : row.dataset.status === statusFilter);
+            const matchRole = roleFilter === 'all' || roles.includes(roleFilter);
+            const matchQ = !q || norm(row.dataset.search).includes(q);
+            const ok = matchStatus && matchRole && matchQ;
+            row.hidden = !ok;
+            if (ok) shown += 1;
+        });
+        if (countEl) countEl.textContent = shown === total ? `${total} thành viên` : `Hiển thị ${shown} / ${total} thành viên`;
+        if (emptyEl) emptyEl.hidden = shown > 0;
+    }
+
+    statusBtns.forEach((btn) => btn.addEventListener('click', () => {
+        statusFilter = btn.dataset.auStatusFilter || 'all';
+        statusBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        applyFilters();
+    }));
+
+    roleBtns.forEach((btn) => btn.addEventListener('click', () => {
+        roleFilter = btn.dataset.auRoleFilter || 'all';
+        roleBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+        applyFilters();
+    }));
+
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            query = e.target.value || '';
+            applyFilters();
+        });
+    }
+})();
+</script>
 </body>
 </html>

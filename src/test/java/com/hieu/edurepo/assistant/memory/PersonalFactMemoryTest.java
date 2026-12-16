@@ -1,0 +1,74 @@
+package com.hieu.edurepo.assistant.memory;
+
+import com.hieu.edurepo.assistant.cache.QuestionNormalizer;
+import org.junit.jupiter.api.Test;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class PersonalFactMemoryTest {
+    final LocalMemoryIntelligenceService extractor = new LocalMemoryIntelligenceService();
+
+    @Test void extractsOnlyUserStatements() {
+        assertTrue(extractor.extractPersonalFacts("Java có hỗ trợ Spring không?").isEmpty());
+        assertTrue(extractor.extractPersonalFacts("Giả sử tôi muốn làm Java Backend").isEmpty());
+        assertTrue(extractor.extractPersonalFacts("Bạn tôi biết Java").isEmpty());
+        var facts = extractor.extractPersonalFacts("Tôi muốn làm Java Backend. Tôi biết Spring Boot và MySQL. Tôi thích học qua ví dụ.");
+        assertTrue(facts.stream().anyMatch(f -> f.factKey().equals("career_goal") && f.factValue().equals("Java Backend")));
+        assertTrue(facts.stream().anyMatch(f -> f.factKey().equals("skills")));
+        assertTrue(facts.stream().anyMatch(f -> f.factKey().equals("learning_preference")));
+        assertTrue(extractor.extractPersonalFacts("Hãy nhớ rằng tôi chỉ rảnh buổi tối").stream()
+                .anyMatch(f -> f.factKey().equals("explicit_memory")));
+    }
+
+    @Test void careerQuestionRecallsOwnedGoalAndSkillAcrossSessions() {
+        var settings = mock(UserMemorySettingsRepository.class);
+        var items = mock(UserMemoryItemRepository.class);
+        var service = new MemoryConsolidationService(settings,items,mock(MemorySummaryRepository.class),
+                mock(AiMemoryIndexRepository.class),new QuestionNormalizer(),mock(HybridMemoryRetrievalEngine.class));
+        when(settings.findById(42L)).thenReturn(Optional.of(new UserMemorySettingsEntity(42L)));
+        var goal = new UserMemoryItemEntity();
+        goal.setUserId(42L); goal.setMemoryKey("career_goal"); goal.setContent("Java Backend");
+        goal.setCategory(UserMemoryItemEntity.CAT_LEARNING_GOAL);
+        when(items.findByUserIdAndStatusOrderByUpdatedAtDesc(42L,UserMemoryItemEntity.STATUS_ACTIVE)).thenReturn(List.of(goal));
+        assertEquals(List.of(goal),service.selectRelevantCrossConversationMemories(42,"Tìm việc cho tôi",5));
+        verify(items,never()).findByUserIdAndStatusOrderByUpdatedAtDesc(43L,UserMemoryItemEntity.STATUS_ACTIVE);
+    }
+
+    @Test void persistsUserFactsAndHonorsPersonalizationSwitch() {
+        var settings = mock(UserMemorySettingsRepository.class);
+        var items = mock(UserMemoryItemRepository.class);
+        var service = new MemoryConsolidationService(settings,items,mock(MemorySummaryRepository.class),
+                mock(AiMemoryIndexRepository.class),new QuestionNormalizer(),mock(HybridMemoryRetrievalEngine.class));
+        var options = new UserMemorySettingsEntity(42L);
+        when(settings.findById(42L)).thenReturn(Optional.of(options));
+        when(items.save(any())).thenAnswer(call -> call.getArgument(0));
+        service.extractPersonalProfileFromExchange(42,"session-A","Tôi muốn làm Java Backend.","Tôi biết Python");
+        verify(items).save(argThat(m -> m.getUserId() == 42 && m.getMemoryKey().equals("career_goal")
+                && m.getContent().equals("Java Backend") && m.getSourceSessionId().equals("session-A")));
+        verify(items,never()).save(argThat(m -> m.getContent().contains("Python")));
+        clearInvocations(items);
+        options.setPersonalizationEnabled(false);
+        service.extractPersonalProfileFromExchange(42,"session-B","Tôi biết Spring Boot.","ok");
+        verifyNoInteractions(items);
+    }
+
+    @Test void recallsSavedFactsWithoutDocumentCitationAndImmediatelyUsesEditsAndDeletion() {
+        var settings = mock(UserMemorySettingsRepository.class);
+        var items = mock(UserMemoryItemRepository.class);
+        var service = new MemoryConsolidationService(settings,items,mock(MemorySummaryRepository.class),
+                mock(AiMemoryIndexRepository.class),new QuestionNormalizer(),mock(HybridMemoryRetrievalEngine.class));
+        when(settings.findById(42L)).thenReturn(Optional.of(new UserMemorySettingsEntity(42L)));
+        var fact = new UserMemoryItemEntity();
+        fact.setUserId(42L); fact.setCategory(UserMemoryItemEntity.CAT_INTEREST_TOPIC); fact.setMemoryKey("explicit:test");
+        fact.setContent("Mã bài thực hành kiểm thử bộ nhớ của tôi là MEM-1612-XANH.");
+        when(items.findByUserIdAndStatusOrderByUpdatedAtDesc(42L,UserMemoryItemEntity.STATUS_ACTIVE)).thenReturn(List.of(fact));
+        String question = "Bạn có nhớ mã bài thực hành kiểm thử bộ nhớ của tôi là gì không?";
+        assertTrue(service.answerPersonalRecall(42,question).orElseThrow().contains("MEM-1612-XANH"));
+        fact.setContent("Mã bài thực hành kiểm thử bộ nhớ của tôi là MEM-1612-TIM.");
+        assertFalse(service.answerPersonalRecall(42,question).orElseThrow().contains("MEM-1612-XANH"));
+        when(items.findByUserIdAndStatusOrderByUpdatedAtDesc(42L,UserMemoryItemEntity.STATUS_ACTIVE)).thenReturn(List.of());
+        assertTrue(service.answerPersonalRecall(42,question).orElseThrow().contains("chưa tìm thấy"));
+        assertTrue(service.answerPersonalRecall(42,"Java có tính đa hình không?").isEmpty());
+    }
+}

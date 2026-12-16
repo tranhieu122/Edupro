@@ -62,6 +62,17 @@ public class BoundedAgentOrchestrator {
     }
 
     private final AgentTaskPlanner planner;
+    @Autowired(required = false)
+    private DynamicStudyPlanner study;
+
+    public boolean routesStudy(long owner, String question, Long scope) {
+        return owner > 0 && study != null && properties.isAgentEnabled() && properties.isToolCallingEnabled()
+                && planner.studyRequest(question, scope) && study.available(question);
+    }
+
+    public void bindStudy(long owner, AgentOutcome outcome, String session) {
+        if (study != null && "STUDY_COMPLETE".equals(outcome.code())) study.bind(owner, outcome.taskId(), session);
+    }
     private final AgentToolRegistry registry;
     private final AgentPermissionGuard permissionGuard;
     private final AgentArgumentValidator validator;
@@ -171,6 +182,23 @@ public class BoundedAgentOrchestrator {
         }
         var planning = planner.plan(question, isAdmin, scopedDocumentId, priorSessionDocuments);
         TaskPlan plan = planning.plan();
+
+        if (!planning.blocked() && routesStudy(actorId, question, scopedDocumentId)
+                && actorRoles != null && !actorRoles.isEmpty()) {
+            String studyId = "study_" + UUID.randomUUID();
+            long deadline = startedNanos + TimeUnit.SECONDS.toNanos(properties.getTimeoutSeconds());
+            var history = new LinkedHashMap<String,ToolResult>();
+            var outcome = study.run(actorId, actorRoles, isAdmin, sessionId, question, studyId, deadline, safeListener, step -> {
+                var result = executeSingleStep(step, studyId, actorId, actorRoles, isAdmin, sessionId,
+                        requestId, idemKey, null, deadline, history, safeListener);
+                history.put(step.stepId(), result);
+                return result;
+            });
+            monitoring.recordAgent6Task(outcome.mode().name(), outcome.finalState().name(),
+                    outcome.toolCallsExecuted(), outcome.modelCallsExecuted(), outcome.totalDurationMs(),
+                    outcome.finalState() == AgentState.BLOCKED, false);
+            return outcome;
+        }
 
         // Standard RAG / existing flows: zero overhead pass-through
         if (!planning.blocked() && planning.clarificationMessageVi() == null
@@ -437,7 +465,7 @@ public class BoundedAgentOrchestrator {
                             .executedToolCalls(execCalls)
                             .actor(actorRoles, isAdmin)
                             .scopedDocumentId(scopedDocumentId)
-                            .modelVersion(properties.getOllamaEduRepoModel())
+                            .modelVersion(properties.getActiveChatModel())
                             .build()
             );
             finalMarkdown = refOut.finalAnswer();

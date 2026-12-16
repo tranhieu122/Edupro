@@ -1,0 +1,285 @@
+/* Reading styles shared by the workspace and compact assistant.
+   Only model messages are targeted; rich viewers keep their own layout. */
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.85;
+    letter-spacing: 0;
+    color: #000000;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    --answer-ink: #172b4d;
+    --answer-accent: #2563eb;
+}
+
+/* Limit prose, not tables, code editors, diagrams or resource grids. */
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, hr) {
+    max-width: 76ch;
+}
+
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) p {
+    margin: 0 0 1em;
+    line-height: inherit;
+}
+
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) :is(h1, h2, h3, h4, h5, h6) {
+    color: var(--answer-ink);
+    font-weight: 650;
+    line-height: 1.5;
+    letter-spacing: -0.015em;
+    margin: 1.6em 0 0.65em;
+    text-wrap: pretty;
+}
+
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) h1 { font-size: 1.45em; }
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) h2 {
+    font-size: 1.25em;
+    padding-bottom: 0.45em;
+    border-bottom: 1px solid #e2e8f0;
+}
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) h3 { font-size: 1.1em; }
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) :is(h4, h5, h6) { font-size: 1em; }
+
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) :is(strong, b) {
+    font-weight: 600;
+    color: var(--answer-ink);
+}
+
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) :is(ul, ol) {
+    padding-inline-start: 1.5em;
+    margin: 0.5em 0 1.1em;
+}
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) li { margin: 0.45em 0; }
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) li::marker { color: var(--answer-accent); }
+
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) blockquote {
+    margin: 1.2em 0;
+    padding: 0.9em 1.15em;
+    border-left: 3px solid #93b4f5;
+    border-radius: 0 12px 12px 0;
+    background: #f5f8ff;
+    color: #000000;
+}
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) blockquote > :last-child { margin-bottom: 0; }
+
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) :not(pre) > code:not([class]) {
+    padding: 0.13em 0.38em;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    background: #f1f5f9;
+    color: #000000;
+    font-size: 0.87em;
+    white-space: break-spaces;
+}
+
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) > hr {
+    border: 0;
+    border-top: 1px solid #e2e8f0;
+    margin: 1.6em 0;
+}
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) > :first-child { margin-top: 0; }
+
+/* Preserve cover proportions and leave modal/chart/editor images untouched. */
+.assistant-msg-body .assistant-web-resource-image.has-book-cover,
+.assistant-msg-body .assistant-web-resource-internal {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 3px 10px rgb(15 23 42 / 6%);
+}
+.assistant-msg-body .assistant-web-resource-image.has-book-cover img,
+.assistant-msg-body .assistant-web-resource-internal img,
+.assistant-msg-body .assistant-upload-card-cover {
+    object-fit: contain;
+    background: #f1f5f9;
+}
+.assistant-msg-body .assistant-web-resource-image img { cursor: zoom-in; }
+.assistant-msg-body figure { margin: 1.25em 0; max-width: 100%; }
+.assistant-msg-body figcaption {
+    margin-top: 0.6em;
+    color: #000000;
+    font-size: 0.85em;
+    line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+    :is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+    :is(.assistant-msg-body, .assistant-msg-bot-content) {
+        font-size: 15px;
+        line-height: 1.8;
+    }
+}
+
+/* Source previews belong below tables, with small icons for web articles. */
+.assistant-linked-resource-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    align-items: start;
+    gap: 12px;
+    margin: 12px 0 20px;
+    min-width: 0;
+}
+.assistant-linked-resource-grid > :is(.assistant-web-resource-card, .assistant-widget-resource-card) {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+}
+.edurepo-assistant-page .assistant-msg-body .assistant-web-resource-card[data-card-variant="docs"] {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    height: auto;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: none;
+}
+.edurepo-assistant-page .assistant-msg-body .assistant-web-resource-card[data-card-variant="docs"] .assistant-web-resource-image {
+    width: 48px;
+    height: 56px;
+    border-radius: 8px;
+    aspect-ratio: auto;
+}
+.edurepo-assistant-page .assistant-msg-body .assistant-web-resource-card[data-card-variant="docs"] .assistant-web-resource-image img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+.edurepo-assistant-page .assistant-msg-body .assistant-web-resource-card[data-card-variant="docs"] .assistant-web-resource-image.is-logo-icon img {
+    width: 24px;
+    height: 24px;
+}
+.edurepo-assistant-page .assistant-msg-body .assistant-web-resource-card[data-card-variant="docs"] .assistant-web-resource-body {
+    min-width: 0;
+    padding: 0;
+    gap: 5px;
+}
+.edurepo-assistant-page .assistant-msg-body .assistant-web-resource-card[data-card-variant="docs"] .assistant-web-resource-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.edurepo-assistant-page .assistant-msg-body .assistant-web-resource-card[data-card-variant="docs"] .assistant-web-resource-action {
+    width: auto;
+    justify-content: flex-start;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #2563eb;
+    font-size: 13px;
+}
+.edurepo-assistant-layout .assistant-msg-body .assistant-smart-table tbody td {
+    vertical-align: top;
+}
+
+/* Learning choices: sleek, compact monochrome pill strip (Executive 8.0) */
+.mentor-card.mentor-learning-options {
+    margin: 12px 0 4px;
+    padding: 11px 14px;
+    border: 1px solid #eceef2;
+    border-radius: 12px;
+    background: #fafafa;
+    box-shadow: none;
+}
+.mentor-learning-options .mentor-card-title {
+    margin: 0 0 8px;
+    color: #374151;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+.mentor-learning-options .mentor-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+.mentor-learning-options .mentor-action-btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    flex: 0 0 auto;
+    min-height: 31px;
+    margin: 0;
+    padding: 5px 12px;
+    border: 1px solid #d4d4d8;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #000000;
+    font-family: inherit;
+    font-size: 12.75px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.005em;
+    text-align: center;
+    white-space: nowrap;
+    max-width: 100%;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.mentor-learning-options .mentor-action-btn:hover:not(:disabled) {
+    background: #111827;
+    border-color: #111827;
+    color: #ffffff;
+    transform: translateY(-0.5px);
+}
+.mentor-learning-options .mentor-action-btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+.mentor-learning-options .mentor-action-btn:focus-visible {
+    outline: 2px solid #111827;
+    outline-offset: 2px;
+}
+.mentor-learning-options .mentor-action-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-card.mentor-learning-options {
+    background: #18191f;
+    border-color: #2a2c36;
+}
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-learning-options .mentor-card-title {
+    color: #a1a1aa;
+}
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-learning-options .mentor-action-btn {
+    background: #20222b;
+    border-color: #373a47;
+    color: #f4f4f5;
+    box-shadow: none;
+}
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-learning-options .mentor-action-btn:hover:not(:disabled) {
+    background: #f4f4f5;
+    border-color: #f4f4f5;
+    color: #09090b;
+}
+@media (max-width: 640px) {
+    .mentor-card.mentor-learning-options { padding: 10px 12px; }
+    .mentor-learning-options .mentor-action-btn {
+        min-height: 30px;
+        padding: 4.5px 10px;
+        font-size: 12.25px;
+        white-space: normal;
+    }
+}

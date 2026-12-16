@@ -2,6 +2,7 @@ package com.hieu.edurepo.service;
 
 import com.hieu.edurepo.entity.User;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -47,6 +48,21 @@ public interface UserService {
      * @throws IllegalStateException Nếu email đã tồn tại ({@code "EMAIL_EXISTS"}).
      */
     User register(String fullName, String email, String password);
+
+    /**
+     * Đăng ký tài khoản mới kèm thông tin cá nhân bổ sung (số điện thoại, ngày sinh, giới tính).
+     *
+     * @param fullName    Họ tên đầy đủ.
+     * @param email       Địa chỉ email (duy nhất).
+     * @param password    Mật khẩu plain-text.
+     * @param phoneNumber Số điện thoại (tùy chọn).
+     * @param dateOfBirth Ngày sinh (tùy chọn).
+     * @param gender      Giới tính MALE/FEMALE/OTHER (tùy chọn).
+     * @return Tài khoản đã được tạo.
+     * @throws IllegalStateException Nếu email đã tồn tại ({@code "EMAIL_EXISTS"}).
+     */
+    User register(String fullName, String email, String password,
+                  String phoneNumber, LocalDate dateOfBirth, String gender);
 
     /**
      * Lưu thông tin người dùng, tuỳ chọn có mã hóa mật khẩu hay không.

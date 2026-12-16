@@ -109,7 +109,7 @@ public final class KnowledgeModels {
             boolean hasMatchingSkillLevelInDocs,
             boolean reflectionFlaggedInsufficient,
             boolean mysqlHealthy,
-            boolean ollamaHealthy,
+            boolean chatApiHealthy,
             boolean ragTechnicalError,
             boolean embeddingTechnicalError,
             boolean unauthorizedAccessAttempt,

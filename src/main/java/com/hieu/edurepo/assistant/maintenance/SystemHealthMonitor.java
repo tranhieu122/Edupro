@@ -31,7 +31,7 @@ public class SystemHealthMonitor {
     private final DatabaseHealthMonitor databaseMonitor;
     private final MemoryHealthMonitor memoryMonitor;
     private final CacheHealthMonitor cacheMonitor;
-    private final OllamaHealthMonitor ollamaMonitor;
+    private final ChatApiHealthMonitor chatApiMonitor;
     private final ResourceHealthMonitor resourceMonitor;
 
     private volatile SystemHealthSnapshot latestSnapshot = null;
@@ -46,7 +46,7 @@ public class SystemHealthMonitor {
             DatabaseHealthMonitor databaseMonitor,
             MemoryHealthMonitor memoryMonitor,
             CacheHealthMonitor cacheMonitor,
-            OllamaHealthMonitor ollamaMonitor,
+            ChatApiHealthMonitor chatApiMonitor,
             ResourceHealthMonitor resourceMonitor
     ) {
         this.policy = policy;
@@ -57,15 +57,15 @@ public class SystemHealthMonitor {
         this.databaseMonitor = databaseMonitor;
         this.memoryMonitor = memoryMonitor;
         this.cacheMonitor = cacheMonitor;
-        this.ollamaMonitor = ollamaMonitor;
+        this.chatApiMonitor = chatApiMonitor;
         this.resourceMonitor = resourceMonitor;
     }
 
-    /** Quick lightweight check: DB + Ollama + Resource + Memory + Cache (safe while chatbot serves users). */
+    /** Quick lightweight check: DB + ChatApi + Resource + Memory + Cache (safe while chatbot serves users). */
     public SystemHealthSnapshot runQuickCheck() {
         List<ComponentHealthResult> results = List.of(
                 databaseMonitor.inspect(),
-                ollamaMonitor.inspect(false),
+                chatApiMonitor.inspect(false),
                 resourceMonitor.inspect(),
                 memoryMonitor.inspect(),
                 cacheMonitor.inspect()
@@ -76,7 +76,7 @@ public class SystemHealthMonitor {
     }
 
     /** Full 9-component inspection across the entire EduRepo AI stack. */
-    public SystemHealthSnapshot runFullCheck(Path storageBaseDir, boolean includeOllamaSmoke) {
+    public SystemHealthSnapshot runFullCheck(Path storageBaseDir, boolean includeChatApiSmoke) {
         List<ComponentHealthResult> results = List.of(
                 ragMonitor.inspect(),
                 documentMonitor.inspect(storageBaseDir),
@@ -85,7 +85,7 @@ public class SystemHealthMonitor {
                 databaseMonitor.inspect(),
                 memoryMonitor.inspect(),
                 cacheMonitor.inspect(),
-                ollamaMonitor.inspect(includeOllamaSmoke),
+                chatApiMonitor.inspect(includeChatApiSmoke),
                 resourceMonitor.inspect()
         );
         SystemHealthSnapshot snap = aggregate(results);

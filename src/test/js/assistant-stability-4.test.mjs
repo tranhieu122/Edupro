@@ -180,7 +180,7 @@ test('35 consecutive modal open/close cycles leave zero modals, zero leaked keyd
     assert.equal(doc.body.style.overflow, '');
 });
 
-test('toggling Word Wrap on code block hides flat gutter so line numbers never misalign', () => {
+test('compact code block keeps aligned line numbers and original text', () => {
     const doc = makeDoc();
     const block = createCodeBlockElement(doc, 'java', ['int a = 1;', 'int b = 2;']);
     const flatten = (el) => [el, ...(el.children || []).flatMap(flatten)];
@@ -188,8 +188,7 @@ test('toggling Word Wrap on code block hides flat gutter so line numbers never m
     const gutter = all.find(e => e.className === 'assistant-code-gutter');
     const wrapItem = all.find(e => e.tag === 'button' && e.textContent.includes('Wrap'));
     assert.equal(gutter.hidden, false);
-    wrapItem.events.click[0]();
-    assert.equal(gutter.hidden, true, 'gutter must hide while word-wrap is active');
-    wrapItem.events.click[0]();
-    assert.equal(gutter.hidden, false, 'gutter restores when word-wrap is disabled');
+    assert.equal(wrapItem, undefined);
+    assert.equal(gutter.textContent, '1\n2');
+    assert.ok(all.some(e => e.tag === 'code' && e.textContent.includes('int b = 2;')));
 });

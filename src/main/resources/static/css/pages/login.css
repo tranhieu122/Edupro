@@ -9,22 +9,48 @@
     overflow-x: hidden;
     padding: clamp(0.75rem, 2vw, 1.5rem);
     background:
-        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0, 86, 210, 0.2), transparent 70%),
-        #0b0f19;
+        radial-gradient(ellipse 75% 55% at 20% 0%, rgba(79, 70, 229, 0.12), transparent 65%),
+        radial-gradient(ellipse 70% 50% at 85% 100%, rgba(0, 86, 210, 0.1), transparent 65%),
+        #f1f5f9;
     font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-    color: #1e293b;
+    color: #000000;
 }
 
 .auth-shell {
+    position: relative;
     width: min(980px, 100%);
-    min-height: min(650px, calc(100vh - 2rem));
+    min-height: min(640px, calc(100vh - 2rem));
     display: grid;
-    grid-template-columns: minmax(0, 1.08fr) minmax(390px, 0.92fr);
+    grid-template-columns: minmax(0, 1.05fr) minmax(390px, 0.95fr);
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 18px;
+    border: 1px solid #cbd5e1;
+    border-radius: 20px;
     background: #ffffff;
-    box-shadow: 0 30px 70px -15px rgba(0, 5, 20, 0.5);
+    box-shadow: 0 28px 64px -18px rgba(15, 23, 42, 0.18),
+                0 8px 24px -8px rgba(79, 70, 229, 0.1);
+}
+
+.auth-shell::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #4f46e5 0%, #0056d2 55%, #38bdf8 100%);
+    z-index: 5;
+    pointer-events: none;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .auth-page {
+    background:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(79, 70, 229, 0.25), transparent 70%),
+        #0b0f19;
+}
+
+:is([data-theme="dark"], .dark, .dark-mode) .auth-shell {
+    border-color: rgba(148, 163, 184, 0.22);
+    background: #0f172a;
 }
 
 .auth-shell-compact {
@@ -287,7 +313,8 @@
 }
 
 .auth-shell-compact .auth-card-content {
-    padding-block: 2rem;
+    width: min(100% - 3rem, 420px);
+    padding-block: 1.75rem;
 }
 
 .auth-card-heading {
@@ -314,7 +341,7 @@
 
 .auth-card-heading > p:last-child {
     margin: 0;
-    color: #64748b;
+    color: #000000;
     font-size: 0.88rem;
     line-height: 1.45;
 }
@@ -395,9 +422,21 @@
     gap: 0.45rem;
 }
 
+.form-row-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+@media (max-width: 520px) {
+    .form-row-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
 .form-field > label,
 .label-row label {
-    color: #334155;
+    color: #000000;
     font-size: 0.88rem;
     font-weight: 650;
 }
@@ -416,7 +455,8 @@
 }
 
 /* Clean, standard, spacious input field */
-.input-shell input {
+.input-shell input,
+.input-shell select {
     width: 100%;
     height: 46px;
     padding: 11px 14px;
@@ -431,20 +471,23 @@
 }
 
 .input-shell input::placeholder {
-    color: #94a3b8;
+    color: #111827;
     font-weight: 400;
 }
 
-.input-shell input:hover {
+.input-shell input:hover,
+.input-shell select:hover {
     border-color: #94a3b8;
 }
 
-.input-shell input:focus {
+.input-shell input:focus,
+.input-shell select:focus {
     border-color: #0056d2;
     box-shadow: 0 0 0 3px rgba(0, 86, 210, 0.15);
 }
 
-.input-shell input[aria-invalid="true"] {
+.input-shell input[aria-invalid="true"],
+.input-shell select[aria-invalid="true"] {
     border-color: #ef4444;
     background: #fef2f2;
     box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
@@ -463,7 +506,7 @@
     padding: 0 10px;
     border: 0;
     border-radius: 8px;
-    color: #64748b;
+    color: #000000;
     background: transparent;
     cursor: pointer;
     font-size: 0.85rem;
@@ -487,7 +530,7 @@
 }
 
 .field-hint {
-    color: #64748b;
+    color: #000000;
     font-size: 0.82rem;
     line-height: 1.4;
 }
@@ -548,7 +591,7 @@
     padding-top: 0.85rem;
     border-top: 1px dashed #e2e8f0;
     font-size: 0.88rem;
-    color: #64748b;
+    color: #000000;
 }
 
 .otp-resend-btn {
@@ -628,7 +671,7 @@
 /* Links & Secondary Actions */
 .auth-links,
 .auth-switch {
-    color: #64748b;
+    color: #000000;
     font-size: 0.9rem;
     line-height: 1.5;
 }
@@ -676,7 +719,7 @@
 .login-security-note small {
     display: block;
     margin-top: 0.15rem;
-    color: #64748b;
+    color: #000000;
     font-size: 0.78rem;
     line-height: 1.4;
 }
@@ -686,7 +729,7 @@
     align-items: center;
     justify-content: center;
     margin-top: 1rem;
-    color: #64748b;
+    color: #000000;
     font-size: 0.88rem;
     font-weight: 650;
     text-decoration: none;
@@ -708,7 +751,7 @@
     gap: 1rem;
     padding: 0 1.5rem;
     border-top: 1px solid #f1f5f9;
-    color: #94a3b8;
+    color: #000000;
     background: #f8fafc;
     font-size: 0.72rem;
     font-weight: 650;

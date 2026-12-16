@@ -10,11 +10,9 @@ import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.ResourceSample;
 import com.hieu.edurepo.assistant.maintenance.MaintenancePolicy;
 import com.hieu.edurepo.assistant.maintenance.ResourceHealthMonitor;
 import com.hieu.edurepo.assistant.memory.agent.*;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
 import com.hieu.edurepo.assistant.scheduler.SchedulerModels.*;
 import com.hieu.edurepo.assistant.security.agent.*;
 import com.hieu.edurepo.assistant.security.agent.SecurityDecision.AgentIdentity;
-import com.hieu.edurepo.assistant.training.LocalTrainingCenterService;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.RoleName;
 import com.hieu.edurepo.repository.DocumentRepository;
@@ -59,7 +57,6 @@ class IntelligentTaskSchedulerTest {
     private AssistantProperties assistantProperties;
     private SchedulerProperties properties;
     private SchedulerPolicy policy;
-    private LocalTrainingCenterService trainingCenter;
     private GpuExecutionManager gpuManager;
     private TaskDependencyService dependencyService;
     private TaskCircuitBreakerService circuitBreakerService;
@@ -77,8 +74,7 @@ class IntelligentTaskSchedulerTest {
         clock = new MutableClock();
         objectMapper = new ObjectMapper();
         assistantProperties = new AssistantProperties();
-        assistantProperties.setLocalTrainerDir(tempDir.toString());
-        assistantProperties.setOllamaEduRepoModel("edurepo-qwen35:2b");
+        assistantProperties.setAgentDataDir(tempDir.toString());
 
         properties = new SchedulerProperties();
         properties.setBaseRetryDelayMs(20L); // fast deterministic retry for unit tests
@@ -86,10 +82,8 @@ class IntelligentTaskSchedulerTest {
         properties.validate();
 
         policy = new SchedulerPolicy(properties);
-        trainingCenter = mock(LocalTrainingCenterService.class);
-        when(trainingCenter.isGpuTrainingActive()).thenReturn(false);
 
-        gpuManager = new GpuExecutionManager(properties, trainingCenter);
+        gpuManager = new GpuExecutionManager(properties);
         dependencyService = new TaskDependencyService();
         circuitBreakerService = new TaskCircuitBreakerService(clock);
         retryTimeoutService = new TaskRetryAndTimeoutService(properties);
@@ -296,8 +290,8 @@ class IntelligentTaskSchedulerTest {
     @Test
     void s12_vramOverloadDefersGpuTasksOnRtx2050() {
         resourceMonitor.recordSample(new ResourceSample(30.0, 50.0, 40.0, 85.0, 94.0, 45.0, 180.0, 74.0, 40, 0, 0, clock.instant().toString()));
-        var t = scheduler.submitTask(sub("Fine-tuning GPU", "GPU_FINE_TUNING", AgentIdentity.NIGHT_AGENT,
-                TaskPriority.P4_BACKGROUND, TaskResourceClass.GPU_TRAINING, 1L, Set.of(RoleName.ADMIN)), ctx -> "OK", null);
+        var t = scheduler.submitTask(sub("GPU inference", "NIGHT_AGENT_CYCLE", AgentIdentity.NIGHT_AGENT,
+                TaskPriority.P4_BACKGROUND, TaskResourceClass.GPU_INFERENCE, 1L, Set.of(RoleName.ADMIN)), ctx -> "OK", null);
         assertTrue(scheduler.dispatchReadyTasks().isEmpty());
         assertEquals(TaskLifecycleStatus.WAITING_FOR_RESOURCES, scheduler.getTask(t.taskId()).orElseThrow().executionStatus());
     }
@@ -305,7 +299,7 @@ class IntelligentTaskSchedulerTest {
     @Test
     void s13_diskNearlyFullDefersDiskHeavyTasks() {
         resourceMonitor.recordSample(new ResourceSample(20.0, 40.0, 30.0, 5.0, 10.0, 93.0, 4.0, 50.0, 30, 0, 0, clock.instant().toString()));
-        var t = scheduler.submitTask(sub("Export dataset GGUF", "DATASET_EXPORT", AgentIdentity.NIGHT_AGENT,
+        var t = scheduler.submitTask(sub("Xuất dữ liệu", "DATASET_EXPORT", AgentIdentity.NIGHT_AGENT,
                 TaskPriority.P4_BACKGROUND, TaskResourceClass.DISK_HEAVY, 1L, Set.of(RoleName.ADMIN)), ctx -> "OK", null);
         assertTrue(scheduler.dispatchReadyTasks().isEmpty());
         assertEquals(TaskLifecycleStatus.WAITING_FOR_RESOURCES, scheduler.getTask(t.taskId()).orElseThrow().executionStatus());
@@ -442,14 +436,6 @@ class IntelligentTaskSchedulerTest {
         }
     }
 
-    @Test
-    void s22_externalGpuTrainingActiveBlocksNewGpuInferenceLease() {
-        when(trainingCenter.isGpuTrainingActive()).thenReturn(true);
-        var chat = scheduler.submitTask(sub("Chat during training", "CHAT_INFERENCE", AgentIdentity.CHAT_AGENT,
-                TaskPriority.P1_HIGH, TaskResourceClass.GPU_INFERENCE, 10L, Set.of(RoleName.USER)), ctx -> "OK", null);
-        assertTrue(scheduler.dispatchReadyTasks().isEmpty());
-        assertEquals(TaskLifecycleStatus.WAITING_FOR_RESOURCES, scheduler.getTask(chat.taskId()).orElseThrow().executionStatus());
-    }
 
     // -------------------------------------------------------------------------
     // §13–§19: DAG Dependencies, Retry, Timeout, Pause/Resume/Cancel, Dedup, CB, Backpressure (s23–s46)
@@ -695,28 +681,28 @@ class IntelligentTaskSchedulerTest {
     @Test
     void s41_circuitBreakerOpensAfterConsecutiveFailuresAndRecoversViaHalfOpen() {
         circuitBreakerService.configure(2, 5000L);
-        assertEquals(CircuitBreakerState.CLOSED, circuitBreakerService.getState(DependencyTarget.OLLAMA).state());
-        circuitBreakerService.recordFailure(DependencyTarget.OLLAMA, "Conn refused 1");
-        circuitBreakerService.recordFailure(DependencyTarget.OLLAMA, "Conn refused 2");
-        assertEquals(CircuitBreakerState.OPEN, circuitBreakerService.getState(DependencyTarget.OLLAMA).state());
-        assertFalse(circuitBreakerService.allowExecution(DependencyTarget.OLLAMA));
+        assertEquals(CircuitBreakerState.CLOSED, circuitBreakerService.getState(DependencyTarget.CHAT_API).state());
+        circuitBreakerService.recordFailure(DependencyTarget.CHAT_API, "Conn refused 1");
+        circuitBreakerService.recordFailure(DependencyTarget.CHAT_API, "Conn refused 2");
+        assertEquals(CircuitBreakerState.OPEN, circuitBreakerService.getState(DependencyTarget.CHAT_API).state());
+        assertFalse(circuitBreakerService.allowExecution(DependencyTarget.CHAT_API));
 
         clock.advanceSeconds(6L);
-        assertTrue(circuitBreakerService.allowExecution(DependencyTarget.OLLAMA));
-        assertEquals(CircuitBreakerState.HALF_OPEN, circuitBreakerService.getState(DependencyTarget.OLLAMA).state());
+        assertTrue(circuitBreakerService.allowExecution(DependencyTarget.CHAT_API));
+        assertEquals(CircuitBreakerState.HALF_OPEN, circuitBreakerService.getState(DependencyTarget.CHAT_API).state());
 
-        circuitBreakerService.recordSuccess(DependencyTarget.OLLAMA);
-        assertEquals(CircuitBreakerState.CLOSED, circuitBreakerService.getState(DependencyTarget.OLLAMA).state());
+        circuitBreakerService.recordSuccess(DependencyTarget.CHAT_API);
+        assertEquals(CircuitBreakerState.CLOSED, circuitBreakerService.getState(DependencyTarget.CHAT_API).state());
     }
 
     @Test
-    void s42_circuitBreakerIsolatesOllamaOutageWithoutBlockingMysqlTasks() throws Exception {
+    void s42_circuitBreakerIsolatesChatApiOutageWithoutBlockingMysqlTasks() throws Exception {
         circuitBreakerService.configure(1, 30_000L);
-        circuitBreakerService.recordFailure(DependencyTarget.OLLAMA, "Ollama down");
+        circuitBreakerService.recordFailure(DependencyTarget.CHAT_API, "ChatApi down");
 
         var ollTask = scheduler.submitTask(new AgentTaskSubmission(
-                "Ollama Task", "CHAT_INFERENCE", AgentIdentity.CHAT_AGENT, "ro", 10L, "user-10",
-                Set.of(RoleName.USER), TaskPriority.P1_HIGH, TaskResourceClass.GPU_INFERENCE, Set.of(), DependencyTarget.OLLAMA,
+                "ChatApi Task", "CHAT_INFERENCE", AgentIdentity.CHAT_AGENT, "ro", 10L, "user-10",
+                Set.of(RoleName.USER), TaskPriority.P1_HIGH, TaskResourceClass.GPU_INFERENCE, Set.of(), DependencyTarget.CHAT_API,
                 500L, null, null, 5000L, 60_000L, 1, List.of(), null, false, false, true, Map.of()), ctx -> "OLL", null);
         var dbTask = scheduler.submitTask(new AgentTaskSubmission(
                 "MySQL Task", "RAG_RETRIEVAL", AgentIdentity.RAG_AGENT, "rm", 10L, "user-10",
@@ -822,8 +808,8 @@ class IntelligentTaskSchedulerTest {
     @Test
     void s49_approvalRequiredPolicyHoldsTaskInWaitingForApproval() {
         var t = scheduler.submitTask(new AgentTaskSubmission(
-                "Need approval", "GPU_FINE_TUNING", AgentIdentity.NIGHT_AGENT, "ra", 1L, "admin",
-                Set.of(RoleName.ADMIN), TaskPriority.P4_BACKGROUND, TaskResourceClass.GPU_TRAINING,
+                "Need approval", "CHAT_INFERENCE", AgentIdentity.NIGHT_AGENT, "ra", 1L, "admin",
+                Set.of(RoleName.ADMIN), TaskPriority.P4_BACKGROUND, TaskResourceClass.GPU_INFERENCE,
                 Set.of(SchedulingPolicyType.APPROVAL_REQUIRED), null, 500L, null, null, 5000L, 60_000L, 1,
                 List.of(), null, false, false, false, Map.of()), ctx -> "OK", null);
         assertEquals(TaskLifecycleStatus.WAITING_FOR_APPROVAL, t.executionStatus());
@@ -998,13 +984,9 @@ class IntelligentTaskSchedulerTest {
 
     @Test
     void s61_nightAgentAndAdminSchedulerControllerEndToEndWithMorningDigest() {
-        OllamaChatProvider healthyOllama = mock(OllamaChatProvider.class);
-        when(healthyOllama.isEnabled()).thenReturn(true);
-        when(healthyOllama.isHealthy()).thenReturn(true);
-        when(healthyOllama.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
 
         AutonomousNightAgentService nightAgent = new AutonomousNightAgentService(
-                documentRepository, healthyOllama, assistantProperties, objectMapper,
+                documentRepository, assistantProperties, objectMapper,
                 null, null, true, "0 0 2 * * *", 10);
         nightAgent.setTaskSchedulerService(scheduler);
 

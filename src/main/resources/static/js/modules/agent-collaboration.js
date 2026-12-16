@@ -12,8 +12,10 @@ if (root) {
             if (token && name) headers[name] = token;
         }
         const response = await fetch(base + path, {method, headers, credentials: 'same-origin', cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body)});
-        if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) throw new Error(`Không tải được dữ liệu (${response.status}). Vui lòng kiểm tra quyền và cấu hình Phase 09.`);
-        return response.json();
+        const isJson = (response.headers.get('content-type') || '').includes('json');
+        const data = isJson ? await response.json() : null;
+        if (!response.ok || !isJson) throw new Error(data?.detail || `Không tải được dữ liệu (${response.status}). Vui lòng kiểm tra quyền và cấu hình Phase 09.`);
+        return data;
     }
     const node = (tag, text) => { const el = document.createElement(tag); el.textContent = text; return el; };
     async function trace(id) {

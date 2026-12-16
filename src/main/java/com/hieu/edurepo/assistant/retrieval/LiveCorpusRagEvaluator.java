@@ -2,7 +2,6 @@ package com.hieu.edurepo.assistant.retrieval;
 
 import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.dto.AssistantData;
-import com.hieu.edurepo.assistant.service.QueryNormalizationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

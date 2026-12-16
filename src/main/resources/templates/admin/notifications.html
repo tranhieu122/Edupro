@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Quản lý và phát thông báo hệ thống EduRepo tới người dùng.">
     <title>Quản lý thông báo | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.28')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -13,105 +14,148 @@
 <div class="page-shell">
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
-    <main id="main-content" class="content workspace-content notification-admin-page">
-        <header class="workspace-heading">
-            <div>
-                <span class="workspace-kicker">Quản trị hệ thống</span>
+    <main id="main-content" class="content workspace-content notification-admin-page aw-page">
+
+        <!-- Editorial Command Hero -->
+        <header class="aw-hero">
+            <div class="aw-hero-copy">
+                <span class="aw-eyebrow">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+                    Quản trị hệ thống
+                </span>
                 <h1>Phát thông báo hệ thống</h1>
-                <p class="subtitle">Tạo và gửi thông báo tới toàn thể người dùng, một nhóm vai trò cụ thể hoặc gửi riêng cho một tài khoản chỉ định.</p>
+                <p class="aw-hero-subtitle">Soạn thảo, xem trước trực tiếp và gửi thông báo tới toàn thể thành viên, một nhóm vai trò hoặc một tài khoản cụ thể.</p>
+            </div>
+            <div class="aw-hero-actions">
+                <a class="aw-btn-ghost" th:href="@{/admin/users}">Quản lý người dùng →</a>
             </div>
         </header>
 
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
-        <form class="form-card notification-form" th:action="@{/admin/notifications}"
-              th:object="${notificationForm}" method="post" novalidate>
-            <div class="form-card-header">
+        <div class="aw-split aw-split--wide-form">
+            <form class="aw-form-card" th:action="@{/admin/notifications}"
+                  th:object="${notificationForm}" method="post" novalidate>
                 <div>
-                    <span class="workspace-kicker">Nội dung thông điệp</span>
-                    <h2>Tạo thông báo mới</h2>
+                    <h2>Nội dung thông điệp</h2>
+                    <p class="aw-form-sub">Điền tiêu đề, mức độ ưu tiên và nội dung chi tiết sẽ hiển thị trên chuông thông báo của người dùng.</p>
                 </div>
-            </div>
 
-            <section class="form-section">
-                <div class="field-grid two-columns">
-                    <label>
-                        <span class="field-label">Tiêu đề thông báo</span>
-                        <input type="text" th:field="*{title}" maxlength="180" placeholder="Ví dụ: Kế hoạch bảo trì hệ thống định kỳ...">
+                <div class="aw-field-row">
+                    <label class="aw-field">
+                        <span class="aw-field-label">Tiêu đề thông báo</span>
+                        <input class="aw-input" type="text" th:field="*{title}" maxlength="180" data-ntf-title placeholder="Ví dụ: Kế hoạch bảo trì hệ thống định kỳ...">
                         <small class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></small>
                     </label>
 
-                    <label>
-                        <span class="field-label">Mức độ ưu tiên</span>
-                        <select th:field="*{level}">
+                    <label class="aw-field">
+                        <span class="aw-field-label">Mức độ ưu tiên</span>
+                        <select th:field="*{level}" data-ntf-level>
                             <option th:each="level : ${notificationLevels}" th:value="${level}" th:text="${level.label}">Mức độ</option>
                         </select>
                         <small class="field-error" th:if="${#fields.hasErrors('level')}" th:errors="*{level}"></small>
                     </label>
                 </div>
 
-                <label class="full-field" style="margin-top: 1.25rem;">
-                    <span class="field-label">Nội dung thông báo</span>
-                    <textarea th:field="*{content}" rows="6" maxlength="1000" placeholder="Nhập nội dung thông báo đầy đủ gửi tới các thành viên..."></textarea>
+                <label class="aw-field">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span class="aw-field-label">Nội dung thông báo</span>
+                        <span style="font-size:0.8rem;font-weight:700;" data-ntf-char-count>0 / 1000</span>
+                    </div>
+                    <textarea class="aw-textarea" th:field="*{content}" rows="6" maxlength="1000" data-ntf-content placeholder="Nhập nội dung thông báo đầy đủ gửi tới các thành viên..."></textarea>
                     <small class="field-error" th:if="${#fields.hasErrors('content')}" th:errors="*{content}"></small>
                 </label>
-            </section>
 
-            <section class="form-section">
-                <div class="form-section-heading">
-                    <h2>Đối tượng tiếp nhận</h2>
-                    <p>Chọn một nhóm nhận duy nhất để hệ thống không gửi trùng lặp thông báo cho cùng một người dùng.</p>
-                </div>
+                <div style="padding-top:0.5rem;border-top:1px solid rgba(15,23,42,0.09);display:flex;flex-direction:column;gap:0.85rem;">
+                    <div>
+                        <h2>Đối tượng tiếp nhận</h2>
+                        <p class="aw-form-sub">Chọn một nhóm nhận duy nhất để hệ thống không gửi trùng lặp cho cùng một tài khoản.</p>
+                    </div>
 
-                <div class="target-options">
-                    <label class="target-option" th:each="target : ${targetTypes}">
-                        <input type="radio" th:field="*{targetType}" th:value="${target}">
-                        <span>
-                            <strong th:text="${target.label}">Đối tượng</strong>
-                        </span>
+                    <div class="aw-target-grid">
+                        <label class="aw-target-card" th:each="target : ${targetTypes}">
+                            <input type="radio" th:field="*{targetType}" th:value="${target}" data-ntf-target>
+                            <span th:text="${target.label}">Đối tượng</span>
+                        </label>
+                    </div>
+                    <small class="field-error" th:if="${#fields.hasErrors('targetType')}" th:errors="*{targetType}"></small>
+
+                    <div class="aw-field-row">
+                        <label class="aw-field">
+                            <span class="aw-field-label">Vai trò nhận (nếu chọn theo vai trò)</span>
+                            <select th:field="*{role}">
+                                <option value="">-- Chọn vai trò nhận --</option>
+                                <option th:each="role : ${roleNames}" th:value="${role}" th:text="${role}"></option>
+                            </select>
+                            <small class="field-error" th:if="${#fields.hasErrors('role')}" th:errors="*{role}"></small>
+                        </label>
+
+                        <label class="aw-field">
+                            <span class="aw-field-label">Người dùng cụ thể (nếu gửi riêng)</span>
+                            <select th:field="*{receiverId}">
+                                <option value="">-- Chọn thành viên nhận --</option>
+                                <option th:each="user : ${users}" th:value="${user.id}"
+                                        th:text="${user.fullName != null && !#strings.isEmpty(user.fullName) ? user.fullName + ' · ' + user.email : user.email}">
+                                    Người dùng
+                                </option>
+                            </select>
+                            <small class="field-error" th:if="${#fields.hasErrors('receiverId')}" th:errors="*{receiverId}"></small>
+                        </label>
+                    </div>
+
+                    <label class="aw-field">
+                        <span class="aw-field-label">Thời gian phát tin (để trống để gửi ngay)</span>
+                        <input class="aw-input" type="datetime-local" th:field="*{sendAt}" style="max-width: 320px;">
                     </label>
                 </div>
-                <small class="field-error" th:if="${#fields.hasErrors('targetType')}" th:errors="*{targetType}"></small>
 
-                <div class="field-grid two-columns" style="margin-top: 1rem;">
-                    <label>
-                        <span class="field-label">Vai trò nhận (nếu chọn theo vai trò)</span>
-                        <select th:field="*{role}">
-                            <option value="">-- Chọn vai trò nhận --</option>
-                            <option th:each="role : ${roleNames}" th:value="${role}" th:text="${role}"></option>
-                        </select>
-                        <small class="field-error" th:if="${#fields.hasErrors('role')}" th:errors="*{role}"></small>
-                    </label>
+                <div style="display:flex;justify-content:flex-end;gap:0.65rem;padding-top:0.6rem;border-top:1px solid rgba(15,23,42,0.09);">
+                    <button class="aw-btn-ghost" type="reset">Làm mới mẫu</button>
+                    <button class="aw-btn-primary" type="submit">Gửi thông báo ngay</button>
+                </div>
+            </form>
 
-                    <label>
-                        <span class="field-label">Người dùng cụ thể (nếu gửi riêng)</span>
-                        <select th:field="*{receiverId}">
-                            <option value="">-- Chọn thành viên nhận --</option>
-                            <option th:each="user : ${users}" th:value="${user.id}"
-                                    th:text="${user.fullName != null && !#strings.isEmpty(user.fullName) ? user.fullName + ' · ' + user.email : user.email}">
-                                Người dùng
-                            </option>
-                        </select>
-                        <small class="field-error" th:if="${#fields.hasErrors('receiverId')}" th:errors="*{receiverId}"></small>
-                    </label>
+            <!-- Live Preview Sidebar -->
+            <aside class="aw-preview-card" aria-label="Xem trước thông báo">
+                <div>
+                    <h2>Xem trước hiển thị</h2>
+                    <p class="aw-form-sub">Giao diện thông báo khi gửi tới hộp thư của thành viên.</p>
                 </div>
 
-                <label class="send-time-field" style="margin-top: 1.25rem;">
-                    <span class="field-label">Thời gian phát tin</span>
-                    <input type="datetime-local" th:field="*{sendAt}" style="max-width: 320px;">
-                    <small class="field-hint">Để trống ô này nếu bạn muốn phát thông báo ngay lập tức.</small>
-                </label>
-            </section>
-
-            <div class="form-submit-row">
-                <button class="button button-secondary" type="reset">Làm mới mẫu</button>
-                <button class="button" type="submit">Gửi thông báo ngay</button>
-            </div>
-        </form>
+                <div class="aw-preview-mock">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                        <span class="aw-reason-tag" data-ntf-preview-level>Thông tin</span>
+                        <span style="font-size:0.78rem;font-weight:650;">Vừa xong</span>
+                    </div>
+                    <h3 class="aw-preview-title" data-ntf-preview-title>Tiêu đề thông báo của bạn sẽ hiện ở đây</h3>
+                    <p class="aw-preview-body" data-ntf-preview-body>Nhập nội dung ở khung bên trái để xem trước bố cục hiển thị thực tế trước khi phát hành.</p>
+                </div>
+            </aside>
+        </div>
     </main>
 </div>
 
 <div th:replace="~{fragments/footer :: footer}"></div>
-<script type="module" th:src="@{/js/main.js}"></script>
+<script>
+(() => {
+    const titleEl = document.querySelector('[data-ntf-title]');
+    const contentEl = document.querySelector('[data-ntf-content]');
+    const levelEl = document.querySelector('[data-ntf-level]');
+    const charEl = document.querySelector('[data-ntf-char-count]');
+    const pTitle = document.querySelector('[data-ntf-preview-title]');
+    const pBody = document.querySelector('[data-ntf-preview-body]');
+    const pLevel = document.querySelector('[data-ntf-preview-level]');
+
+    const sync = () => {
+        if (pTitle && titleEl) pTitle.textContent = titleEl.value.trim() || 'Tiêu đề thông báo của bạn sẽ hiện ở đây';
+        if (pBody && contentEl) pBody.textContent = contentEl.value.trim() || 'Nhập nội dung ở khung bên trái để xem trước bố cục hiển thị thực tế trước khi phát hành.';
+        if (charEl && contentEl) charEl.textContent = `${contentEl.value.length} / 1000`;
+        if (pLevel && levelEl) pLevel.textContent = levelEl.options[levelEl.selectedIndex]?.text || 'Thông tin';
+    };
+    [titleEl, contentEl, levelEl].forEach((el) => el && el.addEventListener('input', sync));
+    if (levelEl) levelEl.addEventListener('change', sync);
+    sync();
+})();
+</script>
 </body>
 </html>

@@ -105,23 +105,23 @@ public class PythonChunkingProvider {
                 items.add(new SemanticChunkDto(
                         n.path("chunk_index").asInt(items.size()),
                         n.path("block_index").asInt(0),
-                        n.path("chunk_type").asText("PROSE"),
-                        n.path("section").asText(""),
+                        n.path("chunk_type").asString("PROSE"),
+                        n.path("section").asString(""),
                         n.path("page").isInt() ? n.path("page").asInt() : null,
                         n.path("start_offset").asInt(0),
                         n.path("end_offset").asInt(0),
-                        n.path("raw_content").asText(""),
-                        n.path("retrieval_content").asText(""),
+                        n.path("raw_content").asString(""),
+                        n.path("retrieval_content").asString(""),
                         n.path("token_count").asInt(0),
-                        n.path("content_hash").asText(""),
-                        n.path("language").asText("auto"),
-                        n.path("strategy_version").asText("hybrid-semantic-v1")
+                        n.path("content_hash").asString(""),
+                        n.path("language").asString("auto"),
+                        n.path("strategy_version").asString("hybrid-semantic-v1")
                 ));
             }
             return Optional.of(new SemanticChunkingResult(
                     List.copyOf(items),
-                    resp.path("strategy_version").asText("hybrid-semantic-v1"),
-                    resp.path("embedding_model_id").asText(properties.getEmbeddingModelId()),
+                    resp.path("strategy_version").asString("hybrid-semantic-v1"),
+                    resp.path("embedding_model_id").asString(properties.getEmbeddingModelId()),
                     resp.path("adaptive_threshold").asDouble(0.35),
                     resp.path("processing_time_ms").asDouble(0.0)
             ));

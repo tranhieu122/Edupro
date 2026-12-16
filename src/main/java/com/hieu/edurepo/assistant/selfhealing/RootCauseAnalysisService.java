@@ -6,7 +6,7 @@ import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.ComponentHealthR
 import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.ResourceSample;
 import com.hieu.edurepo.assistant.memory.agent.MemoryAgentModels.*;
 import com.hieu.edurepo.assistant.memory.agent.MemoryAgentService;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
+import com.hieu.edurepo.assistant.provider.ChatApiReadiness;
 import com.hieu.edurepo.assistant.retrieval.EmbeddingBackfillService;
 import com.hieu.edurepo.assistant.security.agent.SecurityDecision.AgentIdentity;
 import com.hieu.edurepo.assistant.selfhealing.SelfHealingModels.*;
@@ -27,30 +27,30 @@ import java.util.*;
 @Service
 public class RootCauseAnalysisService {
 
-    private final OllamaHealthMonitor ollamaMonitor;
+    private final ChatApiHealthMonitor chatApiMonitor;
     private final DatabaseHealthMonitor databaseMonitor;
     private final ResourceHealthMonitor resourceMonitor;
     private final EmbeddingBackfillService embeddingBackfillService;
     private final MemoryAgentService memoryAgentService;
-    private final OllamaChatProvider ollamaProvider;
+    private final ChatApiReadiness chatApiProvider;
     private final AssistantProperties assistantProperties;
 
     @Autowired
     public RootCauseAnalysisService(
-            @Autowired(required = false) OllamaHealthMonitor ollamaMonitor,
+            @Autowired(required = false) ChatApiHealthMonitor chatApiMonitor,
             @Autowired(required = false) DatabaseHealthMonitor databaseMonitor,
             @Autowired(required = false) ResourceHealthMonitor resourceMonitor,
             @Autowired(required = false) EmbeddingBackfillService embeddingBackfillService,
             @Autowired(required = false) MemoryAgentService memoryAgentService,
-            @Autowired(required = false) OllamaChatProvider ollamaProvider,
+            @Autowired(required = false) ChatApiReadiness chatApiProvider,
             @Autowired(required = false) AssistantProperties assistantProperties
     ) {
-        this.ollamaMonitor = ollamaMonitor;
+        this.chatApiMonitor = chatApiMonitor;
         this.databaseMonitor = databaseMonitor;
         this.resourceMonitor = resourceMonitor;
         this.embeddingBackfillService = embeddingBackfillService;
         this.memoryAgentService = memoryAgentService;
-        this.ollamaProvider = ollamaProvider;
+        this.chatApiProvider = chatApiProvider;
         this.assistantProperties = assistantProperties;
     }
 
@@ -59,7 +59,7 @@ public class RootCauseAnalysisService {
         List<String> hypotheses = new ArrayList<>();
         List<String> relatedMemoryIds = new ArrayList<>();
 
-        String activeModel = ollamaProvider != null ? ollamaProvider.getActiveEduRepoModel() : "edurepo-qwen35:2b";
+        String activeModel = chatApiProvider != null ? chatApiProvider.model() : "configured-chat";
         String embVersion = assistantProperties != null ? assistantProperties.getEmbeddingModel() : "nomic-embed-text";
 
         // 1. Collect live telemetry evidence (read-only Java probes)
@@ -74,13 +74,13 @@ public class RootCauseAnalysisService {
             } catch (Exception ignored) {}
         }
 
-        boolean ollamaDownVerified = false;
-        if (incident.incidentType() == IncidentType.OLLAMA_FAILURE && ollamaMonitor != null) {
+        boolean chatApiDownVerified = false;
+        if (incident.incidentType() == IncidentType.CHAT_API_FAILURE && chatApiMonitor != null) {
             try {
-                ComponentHealthResult oRes = ollamaMonitor.inspect(false);
+                ComponentHealthResult oRes = chatApiMonitor.inspect(false);
                 if (oRes != null && (oRes.criticalCondition() || (oRes.measured() && oRes.scorePercent() < 75.0))) {
-                    ollamaDownVerified = true;
-                    verifiedEvidence.add("OllamaHealthMonitor xác nhận: " + oRes.statusLabel() + " — " + oRes.criticalReason());
+                    chatApiDownVerified = true;
+                    verifiedEvidence.add("ChatApiHealthMonitor xác nhận: " + oRes.statusLabel() + " — " + oRes.criticalReason());
                 }
             } catch (Exception ignored) {}
         }
@@ -143,7 +143,7 @@ public class RootCauseAnalysisService {
             certainty = RootCauseCertainty.UNKNOWN;
             hypotheses.add("Không đủ bằng chứng xác định nguyên nhân gốc cho lỗi: " + incident.sanitizedMessage());
             summaryVi = "Chưa xác định được nguyên nhân gốc rễ (UNKNOWN) — cần Admin kiểm tra nếu nghiêm trọng.";
-        } else if (ollamaDownVerified || dbDownVerified || embeddingIssueVerified
+        } else if (chatApiDownVerified || dbDownVerified || embeddingIssueVerified
                 || incident.incidentType() == IncidentType.SECURITY_INCIDENT
                 || incident.incidentType() == IncidentType.DATA_INTEGRITY_FAILURE
                 || incident.taskId() != null
@@ -151,7 +151,7 @@ public class RootCauseAnalysisService {
                 || incident.cacheId() != null
                 || !verifiedEvidence.isEmpty()) {
             // Concrete signal/resource or probe confirms root cause
-            boolean stronglyVerified = ollamaDownVerified || dbDownVerified || embeddingIssueVerified
+            boolean stronglyVerified = chatApiDownVerified || dbDownVerified || embeddingIssueVerified
                     || incident.incidentType() == IncidentType.SECURITY_INCIDENT
                     || incident.documentId() != null || incident.taskId() != null || incident.cacheId() != null;
             certainty = stronglyVerified ? RootCauseCertainty.VERIFIED_CAUSE : RootCauseCertainty.PROBABLE_CAUSE;
@@ -185,7 +185,7 @@ public class RootCauseAnalysisService {
                 ? "[Đã xác minh] "
                 : "[Có khả năng cao] ";
         return switch (inc.incidentType()) {
-            case OLLAMA_FAILURE -> prefix + "Dịch vụ Ollama hoặc mô hình " + candidate + " gặp lỗi kết nối/nạp mô hình.";
+            case CHAT_API_FAILURE -> prefix + "Dịch vụ ChatApi hoặc mô hình " + candidate + " gặp lỗi kết nối/nạp mô hình.";
             case DATABASE_FAILURE -> prefix + "Cơ sở dữ liệu MySQL gặp sự cố kết nối hoặc deadlock giao dịch.";
             case RESOURCE_EXHAUSTED -> prefix + "Tài nguyên phần cứng (GPU VRAM/RAM/Ổ đĩa) vượt ngưỡng an toàn.";
             case EMBEDDING_FAILURE -> prefix + "Phát hiện chunk thiếu vector embedding hoặc sai số chiều/NaN.";

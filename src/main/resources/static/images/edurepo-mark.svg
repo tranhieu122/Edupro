@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>EduRepo</title>
+  <rect width="64" height="64" rx="15" fill="#123EAB"/>
+  <path d="M12 17C19 15 25 17 30 21V49C25 45 19 43 12 45V17Z" fill="white"/>
+  <path d="M34 21C39 17 45 15 52 17V45C45 43 39 45 34 49V21Z" fill="white"/>
+  <path d="M42 16V29L46 26L50 29V16H42Z" fill="#42D3C5"/>
+</svg>

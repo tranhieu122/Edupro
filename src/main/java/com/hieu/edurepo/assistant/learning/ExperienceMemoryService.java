@@ -151,7 +151,7 @@ public class ExperienceMemoryService {
                 Math.max(0L, req.durationMs()),
                 req.userFeedback(),
                 AGENT_VERSION,
-                req.modelVersion() == null ? "edurepo-qwen35:2b" : req.modelVersion(),
+                req.modelVersion() == null ? "configured-chat" : req.modelVersion(),
                 hash, vec, 0, now.toString(), now.toString(), expiresAt);
 
         store.put(expId, fresh);

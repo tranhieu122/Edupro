@@ -81,9 +81,8 @@ public class RecoveryEscalationService {
                 recs.add("Đối chiếu checksum/backup gần nhất trước khi khôi phục thủ công.");
                 recs.add("Không ghi đè hoặc xóa tài liệu gốc trước khi hoàn tất kiểm tra.");
             }
-            case OLLAMA_FAILURE -> {
-                recs.add("Kiểm tra tiến trình Ollama local (http://localhost:11434) và mô hình edurepo-qwen35:2b.");
-                recs.add("Xác minh mức sử dụng VRAM trên RTX 2050 (4 GB) bằng nvidia-smi.");
+            case CHAT_API_FAILURE -> {
+                recs.add("Kiểm tra cấu hình API, quyền truy cập mô hình và giới hạn dịch vụ.");
             }
             case DATABASE_FAILURE -> {
                 recs.add("Kiểm tra kết nối MySQL 8, trạng thái HikariCP pool và slow/deadlock query log.");
@@ -101,7 +100,7 @@ public class RecoveryEscalationService {
 
     private static String buildImpactSummary(IncidentRecord inc) {
         return switch (inc.incidentType()) {
-            case OLLAMA_FAILURE -> "Phản hồi AI cục bộ có thể chậm hoặc chuyển sang chế độ suy thoái.";
+            case CHAT_API_FAILURE -> "Phản hồi AI cục bộ có thể chậm hoặc chuyển sang chế độ suy thoái.";
             case DATABASE_FAILURE -> "Truy vấn dữ liệu, lưu hội thoại và tác vụ lập chỉ mục có thể bị gián đoạn.";
             case SECURITY_INCIDENT -> "Rủi ro vi phạm chính sách bảo mật — hành động liên quan đã bị chặn fail-closed.";
             case RESOURCE_EXHAUSTED -> "Các tác vụ nền nặng đã bị tạm hoãn để bảo vệ chatbot người dùng.";

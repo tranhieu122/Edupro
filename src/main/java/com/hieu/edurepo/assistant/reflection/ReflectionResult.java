@@ -153,7 +153,7 @@ public final class ReflectionResult {
             private Set<RoleName> actorRoles = Set.of(RoleName.USER);
             private boolean isAdmin = false;
             private Long scopedDocumentId = null;
-            private String modelVersion = "edurepo-qwen35:2b";
+            private String modelVersion = "configured-chat";
             private Supplier<List<AssistantData.Chunk>> correctiveRetrievalSupplier = null;
             private Function<String, String> answerRegenerator = null;
 

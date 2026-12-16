@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description"
+          th:content="${!#strings.isEmpty(faculty.description) ? faculty.description : 'Khám phá học liệu và bộ môn trực thuộc ' + faculty.name + ' trên EduRepo.'}">
+    <title th:text="${faculty.name + ' · Khám phá | EduRepo'}">Khám phá khoa | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
+</head>
+<body class="explore-page">
+<div th:replace="~{fragments/header :: header}"></div>
+
+<main id="main-content" class="explore-main">
+
+    <!-- Faculty Hero + Breadcrumb -->
+    <section class="faculty-hero" aria-labelledby="faculty-hero-title">
+        <div class="explore-container">
+            <nav class="explore-breadcrumb" aria-label="Đường dẫn khám phá">
+                <ol class="explore-breadcrumb__list">
+                    <li class="explore-breadcrumb__item">
+                        <a th:href="@{/explore}">Khám phá</a>
+                        <span class="explore-breadcrumb__sep" aria-hidden="true">/</span>
+                    </li>
+                    <li class="explore-breadcrumb__item" aria-current="page">
+                        <span class="explore-breadcrumb__current" th:text="${faculty.name}">Tên khoa</span>
+                    </li>
+                </ol>
+            </nav>
+
+            <div class="faculty-hero__grid">
+                <div class="faculty-hero__content">
+                    <span class="faculty-hero__badge">Khoa đào tạo</span>
+                    <h1 id="faculty-hero-title" class="faculty-hero__title" th:text="${faculty.name}">Tên khoa</h1>
+                    <p class="faculty-hero__desc" th:if="${!#strings.isEmpty(faculty.description)}"
+                       th:text="${faculty.description}">Mô tả khoa</p>
+
+                    <div class="faculty-hero__stats">
+                        <span class="faculty-hero__stat">
+                            <strong th:text="${faculty.publishedDocCount}">0</strong> tài liệu công khai
+                        </span>
+                        <span class="faculty-hero__stat" th:if="${faculty.departmentCount > 0}">
+                            <strong th:text="${faculty.departmentCount}">0</strong> bộ môn trực thuộc
+                        </span>
+                    </div>
+
+                    <div class="faculty-hero__actions">
+                        <a class="faculty-hero__cta" th:href="@{${repositoryUrl}}">
+                            Xem toàn bộ tài liệu của khoa <span aria-hidden="true">→</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="faculty-hero__media">
+                    <img th:src="@{${faculty.coverImage}}" th:alt="${faculty.name}"
+                         decoding="async"
+                         onerror="this.onerror=null;this.src='/images/discovery/faculty-default.svg';">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Child Departments -->
+    <section class="explore-section" id="faculty-departments"
+             th:if="${!#lists.isEmpty(departments)}" aria-labelledby="faculty-departments-title">
+        <div class="explore-container">
+            <div class="explore-section__header">
+                <div class="explore-section__heading">
+                    <span class="explore-section__eyebrow">Cơ cấu chuyên môn</span>
+                    <h2 id="faculty-departments-title" class="explore-section__title">Bộ môn trực thuộc</h2>
+                    <p class="explore-section__subtitle">Chọn bộ môn để xem danh sách học liệu chuyên ngành tương ứng.</p>
+                </div>
+            </div>
+
+            <div class="department-grid">
+                <a class="department-card" th:each="dept : ${departments}" th:href="@{${dept.url}}">
+                    <div class="department-card__info">
+                        <span class="department-card__name" th:text="${dept.name}">Tên bộ môn</span>
+                        <span class="department-card__faculty" th:if="${!#strings.isEmpty(dept.description)}"
+                              th:text="${dept.description}">Mô tả bộ môn</span>
+                    </div>
+                    <span class="department-card__count" th:text="|${dept.publishedDocCount} tài liệu|">0 tài liệu</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Categories in Faculty -->
+    <section class="explore-section explore-section--tinted" id="faculty-categories"
+             th:if="${!#lists.isEmpty(categories)}" aria-labelledby="faculty-categories-title">
+        <div class="explore-container">
+            <div class="explore-section__header">
+                <div class="explore-section__heading">
+                    <span class="explore-section__eyebrow">Phân loại tài liệu</span>
+                    <h2 id="faculty-categories-title" class="explore-section__title">Danh mục học liệu trong khoa</h2>
+                </div>
+            </div>
+
+            <div class="category-discovery-grid">
+                <a class="category-discovery-card" th:each="cat : ${categories}"
+                   th:href="@{/repository(facultyId=${faculty.id},categoryId=${cat.id})}">
+                    <span class="category-discovery-card__icon" aria-hidden="true" th:switch="${cat.iconKey}">
+                        <svg th:case="'book'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                        </svg>
+                        <svg th:case="'slides'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                            <path d="M8 21h8M12 17v4"></path>
+                        </svg>
+                        <svg th:case="'project'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 18l6-6-6-6M8 6l-6 6 6 6"></path>
+                        </svg>
+                        <svg th:case="'thesis'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                            <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                        </svg>
+                        <svg th:case="'research'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="7"></circle>
+                            <path d="m21 21-4.35-4.35M11 8v6M8 11h6"></path>
+                        </svg>
+                        <svg th:case="'reference'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"></path>
+                        </svg>
+                        <svg th:case="'exercise'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 11l3 3L22 4"></path>
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                        </svg>
+                        <svg th:case="*" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                    </span>
+                    <div class="category-discovery-card__content">
+                        <span class="category-discovery-card__name" th:text="${cat.name}">Danh mục</span>
+                        <span class="category-discovery-card__count" th:text="|${cat.publishedDocCount} tài liệu|">0 tài liệu</span>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Top Topics in Faculty -->
+    <section class="explore-section" id="faculty-topics"
+             th:if="${!#lists.isEmpty(topics)}" aria-labelledby="faculty-topics-title">
+        <div class="explore-container">
+            <div class="explore-section__header">
+                <div class="explore-section__heading">
+                    <span class="explore-section__eyebrow">Từ khóa tiêu biểu</span>
+                    <h2 id="faculty-topics-title" class="explore-section__title">Chủ đề nổi bật</h2>
+                </div>
+            </div>
+
+            <div class="topic-pills" role="list">
+                <a class="topic-pill" role="listitem" th:each="topic : ${topics}"
+                   th:href="@{/repository(facultyId=${faculty.id},keyword=${topic.query})}">
+                    <span class="topic-pill__hash" aria-hidden="true">#</span>
+                    <span th:text="${topic.label}">Chủ đề</span>
+                    <span class="topic-pill__count" th:if="${topic.docCount > 0}" th:text="${topic.docCount}">0</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Popular Documents in Faculty -->
+    <section class="explore-section explore-section--tinted" id="faculty-popular"
+             th:if="${!#lists.isEmpty(popularDocuments)}" aria-labelledby="faculty-popular-title">
+        <div class="explore-container">
+            <div class="explore-section__header">
+                <div class="explore-section__heading">
+                    <span class="explore-section__eyebrow">Được quan tâm nhiều</span>
+                    <h2 id="faculty-popular-title" class="explore-section__title">Tài liệu phổ biến</h2>
+                </div>
+                <a class="explore-section__action" th:href="@{/repository(facultyId=${faculty.id},sort='most-viewed')}">
+                    Xem tất cả <span aria-hidden="true">→</span>
+                </a>
+            </div>
+
+            <div class="doc-grid-v3">
+                <article class="doc-card-v3 doc-card-v3--vertical" th:each="doc : ${popularDocuments}">
+                    <div class="doc-card-v3__media">
+                        <a class="doc-card-v3__media-link" th:href="@{${doc.detailUrl}}" tabindex="-1" aria-hidden="true">
+                            <img class="doc-card-v3__img"
+                                 th:src="@{${doc.coverUrl}}" th:alt="${doc.title}"
+                                 loading="lazy" decoding="async"
+                                 onerror="this.onerror=null;this.src='/images/discovery/doc-cover-fallback.svg';this.classList.add('is-fallback');this.closest('.doc-card-v3__media')?.classList.add('is-fallback');">
+                        </a>
+                        <span class="doc-card-v3__format" th:if="${!#strings.isEmpty(doc.formatBadge)}"
+                              th:classappend="${#strings.equalsIgnoreCase(doc.formatBadge, 'PDF') ? ' doc-card-v3_' + '_format--pdf' : (#strings.startsWith(#strings.toUpperCase(doc.formatBadge), 'DOC') ? ' doc-card-v3_' + '_format--docx' : (#strings.startsWith(#strings.toUpperCase(doc.formatBadge), 'PPT') ? ' doc-card-v3_' + '_format--pptx' : (#strings.startsWith(#strings.toUpperCase(doc.formatBadge), 'XLS') ? ' doc-card-v3_' + '_format--xlsx' : '')))}"
+                              th:text="${doc.formatBadge}">PDF</span>
+                    </div>
+                    <div class="doc-card-v3__body">
+                        <div class="doc-card-v3__top-row" th:if="${!#strings.isEmpty(doc.categoryName)}">
+                            <span class="doc-card-v3__category" th:text="${doc.categoryName}">Danh mục</span>
+                        </div>
+                        <h3 class="doc-card-v3__title">
+                            <a th:href="@{${doc.detailUrl}}" th:text="${doc.title}">Tên tài liệu</a>
+                        </h3>
+                        <p class="doc-card-v3__author" th:if="${!#strings.isEmpty(doc.authorName)}"
+                           th:text="${doc.authorName}">Tác giả</p>
+                        <div class="doc-card-v3__meta">
+                            <span class="doc-card-v3__stat" th:title="|${doc.viewCount} lượt xem|"
+                                  th:aria-label="|${doc.viewCount} lượt xem|">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6S2.25 12 2.25 12Z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <span th:text="${doc.viewCount}">0</span>
+                            </span>
+                            <span class="doc-card-v3__stat" th:title="|${doc.downloadCount} lượt tải|"
+                                  th:aria-label="|${doc.downloadCount} lượt tải|">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 21h14"></path>
+                                </svg>
+                                <span th:text="${doc.downloadCount}">0</span>
+                            </span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- Recently Published Documents in Faculty -->
+    <section class="explore-section" id="faculty-recent"
+             th:if="${!#lists.isEmpty(recentDocuments)}" aria-labelledby="faculty-recent-title">
+        <div class="explore-container">
+            <div class="explore-section__header">
+                <div class="explore-section__heading">
+                    <span class="explore-section__eyebrow">Cập nhật mới</span>
+                    <h2 id="faculty-recent-title" class="explore-section__title">Tài liệu mới công bố</h2>
+                </div>
+                <a class="explore-section__action" th:href="@{/repository(facultyId=${faculty.id},sort='newest')}">
+                    Xem thêm <span aria-hidden="true">→</span>
+                </a>
+            </div>
+
+            <div class="doc-grid-v3">
+                <article class="doc-card-v3 doc-card-v3--vertical" th:each="doc : ${recentDocuments}">
+                    <div class="doc-card-v3__media">
+                        <a class="doc-card-v3__media-link" th:href="@{${doc.detailUrl}}" tabindex="-1" aria-hidden="true">
+                            <img class="doc-card-v3__img"
+                                 th:src="@{${doc.coverUrl}}" th:alt="${doc.title}"
+                                 loading="lazy" decoding="async"
+                                 onerror="this.onerror=null;this.src='/images/discovery/doc-cover-fallback.svg';this.classList.add('is-fallback');this.closest('.doc-card-v3__media')?.classList.add('is-fallback');">
+                        </a>
+                        <span class="doc-card-v3__format" th:if="${!#strings.isEmpty(doc.formatBadge)}"
+                              th:classappend="${#strings.equalsIgnoreCase(doc.formatBadge, 'PDF') ? ' doc-card-v3_' + '_format--pdf' : (#strings.startsWith(#strings.toUpperCase(doc.formatBadge), 'DOC') ? ' doc-card-v3_' + '_format--docx' : (#strings.startsWith(#strings.toUpperCase(doc.formatBadge), 'PPT') ? ' doc-card-v3_' + '_format--pptx' : (#strings.startsWith(#strings.toUpperCase(doc.formatBadge), 'XLS') ? ' doc-card-v3_' + '_format--xlsx' : '')))}"
+                              th:text="${doc.formatBadge}">PDF</span>
+                    </div>
+                    <div class="doc-card-v3__body">
+                        <div class="doc-card-v3__top-row" th:if="${!#strings.isEmpty(doc.categoryName)}">
+                            <span class="doc-card-v3__category" th:text="${doc.categoryName}">Danh mục</span>
+                        </div>
+                        <h3 class="doc-card-v3__title">
+                            <a th:href="@{${doc.detailUrl}}" th:text="${doc.title}">Tên tài liệu</a>
+                        </h3>
+                        <p class="doc-card-v3__author" th:if="${!#strings.isEmpty(doc.authorName)}"
+                           th:text="${doc.authorName}">Tác giả</p>
+                        <div class="doc-card-v3__meta">
+                            <span class="doc-card-v3__stat" th:title="|${doc.viewCount} lượt xem|"
+                                  th:aria-label="|${doc.viewCount} lượt xem|">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6S2.25 12 2.25 12Z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <span th:text="${doc.viewCount}">0</span>
+                            </span>
+                            <span class="doc-card-v3__stat" th:if="${doc.publishedAt != null}">
+                                <time th:datetime="${doc.publishedAt}"
+                                      th:text="${#temporals.format(doc.publishedAt, 'dd/MM/yyyy')}">01/01/2026</time>
+                            </span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- Empty state if faculty has no published documents yet -->
+    <section class="explore-section"
+             th:if="${#lists.isEmpty(popularDocuments) and #lists.isEmpty(recentDocuments)}">
+        <div class="explore-container">
+            <div class="explore-empty">
+                <h2>Chưa có tài liệu công khai trong khoa này</h2>
+                <p>Học liệu thuộc <strong th:text="${faculty.name}">khoa này</strong> sẽ xuất hiện ngay sau khi được kiểm duyệt và công bố.</p>
+                <a class="explore-section__action" th:href="@{/explore}">← Quay lại trang Khám phá</a>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

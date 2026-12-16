@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  *   <li>Baseline hybrid weighting stays {@code 0.70 semantic / 0.30 keyword} per repository invariant.</li>
  *   <li>System-wide Adaptive RAG changes require at least {@code minSamplesBeforeAdaptation >= 5}
  *       validated outcomes — NEVER changed from a single feedback event.</li>
- *   <li>Zero paid external AI APIs; local Qwen3.5-2B ({@code edurepo-qwen35:2b}) preserved.</li>
+ *   <li>Zero paid external AI APIs; local chat API ({@code configured-chat}) preserved.</li>
  * </ul>
  */
 @Component
@@ -25,7 +25,6 @@ public class AdaptiveLearningPolicy {
     private boolean enabled = true;
     private boolean asyncLearningEnabled = true;
     private boolean adaptiveRagEnabled = true;
-    private boolean autoFineTuningEnabled = false; // ALWAYS false unless explicitly approved per job!
     private int maxExperienceRecords = 2_000;
     private int shortTermExperienceTtlHours = 24;
     private int longTermExperienceTtlDays = 90;
@@ -49,10 +48,6 @@ public class AdaptiveLearningPolicy {
 
     @PostConstruct
     public void validateOnStartup() {
-        if (autoFineTuningEnabled) {
-            throw new IllegalStateException(
-                    "CẤM: app.agent.learning.auto-fine-tuning-enabled phải luôn là false — mọi đợt fine-tuning bắt buộc Admin phê duyệt.");
-        }
         maxExperienceRecords = clamp(maxExperienceRecords, 100, 20_000);
         shortTermExperienceTtlHours = clamp(shortTermExperienceTtlHours, 1, 168);
         longTermExperienceTtlDays = clamp(longTermExperienceTtlDays, 7, 365);
@@ -79,13 +74,6 @@ public class AdaptiveLearningPolicy {
     public boolean isAdaptiveRagEnabled() { return adaptiveRagEnabled; }
     public void setAdaptiveRagEnabled(boolean adaptiveRagEnabled) { this.adaptiveRagEnabled = adaptiveRagEnabled; }
 
-    public boolean isAutoFineTuningEnabled() { return false; }
-    public void setAutoFineTuningEnabled(boolean autoFineTuningEnabled) {
-        if (autoFineTuningEnabled) {
-            throw new IllegalArgumentException("Không được phép bật tự động fine-tuning không qua phê duyệt Admin.");
-        }
-        this.autoFineTuningEnabled = false;
-    }
 
     public int getMaxExperienceRecords() { return maxExperienceRecords; }
     public void setMaxExperienceRecords(int maxExperienceRecords) { this.maxExperienceRecords = clamp(maxExperienceRecords, 10, 20_000); }

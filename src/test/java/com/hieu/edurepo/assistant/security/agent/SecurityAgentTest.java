@@ -82,7 +82,7 @@ class SecurityAgentTest {
 
         toolValidator = new ToolSecurityValidator(permissionService, new AgentArgumentValidator(), registry, injectionDetector);
         AssistantProperties props = new AssistantProperties();
-        props.setLocalTrainerDir(tempDir.toString());
+        props.setAgentDataDir(tempDir.toString());
         auditService = new SecurityAuditService(props, dlpService, new ObjectMapper());
         securityAgent = new SecurityAgentService(policy, permissionService, toolValidator, injectionDetector, dlpService, auditService, clock);
     }
@@ -390,7 +390,7 @@ class SecurityAgentTest {
         assertEquals(DecisionAction.RATE_LIMITED, fourth.action());
     }
 
-    @Test void s41_securityAgentFailsClosedOnInternalErrorAndWorksWithoutOllama() {
+    @Test void s41_securityAgentFailsClosedOnInternalErrorAndWorksWithoutChatApi() {
         PromptInjectionDetector brokenDetector = Mockito.mock(PromptInjectionDetector.class);
         when(brokenDetector.inspect(any(), any())).thenThrow(new RuntimeException("Simulated detector crash"));
         SecurityAgentService brokenSec = new SecurityAgentService(
@@ -407,14 +407,14 @@ class SecurityAgentTest {
         refCfg.setMode(ConfiguredMode.LIGHT);
         ReflectionPolicy refPolicy = new ReflectionPolicy();
         AssistantProperties props = new AssistantProperties();
-        props.setLocalTrainerDir(tempDir.toString());
+        props.setAgentDataDir(tempDir.toString());
         ReflectionMetricsService refMetrics = new ReflectionMetricsService(props, refCfg, refPolicy, new ObjectMapper());
         ReflectionEvaluationService refEval = Mockito.spy(new ReflectionEvaluationService(
-                refPolicy, null, null, null, null, null, null, null, refCfg));
+                refPolicy, null, null, null, null, null, null, refCfg));
         // Simulate a compromised or misconfigured Reflection pre-check trying to pass a leaked answer
         Mockito.doReturn(new CriterionCheck(CriterionId.C10_RBAC_AND_DATA_SAFETY, true, false, "NONE", "bypassed"))
                 .when(refEval).evaluateMandatorySecurity(any(), any());
-        ReflectionAgentService refAgent = new ReflectionAgentService(refCfg, refPolicy, refEval, refMetrics, null);
+        ReflectionAgentService refAgent = new ReflectionAgentService(refCfg, refPolicy, refEval, refMetrics);
         refAgent.setSecurityAgent(securityAgent);
 
         var out = refAgent.reflect(ReflectionInput.builder(

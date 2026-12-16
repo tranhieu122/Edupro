@@ -330,6 +330,7 @@ export function mountAssistantVoice({
     textarea,
     form,
     scope,
+    autoSendOnSilence = false,
     getLatestAnswer,
     getConversationHistory,
     cancelActiveRequest
@@ -410,16 +411,13 @@ export function mountAssistantVoice({
                         <p class="assistant-voice-status edurepo-voice-status-text" data-voice-status role="status" aria-live="polite">Sẵn sàng</p>
                     </div>
                     <p class="edurepo-voice-status-hint" data-voice-hint>Nhấn micro để bắt đầu trò chuyện bằng giọng nói</p>
+                    <p class="assistant-voice-transcript edurepo-voice-interim" data-voice-transcript aria-live="polite"></p>
                 </div>
 
                 <div class="edurepo-voice-contextual-actions" data-voice-contextual>
                     <button type="button" class="edurepo-voice-pill-btn edurepo-voice-pill-btn--interrupt" data-voice-interrupt hidden>
                         <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
                         <span data-voice-interrupt-label>Ngắt lời AI</span>
-                    </button>
-                    <button type="button" class="edurepo-voice-pill-btn edurepo-voice-pill-btn--stop" data-voice-stop hidden>
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Xong câu hỏi</span>
                     </button>
                     <button type="button" class="edurepo-voice-pill-btn edurepo-voice-pill-btn--primary" data-voice-send hidden>
                         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -447,85 +445,6 @@ export function mountAssistantVoice({
                     </div>
                 </div>
             </div>
-
-            <aside class="edurepo-voice-transcript-pane" data-voice-transcript-pane aria-label="Phụ đề hội thoại">
-                <div class="edurepo-voice-transcript-head">
-                    <span class="edurepo-voice-transcript-label">Phụ đề trực tiếp</span>
-                    <span class="edurepo-voice-transcript-meta" data-voice-transcript-meta>Đồng bộ Chatbot</span>
-                </div>
-                <div class="edurepo-voice-transcript-list" data-voice-transcript-list role="log" aria-live="polite" aria-relevant="additions text"></div>
-                <p class="assistant-voice-transcript edurepo-voice-interim" data-voice-transcript aria-live="polite"></p>
-            </aside>
-        </div>
-
-        <div class="edurepo-voice-settings-drawer" data-voice-settings-drawer hidden role="region" aria-label="Cài đặt giọng nói">
-            <div class="edurepo-voice-settings-head">
-                <h3>Cài đặt giọng nói</h3>
-                <button type="button" class="edurepo-voice-settings-done" data-voice-settings-done>Xong</button>
-            </div>
-            <div class="edurepo-voice-settings-grid">
-                <label class="edurepo-voice-field">
-                    <span>Ngôn ngữ nhận diện</span>
-                    <select data-voice-lang aria-label="Ngôn ngữ nhận diện">
-                        <option value="vi-VN">Tiếng Việt (vi-VN)</option>
-                        <option value="en-US">English (en-US)</option>
-                        <option value="auto">Tự động (Whisper Local)</option>
-                    </select>
-                </label>
-                <label class="edurepo-voice-field">
-                    <span>Nguồn nhận diện</span>
-                    <select data-voice-engine aria-label="Nguồn nhận diện">
-                        <option value="AUTO">Tự động (ưu tiên Whisper)</option>
-                        <option value="WHISPER_LOCAL">Whisper Local (offline)</option>
-                        <option value="VOSK_LOCAL">Vosk Local (offline nhẹ)</option>
-                        <option value="BROWSER_NATIVE">Trình duyệt (Web Speech)</option>
-                    </select>
-                </label>
-                <label class="edurepo-voice-field">
-                    <span>Microphone đầu vào</span>
-                    <select data-voice-mic-device aria-label="Lựa chọn microphone">
-                        <option value="">Micro mặc định hệ thống</option>
-                    </select>
-                </label>
-                <label class="edurepo-voice-field">
-                    <span>Giọng đọc AI</span>
-                    <select data-voice-voice aria-label="Lựa chọn giọng đọc">
-                        <option value="">Giọng đọc mặc định</option>
-                    </select>
-                </label>
-                <label class="edurepo-voice-field">
-                    <span>Tốc độ đọc <strong data-voice-rate-val>1.0x</strong></span>
-                    <input type="range" data-voice-rate min="0.7" max="1.5" step="0.1" value="1">
-                </label>
-                <label class="edurepo-voice-field">
-                    <span>Âm lượng <strong data-voice-volume-val>100%</strong></span>
-                    <input type="range" data-voice-volume min="0" max="1" step="0.1" value="1">
-                </label>
-                <label class="edurepo-voice-field">
-                    <span>Giao diện Voice Mode</span>
-                    <select data-voice-theme aria-label="Giao diện Voice Mode">
-                        <option value="auto">Tự động theo hệ thống</option>
-                        <option value="light">Sáng (Light Mode)</option>
-                        <option value="dark">Tối (Dark Mode)</option>
-                    </select>
-                </label>
-                <div class="edurepo-voice-toggles">
-                    <label class="edurepo-voice-check"><input type="checkbox" data-voice-captions checked> <span>Hiển thị phụ đề hội thoại</span></label>
-                    <label class="edurepo-voice-check"><input type="checkbox" data-voice-sound-effects checked> <span>Hiệu ứng âm thanh phản hồi</span></label>
-                    <label class="edurepo-voice-check"><input type="checkbox" data-voice-auto-speak checked> <span>Tự động đọc câu trả lời AI</span></label>
-                    <label class="edurepo-voice-check"><input type="checkbox" data-voice-auto-send> <span>Tự động gửi ngay sau khi nói xong</span></label>
-                    <label class="edurepo-voice-check"><input type="checkbox" data-voice-continuous> <span>Tự lắng nghe tiếp sau khi AI đọc xong</span></label>
-                </div>
-            </div>
-            <div class="edurepo-voice-diag-bar">
-                <button type="button" class="edurepo-voice-diag-btn" data-voice-test-mic>Kiểm tra microphone</button>
-                <button type="button" class="edurepo-voice-diag-btn" data-voice-test-tts>Nghe thử giọng đọc</button>
-            </div>
-            <div class="edurepo-voice-mic-meter" data-voice-mic-meter hidden>
-                <div class="edurepo-voice-mic-meter-track"><div class="edurepo-voice-mic-meter-fill" data-voice-mic-meter-fill></div></div>
-            </div>
-            <p class="assistant-voice-diag-output edurepo-voice-diag-output" data-voice-diag-output hidden></p>
-            <p class="edurepo-voice-limit-note">Lưu ý: Giọng đọc sử dụng Web Speech Synthesis của trình duyệt (không cung cấp luồng sóng âm đầu ra, nên hiệu ứng khi AI nói là chỉ báo trạng thái). Bản ghi âm không được lưu vào bộ nhớ cục bộ.</p>
         </div>
 
         <footer class="edurepo-voice-dock" role="toolbar" aria-label="Thanh điều khiển hội thoại giọng nói">
@@ -534,38 +453,6 @@ export function mountAssistantVoice({
                 <svg class="icon-mic-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
                 <svg class="icon-mic-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
                 <span class="edurepo-voice-dock-label" data-voice-mic-label>Micro</span>
-            </button>
-
-            <button type="button" class="edurepo-voice-dock-btn" data-voice-speaker-toggle
-                    aria-label="Tắt âm thanh AI" title="Bật / tắt âm thanh AI" aria-pressed="true">
-                <svg class="icon-vol-on" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-                <svg class="icon-vol-off" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
-                <span class="edurepo-voice-dock-label">Loa AI</span>
-            </button>
-
-            <button type="button" class="edurepo-voice-dock-btn" data-voice-pause disabled
-                    aria-label="Tạm dừng phát âm thanh" title="Tạm dừng / tiếp tục phát âm thanh">
-                <svg class="icon-pause" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
-                <svg class="icon-play" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg>
-                <span class="edurepo-voice-dock-label" data-voice-pause-label>Tạm dừng</span>
-            </button>
-
-            <button type="button" class="edurepo-voice-dock-btn" data-voice-keyboard
-                    aria-label="Chuyển sang nhập bằng bàn phím" title="Chuyển sang nhập bằng bàn phím">
-                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg>
-                <span class="edurepo-voice-dock-label">Bàn phím</span>
-            </button>
-
-            <button type="button" class="edurepo-voice-dock-btn" data-voice-captions-toggle
-                    aria-label="Ẩn phụ đề" title="Hiển thị hoặc ẩn phụ đề" aria-pressed="true">
-                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M7 11h4M7 15h6M15 11h2M15 15h2"/></svg>
-                <span class="edurepo-voice-dock-label">Phụ đề</span>
-            </button>
-
-            <button type="button" class="edurepo-voice-dock-btn" data-voice-settings-toggle
-                    aria-label="Cài đặt giọng nói" title="Cài đặt giọng nói" aria-expanded="false">
-                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-                <span class="edurepo-voice-dock-label">Cài đặt</span>
             </button>
 
             <button type="button" class="edurepo-voice-dock-btn edurepo-voice-dock-btn--end" data-voice-end
@@ -639,26 +526,17 @@ export function mountAssistantVoice({
     const micLiveBadge = el('[data-voice-mic-indicator]');
     const visualizerNote = el('[data-voice-visualizer-note]');
     const transcriptInterim = el('[data-voice-transcript]');
-    const transcriptPane = el('[data-voice-transcript-pane]');
-    const transcriptList = el('[data-voice-transcript-list]');
     const orbCanvas = el('[data-voice-orb-canvas]');
     const waveCanvas = el('[data-voice-wave-canvas]');
 
     const recordBtn = el('[data-voice-record]');
     const micLabel = el('[data-voice-mic-label]');
-    const speakerBtn = el('[data-voice-speaker-toggle]');
-    const pauseBtn = el('[data-voice-pause]');
-    const pauseLabel = el('[data-voice-pause-label]');
-    const keyboardBtn = el('[data-voice-keyboard]');
-    const captionsBtn = el('[data-voice-captions-toggle]');
-    const settingsBtn = el('[data-voice-settings-toggle]');
     const endBtn = el('[data-voice-end]');
     const closeBtn = el('[data-voice-close]');
     const themeToggleBtn = el('[data-voice-theme-toggle]');
 
     const interruptBtn = el('[data-voice-interrupt]');
     const interruptLabel = el('[data-voice-interrupt-label]');
-    const stopBtn = el('[data-voice-stop]');
     const sendBtn = el('[data-voice-send]');
     const clearDraftBtn = el('[data-voice-clear-draft]');
     const speakBtn = el('[data-voice-speak]');
@@ -670,49 +548,6 @@ export function mountAssistantVoice({
     const browserFallbackBtn = el('[data-voice-browser-fallback]');
     const loginLink = el('[data-voice-login-link]');
 
-    const settingsDrawer = el('[data-voice-settings-drawer]');
-    const settingsDoneBtn = el('[data-voice-settings-done]');
-    const langSelect = el('[data-voice-lang]');
-    const engineSelect = el('[data-voice-engine]');
-    const micDeviceSelect = el('[data-voice-mic-device]');
-    const voiceSelect = el('[data-voice-voice]');
-    const rateInput = el('[data-voice-rate]');
-    const rateVal = el('[data-voice-rate-val]');
-    const volumeInput = el('[data-voice-volume]');
-    const volumeVal = el('[data-voice-volume-val]');
-    const themeSelect = el('[data-voice-theme]');
-    const captionsCheck = el('[data-voice-captions]');
-    const soundEffectsCheck = el('[data-voice-sound-effects]');
-    const autoSpeakCheck = el('[data-voice-auto-speak]');
-    const autoSendCheck = el('[data-voice-auto-send]');
-    const continuousCheck = el('[data-voice-continuous]');
-    const testMicBtn = el('[data-voice-test-mic]');
-    const testTtsBtn = el('[data-voice-test-tts]');
-    const micMeter = el('[data-voice-mic-meter]');
-    const micMeterFill = el('[data-voice-mic-meter-fill]');
-    const diagOutput = el('[data-voice-diag-output]');
-
-    // Apply saved preferences to controls
-    function syncControlsFromSettings() {
-        if (langSelect) langSelect.value = settings.language;
-        if (engineSelect) engineSelect.value = settings.engine;
-        if (micDeviceSelect) micDeviceSelect.value = settings.deviceId;
-        if (voiceSelect) voiceSelect.value = settings.voiceUri;
-        if (rateInput) rateInput.value = String(settings.rate);
-        if (rateVal) rateVal.textContent = `${Number(settings.rate).toFixed(1)}x`;
-        if (volumeInput) volumeInput.value = String(settings.volume);
-        if (volumeVal) volumeVal.textContent = `${Math.round(Number(settings.volume) * 100)}%`;
-        if (themeSelect) themeSelect.value = settings.theme;
-        if (captionsCheck) captionsCheck.checked = Boolean(settings.captions);
-        if (soundEffectsCheck) soundEffectsCheck.checked = Boolean(settings.soundEffects);
-        if (autoSpeakCheck) autoSpeakCheck.checked = Boolean(settings.autoSpeak);
-        if (autoSendCheck) autoSendCheck.checked = Boolean(settings.autoSend);
-        if (continuousCheck) continuousCheck.checked = Boolean(settings.continuous);
-        applyCaptionsVisibility();
-        applyTheme();
-        applySpeakerVisual();
-    }
-
     function persistSettings() {
         saveVoiceSettings(settings);
     }
@@ -723,28 +558,6 @@ export function mountAssistantVoice({
         if (themeToggleBtn) {
             themeToggleBtn.setAttribute('aria-label', resolved === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối');
             themeToggleBtn.title = resolved === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối';
-        }
-    }
-
-    function applyCaptionsVisibility() {
-        const show = Boolean(settings.captions);
-        if (transcriptPane) transcriptPane.hidden = !show;
-        if (transcriptInterim) transcriptInterim.hidden = !show;
-        if (captionsBtn) {
-            captionsBtn.setAttribute('aria-pressed', String(show));
-            captionsBtn.dataset.active = String(show);
-            captionsBtn.title = show ? 'Ẩn phụ đề' : 'Hiển thị phụ đề';
-            captionsBtn.setAttribute('aria-label', captionsBtn.title);
-        }
-    }
-
-    function applySpeakerVisual() {
-        const on = Boolean(settings.speakerEnabled);
-        if (speakerBtn) {
-            speakerBtn.setAttribute('aria-pressed', String(on));
-            speakerBtn.dataset.muted = String(!on);
-            speakerBtn.title = on ? 'Tắt âm thanh AI' : 'Bật âm thanh AI';
-            speakerBtn.setAttribute('aria-label', speakerBtn.title);
         }
     }
 
@@ -768,11 +581,16 @@ export function mountAssistantVoice({
     let recognitionId = null;
     let finalText = '';
     let heardSpeech = false;
+    let listeningStartedAt = 0;
     let speechSince = 0;
     let lastSpeech = 0;
-    let noiseFloor = 0.004;
+    let lastSpeechEnergy = 0;
+    let noiseFloor = 0.003;
     let maxTimer = null;
     let vadTimer = null;
+    let browserSilenceTimer = null;
+    let browserStopGuardTimer = null;
+    let answerWatchdogTimer = null;
     let finalizeTimer = null;
     let speakTimer = null;
     let continuousTimer = null;
@@ -813,7 +631,7 @@ export function mountAssistantVoice({
     }
 
     function activeLanguage() {
-        const raw = langSelect?.value || settings.language || statusConfig?.language || 'vi-VN';
+        const raw = settings.language || statusConfig?.language || 'vi-VN';
         if (raw === 'auto' && effectiveProvider() !== 'WHISPER_LOCAL') {
             return 'vi-VN';
         }
@@ -821,7 +639,7 @@ export function mountAssistantVoice({
     }
 
     function effectiveProvider() {
-        const chosen = engineSelect?.value || settings.engine || 'AUTO';
+        const chosen = settings.engine || 'AUTO';
         const hasBrowser = Boolean(getSpeechRecognitionClass());
         const canBrowser = hasBrowser && statusConfig?.browserFallbackEnabled !== false;
         const canWhisper = Boolean(statusConfig?.whisperReady || statusConfig?.provider === 'WHISPER_LOCAL');
@@ -829,6 +647,7 @@ export function mountAssistantVoice({
         if (chosen === 'WHISPER_LOCAL') return canWhisper ? 'WHISPER_LOCAL' : provider;
         if (chosen === 'BROWSER_NATIVE') return canBrowser ? 'BROWSER_NATIVE' : provider;
         if (chosen === 'VOSK_LOCAL') return canVosk ? 'VOSK_LOCAL' : provider;
+        if (canBrowser && globalThis.navigator?.onLine !== false) return 'BROWSER_NATIVE';
         if (canWhisper) return 'WHISPER_LOCAL';
         if (canVosk) return 'VOSK_LOCAL';
         if (canBrowser) return 'BROWSER_NATIVE';
@@ -851,142 +670,18 @@ export function mountAssistantVoice({
         return (node.scrollHeight - node.scrollTop - node.clientHeight) <= 72;
     }
 
-    function scrollTranscriptToBottom(force = false) {
-        if (!transcriptList) return;
-        if (force || isNearBottom(transcriptList)) {
-            transcriptList.scrollTop = transcriptList.scrollHeight;
-        }
+    function appendTranscriptEntry() {
+        return false;
     }
 
-    function buildTranscriptRow(entry) {
-        const row = document.createElement('article');
-        row.className = `edurepo-voice-msg edurepo-voice-msg--${entry.role === 'user' ? 'user' : 'ai'}`;
-        if (entry.streaming) row.classList.add('is-streaming');
-        row.dataset.voiceMsgId = entry.id || '';
-
-        const header = document.createElement('div');
-        header.className = 'edurepo-voice-msg-head';
-
-        const sender = document.createElement('span');
-        sender.className = 'edurepo-voice-msg-role';
-        sender.textContent = entry.role === 'user' ? 'Bạn' : 'EduRepo AI';
-        header.append(sender);
-
-        const actions = document.createElement('div');
-        actions.className = 'edurepo-voice-msg-actions';
-
-        if (!entry.streaming) {
-            if (entry.role === 'ai' && isTtsSupported()) {
-                const replayBtn = document.createElement('button');
-                replayBtn.type = 'button';
-                replayBtn.className = 'edurepo-voice-msg-btn';
-                replayBtn.title = 'Nghe lại câu trả lời này';
-                replayBtn.setAttribute('aria-label', 'Nghe lại câu trả lời này');
-                replayBtn.textContent = 'Nghe';
-                replayBtn.addEventListener('click', () => speak(entry.text));
-                actions.append(replayBtn);
-            }
-            const copyBtn = document.createElement('button');
-            copyBtn.type = 'button';
-            copyBtn.className = 'edurepo-voice-msg-btn';
-            copyBtn.title = 'Sao chép nội dung';
-            copyBtn.setAttribute('aria-label', 'Sao chép nội dung');
-            copyBtn.textContent = 'Sao chép';
-            copyBtn.addEventListener('click', async () => {
-                try {
-                    await globalThis.navigator?.clipboard?.writeText?.(entry.text);
-                    copyBtn.textContent = 'Đã chép';
-                    setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1600);
-                } catch (_) {
-                    copyBtn.textContent = 'Lỗi chép';
-                    setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1600);
-                }
-            });
-            actions.append(copyBtn);
-        }
-        header.append(actions);
-
-        const body = document.createElement('p');
-        body.className = 'edurepo-voice-msg-text';
-        body.textContent = entry.text;
-
-        row.append(header, body);
-        return row;
-    }
-
-    function renderTranscriptEmptyIfNeeded() {
-        if (!transcriptList) return;
-        if (transcriptEntries.length === 0 && !activeStreamAiRow) {
-            transcriptList.innerHTML = '<p class="edurepo-voice-transcript-empty">Hội thoại giọng nói sẽ hiển thị tại đây và tự động lưu vào lịch sử Chatbot.</p>';
-        } else {
-            transcriptList.querySelector?.('.edurepo-voice-transcript-empty')?.remove?.();
-        }
-    }
-
-    function appendTranscriptEntry(role, rawText, { id = '', dedupe = true } = {}) {
-        const text = String(rawText || '').trim();
-        if (!text) return false;
-        const key = makeTranscriptKey(role, text, id);
-        if (dedupe && seenTranscriptKeys.has(key)) return false;
-        seenTranscriptKeys.add(key);
-        const entry = { id: id || key, role, text, streaming: false };
-        transcriptEntries.push(entry);
-        if (transcriptList && typeof transcriptList.append === 'function') {
-            renderTranscriptEmptyIfNeeded();
-            const shouldScroll = isNearBottom(transcriptList);
-            transcriptList.append(buildTranscriptRow(entry));
-            if (shouldScroll) scrollTranscriptToBottom(true);
-        }
-        return true;
-    }
-
-    function updateStreamingAiTranscript(chunkText) {
-        if (!chunkText) return;
-        activeStreamAiText += chunkText;
-        const display = cleanSpeechText(activeStreamAiText) || activeStreamAiText.trim();
-        if (!display || !transcriptList) return;
-        renderTranscriptEmptyIfNeeded();
-        if (!activeStreamAiRow) {
-            activeStreamAiRow = buildTranscriptRow({ id: 'streaming-ai', role: 'ai', text: display, streaming: true });
-            transcriptList.append?.(activeStreamAiRow);
-        } else {
-            const p = activeStreamAiRow.querySelector?.('.edurepo-voice-msg-text');
-            if (p) p.textContent = display;
-        }
-        scrollTranscriptToBottom(false);
-    }
+    function updateStreamingAiTranscript() {}
 
     function clearStreamingAiRow() {
-        if (activeStreamAiRow) {
-            try { activeStreamAiRow.remove?.(); } catch (_) {}
-            activeStreamAiRow = null;
-        }
+        activeStreamAiRow = null;
         activeStreamAiText = '';
     }
 
-    function syncHistoryFromChatbot() {
-        if (typeof getConversationHistory !== 'function') {
-            renderTranscriptEmptyIfNeeded();
-            return;
-        }
-        try {
-            const items = getConversationHistory() || [];
-            if (!Array.isArray(items)) return;
-            for (const item of items.slice(-16)) {
-                const roleRaw = String(item?.role || '').toUpperCase();
-                const role = roleRaw === 'USER' ? 'user' : 'ai';
-                const content = String(item?.content || item?.text || '').trim();
-                if (!content) continue;
-                appendTranscriptEntry(role, role === 'ai' ? cleanSpeechText(content) || content : content, {
-                    id: item?.id ? String(item.id) : '',
-                    dedupe: true
-                });
-            }
-        } catch (_) {
-            // Keep existing transcript intact if host history reader throws
-        }
-        renderTranscriptEmptyIfNeeded();
-    }
+    function syncHistoryFromChatbot() {}
 
     // Centralized state machine wiring
     const stateManager = createVoiceStateManager(({ state, meta, message, hint, error, options }) => {
@@ -1046,25 +741,10 @@ export function mountAssistantVoice({
             }
         }
 
-        if (speakerBtn) {
-            speakerBtn.disabled = matrix.speakerDisabled;
-            applySpeakerVisual();
-        }
-
-        if (pauseBtn) {
-            pauseBtn.disabled = matrix.pauseDisabled;
-            pauseBtn.dataset.paused = String(matrix.pauseIsResume);
-            const pLabel = matrix.pauseIsResume ? 'Tiếp tục phát âm thanh' : 'Tạm dừng phát âm thanh';
-            pauseBtn.title = pLabel;
-            pauseBtn.setAttribute('aria-label', pLabel);
-            if (pauseLabel) pauseLabel.textContent = matrix.pauseIsResume ? 'Tiếp tục' : 'Tạm dừng';
-        }
-
         if (interruptBtn) {
             interruptBtn.hidden = !matrix.interruptVisible;
             if (interruptLabel) interruptLabel.textContent = matrix.interruptLabel;
         }
-        if (stopBtn) stopBtn.hidden = !['LISTENING', 'RECORDING'].includes(state);
         if (sendBtn) sendBtn.hidden = !matrix.sendVisible;
         if (clearDraftBtn) clearDraftBtn.hidden = !matrix.sendVisible;
         if (speakBtn) {
@@ -1116,39 +796,9 @@ export function mountAssistantVoice({
         }
     }
 
-    async function refreshMicrophones() {
-        if (!micDeviceSelect || !globalThis.navigator?.mediaDevices?.enumerateDevices) return;
-        try {
-            const devices = await globalThis.navigator.mediaDevices.enumerateDevices();
-            const inputs = devices.filter(d => d.kind === 'audioinput');
-            const selected = settings.deviceId || micDeviceSelect.value || '';
-            micDeviceSelect.replaceChildren(new Option('Micro mặc định hệ thống', ''));
-            inputs.forEach((dev, idx) => {
-                const label = dev.label || `Microphone ${idx + 1}`;
-                micDeviceSelect.add(new Option(label, dev.deviceId));
-            });
-            micDeviceSelect.value = inputs.some(d => d.deviceId === selected) ? selected : '';
-        } catch (_) {
-            // Device enumeration may be restricted before permission
-        }
-    }
+    async function refreshMicrophones() {}
 
-    function refreshVoices() {
-        if (!globalThis.speechSynthesis || !voiceSelect) return;
-        const selected = settings.voiceUri || voiceSelect.value || '';
-        voiceSelect.replaceChildren(new Option('Giọng đọc mặc định', ''));
-        const voices = [...(globalThis.speechSynthesis.getVoices?.() || [])];
-        voices.sort((a, b) => {
-            const aVi = String(a.lang || '').toLowerCase().startsWith('vi') ? 0 : 1;
-            const bVi = String(b.lang || '').toLowerCase().startsWith('vi') ? 0 : 1;
-            if (aVi !== bVi) return aVi - bVi;
-            return String(a.name || '').localeCompare(String(b.name || ''));
-        });
-        voices.forEach(voice => {
-            voiceSelect.add(new Option(`${voice.name} (${voice.lang})`, voice.voiceURI));
-        });
-        voiceSelect.value = selected;
-    }
+    function refreshVoices() {}
 
     async function loadStatus() {
         try {
@@ -1205,6 +855,10 @@ export function mountAssistantVoice({
         maxTimer = null;
         clearInterval(vadTimer);
         vadTimer = null;
+        clearTimeout(browserSilenceTimer);
+        browserSilenceTimer = null;
+        clearTimeout(browserStopGuardTimer);
+        browserStopGuardTimer = null;
         clearTimeout(finalizeTimer);
         finalizeTimer = null;
         clearTimeout(continuousTimer);
@@ -1242,23 +896,36 @@ export function mountAssistantVoice({
     function handleAudioLevel(rms) {
         visualizer.pushExternalRms(rms);
         const now = performance.now();
-        if (!heardSpeech) noiseFloor = noiseFloor * 0.98 + rms * 0.02;
-        const speech = rms > Math.max(0.012, noiseFloor * 2.8);
-        if (speech) {
+        if (!heardSpeech) {
+            // Fast downward tracking so an initial mic click never poisons the noise floor
+            const alpha = rms < noiseFloor ? 0.14 : 0.015;
+            noiseFloor = Math.min(0.022, noiseFloor * (1 - alpha) + rms * alpha);
+        }
+        const startThreshold = Math.max(0.0055, noiseFloor * 2.0);
+        const sustainThreshold = Math.max(0.0038, noiseFloor * 1.45);
+        const isSpeaking = (heardSpeech || speechSince > 0) ? rms > sustainThreshold : rms > startThreshold;
+        if (isSpeaking) {
             if (!speechSince) speechSince = now;
-            if (now - speechSince >= 200) {
+            lastSpeechEnergy = now;
+            if (now - speechSince >= 120) {
                 heardSpeech = true;
                 if (stateManager.state === 'LISTENING') {
                     transition('RECORDING', 'Đang ghi âm giọng nói của bạn…');
                 }
             }
             lastSpeech = now;
-        } else {
+        } else if (speechSince && now - lastSpeechEnergy > 220) {
+            // Hangover window bridges natural short pauses between Vietnamese syllables
             speechSince = 0;
         }
-        if (heardSpeech && lastSpeech && now - lastSpeech > (statusConfig?.silenceTimeoutMs || 2000)
+        const silenceLimitMs = Math.min(statusConfig?.silenceTimeoutMs || 1200, 1250);
+        if (heardSpeech && lastSpeech && now - lastSpeech > silenceLimitMs
                 && ['LISTENING', 'RECORDING'].includes(stateManager.state)) {
             stopRecording();
+        } else if (!heardSpeech && listeningStartedAt && now - listeningStartedAt > 9000
+                && stateManager.state === 'LISTENING') {
+            cancelRecording();
+            transition('IDLE', 'Không phát hiện giọng nói. Nhấn Micro để nói lại.');
         }
     }
 
@@ -1329,12 +996,13 @@ export function mountAssistantVoice({
         updateMicIndicator();
 
         maxTimer = setTimeout(stopRecording, (statusConfig?.maxRecordingSeconds || 120) * 1000);
+        const silenceLimitMs = Math.min(statusConfig?.silenceTimeoutMs || 1200, 1250);
         vadTimer = setInterval(() => {
-            if (heardSpeech && lastSpeech && performance.now() - lastSpeech > (statusConfig?.silenceTimeoutMs || 2000)
+            if (heardSpeech && lastSpeech && performance.now() - lastSpeech > silenceLimitMs
                     && ['LISTENING', 'RECORDING'].includes(stateManager.state)) {
                 stopRecording();
             }
-        }, 250);
+        }, 150);
     }
 
     function notifyFallbackUsed() {
@@ -1403,7 +1071,6 @@ export function mountAssistantVoice({
             playVoiceCue('start', settings.soundEffects);
             transition('LISTENING', 'Đang lắng nghe…');
             updateMicIndicator();
-            void attachBrowserMonitorStream(activeRec);
         };
         activeRec.onresult = event => {
             if (recognition !== activeRec) return;
@@ -1422,15 +1089,36 @@ export function mountAssistantVoice({
                 if (stateManager.state === 'LISTENING') {
                     transition('RECORDING', 'Đang ghi âm và nhận diện…');
                 }
+                clearTimeout(browserSilenceTimer);
+                const browserSilenceMs = Math.min(statusConfig?.silenceTimeoutMs || 1250, 1300);
+                browserSilenceTimer = setTimeout(() => {
+                    if (recognition === activeRec && ['LISTENING', 'RECORDING'].includes(stateManager.state)) {
+                        const snapshot = (finalText || transcriptInterim?.textContent || combined || '').trim();
+                        try { activeRec.stop(); } catch (_) {}
+                        clearTimeout(browserStopGuardTimer);
+                        browserStopGuardTimer = setTimeout(() => {
+                            if (recognition === activeRec) {
+                                recognition = null;
+                                try { activeRec.onstart = activeRec.onresult = activeRec.onerror = activeRec.onend = null; } catch (_) {}
+                                try { activeRec.abort(); } catch (_) {}
+                                if (!['ERROR', 'DISCONNECTED', 'IDLE', 'MUTED'].includes(stateManager.state)) {
+                                    finishTranscript(snapshot);
+                                }
+                            }
+                        }, 450);
+                    }
+                }, browserSilenceMs);
             }
         };
         activeRec.onerror = event => {
             if (recognition !== activeRec) return;
+            clearTimeout(browserSilenceTimer);
+            browserSilenceTimer = null;
             const code = event?.error || 'unknown';
             releaseAudio();
             if ((code === 'network' || code === 'service-not-allowed')
                     && (statusConfig?.whisperReady || statusConfig?.voskReady)
-                    && (engineSelect?.value || settings.engine || 'AUTO') === 'AUTO') {
+                    && (settings.engine || 'AUTO') === 'AUTO') {
                 recognitionId = crypto.randomUUID();
                 void beginServerStt(statusConfig?.whisperReady ? 'WHISPER_LOCAL' : 'VOSK_LOCAL');
                 return;
@@ -1447,6 +1135,10 @@ export function mountAssistantVoice({
         };
         activeRec.onend = () => {
             if (recognition !== activeRec) return;
+            clearTimeout(browserSilenceTimer);
+            browserSilenceTimer = null;
+            clearTimeout(browserStopGuardTimer);
+            browserStopGuardTimer = null;
             recognition = null;
             const captured = finalText || transcriptInterim?.textContent || '';
             if (!['ERROR', 'DISCONNECTED', 'IDLE', 'MUTED'].includes(stateManager.state)) {
@@ -1593,7 +1285,7 @@ export function mountAssistantVoice({
         textarea.dispatchEvent(new Event('input', { bubbles: true }));
         playVoiceCue('stop', settings.soundEffects);
         transition('IDLE', 'Đã nhận diện giọng nói. Kiểm tra nội dung rồi bấm Gửi.');
-        if (autoSendCheck?.checked || settings.autoSend) {
+        if (settings.autoSend || autoSendOnSilence) {
             submitTranscript();
         }
     }
@@ -1644,6 +1336,26 @@ export function mountAssistantVoice({
         }
     }
 
+    function armAnswerWatchdog() {
+        clearTimeout(answerWatchdogTimer);
+        answerWatchdogTimer = setTimeout(() => {
+            if (!awaitingAnswer) return;
+            awaitingAnswer = false;
+            clearStreamingAiRow();
+            playVoiceCue('error', settings.soundEffects);
+            transition('ERROR', 'Không nhận được phản hồi từ EduRepo AI. Hãy thử nói lại.', {
+                errorCode: 'TIMEOUT',
+                guidance: errorGuidanceForCode('TIMEOUT'),
+                canRetry: true
+            });
+        }, 65000);
+    }
+
+    function clearAnswerWatchdog() {
+        clearTimeout(answerWatchdogTimer);
+        answerWatchdogTimer = null;
+    }
+
     function submitTranscript() {
         const textToSend = (textarea.value || finalText || '').trim();
         if (!textToSend) return;
@@ -1661,8 +1373,13 @@ export function mountAssistantVoice({
         if (transcriptInterim) transcriptInterim.textContent = '';
         finalText = '';
         awaitingAnswer = true;
+        armAnswerWatchdog();
         transition('THINKING', 'Đang gửi câu hỏi tới EduRepo AI…');
-        form.requestSubmit();
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
     }
 
     function stopSpeaking({ nextState = 'IDLE', message = 'Đã dừng phát âm thanh.' } = {}) {
@@ -1736,15 +1453,11 @@ export function mountAssistantVoice({
 
         const lang = activeLanguage();
         const voices = globalThis.speechSynthesis.getVoices?.() || [];
-        const { voice, hasLanguageVoice } = selectSpeechVoice(voices, voiceSelect?.value || settings.voiceUri, lang);
+        const { voice, hasLanguageVoice } = selectSpeechVoice(voices, settings.voiceUri, lang);
         let index = 0;
 
         const next = () => {
             if (token !== speakingToken) return;
-            if (!force && !settings.speakerEnabled) {
-                stopSpeaking({ nextState: 'IDLE', message: 'Đã tắt âm thanh AI.' });
-                return;
-            }
             if (index >= pieces.length) {
                 transition('IDLE', 'AI đã trả lời xong.');
                 continueConversation();
@@ -1752,8 +1465,8 @@ export function mountAssistantVoice({
             }
             const utterance = new SpeechSynthesisUtterance(pieces[index++]);
             utterance.lang = voice?.lang || (lang === 'auto' ? 'vi-VN' : lang);
-            utterance.rate = Number(rateInput?.value || settings.rate) || 1;
-            const vol = Number(volumeInput?.value ?? settings.volume);
+            utterance.rate = Number(settings.rate) || 1;
+            const vol = Number(settings.volume);
             utterance.volume = Number.isFinite(vol) ? vol : 1;
             if (voice) {
                 try { utterance.voice = voice; } catch (_) { /* Fallback to browser default voice */ }
@@ -1779,77 +1492,6 @@ export function mountAssistantVoice({
         }
     }
 
-    async function runMicSelfTest() {
-        if (!diagOutput) return;
-        clearTimeout(micTestTimer);
-        if (micTestRaf) cancelAnimationFrame(micTestRaf);
-        diagOutput.hidden = false;
-        diagOutput.textContent = 'Đang kiểm tra microphone và cấu hình trình duyệt…';
-        const diag = await collectVoiceDiagnostics({
-            statusConfig,
-            phase: stateManager.state,
-            provider,
-            lastErrorCode,
-            lastErrorMessage
-        });
-        if (!diag.secureContext) {
-            diagOutput.textContent = 'Lỗi: Trang không chạy trên HTTPS hoặc http://localhost nên trình duyệt chặn micro.';
-            return;
-        }
-        if (!diag.mediaDevicesSupported) {
-            diagOutput.textContent = 'Lỗi: Trình duyệt không hỗ trợ truy cập microphone (navigator.mediaDevices).';
-            return;
-        }
-        let testStream = null;
-        let testCtx = null;
-        try {
-            testStream = await globalThis.navigator.mediaDevices.getUserMedia(buildAudioConstraints());
-            void refreshMicrophones();
-            const track = testStream.getAudioTracks()[0];
-            const active = Boolean(track && track.readyState === 'live' && !track.muted);
-            diagOutput.textContent = `Microphone hoạt động tốt (${track?.label || 'Thiết bị mặc định'} · ${diag.browser}, STT: ${diag.sttProvider}, Giọng VN: ${diag.vietnameseVoiceCount}). Hãy thử nói nhẹ trong 2 giây…`;
-
-            const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
-            if (AudioCtx && micMeter && micMeterFill) {
-                testCtx = new AudioCtx();
-                const src = testCtx.createMediaStreamSource(testStream);
-                const analyser = testCtx.createAnalyser();
-                analyser.fftSize = 256;
-                src.connect(analyser);
-                const data = new Uint8Array(analyser.fftSize);
-                micMeter.hidden = false;
-                let peak = 0;
-                const sampleMeter = () => {
-                    analyser.getByteTimeDomainData(data);
-                    let sumSq = 0;
-                    for (let i = 0; i < data.length; i++) {
-                        const v = (data[i] - 128) / 128;
-                        sumSq += v * v;
-                    }
-                    const rms = Math.sqrt(sumSq / data.length);
-                    if (rms > peak) peak = rms;
-                    const pct = Math.min(100, Math.round(rms * 420));
-                    micMeterFill.style.width = `${pct}%`;
-                    micTestRaf = requestAnimationFrame(sampleMeter);
-                };
-                micTestRaf = requestAnimationFrame(sampleMeter);
-                await new Promise(resolve => {
-                    micTestTimer = setTimeout(resolve, 2200);
-                });
-                if (micTestRaf) cancelAnimationFrame(micTestRaf);
-                micTestRaf = 0;
-                micMeterFill.style.width = '0%';
-                micMeter.hidden = true;
-                diagOutput.textContent = `Kiểm tra hoàn tất: Micro ${active ? 'OK' : 'im lặng'} · Đỉnh tín hiệu ${Math.min(100, Math.round(peak * 420))}% · STT: ${diag.sttProvider} · Giọng đọc VN: ${diag.vietnameseVoiceCount}.`;
-            }
-        } catch (err) {
-            diagOutput.textContent = microphoneErrorMessage(err) || 'Không mở được microphone. Hãy kiểm tra quyền truy cập và thiết bị đầu vào.';
-        } finally {
-            testStream?.getTracks?.().forEach(t => { try { t.stop(); } catch (_) {} });
-            testCtx?.close?.().catch(() => {});
-        }
-    }
-
     function startRecognition() {
         if (['REQUESTING_PERMISSION', 'LISTENING', 'RECORDING', 'TRANSCRIBING'].includes(stateManager.state)
                 || socket || recognition) return;
@@ -1858,6 +1500,7 @@ export function mountAssistantVoice({
         finalText = '';
         if (transcriptInterim) transcriptInterim.textContent = '';
         heardSpeech = false;
+        listeningStartedAt = performance.now();
         speechSince = 0;
         lastSpeech = 0;
         recognitionId = crypto.randomUUID();
@@ -1940,20 +1583,9 @@ export function mountAssistantVoice({
         awaitingAnswer = false;
     }
 
-    function setSettingsDrawerOpen(isOpen) {
-        settingsOpen = Boolean(isOpen);
-        if (settingsDrawer) settingsDrawer.hidden = !settingsOpen;
-        if (settingsBtn) settingsBtn.setAttribute('aria-expanded', String(settingsOpen));
-        if (settingsOpen) {
-            refreshVoices();
-            void refreshMicrophones();
-        }
-    }
-
     function closePanel({ focusKeyboard = false } = {}) {
         const draft = (finalText || transcriptInterim?.textContent || '').trim();
         stopAll();
-        setSettingsDrawerOpen(false);
         visualizer.stop();
         panel.hidden = true;
         open.setAttribute('aria-expanded', 'false');
@@ -1994,48 +1626,15 @@ export function mountAssistantVoice({
         }
     });
 
-    speakerBtn?.addEventListener('click', () => {
-        settings.speakerEnabled = !settings.speakerEnabled;
-        persistSettings();
-        applySpeakerVisual();
-        if (!settings.speakerEnabled && (stateManager.state === 'SPEAKING' || stateManager.state === 'PAUSED')) {
-            stopSpeaking({ nextState: 'IDLE', message: 'Đã tắt âm thanh AI.' });
-        }
-    });
-
-    pauseBtn?.addEventListener('click', () => {
-        if (stateManager.state === 'SPEAKING') {
-            globalThis.speechSynthesis?.pause();
-            transition('PAUSED', 'Đã tạm dừng');
-        } else if (stateManager.state === 'PAUSED') {
-            globalThis.speechSynthesis?.resume();
-            transition('SPEAKING', 'AI đang trả lời…');
-        }
-    });
-
-    keyboardBtn?.addEventListener('click', () => closePanel({ focusKeyboard: true }));
-
-    captionsBtn?.addEventListener('click', () => {
-        settings.captions = !settings.captions;
-        if (captionsCheck) captionsCheck.checked = settings.captions;
-        persistSettings();
-        applyCaptionsVisibility();
-    });
-
-    settingsBtn?.addEventListener('click', () => setSettingsDrawerOpen(!settingsOpen));
-    settingsDoneBtn?.addEventListener('click', () => setSettingsDrawerOpen(false));
-
     themeToggleBtn?.addEventListener('click', () => {
         const currentTheme = resolveVoiceTheme(settings.theme);
         settings.theme = currentTheme === 'dark' ? 'light' : 'dark';
-        if (themeSelect) themeSelect.value = settings.theme;
         persistSettings();
         applyTheme();
     });
 
     // Contextual action bindings
     interruptBtn?.addEventListener('click', () => interruptAi({ resumeListening: true }));
-    stopBtn?.addEventListener('click', stopRecording);
     sendBtn?.addEventListener('click', submitTranscript);
     clearDraftBtn?.addEventListener('click', () => {
         finalText = '';
@@ -2069,69 +1668,6 @@ export function mountAssistantVoice({
         beginBrowser();
     });
 
-    // Settings persistence bindings
-    langSelect?.addEventListener('change', () => {
-        settings.language = langSelect.value;
-        persistSettings();
-        updateProviderChip();
-    });
-    engineSelect?.addEventListener('change', () => {
-        settings.engine = engineSelect.value;
-        persistSettings();
-        updateProviderChip();
-    });
-    micDeviceSelect?.addEventListener('change', () => {
-        settings.deviceId = micDeviceSelect.value;
-        persistSettings();
-    });
-    voiceSelect?.addEventListener('change', () => {
-        settings.voiceUri = voiceSelect.value;
-        persistSettings();
-    });
-    rateInput?.addEventListener('input', () => {
-        settings.rate = Number(rateInput.value) || 1;
-        if (rateVal) rateVal.textContent = `${settings.rate.toFixed(1)}x`;
-        persistSettings();
-    });
-    volumeInput?.addEventListener('input', () => {
-        settings.volume = Number(volumeInput.value);
-        if (volumeVal) volumeVal.textContent = `${Math.round(settings.volume * 100)}%`;
-        persistSettings();
-    });
-    themeSelect?.addEventListener('change', () => {
-        settings.theme = themeSelect.value;
-        persistSettings();
-        applyTheme();
-    });
-    captionsCheck?.addEventListener('change', () => {
-        settings.captions = Boolean(captionsCheck.checked);
-        persistSettings();
-        applyCaptionsVisibility();
-    });
-    soundEffectsCheck?.addEventListener('change', () => {
-        settings.soundEffects = Boolean(soundEffectsCheck.checked);
-        persistSettings();
-    });
-    autoSpeakCheck?.addEventListener('change', () => {
-        settings.autoSpeak = Boolean(autoSpeakCheck.checked);
-        persistSettings();
-    });
-    autoSendCheck?.addEventListener('change', () => {
-        settings.autoSend = Boolean(autoSendCheck.checked);
-        persistSettings();
-    });
-    continuousCheck?.addEventListener('change', () => {
-        settings.continuous = Boolean(continuousCheck.checked);
-        persistSettings();
-    });
-    testMicBtn?.addEventListener('click', () => { void runMicSelfTest(); });
-    testTtsBtn?.addEventListener('click', () => {
-        const sample = activeLanguage().startsWith('en')
-            ? 'Hello, this is a voice playback test for EduRepo AI.'
-            : 'Xin chào, đây là bài nghe thử giọng đọc tiếng Việt của EduRepo AI.';
-        speak(sample, { force: true });
-    });
-
     // Bridge with host Chatbot form & real RAG SSE events
     const onFormSubmit = () => {
         if (!panel.hidden && (finalText || textarea.value.trim())) {
@@ -2145,6 +1681,7 @@ export function mountAssistantVoice({
     const onVoiceStage = event => {
         if (event.detail?.scope !== scope) return;
         if (!awaitingAnswer && panel.hidden) return;
+        if (awaitingAnswer) armAnswerWatchdog();
         const mapped = mapBackendStageToVoiceState(event.detail.stage, event.detail.message);
         transition(mapped.state, mapped.message);
     };
@@ -2152,11 +1689,13 @@ export function mountAssistantVoice({
     const onVoiceDelta = event => {
         if (event.detail?.scope !== scope) return;
         if (panel.hidden && !awaitingAnswer) return;
+        if (awaitingAnswer) armAnswerWatchdog();
         updateStreamingAiTranscript(event.detail.delta || '');
     };
 
     const onVoiceAnswer = event => {
         if (event.detail?.scope !== scope) return;
+        clearAnswerWatchdog();
         const answerText = String(event.detail.text || '');
         const messageId = event.detail.messageId ? String(event.detail.messageId) : '';
         clearStreamingAiRow();
@@ -2167,7 +1706,7 @@ export function mountAssistantVoice({
         if (!awaitingAnswer) return;
         awaitingAnswer = false;
         transition('IDLE', 'EduRepo AI đã trả lời.');
-        if ((autoSpeakCheck?.checked || settings.autoSpeak) && settings.speakerEnabled && spokenText) {
+        if (settings.autoSpeak && spokenText) {
             speak(spokenText);
         } else {
             continueConversation();
@@ -2176,6 +1715,7 @@ export function mountAssistantVoice({
 
     const onVoiceError = event => {
         if (event.detail?.scope !== scope) return;
+        clearAnswerWatchdog();
         clearStreamingAiRow();
         if (!awaitingAnswer && panel.hidden) return;
         awaitingAnswer = false;
@@ -2194,6 +1734,7 @@ export function mountAssistantVoice({
 
     const onVoiceCancelled = event => {
         if (event.detail?.scope !== scope) return;
+        clearAnswerWatchdog();
         clearStreamingAiRow();
         if (!awaitingAnswer) return;
         awaitingAnswer = false;
@@ -2239,11 +1780,7 @@ export function mountAssistantVoice({
     const onKeyDown = event => {
         if (!isModalVisible()) return;
         if (event.key === 'Escape') {
-            if (settingsOpen) {
-                setSettingsDrawerOpen(false);
-            } else {
-                closePanel({ focusKeyboard: false });
-            }
+            closePanel({ focusKeyboard: false });
         }
     };
 
@@ -2260,9 +1797,8 @@ export function mountAssistantVoice({
     window.addEventListener('online', onOnline);
     globalThis.speechSynthesis?.addEventListener?.('voiceschanged', refreshVoices);
 
-    syncControlsFromSettings();
+    applyTheme();
     refreshVoices();
-    renderTranscriptEmptyIfNeeded();
     statusReady = loadStatus();
 
     function destroy() {

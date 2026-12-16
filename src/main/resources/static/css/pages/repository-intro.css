@@ -51,7 +51,7 @@
 .repository-intro-description {
     max-width: 620px;
     margin: 0 auto;
-    color: var(--ink-600, #475569);
+    color: var(--ink-600, #000000);
     font-size: 1.05rem;
     line-height: 1.6;
 }
@@ -82,7 +82,7 @@
     width: 22px;
     height: 22px;
     flex: 0 0 22px;
-    color: #64748b;
+    color: #000000;
 }
 
 .repository-page .repository-intro-search input {
@@ -102,7 +102,7 @@
 }
 
 .repository-page .repository-intro-search input::placeholder {
-    color: var(--color-text-muted, #475569);
+    color: var(--color-text-muted, #111827);
 }
 
 .repository-page .repository-intro-search button {
@@ -140,7 +140,7 @@
 }
 
 .repository-page .advanced-filter-actions > .button-secondary {
-    color: #334155;
+    color: #000000;
     background: #ffffff;
 }
 
@@ -151,7 +151,7 @@
 
 .repository-intro-clear {
     flex: 0 0 24px;
-    color: #94a3b8;
+    color: #000000;
     font-size: 1.25rem;
     text-decoration: none;
     transition: color 0.15s ease;
@@ -173,7 +173,7 @@
 
 .repository-intro-topics > span {
     margin-right: 0.25rem;
-    color: #64748b;
+    color: #000000;
     font-weight: 600;
 }
 
@@ -182,7 +182,7 @@
     border: 1px solid #d1d7dc;
     border-radius: 9999px;
     background: #ffffff;
-    color: var(--ink-700, #334155);
+    color: var(--ink-700, #000000);
     text-decoration: none;
     font-weight: 600;
     transition: all 0.15s ease;
@@ -203,7 +203,7 @@
     margin-top: 2rem;
     padding-top: 1.25rem;
     border-top: 1px solid #e2e8f0;
-    color: var(--ink-500, #64748b);
+    color: var(--ink-500, #000000);
     font-size: 0.8125rem;
 }
 

@@ -46,20 +46,20 @@ public class IncidentClassificationService {
                     "DATA_INTEGRITY");
         }
 
-        // 3. Ollama & Model Loading failures
+        // 3. ChatApi & Model Loading failures
         if (containsAny(combined, "MODEL_LOAD", "MODEL_DIGEST", "MODEL_NOT_FOUND", "MODEL_CORRUPT")) {
             return new ClassificationResult(
-                    IncidentType.OLLAMA_FAILURE,
+                    IncidentType.CHAT_API_FAILURE,
                     IncidentSeverity.P1_HIGH,
                     Recoverability.CONDITIONALLY_RECOVERABLE,
                     "MODEL_LOADING");
         }
-        if (containsAny(combined, "OLLAMA", "LLM_DISCONNECT", "LLM_UNAVAILABLE", "OLLAMA_TIMEOUT")) {
+        if (containsAny(combined, "CHAT_API", "LLM_DISCONNECT", "LLM_UNAVAILABLE", "CHAT_API_TIMEOUT")) {
             return new ClassificationResult(
-                    IncidentType.OLLAMA_FAILURE,
+                    IncidentType.CHAT_API_FAILURE,
                     IncidentSeverity.P1_HIGH,
                     Recoverability.AUTO_RECOVERABLE,
-                    "OLLAMA_CONNECTION");
+                    "CHAT_API_CONNECTION");
         }
 
         // 4. Resource exhaustion (GPU OOM, RAM pressure, Disk pressure)

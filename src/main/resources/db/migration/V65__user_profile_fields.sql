@@ -1,0 +1,3 @@
+ALTER TABLE users ADD COLUMN date_of_birth DATE;
+ALTER TABLE users ADD COLUMN gender VARCHAR(20);
+ALTER TABLE users ADD COLUMN career_track VARCHAR(64);

@@ -6,7 +6,6 @@ import com.hieu.edurepo.assistant.model.AssistantFailure;
 import com.hieu.edurepo.assistant.model.TextLanguage;
 import com.hieu.edurepo.assistant.python.PythonRerankingProvider;
 import com.hieu.edurepo.assistant.security.ModelText;
-import com.hieu.edurepo.assistant.service.QueryNormalizationService;
 import java.text.Normalizer;
 import java.util.*;
 import java.util.concurrent.*;
@@ -1289,6 +1288,7 @@ public class DocumentRetrievalService {
     }
     private static boolean isFollowUp(String question) {
         String q = question == null ? "" : question.toLowerCase(Locale.ROOT);
-        return q.matches("(?s).*(đó|đây|này|trên|vừa nêu|tiếp tục|còn|ví dụ thêm|giải thích thêm).*" );
+        return com.hieu.edurepo.assistant.service.ConversationalQueryResolver.refersToHistory(question)
+                || q.matches("(?s).*(đó|đây|này|trên|vừa nêu|tiếp tục|còn|ví dụ thêm|giải thích thêm).*" );
     }
 }

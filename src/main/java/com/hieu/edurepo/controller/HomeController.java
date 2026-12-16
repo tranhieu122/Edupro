@@ -358,6 +358,8 @@ public class HomeController {
     @GetMapping("/repository")
     public String repository(@RequestParam(defaultValue = "") String keyword,
                              @RequestParam(required = false) Long categoryId,
+                             @RequestParam(required = false) Long facultyId,
+                             @RequestParam(required = false) Long departmentId,
                              @RequestParam(defaultValue = "") String resourceType,
                              @RequestParam(required = false) EducationLevel educationLevel,
                              @RequestParam(defaultValue = "") String languageCode,
@@ -397,14 +399,15 @@ public class HomeController {
             return "error/400";
         }
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), 12, order);
-        Page<Document> documents = searchRepositoryPage(keyword, categoryId, selectedType,
+        Page<Document> documents = searchRepositoryPage(keyword, categoryId, facultyId, departmentId, selectedType,
                 educationLevel, languageCode, selectedSort, pageRequest);
         int lastPage = Math.max(0, documents.getTotalPages() - 1);
         if (pageRequest.getPageNumber() > lastPage) {
-            documents = searchRepositoryPage(keyword, categoryId, selectedType,
+            documents = searchRepositoryPage(keyword, categoryId, facultyId, departmentId, selectedType,
                     educationLevel, languageCode, selectedSort, pageRequest.withPage(lastPage));
         }
         boolean hasActiveFilters = (keyword != null && !keyword.isBlank()) || categoryId != null
+                || facultyId != null || departmentId != null
                 || selectedType != null || educationLevel != null
                 || (languageCode != null && !languageCode.isBlank()) || !"newest".equals(selectedSort);
         List<Document> featuredDocuments = hasActiveFilters ? List.of()
@@ -415,6 +418,7 @@ public class HomeController {
                 : documentRepository.findByStatusOrderByUpdatedAtDesc(DocumentStatus.PUBLISHED,
                         PageRequest.of(0, 6)).stream().filter(document -> !featuredIds.contains(document.getId()))
                         .limit(3).toList();
+        model.addAttribute("activeNav", "repository");
         model.addAttribute("documents", documents);
         model.addAttribute("featuredDocuments", featuredDocuments);
         model.addAttribute("recentDocuments", recentDocuments);
@@ -434,6 +438,8 @@ public class HomeController {
         model.addAttribute("categories", categoryService.findActive());
         model.addAttribute("keyword", keyword);
         model.addAttribute("selectedCategoryId", categoryId);
+        model.addAttribute("selectedFacultyId", facultyId);
+        model.addAttribute("selectedDepartmentId", departmentId);
         model.addAttribute("selectedResourceType", selectedType);
         model.addAttribute("selectedEducationLevel", educationLevel);
         model.addAttribute("selectedLanguageCode", languageCode);
@@ -448,14 +454,14 @@ public class HomeController {
         return "public/repository";
     }
 
-    private Page<Document> searchRepositoryPage(String keyword, Long categoryId,
+    private Page<Document> searchRepositoryPage(String keyword, Long categoryId, Long facultyId, Long departmentId,
                                                 LearningResourceType resourceType, EducationLevel educationLevel,
                                                 String languageCode, String sort, PageRequest pageRequest) {
-        if ("top-rated".equals(sort)) {
+        if ("top-rated".equals(sort) && facultyId == null && departmentId == null) {
             return documentRepository.searchPublishedTopRated(keyword.trim(), categoryId, resourceType,
                     educationLevel, languageCode.trim(), pageRequest);
         }
-        return documentService.searchPublished(keyword, categoryId, resourceType,
+        return documentService.searchPublished(keyword, categoryId, facultyId, departmentId, resourceType,
                 educationLevel, null, languageCode, pageRequest);
     }
 

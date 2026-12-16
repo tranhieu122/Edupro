@@ -33,7 +33,6 @@ public final class SchedulerModels {
         CPU_HEAVY,
         GPU_INFERENCE,
         EMBEDDING_WORKLOAD,
-        GPU_TRAINING,
         DISK_HEAVY
     }
 
@@ -112,7 +111,7 @@ public final class SchedulerModels {
 
     public enum DependencyTarget {
         MYSQL,
-        OLLAMA,
+        CHAT_API,
         EMBEDDING_SERVICE,
         OCR_SERVICE,
         DOCUMENT_EXTRACTION,

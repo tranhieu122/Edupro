@@ -14,6 +14,18 @@ public final class CollaborationModels {
         CREATED, PLANNING, QUEUED, RUNNING, WAITING_FOR_DEPENDENCY, WAITING_FOR_APPROVAL,
         VERIFYING, RECOVERING, COMPLETED, PARTIALLY_COMPLETED, FAILED, CANCELLED, EXPIRED;
         public boolean terminal() { return Set.of(COMPLETED, PARTIALLY_COMPLETED, FAILED, CANCELLED, EXPIRED).contains(this); }
+        public boolean allows(State next) {
+            if(terminal()) return false;
+            if(Set.of(FAILED,CANCELLED,EXPIRED,PARTIALLY_COMPLETED).contains(next)) return true;
+            return switch(this) {
+                case CREATED, RECOVERING -> next==State.QUEUED;
+                case QUEUED -> next==State.PLANNING;
+                case PLANNING -> next==State.RUNNING;
+                case RUNNING -> Set.of(VERIFYING,COMPLETED,WAITING_FOR_APPROVAL).contains(next);
+                case VERIFYING -> Set.of(COMPLETED,WAITING_FOR_APPROVAL).contains(next);
+                default -> false;
+            };
+        }
     }
     public enum Verdict { VERIFIED, PARTIALLY_VERIFIED, INSUFFICIENT_EVIDENCE, NEEDS_REVISION,
         CONTRADICTORY_EVIDENCE, REJECTED, SECURITY_BLOCKED }
@@ -54,6 +66,7 @@ public final class CollaborationModels {
         public Message { payload = Map.copyOf(payload); }
     }
     public record Step(String taskId, String agentId, State state, long durationMs, int attempts, String code) {}
+    public record EvidenceReference(String chunkId,String indexId,String contentHash) {}
     public record Outcome(String workflowId, State state, String answer, Verdict verdict, List<Source> sources, List<String> evidenceChunkIds,
                           List<Step> steps, String provider, long durationMs, int modelCalls) {
         public Outcome { sources = List.copyOf(sources); evidenceChunkIds = List.copyOf(evidenceChunkIds); steps = List.copyOf(steps); }

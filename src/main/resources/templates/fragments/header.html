@@ -3,19 +3,31 @@
 
 <body>
     <header class="site-header coursera-header" th:fragment="header">
+        <link rel="stylesheet" th:href="@{/css/components/assistant-answer.css(v='1.3')}">
+        <link rel="stylesheet" th:href="@{/css/components/assistant-response-design.css(v='11.0')}">
+        <link rel="stylesheet" th:href="@{/css/components/assistant-response-polish.css(v='2.9')}">
         <a class="skip-link" href="#main-content">Bỏ qua điều hướng</a>
 
         <div class="topbar coursera-topbar">
             <!-- Logo & Khám phá dropdown (Coursera-Inspired) -->
             <div class="coursera-brand-wrap">
                 <a class="brand brand-coursera" th:href="@{/}" aria-label="EduRepo - Về trang chủ">
+                    <span class="header-brand-emblem" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                        </svg>
+                    </span>
                     <span class="coursera-logo-text">edurepo</span>
                 </a>
 
-                <!-- Khám phá button with chevron -->
+                <!-- Khám phá (Discovery Experience + Hover Menu) -->
                 <div class="coursera-explore-dropdown">
-                    <a th:href="@{/repository#categories}" class="coursera-explore-trigger"
-                        aria-label="Khám phá tài liệu">
+                    <a th:href="@{/explore}" class="coursera-explore-trigger"
+                        th:classappend="${activeNav == 'explore' ? ' active' : ''}"
+                        th:attr="aria-current=${activeNav == 'explore' ? 'page' : null}"
+                        aria-haspopup="true"
+                        aria-label="Khám phá kho tri thức">
                         <span>Khám phá</span>
                         <svg viewBox="0 0 16 16" fill="currentColor" width="12" height="12" class="coursera-chevron-svg"
                             aria-hidden="true">
@@ -23,6 +35,35 @@
                                 d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z" />
                         </svg>
                     </a>
+                    <div class="coursera-explore-menu" role="menu" aria-label="Menu khám phá nhanh">
+                        <div class="coursera-explore-menu-panel">
+                            <a th:href="@{/explore}" class="coursera-explore-menu-item is-primary" role="menuitem">
+                                <span class="exp-menu-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
+                                <span class="exp-menu-copy"><strong>Trang Khám phá</strong><small>Toàn cảnh học liệu theo khoa &amp; xu hướng</small></span>
+                            </a>
+                            <a th:href="@{/explore#faculties}" class="coursera-explore-menu-item" role="menuitem">
+                                <span class="exp-menu-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg></span>
+                                <span class="exp-menu-copy"><strong>Khám phá theo khoa</strong><small>Lọc giáo trình theo từng khoa đào tạo</small></span>
+                            </a>
+                            <a th:href="@{/explore#categories}" class="coursera-explore-menu-item" role="menuitem">
+                                <span class="exp-menu-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
+                                <span class="exp-menu-copy"><strong>Danh mục học liệu</strong><small>Giáo trình, bài giảng, đề cương, đồ án</small></span>
+                            </a>
+                            <a th:href="@{/explore#topics}" class="coursera-explore-menu-item" role="menuitem">
+                                <span class="exp-menu-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span>
+                                <span class="exp-menu-copy"><strong>Chủ đề nổi bật</strong><small>Java, Python, SQL, AI, Mạng máy tính</small></span>
+                            </a>
+                            <a th:href="@{/explore#trending}" class="coursera-explore-menu-item" role="menuitem">
+                                <span class="exp-menu-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
+                                <span class="exp-menu-copy"><strong>Tài liệu phổ biến</strong><small>Được sinh viên xem &amp; tải nhiều nhất</small></span>
+                            </a>
+                            <div class="coursera-explore-menu-divider" role="separator"></div>
+                            <a th:href="@{/repository}" class="coursera-explore-menu-item" role="menuitem">
+                                <span class="exp-menu-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+                                <span class="exp-menu-copy"><strong>Kho tài liệu</strong><small>Tìm kiếm nâng cao &amp; lọc nhiều tiêu chí</small></span>
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -32,12 +73,21 @@
                 <span class="sr-only">Mở menu điều hướng</span>
             </button>
 
-            <!-- Navigation Links (Việc học của tôi, Tài liệu...) -->
+            <!-- Navigation Links (Khám phá [chỉ mobile], Thư viện của tôi, Tài liệu...) -->
             <nav class="topnav coursera-topnav" id="primary-navigation" aria-label="Điều hướng chính" data-primary-nav>
+                <a th:href="@{/explore}" class="coursera-mobile-only-link"
+                    th:classappend="${activeNav == 'explore' ? ' active' : ''}"
+                    th:attr="aria-current=${activeNav == 'explore' ? 'page' : null}"
+                    data-nav-link>
+                    Khám phá
+                </a>
                 <a sec:authorize="isAuthenticated()" th:href="@{/library}" data-nav-link>
                     Thư viện của tôi
                 </a>
-                <a th:href="@{/repository}" data-nav-link>
+                <a th:href="@{/repository}"
+                    th:classappend="${activeNav == 'repository' ? ' active' : ''}"
+                    th:attr="aria-current=${activeNav == 'repository' ? 'page' : null}"
+                    data-nav-link>
                     Tài liệu
                 </a>
                 <a sec:authorize="hasAnyRole('SUBMITTER','ADMIN')" th:href="@{/documents/new}" data-nav-link>
@@ -49,17 +99,21 @@
                 <a sec:authorize="hasAnyRole('SUBMITTER','REVIEWER','ADMIN')" th:href="@{/dashboard}" data-nav-link>
                     Bảng điều khiển
                 </a>
-                <a th:href="@{/assistant}" class="coursera-compact-link" data-nav-link>Trợ lý AI</a>
+                <a th:href="@{/assistant}" class="coursera-compact-link" data-nav-link>
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                    <span>Trợ lý AI</span>
+                </a>
             </nav>
 
-            <!-- Coursera Pill Search: "Bạn muốn học gì?" with blue circular button -->
+            <!-- Command Search Pill with Ctrl+K Hint -->
             <div class="coursera-search-container">
                 <form th:action="@{/repository}" method="get" class="coursera-search-pill" role="search">
-                    <input type="search" name="keyword" class="coursera-search-input" placeholder="Bạn muốn học gì?"
+                    <input type="search" name="keyword" class="coursera-search-input" placeholder="Tìm giáo trình, môn học..."
                         aria-label="Tìm kiếm học liệu" autocomplete="off">
+                    <kbd class="header-kbd-hint" aria-hidden="true">Ctrl K</kbd>
                     <button type="submit" class="coursera-search-circle-btn" aria-label="Tìm kiếm">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                            stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+                            stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
                             <circle cx="11" cy="11" r="8"></circle>
                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                         </svg>
@@ -80,14 +134,30 @@
                         </svg>
                         <span class="notification-count" data-notification-count hidden></span>
                     </summary>
-                    <div class="live-panel">
+                    <div class="live-panel" data-live-tray>
                         <div class="live-panel-heading">
-                            <div><span class="live-eyebrow">Trung tâm cập nhật</span>
-                                <h3>Cập nhật của bạn</h3>
+                            <div class="live-heading-left">
+                                <span class="live-heading-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                                </span>
+                                <div>
+                                    <span class="live-eyebrow">Trung tâm cập nhật</span>
+                                    <h3>Cập nhật của bạn</h3>
+                                </div>
                             </div>
                             <span class="live-status-badge"><i class="live-connection-dot" aria-hidden="true"></i><span
                                     data-live-status>Đang kết nối</span></span>
                         </div>
+
+                        <!-- Interactive Filter Tabs inside Notification Tray -->
+                        <div class="live-tray-tabs" role="tablist" aria-label="Lọc nhanh trung tâm cập nhật">
+                            <button type="button" class="live-tray-tab is-active" role="tab" aria-selected="true" data-tray-tab="all">Tất cả</button>
+                            <button type="button" class="live-tray-tab" role="tab" aria-selected="false" data-tray-tab="unread">Chưa đọc</button>
+                            <button type="button" class="live-tray-tab" role="tab" aria-selected="false" data-tray-tab="docs">
+                                Theo dõi <span class="live-section-count" data-live-document-count>0</span>
+                            </button>
+                        </div>
+
                         <div class="live-sync-state">
                             <span class="live-sync-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"
                                     stroke="currentColor" stroke-width="1.6">
@@ -95,23 +165,67 @@
                                     <path d="M16.5 3v3.5H13" />
                                     <path d="m7 10 2 2 4-4" />
                                 </svg></span>
-                            <p class="live-message" data-live-message role="status" aria-live="polite">Đang tải trạng
-                                thái mới nhất…</p>
-                            <a class="live-refresh" href="" data-live-refresh hidden aria-label="Tải lại dữ liệu"><span
-                                    aria-hidden="true">↻</span></a>
+                            <p class="live-message" data-live-message role="status" aria-live="polite">Đang tải trạng thái mới nhất…</p>
+                            <a class="live-refresh" href="" data-live-refresh hidden aria-label="Tải lại dữ liệu"><span aria-hidden="true">↻</span></a>
                         </div>
-                        <div class="live-section-heading">
-                            <p class="live-section-label">Thông báo</p><button class="notification-read-all"
-                                type="button" data-notification-read-all hidden>Đánh dấu đã đọc</button>
+
+                        <div class="live-tray-body">
+                            <div data-tray-pane="notifications">
+                                <div class="live-section-heading">
+                                    <p class="live-section-label">Thông báo gần đây</p>
+                                    <button class="notification-read-all" type="button" data-notification-read-all hidden>✓ Đọc tất cả</button>
+                                </div>
+                                <ul class="notification-list" data-notification-list aria-label="Thông báo gần đây"></ul>
+                            </div>
+
+                            <div data-tray-pane="docs" hidden>
+                                <div class="live-section-heading">
+                                    <p class="live-section-label">Tài liệu đang theo dõi</p>
+                                </div>
+                                <ul class="live-document-list" data-live-documents></ul>
+                            </div>
                         </div>
-                        <ul class="notification-list" data-notification-list aria-label="Thông báo gần đây"></ul>
-                        <div class="live-section-heading">
-                            <p class="live-section-label">Tài liệu đang theo dõi</p><span class="live-section-count"
-                                data-live-document-count>0</span>
+
+                        <div class="live-tray-footer">
+                            <a class="live-tray-inbox-btn" th:href="@{/notifications}">
+                                <span>Mở hộp thư thông báo</span>
+                                <span aria-hidden="true">→</span>
+                            </a>
+                            <a class="live-queue-link" th:href="@{/reviews/pending}" data-live-queue hidden></a>
                         </div>
-                        <ul class="live-document-list" data-live-documents></ul>
-                        <a class="live-queue-link" th:href="@{/reviews/pending}" data-live-queue hidden></a>
                     </div>
+                    <script>
+                    (() => {
+                        const tray = document.currentScript?.previousElementSibling;
+                        if (!tray || tray.dataset.trayWired) return;
+                        tray.dataset.trayWired = '1';
+                        const tabs = Array.from(tray.querySelectorAll('[data-tray-tab]'));
+                        const notifPane = tray.querySelector('[data-tray-pane="notifications"]');
+                        const docsPane = tray.querySelector('[data-tray-pane="docs"]');
+                        const applyTab = (mode) => {
+                            tabs.forEach((t) => {
+                                const active = t.dataset.trayTab === mode;
+                                t.classList.toggle('is-active', active);
+                                t.setAttribute('aria-selected', active ? 'true' : 'false');
+                            });
+                            if (mode === 'docs') {
+                                if (notifPane) notifPane.hidden = true;
+                                if (docsPane) docsPane.hidden = false;
+                            } else {
+                                if (notifPane) notifPane.hidden = false;
+                                if (docsPane) docsPane.hidden = true;
+                                tray.querySelectorAll('[data-notification-list] > li').forEach((li) => {
+                                    li.hidden = mode === 'unread' && !li.classList.contains('is-unread');
+                                });
+                            }
+                        };
+                        tabs.forEach((t) => t.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            applyTab(t.dataset.trayTab || 'all');
+                        }));
+                    })();
+                    </script>
                 </details>
 
                 <!-- Khách: Đăng nhập & Tham gia miễn phí (Coursera Style) -->
@@ -152,26 +266,46 @@
                 </div>
 
             </div>
-            <!-- Khung chatbot học liệu dạng popup nổi kiểu ChatGPT -->
+            <!-- Khung chatbot học liệu dạng popup nổi tinh gọn -->
             <section class="assistant-chat-popover chatgpt-popover" id="assistant-chat-popover" data-assistant-popover
                 hidden role="dialog" aria-modal="false" aria-labelledby="assistant-popover-title"
                 th:attr="data-csrf-token=${_csrf != null ? _csrf.token : ''},data-csrf-header=${_csrf != null ? _csrf.headerName : ''}">
 
-                <!-- Header chuẩn EduRepo · EduPro Chatbot -->
+                <!-- Header tinh gọn: logo AI nhỏ + trạng thái trực tuyến + thao tác nhanh -->
                 <header class="chatgpt-popover-header">
                     <div class="chatgpt-brand-dropdown" id="assistant-popover-title">
-                        <div class="chatgpt-brand-texts">
-                            <span class="chatgpt-brand-sub">EDUREPO · AI HỌC LIỆU</span>
-                            <span class="chatgpt-brand-name">EduRepo AI</span>
-                        </div>
+                        <span class="chatgpt-brand-badge" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+                            </svg>
+                        </span>
+                        <span class="chatgpt-brand-name">EduRepo AI</span>
+                        <span class="widget-status-dot" aria-hidden="true"></span>
                     </div>
 
-                    <!-- Nút đóng gọn; nhãn trợ năng và tooltip vẫn mô tả thao tác -->
                     <div class="chatgpt-header-actions">
+                        <button type="button" class="chatgpt-header-action-btn" data-assistant-new-chat
+                            aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 5v14"></path>
+                                <path d="M5 12h14"></path>
+                            </svg>
+                        </button>
+                        <a class="chatgpt-header-action-btn" th:href="@{/assistant}"
+                            aria-label="Mở toàn màn hình" title="Mở toàn màn hình">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="15 3 21 3 21 9"></polyline>
+                                <polyline points="9 21 3 21 3 15"></polyline>
+                                <line x1="21" y1="3" x2="14" y2="10"></line>
+                                <line x1="3" y1="21" x2="10" y2="14"></line>
+                            </svg>
+                        </a>
                         <button type="button" class="chatgpt-header-action-btn chatgpt-close-btn" data-assistant-close
                             aria-label="Đóng chatbot" title="Đóng chatbot (Esc)">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
                                 <line x1="6" y1="6" x2="18" y2="18"></line>
                             </svg>
@@ -181,21 +315,12 @@
 
                 <div class="assistant-popover-status" data-assistant-widget-status role="status" aria-live="polite"></div>
 
-                <!-- Thân Popover (Body container) -->
+                <!-- Thân Popover: khoảng trống thuần túy khi chưa có tin nhắn -->
                 <div class="chatgpt-popover-body">
-                    <!-- Tab Chat: View Hero ban đầu hoặc Tin nhắn -->
                     <div class="chatgpt-chat-view" data-assistant-chat-view>
-                        <!-- Hero Welcome y hệt screenshot ChatGPT -->
-                        <div class="chatgpt-hero-section" data-assistant-hero-view>
-                            <h2 class="chatgpt-hero-title">Bạn muốn tìm hiểu điều gì?</h2>
-                            <p class="chatgpt-hero-sub">Hỏi về học liệu trong kho và xem câu trả lời kèm nguồn kiểm chứng.</p>
-                        </div>
-
-                        <!-- Vùng hiển thị tin nhắn chat -->
                         <div class="assistant-popover-messages" data-assistant-widget-messages aria-live="polite"
                             role="log" aria-label="Lịch sử tin nhắn"></div>
 
-                        <!-- Nút cuộn xuống tin nhắn mới nhất -->
                         <button type="button" class="assistant-new-msg-pill" data-assistant-scroll-bottom hidden
                             aria-label="Cuộn xuống tin nhắn mới nhất">
                             Tin nhắn mới ↓
@@ -203,28 +328,28 @@
                     </div>
                 </div>
 
-                <!-- Footer Composer: Thanh nhập dạng viên nang (Capsule Input) chuẩn ChatGPT -->
+                <!-- Footer Composer: Thanh nhập nổi bo tròn -->
                 <div class="chatgpt-footer-container">
                     <form class="chatgpt-capsule-composer" data-assistant-widget-form>
                         <label class="sr-only" for="assistant-widget-question">Nhập câu hỏi</label>
                         <div class="chatgpt-capsule-box">
                             <textarea id="assistant-widget-question" rows="1" maxlength="2000"
-                                placeholder="Đặt câu hỏi cho EduRepo AI…" required aria-label="Nhập câu hỏi"></textarea>
+                                placeholder="Hỏi EduRepo AI…" required aria-label="Nhập câu hỏi"></textarea>
 
                             <div class="chatgpt-capsule-controls">
                                 <button type="submit" class="chatgpt-circle-send-btn mode-voice" data-assistant-send-btn
                                     aria-label="Gửi câu hỏi" title="Nhập câu hỏi để gửi">
-                                    <svg class="icon-voice" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                    <svg class="icon-voice" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
                                         <rect x="3.5" y="8" width="2.2" height="8" rx="1.1"></rect>
                                         <rect x="8.5" y="5" width="2.2" height="14" rx="1.1"></rect>
                                         <rect x="13.5" y="3" width="2.2" height="18" rx="1.1"></rect>
                                         <rect x="18.5" y="7" width="2.2" height="10" rx="1.1"></rect>
                                     </svg>
-                                    <svg class="icon-send" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <svg class="icon-send" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <line x1="12" y1="19" x2="12" y2="5"></line>
                                         <polyline points="5 12 12 5 19 12"></polyline>
                                     </svg>
-                                    <svg class="icon-stop" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                    <svg class="icon-stop" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
                                         <rect x="6" y="6" width="12" height="12" rx="2"></rect>
                                     </svg>
                                 </button>
@@ -237,24 +362,25 @@
 
             </section>
 
-            <!-- Nút mở trợ lý, chỉ hiển thị khi khung chat đang đóng -->
+            <!-- Nút mở trợ lý tinh gọn, chỉ hiển thị khi khung chat đang đóng -->
             <button type="button" class="assistant-floating-launcher chatgpt-floating-pill" id="assistant-floating-launcher" data-assistant-trigger
                 aria-label="Mở trợ lý EduRepo AI" title="Mở trợ lý EduRepo AI" aria-expanded="false" aria-controls="assistant-chat-popover">
                 <span class="assistant-launcher-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
-                        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M20 11.5a8 8 0 0 1-8 8 8.8 8.8 0 0 1-3.3-.7L4 20l1.2-4.6A8 8 0 1 1 20 11.5Z"/>
                         <path d="m12.8 7.7.6 1.8 1.8.6-1.8.6-.6 1.8-.6-1.8-1.8-.6 1.8-.6.6-1.8Z"/>
                     </svg>
                 </span>
-                <span class="assistant-launcher-label">EduRepo AI<span>Hỏi đáp học liệu</span></span>
+                <span class="assistant-launcher-label">EduRepo AI</span>
+                <span class="assistant-launcher-status" aria-hidden="true"></span>
             </button>
         </div>
         <div class="header-accent" aria-hidden="true"></div>
 
         <button class="nav-backdrop" type="button" aria-label="Đóng menu" data-nav-backdrop></button>
         <script type="module" th:src="@{/js/main.js(v='11.1')}"></script>
-<script type="module" th:src="@{/js/assistant-widget.js(v='7.0')}"></script>
+<script type="module" th:src="@{/js/assistant-widget.js(v='10.13')}"></script>
     </header>
 </body>
 

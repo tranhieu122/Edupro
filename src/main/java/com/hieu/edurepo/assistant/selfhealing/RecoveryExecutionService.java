@@ -5,7 +5,7 @@ import com.hieu.edurepo.assistant.maintenance.*;
 import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.ComponentHealthResult;
 import com.hieu.edurepo.assistant.memory.agent.MemoryAgentModels.MaintenanceSummary;
 import com.hieu.edurepo.assistant.memory.agent.MemoryAgentService;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
+import com.hieu.edurepo.assistant.provider.ChatApiReadiness;
 import com.hieu.edurepo.assistant.reflection.ReflectionAgentService;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.ReflectionFlowType;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.ReflectionInput;
@@ -42,7 +42,7 @@ public class RecoveryExecutionService {
 
     private final IntelligentTaskSchedulerService schedulerService;
     private final GpuExecutionManager gpuManager;
-    private final OllamaChatProvider ollamaProvider;
+    private final ChatApiReadiness chatApiProvider;
     private final DatabaseHealthMonitor databaseMonitor;
     private final ResourceHealthMonitor resourceMonitor;
     private final RagHealthMonitor ragMonitor;
@@ -58,7 +58,7 @@ public class RecoveryExecutionService {
     public RecoveryExecutionService(
             @Autowired(required = false) IntelligentTaskSchedulerService schedulerService,
             @Autowired(required = false) GpuExecutionManager gpuManager,
-            @Autowired(required = false) OllamaChatProvider ollamaProvider,
+            @Autowired(required = false) ChatApiReadiness chatApiProvider,
             @Autowired(required = false) DatabaseHealthMonitor databaseMonitor,
             @Autowired(required = false) ResourceHealthMonitor resourceMonitor,
             @Autowired(required = false) RagHealthMonitor ragMonitor,
@@ -72,7 +72,7 @@ public class RecoveryExecutionService {
     ) {
         this.schedulerService = schedulerService;
         this.gpuManager = gpuManager;
-        this.ollamaProvider = ollamaProvider;
+        this.chatApiProvider = chatApiProvider;
         this.databaseMonitor = databaseMonitor;
         this.resourceMonitor = resourceMonitor;
         this.ragMonitor = ragMonitor;
@@ -143,7 +143,7 @@ public class RecoveryExecutionService {
                         List.of(),
                         idempKey,
                         true,
-                        playbook.resourceClass() == TaskResourceClass.GPU_INFERENCE || playbook.resourceClass() == TaskResourceClass.GPU_TRAINING,
+                        playbook.resourceClass() == TaskResourceClass.GPU_INFERENCE,
                         true,
                         Map.of("incidentId", incident.incidentId(), "playbookId", playbook.playbookId())
                 );
@@ -238,48 +238,10 @@ public class RecoveryExecutionService {
         }
 
         return switch (playbook.playbookId()) {
-            // 9.1 Ollama Connection Recovery
-            case RecoveryPlaybookRegistry.PB_01_OLLAMA_CONNECTION -> {
-                if (schedulerService != null) schedulerService.setMaintenanceQueuePaused(true);
-                boolean healthy = false;
-                String model = "edurepo-qwen35:2b";
-                if (ollamaProvider != null) {
-                    for (int i = 0; i < 2; i++) {
-                        if (ollamaProvider.isHealthy()) {
-                            healthy = true;
-                            model = ollamaProvider.getActiveEduRepoModel();
-                            break;
-                        }
-                    }
-                }
-                if (healthy && schedulerService != null) {
-                    schedulerService.setMaintenanceQueuePaused(false);
-                    yield new HandlerOutcome(true,
-                            "Kết nối Ollama cục bộ đã khôi phục (" + model + ") và mở lại hàng đợi.",
-                            Map.of("ollamaHealthy", true, "model", model));
-                }
-                yield new HandlerOutcome(false,
-                        "Ollama vẫn không kết nối được sau khi thử lại có giới hạn; giữ tạm dừng hàng đợi phụ thuộc Ollama.",
-                        Map.of("ollamaHealthy", false, "queuePaused", true));
-            }
-
-            // 9.2 Model Loading Recovery (NEVER pulls or replaces edurepo-qwen35:2b!)
-            case RecoveryPlaybookRegistry.PB_02_MODEL_LOADING -> {
-                if (ollamaProvider == null) {
-                    yield new HandlerOutcome(false, "Không tìm thấy OllamaChatProvider để kiểm tra mô hình.", Map.of());
-                }
-                String activeModel = ollamaProvider.getActiveEduRepoModel();
-                List<String> installed = ollamaProvider.listInstalledModels(true);
-                boolean present = activeModel != null && installed != null && installed.contains(activeModel);
-                boolean healthy = ollamaProvider.isHealthy();
-                if (present && healthy) {
-                    yield new HandlerOutcome(true,
-                            "Xác nhận mô hình cục bộ " + activeModel + " khả dụng trên Ollama mà không cần tải lại.",
-                            Map.of("model", activeModel, "installed", true, "healthy", true));
-                }
-                yield new HandlerOutcome(false,
-                        "Mô hình " + activeModel + " chưa sẵn sàng trên Ollama local (không tự tải/thay mô hình khác).",
-                        Map.of("model", String.valueOf(activeModel), "installed", present, "healthy", healthy));
+            case RecoveryPlaybookRegistry.PB_01_CHAT_API_CONNECTION, RecoveryPlaybookRegistry.PB_02_MODEL_LOADING -> {
+                boolean available = chatApiProvider != null && chatApiProvider.isAvailable();
+                yield new HandlerOutcome(available, available ? "Cấu hình API khả dụng." : "Kiểm tra cấu hình API và trạng thái ngắt mạch.",
+                        Map.of("available", available));
             }
 
             // 9.3 GPU OOM Recovery (NEVER kills external processes!)

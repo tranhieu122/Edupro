@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Điều phối Agent | EduRepo</title><link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+<head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Điều phối Agent | EduRepo</title><link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
 <link rel="stylesheet" th:href="@{/css/agent-collaboration.css(v='9.0')}">
 <meta name="csrf-token" th:if="${_csrf!=null}" th:content="${_csrf.token}">
 <meta name="csrf-header" th:if="${_csrf!=null}" th:content="${_csrf.headerName}"></head>

@@ -1,6 +1,5 @@
 package com.hieu.edurepo.v2;
 
-import com.hieu.edurepo.assistant.memory.MemoryConsolidationService;
 import com.hieu.edurepo.assistant.mentor.KnowledgeGapDetectionService;
 import com.hieu.edurepo.assistant.mentor.LearningDurationPlanner;
 import com.hieu.edurepo.assistant.mentor.entity.MemoryEventEntity;

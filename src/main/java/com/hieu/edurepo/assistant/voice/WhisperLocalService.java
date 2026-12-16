@@ -1,6 +1,8 @@
 package com.hieu.edurepo.assistant.voice;
 
 import jakarta.annotation.PreDestroy;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
@@ -26,6 +28,8 @@ import java.util.UUID;
 @Service
 public class WhisperLocalService {
     private static final String LOOPBACK = "127.0.0.1";
+    private static final String VIETNAMESE_ACADEMIC_PROMPT =
+            "EduRepo, học liệu, giáo trình, Java, Spring Boot, Python, SQL, MySQL, REST API, AI, RAG, Docker, Git, cấu trúc dữ liệu, giải thuật.";
     private final VoiceProperties properties;
     private final ObjectMapper json;
     private final HttpClient http;
@@ -80,10 +84,26 @@ public class WhisperLocalService {
         return serverStartMillis;
     }
 
+    @EventListener(ApplicationReadyEvent.class)
+    public void warmUpServerAsync() {
+        if (!available() || !Files.isRegularFile(binaryPath())) return;
+        Thread warmup = new Thread(() -> {
+            try {
+                ensureServerRunning();
+            } catch (Exception ignored) {
+                // Non-fatal: will retry lazily on demand or fall back to CLI
+            }
+        }, "edurepo-whisper-warmup");
+        warmup.setDaemon(true);
+        warmup.start();
+    }
+
     public String transcribePcm16(byte[] pcm16Mono, int sampleRate, String languageTag) throws IOException {
         if (!available()) throw new IllegalStateException(status());
         if (pcm16Mono == null || pcm16Mono.length < 320) return "";
-        byte[] wav = wrapPcm16AsWav(pcm16Mono, sampleRate);
+        byte[] trimmed = trimSilence(pcm16Mono, sampleRate);
+        if (trimmed.length < 320) return "";
+        byte[] wav = wrapPcm16AsWav(trimmed, sampleRate);
         String lang = normalizeLang(languageTag);
 
         if (Files.isRegularFile(binaryPath())) {
@@ -159,6 +179,7 @@ public class WhisperLocalService {
         ByteArrayOutputStream body = new ByteArrayOutputStream(wav.length + 1024);
         writeField(body, boundary, "language", lang);
         writeField(body, boundary, "temperature", "0.0");
+        writeField(body, boundary, "prompt", VIETNAMESE_ACADEMIC_PROMPT);
         writeField(body, boundary, "response_format", "json");
         writeFile(body, boundary, "file", "audio.wav", "audio/wav", wav);
         body.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
@@ -189,6 +210,7 @@ public class WhisperLocalService {
                     "-f", tempWav.toString(),
                     "-l", lang,
                     "-t", String.valueOf(threads),
+                    "--prompt", VIETNAMESE_ACADEMIC_PROMPT,
                     "-nt",
                     "-np"
             ));
@@ -242,12 +264,53 @@ public class WhisperLocalService {
         return "auto";
     }
 
+    static byte[] trimSilence(byte[] pcm16Mono, int sampleRate) {
+        if (pcm16Mono == null || pcm16Mono.length < 640 || sampleRate <= 0) {
+            return pcm16Mono == null ? new byte[0] : pcm16Mono;
+        }
+        int frameSamples = Math.max(160, sampleRate / 50); // 20ms frames
+        int frameBytes = frameSamples * 2;
+        int totalFrames = pcm16Mono.length / frameBytes;
+        if (totalFrames <= 10) return pcm16Mono;
+        int firstSpeech = -1;
+        int lastSpeech = -1;
+        for (int f = 0; f < totalFrames; f++) {
+            int offset = f * frameBytes;
+            long sumSq = 0;
+            for (int i = 0; i < frameBytes; i += 2) {
+                int lo = pcm16Mono[offset + i] & 0xFF;
+                int hi = pcm16Mono[offset + i + 1];
+                short sample = (short) ((hi << 8) | lo);
+                sumSq += (long) sample * sample;
+            }
+            double rms = Math.sqrt((double) sumSq / frameSamples);
+            if (rms >= 260.0) { // ~0.008 normalized amplitude
+                if (firstSpeech < 0) firstSpeech = f;
+                lastSpeech = f;
+            }
+        }
+        if (firstSpeech < 0) return new byte[0];
+        int padBefore = 10; // 200ms
+        int padAfter = 14;  // 280ms
+        int startByte = Math.max(0, (firstSpeech - padBefore) * frameBytes);
+        int endByte = Math.min(pcm16Mono.length, (lastSpeech + 1 + padAfter) * frameBytes);
+        if (endByte <= startByte) return pcm16Mono;
+        byte[] out = new byte[endByte - startByte];
+        System.arraycopy(pcm16Mono, startByte, out, 0, out.length);
+        return out;
+    }
+
     static String cleanWhisperTranscript(String text) {
         if (text == null) return "";
-        return text
+        String cleaned = text
                 .replaceAll("\\[BLANK_AUDIO\\]|\\(blank audio\\)|\\[SILENCE\\]|\\[MUSIC\\]|\\(nhạc\\)|\\(tiếng nhạc\\)", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
+        String lower = cleaned.toLowerCase(java.util.Locale.ROOT);
+        if (lower.matches("^(cảm ơn(?: các bạn)? đã (?:xem|theo dõi|lắng nghe)[^.!?]*[.!?]?|hãy (?:đăng ký|subscribe)[^.!?]*[.!?]?|thank you for watching[.!?]?|subtitles by .*|amara\\.org.*)$")) {
+            return "";
+        }
+        return cleaned;
     }
 
     private static void writeField(ByteArrayOutputStream out, String boundary, String name, String value) throws IOException {

@@ -54,8 +54,7 @@ public class AdminModerationAnalyticsService {
         long preventedSpam = 0;
         long adminRestored = eventRepository.countByRestoredByAdminTrue();
         long activeRestrictedUsers = restrictionRepository.countActiveRestrictedUsers(now);
-        long pendingReviewComments = reviewRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(r -> "PENDING_REVIEW".equals(r.getModerationStatus())).count();
+        long pendingReviewComments = reviewRepository.countByModerationStatus("PENDING_REVIEW");
 
         Map<String, long[]> timeline = new LinkedHashMap<>(); // [0]=violations, [1]=spam
         Map<String, Long> byViolationType = new LinkedHashMap<>();
@@ -63,18 +62,31 @@ public class AdminModerationAnalyticsService {
 
         for (ModerationEventEntity ev : events) {
             boolean isViolation = !ContentModerationService.DECISION_ALLOW.equals(ev.getDecision());
-            String bucket = ev.getCreatedAt().format(fmt);
-            long[] slot = timeline.computeIfAbsent(bucket, k -> new long[2]);
+            LocalDateTime createdAt = ev.getCreatedAt();
+            long[] slot = null;
+            if (createdAt != null) {
+                String bucket = createdAt.format(fmt);
+                slot = timeline.computeIfAbsent(bucket, k -> new long[2]);
+            }
             if (isViolation) {
-                slot[0]++;
-                hourlyViolations[ev.getCreatedAt().getHour()]++;
-                byViolationType.merge(ev.getViolationType(), 1L, Long::sum);
-                if ("REVIEW_COMMENT".equals(ev.getContentType())) blockedComments++;
-                if (ev.getContentType().startsWith("CHATBOT")) blockedChatbot++;
-                if ("SPAM".equals(ev.getViolationType()) || "SPAM_AD".equals(ev.getViolationType())
+                if (slot != null) {
+                    slot[0]++;
+                }
+                if (createdAt != null) {
+                    hourlyViolations[createdAt.getHour()]++;
+                }
+                String violationType = (ev.getViolationType() != null && !ev.getViolationType().isBlank())
+                        ? ev.getViolationType() : "UNKNOWN";
+                byViolationType.merge(violationType, 1L, Long::sum);
+                String contentType = ev.getContentType();
+                if ("REVIEW_COMMENT".equals(contentType)) blockedComments++;
+                if (contentType != null && contentType.startsWith("CHATBOT")) blockedChatbot++;
+                if ("SPAM".equals(violationType) || "SPAM_AD".equals(violationType)
                         || ContentModerationService.DECISION_RATE_LIMITED.equals(ev.getDecision())) {
                     preventedSpam++;
-                    slot[1]++;
+                    if (slot != null) {
+                        slot[1]++;
+                    }
                 }
             }
         }

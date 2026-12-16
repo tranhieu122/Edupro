@@ -356,4 +356,111 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
                         @Param("status") DocumentStatus status,
                         @Param("start") LocalDateTime start,
                         @Param("end") LocalDateTime end);
+
+        // =========================================================================
+        // Discovery Experience 12.0 — Aggregate & Bounded PUBLISHED-only Queries
+        // =========================================================================
+
+        @Query("select f.id, count(d.id) from Document d join d.department dep join dep.faculty f "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "group by f.id")
+        List<Object[]> countPublishedByFacultyId();
+
+        @Query("select dep.id, count(d.id) from Document d join d.department dep "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "group by dep.id")
+        List<Object[]> countPublishedByDepartmentId();
+
+        @Query("select dep.id, count(d.id) from Document d join d.department dep "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and dep.faculty.id = :facultyId "
+                        + "group by dep.id")
+        List<Object[]> countPublishedByDepartmentIdInFaculty(@Param("facultyId") Long facultyId);
+
+        @Query("select c.id, count(d.id) from Document d join d.category c "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "group by c.id")
+        List<Object[]> countPublishedByCategoryId();
+
+        @Query("select c.id, count(d.id) from Document d join d.category c join d.department dep "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and dep.faculty.id = :facultyId "
+                        + "group by c.id")
+        List<Object[]> countPublishedByCategoryIdInFaculty(@Param("facultyId") Long facultyId);
+
+        @Query("select count(d.id) from Document d join d.department dep "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and dep.faculty.id = :facultyId")
+        long countPublishedInFaculty(@Param("facultyId") Long facultyId);
+
+        @Query("select d.keywords from Document d "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and d.keywords is not null and trim(d.keywords) <> '' "
+                        + "order by d.viewCount desc, d.downloadCount desc, d.publishedAt desc, d.id desc")
+        List<String> findPublishedKeywords(Pageable pageable);
+
+        @Query("select d.keywords from Document d join d.department dep "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and dep.faculty.id = :facultyId "
+                        + "and d.keywords is not null and trim(d.keywords) <> '' "
+                        + "order by d.viewCount desc, d.downloadCount desc, d.publishedAt desc, d.id desc")
+        List<String> findPublishedKeywordsInFaculty(@Param("facultyId") Long facultyId, Pageable pageable);
+
+        @EntityGraph(attributePaths = { "category", "department", "department.faculty", "createdBy" })
+        @Query("select d from Document d "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "order by (d.viewCount + d.downloadCount * 2) desc, d.publishedAt desc, d.id desc")
+        List<Document> findPublishedTrendingCandidates(Pageable pageable);
+
+        @EntityGraph(attributePaths = { "category", "department", "department.faculty", "createdBy" })
+        @Query("select d from Document d "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "order by d.publishedAt desc, d.id desc")
+        List<Document> findPublishedRecentWithGraph(Pageable pageable);
+
+        @EntityGraph(attributePaths = { "category", "department", "department.faculty", "createdBy" })
+        @Query("select d from Document d join d.department dep "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and dep.faculty.id = :facultyId "
+                        + "order by (d.viewCount + d.downloadCount * 2) desc, d.publishedAt desc, d.id desc")
+        List<Document> findPublishedPopularInFaculty(@Param("facultyId") Long facultyId, Pageable pageable);
+
+        @EntityGraph(attributePaths = { "category", "department", "department.faculty", "createdBy" })
+        @Query("select d from Document d join d.department dep "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and dep.faculty.id = :facultyId "
+                        + "order by d.publishedAt desc, d.id desc")
+        List<Document> findPublishedRecentInFaculty(@Param("facultyId") Long facultyId, Pageable pageable);
+
+        @EntityGraph(attributePaths = { "category", "department", "department.faculty", "createdBy" })
+        @Query("select d from Document d where d.id in :ids and d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED")
+        List<Document> findPublishedByIdInWithGraph(@Param("ids") java.util.Collection<Long> ids);
+
+        @EntityGraph(attributePaths = { "category", "department", "department.faculty", "createdBy" })
+        @Query("select d from Document d left join d.category c left join d.department dep left join dep.faculty f "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.summary, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.keywords, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(c.name, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(dep.name, '')) like lower(concat('%', :keyword, '%')) "
+                        + "or lower(coalesce(f.name, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:facultyId is null or f.id = :facultyId) "
+                        + "and (:departmentId is null or dep.id = :departmentId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:licenseType is null or d.licenseType = :licenseType) "
+                        + "and (:languageCode = '' or lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode))")
+        Page<Document> searchPublishedWithOrganization(@Param("keyword") String keyword,
+                        @Param("categoryId") Long categoryId,
+                        @Param("facultyId") Long facultyId,
+                        @Param("departmentId") Long departmentId,
+                        @Param("resourceType") LearningResourceType resourceType,
+                        @Param("educationLevel") EducationLevel educationLevel,
+                        @Param("licenseType") LicenseType licenseType,
+                        @Param("languageCode") String languageCode,
+                        Pageable pageable);
 }

@@ -83,7 +83,7 @@ public class MaintenanceReportService {
                 var out = reflectionAgent.reflect(ReflectionInput.builder(
                                 "Kiểm chứng báo cáo bảo trì hệ thống EduRepo", baseSummary, ReflectionFlowType.NIGHT_AGENT_REPORT)
                         .actor(Set.of(RoleName.ADMIN), true)
-                        .modelVersion("edurepo-qwen35:2b")
+                        .modelVersion("configured-chat")
                         .build());
                 if (out.securityBlocked()) {
                     verified = false;
@@ -103,7 +103,7 @@ public class MaintenanceReportService {
                     "Thực thi " + executedTasks.size() + " tác vụ bảo trì an toàn: " + String.join(", ", keys),
                     "VERIFIED",
                     true,
-                    "edurepo-qwen35:2b",
+                    "configured-chat",
                     before == null ? 0 : (int) Math.round(before.overallScore()),
                     after == null ? 0 : (int) Math.round(after.overallScore()),
                     true

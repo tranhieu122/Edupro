@@ -39,7 +39,7 @@ public class CollaborationStore {
         return rows.getFirst();
     }
     public boolean transition(Snapshot expected, State next, Outcome outcome) {
-        if (expected.state().terminal()) return false;
+        if (!expected.state().allows(next)) return false;
         return jdbc.update("update agent9_workflows set state=?,outcome_json=?,updated_at=?,lock_version=lock_version+1 where workflow_id=? and owner_id=? and lock_version=?",
                 next.name(), outcome == null ? null : encode(outcome), System.currentTimeMillis(), expected.id(), expected.ownerId(), expected.version()) == 1;
     }
@@ -52,6 +52,16 @@ public class CollaborationStore {
     }
     public List<Map<String,Object>> adminTrace(String id) {
         return jdbc.queryForList("select task_id,agent_id,event_type,state,duration_ms,payload_json,created_at from agent9_journal where workflow_id=? order by created_at,event_id limit 200",id);
+    }
+    public List<EvidenceReference> checkpointEvidence(String workflow,long owner,String task) {
+        owned(workflow,owner);
+        var rows=jdbc.queryForList("select payload_json from agent9_journal where workflow_id=? and task_id=? and event_type='TASK_RESULT' and state='COMPLETED' order by created_at desc limit 1",workflow,task);
+        if(rows.isEmpty()) return List.of();
+        var references=json.readTree(rows.getFirst().get("payload_json").toString()).path("evidenceReferences");
+        if(!references.isArray() || references.size()>10) return List.of();
+        var result=new ArrayList<EvidenceReference>();
+        for(var reference:references) result.add(new EvidenceReference(reference.path("chunkId").asString(),reference.path("indexId").asString(),reference.path("contentHash").asString()));
+        return List.copyOf(result);
     }
     public List<Map<String,Object>> trace(String id, long owner) {
         owned(id, owner);

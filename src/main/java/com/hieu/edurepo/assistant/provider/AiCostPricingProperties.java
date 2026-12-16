@@ -14,13 +14,13 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "edurepo.ai.routing")
 public class AiCostPricingProperties {
 
-    private String fastModel = "gpt-5-nano";
-    private String standardModel = "gpt-5-nano";
+    private String fastModel = "gpt-6-luna";
+    private String standardModel = "gpt-6-luna";
     private String reasoningModel = "gpt-5-mini";
     private String defaultProvider = "openai";
     private String fallbackProvider = "local-keyword-fallback";
     private boolean allowPrivateDataOnExternalProvider = true;
-    private String allowedPrivateProviders = "openai,ollama,local";
+    private String allowedPrivateProviders = "openai,local";
     private String pricingEffectiveDate = "2026-12-06";
 
     /** Configured per-1M token input prices (USD) keyed by model name. */

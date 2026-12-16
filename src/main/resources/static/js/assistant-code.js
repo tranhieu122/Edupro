@@ -1018,7 +1018,7 @@ export function openCodeWorkspaceModal(doc, blockState, options = {}) {
     decorateButtonIcon(doc, copyCurrentBtn, 'copy', 'Sao chép');
     decorateButtonIcon(doc, downloadBtn, 'download', 'Tải file');
 
-    bar.append(modeEditBtn, modeDiffBtn, sideBtn, formatBtn, validateBtn, findToggleBtn, undoBtn, redoBtn, wrapToggleBtn, minimapBtn, fontDownBtn, fontUpBtn, restoreBtn, copyCurrentBtn, downloadBtn);
+    bar.append(modeEditBtn, modeDiffBtn, sideBtn, formatBtn, validateBtn, findToggleBtn, undoBtn, redoBtn, wrapToggleBtn, minimapBtn, fontDownBtn, fontUpBtn, restoreBtn, copyCurrentBtn);
     dialog.append(head, bar, findBar, issuesPanel, stage, statusBar);
     modal.append(dialog);
 
@@ -1212,6 +1212,7 @@ export function createCodeBlockElement(doc, rawInfo, bodyLines, options = {}) {
         });
 
         const addMenu = (label, tip, fn) => {
+            if (/^(?:Tải|Xuất)/u.test(label)) return null;
             const it = doc.createElement('button');
             it.type = 'button';
             it.className = 'assistant-table-menu-item';
@@ -1268,7 +1269,7 @@ export function createCodeBlockElement(doc, rawInfo, bodyLines, options = {}) {
         });
 
         menuWrap.append(moreBtn, menuPanel);
-        actions.append(editBtn, copyBtn, menuWrap);
+        actions.append(copyBtn);
     } else {
         actions.append(copyBtn);
     }

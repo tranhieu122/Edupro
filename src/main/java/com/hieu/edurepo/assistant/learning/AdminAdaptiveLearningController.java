@@ -23,9 +23,6 @@ public class AdminAdaptiveLearningController {
     private final FeedbackLearningService feedbackLearning;
     private final AdaptiveRagService adaptiveRag;
     private final AdaptiveKnowledgeGapService knowledgeGap;
-    private final AutomatedDatasetService datasetService;
-    private final ControlledFineTuningService fineTuning;
-    private final ModelRegistryService modelRegistry;
 
     public AdminAdaptiveLearningController(
             AdaptiveLearningOrchestratorService orchestrator,
@@ -33,10 +30,7 @@ public class AdminAdaptiveLearningController {
             FailureMemoryService failureMemory,
             FeedbackLearningService feedbackLearning,
             AdaptiveRagService adaptiveRag,
-            AdaptiveKnowledgeGapService knowledgeGap,
-            AutomatedDatasetService datasetService,
-            ControlledFineTuningService fineTuning,
-            ModelRegistryService modelRegistry
+            AdaptiveKnowledgeGapService knowledgeGap
     ) {
         this.orchestrator = orchestrator;
         this.experienceMemory = experienceMemory;
@@ -44,13 +38,8 @@ public class AdminAdaptiveLearningController {
         this.feedbackLearning = feedbackLearning;
         this.adaptiveRag = adaptiveRag;
         this.knowledgeGap = knowledgeGap;
-        this.datasetService = datasetService;
-        this.fineTuning = fineTuning;
-        this.modelRegistry = modelRegistry;
     }
 
-    public record ReasonBody(String reason) {}
-    public record PreflightBody(String datasetVersionId, boolean adminApproved) {}
 
     @GetMapping("/overview")
     public Map<String, Object> overview() {
@@ -85,38 +74,6 @@ public class AdminAdaptiveLearningController {
         return knowledgeGap.buildAdminGapReport();
     }
 
-    @GetMapping("/datasets/candidates")
-    public Map<String, Object> datasetCandidates(@RequestParam(required = false) String status) {
-        var items = datasetService.listCandidates(status);
-        return Map.of("total", items.size(), "items", items, "versions", datasetService.listVersions());
-    }
-
-    @PostMapping("/datasets/candidates/{candidateId}/approve")
-    public ResponseEntity<?> approveCandidate(@PathVariable String candidateId, Authentication auth) {
-        String actor = auth != null ? auth.getName() : "admin";
-        return datasetService.approveCandidate(candidateId, actor)
-                .<ResponseEntity<?>>map(c -> ResponseEntity.ok(Map.of("candidate", c, "overview", orchestrator.getLearningDashboardOverview())))
-                .orElseGet(() -> ResponseEntity.notFound().build());
-    }
-
-    @PostMapping("/datasets/candidates/{candidateId}/reject")
-    public ResponseEntity<?> rejectCandidate(
-            @PathVariable String candidateId, @RequestBody(required = false) ReasonBody body, Authentication auth) {
-        String actor = auth != null ? auth.getName() : "admin";
-        String reason = body != null ? body.reason() : "Từ chối bởi Quản trị viên.";
-        return datasetService.rejectCandidate(candidateId, actor, reason)
-                .<ResponseEntity<?>>map(c -> ResponseEntity.ok(Map.of("candidate", c, "overview", orchestrator.getLearningDashboardOverview())))
-                .orElseGet(() -> ResponseEntity.notFound().build());
-    }
-
-    @PostMapping("/datasets/versions/build")
-    public ResponseEntity<?> buildDatasetVersion(Authentication auth) {
-        String actor = auth != null ? auth.getName() : "admin";
-        return datasetService.buildVersionedDataset(actor)
-                .<ResponseEntity<?>>map(v -> ResponseEntity.ok(Map.of("version", v, "overview", orchestrator.getLearningDashboardOverview())))
-                .orElseGet(() -> ResponseEntity.badRequest().body(Map.of("error", "Chưa có mẫu ứng viên APPROVED để đóng gói phiên bản dataset.")));
-    }
-
     @PostMapping("/rag/rollback")
     public Map<String, Object> rollbackRag(Authentication auth) {
         String actor = auth != null ? auth.getName() : "admin";
@@ -124,55 +81,6 @@ public class AdminAdaptiveLearningController {
         return Map.of("activeStrategy", restored, "overview", orchestrator.getLearningDashboardOverview());
     }
 
-    @GetMapping("/models")
-    public Map<String, Object> models() {
-        return Map.of(
-                "activeProduction", modelRegistry.getActiveProductionModel(),
-                "versions", modelRegistry.listAllVersions(),
-                "history", modelRegistry.listDeploymentHistory()
-        );
-    }
-
-    @PostMapping("/models/{modelVersionId}/approve")
-    public ResponseEntity<?> approveModel(@PathVariable String modelVersionId, Authentication auth) {
-        String actor = auth != null ? auth.getName() : "admin";
-        try {
-            return modelRegistry.approveModel(modelVersionId, actor)
-                    .<ResponseEntity<?>>map(m -> ResponseEntity.ok(Map.of("model", m, "overview", orchestrator.getLearningDashboardOverview())))
-                    .orElseGet(() -> ResponseEntity.notFound().build());
-        } catch (IllegalStateException ex) {
-            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
-        }
-    }
-
-    @PostMapping("/models/{modelVersionId}/promote")
-    public ResponseEntity<?> promoteModel(@PathVariable String modelVersionId, Authentication auth) {
-        String actor = auth != null ? auth.getName() : "admin";
-        try {
-            return modelRegistry.promoteToProduction(modelVersionId, actor)
-                    .<ResponseEntity<?>>map(m -> ResponseEntity.ok(Map.of("model", m, "overview", orchestrator.getLearningDashboardOverview())))
-                    .orElseGet(() -> ResponseEntity.notFound().build());
-        } catch (IllegalStateException ex) {
-            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
-        }
-    }
-
-    @PostMapping("/models/rollback")
-    public ResponseEntity<?> rollbackModel(@RequestBody(required = false) ReasonBody body, Authentication auth) {
-        String actor = auth != null ? auth.getName() : "admin";
-        String reason = body != null ? body.reason() : "Admin yêu cầu rollback mô hình.";
-        return modelRegistry.rollbackProduction(actor, reason)
-                .<ResponseEntity<?>>map(m -> ResponseEntity.ok(Map.of("activeProduction", m, "overview", orchestrator.getLearningDashboardOverview())))
-                .orElseGet(() -> ResponseEntity.badRequest().body(Map.of("error", "Không có phiên bản rollback mục tiêu khả dụng.")));
-    }
-
-    @PostMapping("/finetune/preflight")
-    public ResponseEntity<?> preflightTraining(@RequestBody(required = false) PreflightBody body) {
-        if (body == null || body.datasetVersionId() == null || body.datasetVersionId().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Thiếu datasetVersionId."));
-        }
-        return ResponseEntity.ok(fineTuning.checkPreflight(body.datasetVersionId(), body.adminApproved(), Set.of(RoleName.ADMIN)));
-    }
 
     @PostMapping("/night-cycle/run")
     public Map<String, Object> runNightCycle(Authentication auth) {

@@ -30,7 +30,7 @@
 }
 .ranking-small-value-note {
     margin: .4rem 0 0;
-    color: #475569;
+    color: #000000;
     font-size: .74rem;
     line-height: 1.45;
 }
@@ -54,7 +54,7 @@
 }
 
 .ranking-chart-card.theme-amber .ranking-col-review-count {
-    color: #475569;
+    color: #000000;
     font-size: .69rem;
     font-weight: 700;
     white-space: nowrap;
@@ -62,7 +62,7 @@
 
 .ranking-chart-card.theme-amber .ranking-col-caption { height: 4.5rem; }
 .ranking-chart-card.theme-amber .ranking-column-gridlines { bottom: 5rem; }
-.ranking-rating-note { margin: .4rem 0 0; color: #475569; font-size: .76rem; font-weight: 650; }
+.ranking-rating-note { margin: .4rem 0 0; color: #000000; font-size: .76rem; font-weight: 650; }
 
 .ranking-chart-card.theme-green .ranking-compare-column,
 .dashboard-v2 .ranking-chart-card.theme-green .ranking-compare-column {

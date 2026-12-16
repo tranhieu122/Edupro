@@ -22,6 +22,7 @@ public class ContextAwareLearningIntent {
         CREATE_LEARNING_ROADMAP,
         START_LEARNING,
         CONTINUE_LEARNING,
+        SHOW_LEARNING_PROGRESS,
         SELECT_LEARNING_PHASE,
         EXPLAIN_PREVIOUS_CONTENT,
         REQUEST_EXAMPLE,
@@ -43,7 +44,7 @@ public class ContextAwareLearningIntent {
     ) {
         public boolean isTutorOrLearningIntent() {
             return switch (intent) {
-                case START_LEARNING, CONTINUE_LEARNING, SELECT_LEARNING_PHASE,
+                case START_LEARNING, CONTINUE_LEARNING, SHOW_LEARNING_PROGRESS, SELECT_LEARNING_PHASE,
                      EXPLAIN_PREVIOUS_CONTENT, REQUEST_EXAMPLE, REQUEST_EXERCISE,
                      SUBMIT_ANSWER, REVIEW_LESSON, SKIP_LESSON,
                      UPDATE_LEARNING_PROGRESS, UPDATE_LEARNING_ROADMAP -> true;
@@ -56,6 +57,9 @@ public class ContextAwareLearningIntent {
             "\\b(xay dung lo trinh|tao lo trinh|lap lo trinh|lo trinh hoc|learning roadmap|ke hoach hoc tap|study plan|soan (?:mot )?khoa hoc|tao (?:mot )?khoa hoc|thiet ke (?:mot )?khoa hoc|xay dung (?:mot )?khoa hoc|de cuong khoa hoc|khoa hoc ve|giao trinh hoc tap|syllabus|curriculum)\\b");
     private static final Pattern ROADMAP_UPDATE = Pattern.compile(
             "\\b(dieu chinh lo trinh|cap nhat lo trinh|sua lo trinh|doi muc tieu lo trinh|tang do kho|giam do kho|update roadmap|adjust roadmap)\\b");
+    private static final Pattern SHOW_PROGRESS = Pattern.compile(
+            "\\b(?:xem|hien thi|cho(?: toi|minh)?(?: xem)?)(?: lai)?\\s+(?:tien do(?: hoc tap)?|checklist|danh sach (?:cac )?bai hoc|toan bo bai hoc|lo trinh)\\b"
+            + "|^(?:tien do hoc tap|checklist|danh sach bai hoc)(?: cua (?:toi|minh))?[!?.\\s]*$");
     private static final Pattern CAREER = Pattern.compile(
             "\\b(tu van nghe nghiep|dinh huong nghe nghiep|chon nghe|career advice|career path|nen theo huong nao)\\b");
     private static final Pattern ASSESS = Pattern.compile(
@@ -95,6 +99,22 @@ public class ContextAwareLearningIntent {
         this.normalizer = normalizer;
     }
 
+    private static final Pattern EXPLICIT_ROADMAP_CREATE_VERB = Pattern.compile(
+            "\\b(xay dung|tao|lap|thiet ke|soan)\\s+(?:mot\\s+)?(?:lo trinh|ke hoach hoc|khoa hoc)\\b");
+    private static final Pattern CONCEPT_OR_ROADMAP_REFERENCE = Pattern.compile(
+            "\\b(trong|cua|o|tu|phan|muc|bai)\\s+lo\\s+trinh\\b"
+            + "|\\b(cu phap|y toi la|giai thich|la gi|vi du|khai niem|so sanh|phan biet|cach viet|cach dung|gioi thieu.*ve)\\b");
+
+    public static boolean isConceptOrReferenceToRoadmap(String foldedQuestion) {
+        if (foldedQuestion == null || foldedQuestion.isBlank()) return false;
+        return CONCEPT_OR_ROADMAP_REFERENCE.matcher(foldedQuestion).find()
+                && !EXPLICIT_ROADMAP_CREATE_VERB.matcher(foldedQuestion).find();
+    }
+
+    public static boolean isProgressRequest(String foldedQuestion) {
+        return foldedQuestion != null && SHOW_PROGRESS.matcher(foldedQuestion).find();
+    }
+
     public DetectionResult detect(String rawQuestion, boolean hasActiveLearningContext, boolean hasPendingExercise) {
         if (rawQuestion == null || rawQuestion.isBlank()) {
             return new DetectionResult(Intent.GENERAL_QUESTION, List.of(), null, null, false);
@@ -109,10 +129,13 @@ public class ContextAwareLearningIntent {
         }
 
         // 1. Explicit non-context-dependent mentor intents
+        if (hasActiveLearningContext && isProgressRequest(folded)) {
+            return new DetectionResult(Intent.SHOW_LEARNING_PROGRESS, weeks, phase, lesson, true);
+        }
         if (ROADMAP_UPDATE.matcher(folded).find()) {
             return new DetectionResult(Intent.UPDATE_LEARNING_ROADMAP, weeks, phase, lesson, true);
         }
-        if (ROADMAP_CREATE.matcher(folded).find()) {
+        if (ROADMAP_CREATE.matcher(folded).find() && !isConceptOrReferenceToRoadmap(folded)) {
             return new DetectionResult(Intent.CREATE_LEARNING_ROADMAP, weeks, phase, lesson, false);
         }
         if (CAREER.matcher(folded).find()) {

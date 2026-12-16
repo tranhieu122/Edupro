@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.LongAdder;
  * Thread-safe real telemetry and PII-sanitized Experience Memory for Reflection Agent 7.0 (§8, §9, §10).
  *
  * <p>All counters and charts are computed strictly from real runtime executions (zero mock data).
- * Persists sanitized experience records to {@code local-trainer/reports/reflection_experience_memory.json}
+ * Persists sanitized experience records to {@code .data/agents/reports/reflection_experience_memory.json}
  * without storing passwords, OTPs, secrets, or private user conversations.</p>
  */
 @Service
@@ -310,8 +310,8 @@ public class ReflectionMetricsService {
     }
 
     private Path resolveMemoryFile() {
-        String dir = assistantProperties != null ? assistantProperties.getLocalTrainerDir() : "local-trainer";
-        Path base = (dir == null || dir.isBlank()) ? Path.of("local-trainer") : Path.of(dir);
+        String dir = assistantProperties != null ? assistantProperties.getAgentDataDir() : ".data/agents";
+        Path base = (dir == null || dir.isBlank()) ? Path.of(".data/agents") : Path.of(dir);
         return base.resolve("reports").resolve("reflection_experience_memory.json").toAbsolutePath().normalize();
     }
 

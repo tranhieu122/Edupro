@@ -61,7 +61,7 @@ public class OrganizationManagementController {
     @GetMapping
     public String list(@RequestParam(defaultValue = "") String keyword,
                        @RequestParam(required = false) Boolean active, Model model) {
-        addData(model);
+        model.addAttribute("activeFaculties", facultyRepository.findByActiveTrueOrderByNameAsc());
         model.addAttribute("keyword", keyword);
         model.addAttribute("selectedActive", active);
         String query = keyword.trim().toLowerCase(java.util.Locale.ROOT);

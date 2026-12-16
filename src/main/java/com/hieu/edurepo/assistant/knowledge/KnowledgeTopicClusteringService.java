@@ -65,7 +65,7 @@ public class KnowledgeTopicClusteringService {
         seed("ai_dl", "Deep Learning", DOMAIN_AI, "ai_ml", List.of("deep learning", "hoc sau", "neural network", "mang no ron", "cnn", "rnn", "backpropagation", "pytorch"));
         seed("ai_cv", "Computer Vision", DOMAIN_AI, "ai_dl", List.of("computer vision", "thi giac may tinh", "yolo", "object detection", "opencv", "image segmentation"));
         seed("ai_nlp", "NLP", DOMAIN_AI, "ai_dl", List.of("nlp", "xu ly ngon ngu tu nhien", "tokenization", "transformer", "bert", "named entity"));
-        seed("ai_llm", "Large Language Models", DOMAIN_AI, "ai_nlp", List.of("llm", "large language model", "mo hinh ngon ngu lon", "qlora", "lora", "fine tuning", "qwen", "ollama"));
+        seed("ai_llm", "Large Language Models", DOMAIN_AI, "ai_nlp", List.of("llm", "large language model", "mo hinh ngon ngu lon", "qlora", "lora", "fine tuning", "chatApi"));
         seed("ai_rag", "RAG", DOMAIN_AI, "ai_llm", List.of("rag", "retrieval augmented generation", "hybrid search", "bm25", "reranking", "vector database", "chunking", "embedding"));
         seed("ai_agent", "AI Agent", DOMAIN_AI, "ai_llm", List.of("ai agent", "multi agent", "tool calling", "reflection agent", "autonomous agent", "orchestrator"));
         seed("ai_rl", "Reinforcement Learning", DOMAIN_AI, "ai_ml", List.of("reinforcement learning", "hoc tang cuong", "q learning", "markov", "ppo", "rlhf"));

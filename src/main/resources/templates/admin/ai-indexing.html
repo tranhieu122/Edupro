@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Quản trị Lập chỉ mục Tài liệu AI &amp; OCR cục bộ dành cho Quản trị viên EduRepo.">
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
     <title>Quản trị Lập chỉ mục Tài liệu AI | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
     <style>
         .aix-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:600; }
         .aix-badge.is-ready { background:#dcfce7; color:#166534; }
@@ -18,7 +19,7 @@
         .aix-table-wrap { overflow-x:auto; margin-top:12px; }
         .aix-table { width:100%; border-collapse:collapse; font-size:13.5px; }
         .aix-table th, .aix-table td { padding:10px 12px; border-bottom:1px solid var(--border-subtle, #e2e8f0); text-align:left; vertical-align:middle; }
-        .aix-table th { font-weight:600; color:var(--text-muted, #475569); background:var(--surface-muted, #f8fafc); white-space:nowrap; }
+        .aix-table th { font-weight:600; color:var(--text-muted, #000000); background:var(--surface-muted, #f8fafc); white-space:nowrap; }
         .aix-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:10px; }
         .aix-filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
         .aix-filters select, .aix-filters input { padding:7px 10px; border:1px solid var(--border-subtle, #cbd5e1); border-radius:8px; font-size:13.5px; background:var(--surface-card, #fff); color:var(--text-primary, #0f172a); }
@@ -160,7 +161,7 @@
                     <input type="search" data-aix-filter="q" placeholder="Tìm ID, tiêu đề, tên file, mã lỗi…" aria-label="Tìm kiếm tài liệu">
                 </div>
                 <div class="aix-filters">
-                    <span data-aix="pagingInfo" style="font-size:13px;color:#475569;">0 tài liệu</span>
+                    <span data-aix="pagingInfo" style="font-size:13px;color:#000000;">0 tài liệu</span>
                     <button type="button" class="btn btn-secondary btn-sm" data-aix-page="prev">← Trước</button>
                     <button type="button" class="btn btn-secondary btn-sm" data-aix-page="next">Sau →</button>
                 </div>

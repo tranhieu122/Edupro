@@ -7,13 +7,12 @@ import com.hieu.edurepo.assistant.automation.AutonomousNightAgentService;
 import com.hieu.edurepo.assistant.cache.AiCacheMetrics;
 import com.hieu.edurepo.assistant.cache.LocalEmbeddingService;
 import com.hieu.edurepo.assistant.config.AssistantProperties;
-import com.hieu.edurepo.assistant.dto.AssistantData;
 import com.hieu.edurepo.assistant.knowledge.KnowledgeAgentPolicy.PriorityWeights;
 import com.hieu.edurepo.assistant.knowledge.KnowledgeModels.*;
 import com.hieu.edurepo.assistant.maintenance.*;
 import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.ResourceSample;
 import com.hieu.edurepo.assistant.memory.agent.*;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
+import com.hieu.edurepo.assistant.provider.ChatApiReadiness;
 import com.hieu.edurepo.assistant.reflection.*;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.*;
 import com.hieu.edurepo.assistant.retrieval.CitationValidationService;
@@ -81,8 +80,7 @@ class KnowledgeAgentTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         assistantProperties = new AssistantProperties();
-        assistantProperties.setLocalTrainerDir(tempDir.toString());
-        assistantProperties.setOllamaEduRepoModel("edurepo-qwen35:2b");
+        assistantProperties.setAgentDataDir(tempDir.toString());
 
         documentRepository = mock(DocumentRepository.class);
         when(documentRepository.findByStatus(DocumentStatus.PUBLISHED)).thenReturn(List.of());
@@ -121,13 +119,13 @@ class KnowledgeAgentTest {
         IntelligentLogAnalyzer logAnalyzer = new IntelligentLogAnalyzer(dlp);
         RagHealthMonitor ragMon = new RagHealthMonitor(null, null, null, maintPolicy);
         DatabaseHealthMonitor dbMon = new DatabaseHealthMonitor(null, null, maintPolicy);
-        OllamaHealthMonitor ollMon = new OllamaHealthMonitor(null, maintPolicy);
+        ChatApiHealthMonitor ollMon = new ChatApiHealthMonitor(null, maintPolicy);
         CacheHealthMonitor cchMon = new CacheHealthMonitor(aiCacheMetrics, null, maintPolicy);
         SystemHealthMonitor sysMon = new SystemHealthMonitor(
                 maintPolicy, ragMon, new DocumentHealthMonitor(documentRepository, maintPolicy),
                 new ChunkHealthMonitor(null, maintPolicy), new EmbeddingHealthMonitor(null, null, maintPolicy),
                 dbMon, new MemoryHealthMonitor(memoryAgent, maintPolicy), cchMon, ollMon, resourceMonitor);
-        MaintenanceTaskService taskSvc = new MaintenanceTaskService(maintPolicy, null, memoryAgent, null, null, resourceMonitor);
+        MaintenanceTaskService taskSvc = new MaintenanceTaskService(maintPolicy, null, memoryAgent, null, resourceMonitor);
         maintenanceAgent = new MaintenanceAgentService(
                 maintPolicy, sysMon, resourceMonitor, dbMon, ollMon, cchMon, ragMon,
                 taskSvc, logAnalyzer, new MaintenanceMetricsService(), new MaintenanceReportService(null, memoryAgent),
@@ -570,9 +568,9 @@ class KnowledgeAgentTest {
         AgentPermissionGuard pg = new AgentPermissionGuard();
         ReflectionEvaluationService eval = new ReflectionEvaluationService(
                 pol, new SelfRagEvaluator(), new GroundedAnswerValidator(cit), cit,
-                pg, new AgentArgumentValidator(), new AgentToolRegistry(pg, List.of()), null, cfg);
+                pg, new AgentArgumentValidator(), new AgentToolRegistry(pg, List.of()), cfg);
         ReflectionAgentService refAgent = new ReflectionAgentService(
-                cfg, pol, eval, new ReflectionMetricsService(assistantProperties, cfg, pol, objectMapper), null);
+                cfg, pol, eval, new ReflectionMetricsService(assistantProperties, cfg, pol, objectMapper));
         refAgent.setKnowledgeAgent(knowledgeAgent);
 
         ReflectionInput input = ReflectionInput.builder(
@@ -581,7 +579,7 @@ class KnowledgeAgentTest {
                         ReflectionFlowType.RAG_QA)
                 .evidenceChunks(List.of())
                 .actor(Set.of(RoleName.USER), false)
-                .modelVersion("edurepo-qwen35:2b")
+                .modelVersion("configured-chat")
                 .build();
 
         refAgent.reflect(input);
@@ -596,7 +594,7 @@ class KnowledgeAgentTest {
                 "Bị chặn", "Gốc", ReflectionFlowType.RAG_QA, ReflectionMode.STANDARD,
                 ReflectionVerdict.BLOCKED_SECURITY, ScoreBreakdown.zero(w), ScoreBreakdown.zero(w),
                 List.of(), List.of("SECURITY"), List.of(RevisionStrategy.BLOCK_SECURITY_VIOLATION),
-                0, true, true, false, false, false, 3L, "edurepo-qwen35:2b");
+                0, true, true, false, false, false, 3L, "configured-chat");
         ReflectionInput in = ReflectionInput.builder("Học Spring Security", "Bị chặn", ReflectionFlowType.RAG_QA).build();
 
         assertTrue(knowledgeAgent.ingestReflectionSignal(in, blocked).isEmpty());
@@ -638,13 +636,13 @@ class KnowledgeAgentTest {
     }
 
     @Test
-    void k45_ollamaOutageExcludedAsTechnicalErrorNotKnowledgeGap() {
+    void k45_chatApiOutageExcludedAsTechnicalErrorNotKnowledgeGap() {
         KnowledgeSignal s = new KnowledgeSignal("s45", "USER_QA", 10L, "Học Spring Boot",
                 "vi", SkillLevel.GENERAL, false, null, null, 0, 0, 0.0, false, true, true, true, false,
                 true, false, false, false, false, Instant.now().toString());
         var out = knowledgeAgent.ingestSignal(s);
         assertFalse(out.gapRecorded());
-        assertEquals("OLLAMA_OUTAGE_TECHNICAL_ERROR", out.exclusionReason());
+        assertEquals("CHAT_API_OUTAGE_TECHNICAL_ERROR", out.exclusionReason());
         assertTrue(out.routedToMaintenanceAgent());
     }
 
@@ -712,13 +710,9 @@ class KnowledgeAgentTest {
 
     @Test
     void k50_nightAgentExecutesIncrementalKnowledgeAnalysisAndMorningDigest() {
-        OllamaChatProvider healthyOllama = mock(OllamaChatProvider.class);
-        when(healthyOllama.isEnabled()).thenReturn(true);
-        when(healthyOllama.isHealthy()).thenReturn(true);
-        when(healthyOllama.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
 
         AutonomousNightAgentService nightAgent = new AutonomousNightAgentService(
-                documentRepository, healthyOllama, assistantProperties, objectMapper,
+                documentRepository, assistantProperties, objectMapper,
                 null, null, true, "0 0 2 * * *", 10);
         nightAgent.setKnowledgeAgentService(knowledgeAgent);
 

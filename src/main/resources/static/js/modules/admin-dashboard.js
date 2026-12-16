@@ -956,16 +956,16 @@ async function createStructureTreemap(dashboard) {
                 top: '41%',
                 itemGap: 4,
                 textStyle: {
-                    color: '#0f172a',
+                    color: '#000000',
                     fontFamily,
-                    fontSize: 26,
+                    fontSize: 28,
                     fontWeight: 800
                 },
                 subtextStyle: {
-                    color: '#64748b',
+                    color: '#000000',
                     fontFamily,
                     fontSize: 12,
-                    fontWeight: 600
+                    fontWeight: 700
                 }
             },
             tooltip: {
@@ -1073,6 +1073,8 @@ async function createStructureTreemap(dashboard) {
             });
         }
         chart.resize();
+        canvas._currentMode = mode;
+        canvas._chartViewerRefreshStats?.();
     };
 
     const initialTab = dashboard.querySelector('[data-dashboard-tab].is-active')?.dataset?.dashboardTab || 'category';
@@ -1086,10 +1088,23 @@ async function createStructureTreemap(dashboard) {
             'Số học liệu': item.value,
             'Tỷ lệ': `${item.percentText ?? ''}%`
         })),
-        getStats: () => [{
-            label: 'Tổng học liệu',
-            value: (chart.getOption().series?.[0]?.data || []).reduce((sum, item) => sum + Number(item.value || 0), 0)
-        }]
+        getStats: () => {
+            const items = chart.getOption().series?.[0]?.data || [];
+            const total = items.reduce((sum, item) => sum + Number(item.value || 0), 0);
+            const top = items[0];
+            const isFaculty = canvas._currentMode === 'faculty';
+            const stats = [
+                { label: 'Tổng học liệu', value: total },
+                { label: isFaculty ? 'Số khoa' : 'Số danh mục', value: items.length }
+            ];
+            if (top) {
+                stats.push({
+                    label: 'Dẫn đầu',
+                    formatted: `${top.name} (${top.percentText}%)`
+                });
+            }
+            return stats;
+        }
     });
 
     const onResize = () => chart.resize();

@@ -1,50 +1,71 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${notification.title + ' | EduRepo'}">Chi tiết thông báo | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.29')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
 <div class="page-shell">
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
-    <main id="main-content" class="content workspace-content notifications-page">
-        <header class="workspace-heading">
-            <div>
-                <span class="workspace-kicker">Chi tiết thông báo</span>
+    <main id="main-content" class="content workspace-content notifications-page ntf-page">
+
+        <!-- Editorial Header -->
+        <header class="ntf-hero">
+            <div class="ntf-hero-copy">
+                <span class="ntf-eyebrow">Chi tiết thông báo</span>
                 <h1 th:text="${notification.title}">Tiêu đề thông báo</h1>
-                <p class="subtitle" th:text="|Người gửi: ${notification.senderName}|">Người gửi</p>
+                <p class="ntf-hero-sub" th:text="|Người gửi: ${notification.senderName}|">Người gửi</p>
             </div>
-            <div class="workspace-actions">
-                <a class="button button-secondary" th:href="@{/notifications}">Quay lại danh sách</a>
+            <div class="ntf-hero-actions">
+                <a class="ntf-btn-ghost" th:href="@{/notifications}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    Quay lại danh sách
+                </a>
             </div>
         </header>
 
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
-        <article class="notification-detail-card" th:classappend="${!notification.read} ? ' is-unread' : ''">
-            <div class="notification-detail-top">
-                <span class="status-pill" th:classappend="| notification-level-${#strings.toLowerCase(notification.level.name())}|"
+        <!-- Reading Card 2.0 -->
+        <article class="ntf-detail-card">
+            <div class="ntf-detail-head">
+                <span class="ntf-level-pill"
+                      th:classappend="| ntf-level-pill--${#strings.toLowerCase(notification.level.name())}|"
                       th:text="${notification.level.label}">Mức độ</span>
-                <span class="read-state" th:text="${notification.read ? 'Đã đọc' : 'Chưa đọc'}">Trạng thái</span>
+                <span class="ntf-state-pill" th:classappend="${!notification.read ? ' is-unread' : ''}"
+                      th:text="${notification.read ? 'Đã đọc' : 'Chưa đọc'}">Trạng thái</span>
             </div>
-            <p class="notification-body" th:text="${notification.message}">Nội dung thông báo</p>
-            <dl class="notification-detail-meta">
-                <div><dt>Thời gian gửi</dt><dd th:text="${#temporals.format(notification.sendAt, 'dd/MM/yyyy HH:mm')}">--</dd></div>
-                <div><dt>Thời gian tạo</dt><dd th:text="${#temporals.format(notification.createdAt, 'dd/MM/yyyy HH:mm')}">--</dd></div>
-                <div><dt>Thời gian đọc</dt><dd th:text="${notification.readAt == null ? 'Chưa đọc' : #temporals.format(notification.readAt, 'dd/MM/yyyy HH:mm')}">--</dd></div>
+
+            <p class="ntf-detail-body" th:text="${notification.message}">Nội dung thông báo</p>
+
+            <dl class="ntf-detail-meta">
+                <div>
+                    <dt>Thời gian gửi</dt>
+                    <dd th:text="${#temporals.format(notification.sendAt, 'dd/MM/yyyy HH:mm')}">--</dd>
+                </div>
+                <div>
+                    <dt>Thời gian tạo</dt>
+                    <dd th:text="${#temporals.format(notification.createdAt, 'dd/MM/yyyy HH:mm')}">--</dd>
+                </div>
+                <div>
+                    <dt>Thời gian đọc</dt>
+                    <dd th:text="${notification.readAt == null ? 'Chưa đọc' : #temporals.format(notification.readAt, 'dd/MM/yyyy HH:mm')}">--</dd>
+                </div>
             </dl>
-            <div style="display: flex; gap: 0.75rem; align-items: center; margin-top: 1.25rem;">
+
+            <div class="ntf-detail-actions">
                 <a th:if="${notification.type != null && notification.type.name() == 'SUBMITTER_REQUEST_CREATED'}"
                    th:href="@{/admin/submitter-requests}"
-                   class="button">Xem danh sách xét duyệt →</a>
+                   class="ntf-btn-primary">Xem danh sách xét duyệt →</a>
                 <a th:if="${notification.type != null && (notification.type.name() == 'SUBMITTER_REQUEST_APPROVED' || notification.type.name() == 'SUBMITTER_REQUEST_REJECTED')}"
                    th:href="@{/submitter-request}"
-                   class="button">Xem trạng thái yêu cầu →</a>
+                   class="ntf-btn-primary">Xem trạng thái yêu cầu →</a>
                 <form th:if="${!notification.read}" th:action="@{/notifications/{id}/read(id=${notification.id})}" method="post" style="margin: 0;">
-                    <button class="button button-secondary" type="submit">Đánh dấu đã đọc</button>
+                    <button class="ntf-btn-ghost" type="submit">✓ Đánh dấu đã đọc</button>
                 </form>
             </div>
         </article>

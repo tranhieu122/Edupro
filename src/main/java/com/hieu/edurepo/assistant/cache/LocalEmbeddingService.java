@@ -2,7 +2,7 @@ package com.hieu.edurepo.assistant.cache;
 
 /**
  * Local zero-API-cost embedding engine for L3 Semantic Cache.
- * Must NEVER call OpenAI Embedding API, Ollama, or Gemini.
+ * Must NEVER call OpenAI Embedding API, ChatApi, or Gemini.
  */
 public interface LocalEmbeddingService {
 

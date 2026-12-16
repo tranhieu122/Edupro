@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p>Coordinates Gap Detection, Topic Clustering, Demand Analysis, 6-Factor Priority,
  * Multi-Factor Coverage, Relational Knowledge Map, Recommendations, Automatic Verification,
- * Restart Persistence ({@code local-trainer/reports/knowledge_gap_store.json}), Reflection
+ * Restart Persistence ({@code .data/agents/reports/knowledge_gap_store.json}), Reflection
  * signal ingestion, Maintenance technical handoff, Security enforcement, and Night Agent digests.
  * Strictly NEVER auto-searches Internet, NEVER auto-downloads/publishes documents, and NEVER
  * mutates MySQL categories.</p>
@@ -427,8 +427,8 @@ public class KnowledgeAgentService {
     }
 
     private Path resolveStoreFile() {
-        String dir = assistantProperties != null ? assistantProperties.getLocalTrainerDir() : "local-trainer";
-        Path base = (dir == null || dir.isBlank()) ? Path.of("local-trainer") : Path.of(dir);
+        String dir = assistantProperties != null ? assistantProperties.getAgentDataDir() : ".data/agents";
+        Path base = (dir == null || dir.isBlank()) ? Path.of(".data/agents") : Path.of(dir);
         return base.resolve("reports").resolve("knowledge_gap_store.json").toAbsolutePath().normalize();
     }
 

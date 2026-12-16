@@ -36,11 +36,8 @@ public class MaintenancePolicy {
     private volatile int maxRetainedResourceSamples = 360;
     private volatile int maxRetainedRuns = 60;
 
-    /** Explicitly allowed intermediate cleanup subdirs inside local-trainer — NEVER includes adapters or rollback backups (§24). */
+    /** Explicitly allowed intermediate cleanup subdirs inside .data/agents — NEVER includes adapters or rollback backups (§24). */
     private static final Set<String> SAFE_CLEANUP_SUBDIRS = Set.of(
-            "models/merged",
-            "models/gguf",
-            "checkpoints",
             "tmp"
     );
 
@@ -57,7 +54,7 @@ public class MaintenancePolicy {
         componentWeights.put(HealthComponent.DATABASE_HEALTH, 10.0);
         componentWeights.put(HealthComponent.MEMORY_HEALTH, 10.0);
         componentWeights.put(HealthComponent.CACHE_HEALTH, 5.0);
-        componentWeights.put(HealthComponent.OLLAMA_HEALTH, 10.0);
+        componentWeights.put(HealthComponent.CHAT_API_HEALTH, 10.0);
         componentWeights.put(HealthComponent.RESOURCE_HEALTH, 5.0);
     }
 

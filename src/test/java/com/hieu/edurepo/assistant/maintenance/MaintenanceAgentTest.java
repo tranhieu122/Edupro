@@ -10,11 +10,11 @@ import com.hieu.edurepo.assistant.maintenance.DocumentHealthMonitor.DocumentProb
 import com.hieu.edurepo.assistant.maintenance.EmbeddingHealthMonitor.EmbeddingSample;
 import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.*;
 import com.hieu.edurepo.assistant.maintenance.MemoryHealthMonitor.MemoryProbeInput;
-import com.hieu.edurepo.assistant.maintenance.OllamaHealthMonitor.OllamaProbeInput;
+import com.hieu.edurepo.assistant.maintenance.ChatApiHealthMonitor.ChatApiProbeInput;
 import com.hieu.edurepo.assistant.maintenance.RagHealthMonitor.RagDiagnosticsInput;
 import com.hieu.edurepo.assistant.maintenance.CacheHealthMonitor.CacheProbeInput;
 import com.hieu.edurepo.assistant.memory.agent.*;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
+import com.hieu.edurepo.assistant.provider.ChatApiReadiness;
 import com.hieu.edurepo.assistant.security.agent.*;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.RoleName;
@@ -55,7 +55,7 @@ class MaintenanceAgentTest {
     private DatabaseHealthMonitor dbMonitor;
     private MemoryHealthMonitor memMonitor;
     private CacheHealthMonitor cacheMonitor;
-    private OllamaHealthMonitor ollamaMonitor;
+    private ChatApiHealthMonitor chatApiMonitor;
     private ResourceHealthMonitor resourceMonitor;
     private SystemHealthMonitor systemHealthMonitor;
     private IntelligentLogAnalyzer logAnalyzer;
@@ -67,7 +67,7 @@ class MaintenanceAgentTest {
     private SecurityAgentService securityAgent;
     private AiResponseCacheService cacheService;
     private DocumentRepository documentRepository;
-    private OllamaChatProvider ollamaProvider;
+    private ChatApiReadiness chatApiProvider;
     private ObjectMapper objectMapper;
     private AssistantProperties assistantProperties;
 
@@ -75,8 +75,7 @@ class MaintenanceAgentTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         assistantProperties = new AssistantProperties();
-        assistantProperties.setLocalTrainerDir(tempDir.toString());
-        assistantProperties.setOllamaEduRepoModel("edurepo-qwen35:2b");
+        assistantProperties.setAgentDataDir(tempDir.toString());
 
         policy = new MaintenancePolicy();
         documentRepository = mock(DocumentRepository.class);
@@ -85,11 +84,10 @@ class MaintenanceAgentTest {
         when(documentRepository.findTopViewedByCumulativeCount(any(), any())).thenReturn(List.of());
         when(documentRepository.countByStatus(DocumentStatus.PUBLISHED)).thenReturn(10L);
 
-        ollamaProvider = mock(OllamaChatProvider.class);
-        when(ollamaProvider.isEnabled()).thenReturn(true);
-        when(ollamaProvider.isHealthy()).thenReturn(true);
-        when(ollamaProvider.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
-        when(ollamaProvider.listInstalledModels(anyBoolean())).thenReturn(List.of("edurepo-qwen35:2b", "nomic-embed-text:latest"));
+        chatApiProvider = mock(ChatApiReadiness.class);
+        when(chatApiProvider.isEnabled()).thenReturn(true);
+        when(chatApiProvider.isAvailable()).thenReturn(true);
+        when(chatApiProvider.model()).thenReturn("configured-chat");
 
         cacheService = mock(AiResponseCacheService.class);
         when(cacheService.purgeExpiredAndInvalidated()).thenReturn(2);
@@ -119,21 +117,21 @@ class MaintenanceAgentTest {
         dbMonitor = new DatabaseHealthMonitor(null, null, policy);
         memMonitor = new MemoryHealthMonitor(memoryAgent, policy);
         cacheMonitor = new CacheHealthMonitor(aiCacheMetrics, null, policy);
-        ollamaMonitor = new OllamaHealthMonitor(ollamaProvider, policy);
+        chatApiMonitor = new ChatApiHealthMonitor(chatApiProvider, policy);
         resourceMonitor = new ResourceHealthMonitor(policy);
         // Seed one clean sample so heavy tasks are allowed by default in unit tests
         resourceMonitor.recordSample(new ResourceSample(25.0, 40.0, 35.0, 10.0, 20.0, 45.0, 120.0, 50.0, 32, 0, 0, Instant.now().toString()));
 
         systemHealthMonitor = new SystemHealthMonitor(
                 policy, ragMonitor, docMonitor, chunkMonitor, embMonitor,
-                dbMonitor, memMonitor, cacheMonitor, ollamaMonitor, resourceMonitor);
+                dbMonitor, memMonitor, cacheMonitor, chatApiMonitor, resourceMonitor);
 
         logAnalyzer = new IntelligentLogAnalyzer(dlpSvc);
-        taskService = new MaintenanceTaskService(policy, securityAgent, memoryAgent, cacheService, null, resourceMonitor);
+        taskService = new MaintenanceTaskService(policy, securityAgent, memoryAgent, cacheService, resourceMonitor);
         metricsService = new MaintenanceMetricsService();
         reportService = new MaintenanceReportService(null, memoryAgent);
         maintenanceAgent = new MaintenanceAgentService(
-                policy, systemHealthMonitor, resourceMonitor, dbMonitor, ollamaMonitor,
+                policy, systemHealthMonitor, resourceMonitor, dbMonitor, chatApiMonitor,
                 cacheMonitor, ragMonitor, taskService, logAnalyzer, metricsService, reportService,
                 assistantProperties, false);
     }
@@ -438,7 +436,7 @@ class MaintenanceAgentTest {
     }
 
     // -------------------------------------------------------------------------
-    // §8, §11 Database & Ollama Health Monitor Tests (m29–m33)
+    // §8, §11 Database & ChatApi Health Monitor Tests (m29–m33)
     // -------------------------------------------------------------------------
 
     @Test
@@ -459,26 +457,26 @@ class MaintenanceAgentTest {
     }
 
     @Test
-    void m31_ollamaDisconnectedTriggersCriticalAndGracefulDegradation() {
-        var res = ollamaMonitor.evaluateProbe(new OllamaProbeInput(false, "edurepo-qwen35:2b", false, 0, 0, 0, 0, 0, 1, 0, false, false, false, false));
+    void m31_chatApiDisconnectedTriggersCriticalAndGracefulDegradation() {
+        var res = chatApiMonitor.evaluateProbe(new ChatApiProbeInput(false, "configured-chat", false, 0, 0, 0, 0, 0, 1, 0, false, false, false, false));
         assertTrue(res.criticalCondition());
         assertEquals(0.0, res.scorePercent());
-        assertTrue(res.findings().stream().anyMatch(f -> "OLLAMA_DISCONNECTED".equals(f.category())));
+        assertTrue(res.findings().stream().anyMatch(f -> "CHAT_API_DISCONNECTED".equals(f.category())));
     }
 
     @Test
-    void m32_ollamaMissingActiveModelTriggersCritical() {
-        var res = ollamaMonitor.evaluateProbe(new OllamaProbeInput(true, "edurepo-qwen35:2b", false, 0, 0, 100, 0, 0, 0, 0, true, true, true, true));
+    void m32_chatApiMissingActiveModelTriggersCritical() {
+        var res = chatApiMonitor.evaluateProbe(new ChatApiProbeInput(true, "configured-chat", false, 0, 0, 100, 0, 0, 0, 0, true, true, true, true));
         assertTrue(res.criticalCondition());
-        assertTrue(res.findings().stream().anyMatch(f -> "OLLAMA_MODEL_MISSING".equals(f.category())));
+        assertTrue(res.findings().stream().anyMatch(f -> "CHAT_API_MODEL_MISSING".equals(f.category())));
     }
 
     @Test
-    void m33_ollamaOomAndFailedFourCapabilitySmokeDetected() {
-        var res = ollamaMonitor.evaluateProbe(new OllamaProbeInput(true, "edurepo-qwen35:2b", true, 400, 35.0, 90.0, 2, 1, 0, 1, true, false, false, true));
+    void m33_chatApiOomAndFailedFourCapabilitySmokeDetected() {
+        var res = chatApiMonitor.evaluateProbe(new ChatApiProbeInput(true, "configured-chat", true, 400, 35.0, 90.0, 2, 1, 0, 1, true, false, false, true));
         assertTrue(res.criticalCondition());
-        assertTrue(res.findings().stream().anyMatch(f -> "OLLAMA_OOM_DETECTED".equals(f.category())));
-        assertTrue(res.findings().stream().anyMatch(f -> "OLLAMA_CAPABILITY_SMOKE_FAILED".equals(f.category())));
+        assertTrue(res.findings().stream().anyMatch(f -> "CHAT_API_OOM_DETECTED".equals(f.category())));
+        assertTrue(res.findings().stream().anyMatch(f -> "CHAT_API_CAPABILITY_SMOKE_FAILED".equals(f.category())));
     }
 
     // -------------------------------------------------------------------------
@@ -556,11 +554,11 @@ class MaintenanceAgentTest {
     @Test
     void m41_systemHealthCoverageExcludesUnmeasuredComponentsFrom100Percent() {
         ComponentHealthResult dbOk = dbMonitor.evaluateProbe(new DatabaseProbeInput(true, 5, 1, 2, 10, 0, 0, 59, 0, 0, 0, null));
-        ComponentHealthResult ollOk = ollamaMonitor.evaluateProbe(new OllamaProbeInput(true, "edurepo-qwen35:2b", true, 50, 60, 100, 0, 0, 0, 0, true, true, true, true));
+        ComponentHealthResult ollOk = chatApiMonitor.evaluateProbe(new ChatApiProbeInput(true, "configured-chat", true, 50, 60, 100, 0, 0, 0, 0, true, true, true, true));
         SystemHealthSnapshot snap = systemHealthMonitor.aggregate(List.of(dbOk, ollOk));
 
         assertTrue(snap.dataCollected());
-        assertEquals(20.0, snap.coveragePercent(), "Only DB (10) + Ollama (10) measured -> 20% coverage");
+        assertEquals(20.0, snap.coveragePercent(), "Only DB (10) + ChatApi (10) measured -> 20% coverage");
         assertEquals(-1.0, snap.components().get(HealthComponent.RAG_RETRIEVAL).scorePercent());
     }
 
@@ -570,7 +568,7 @@ class MaintenanceAgentTest {
         ComponentHealthResult dbDown = dbMonitor.evaluateProbe(new DatabaseProbeInput(false, 1000, 0, 0, 10, 0, 0, 0, 0, 0, 0, "DB Down"));
         ComponentHealthResult docOk = docMonitor.evaluateDocuments(List.of(), tempDir);
         ComponentHealthResult embOk = embMonitor.evaluateAggregateAudit("local", 384, 10, 10, 0, 0, 0, 0, 0, 0, 0);
-        ComponentHealthResult ollOk = ollamaMonitor.evaluateProbe(new OllamaProbeInput(true, "edurepo-qwen35:2b", true, 50, 60, 100, 0, 0, 0, 0, true, true, true, true));
+        ComponentHealthResult ollOk = chatApiMonitor.evaluateProbe(new ChatApiProbeInput(true, "configured-chat", true, 50, 60, 100, 0, 0, 0, 0, true, true, true, true));
 
         SystemHealthSnapshot snap = systemHealthMonitor.aggregate(List.of(ragOk, dbDown, docOk, embOk, ollOk));
         assertTrue(snap.overallScore() > 75.0, "Weighted score across other components is still high");
@@ -687,42 +685,13 @@ class MaintenanceAgentTest {
         assertEquals(10, setting.get(), "Rollback handler must restore exact pre-change state");
     }
 
-    @Test
-    void m50_intermediateCleanupProtectsRollbackAdaptersAndActiveTrainingJobs() throws Exception {
-        Path adapterDir = tempDir.resolve("local-trainer/models/adapters/v3");
-        Files.createDirectories(adapterDir);
-        Path adapterFile = adapterDir.resolve("adapter_model.safetensors");
-        Files.writeString(adapterFile, "ADAPTER_WEIGHTS", StandardCharsets.UTF_8);
-
-        Path ggufDir = tempDir.resolve("local-trainer/models/gguf");
-        Files.createDirectories(ggufDir);
-        Path ggufFile = ggufDir.resolve("temp_model.gguf");
-        Files.writeString(ggufFile, "GGUF_TMP", StandardCharsets.UTF_8);
-
-        // 1. Must NEVER delete rollback adapters
-        Map<String, Object> blockedAdapter = taskService.cleanIntermediateArtifactsSafely(tempDir, adapterDir, false, true, false);
-        assertEquals("BLOCKED_PROTECTED_OR_OUTSIDE_SCOPE", blockedAdapter.get("status"));
-        assertTrue(Files.exists(adapterFile));
-
-        // 2. Must skip when training job is active or Ollama model isn't confirmed
-        Map<String, Object> activeSkip = taskService.cleanIntermediateArtifactsSafely(tempDir, ggufDir, true, true, false);
-        assertEquals("SKIPPED_TRAINING_ACTIVE", activeSkip.get("status"));
-        assertTrue(Files.exists(ggufFile));
-
-        // 3. Safe cleanup works on declared intermediate dir once training done & model registered
-        Map<String, Object> cleaned = taskService.cleanIntermediateArtifactsSafely(tempDir, ggufDir, false, true, false);
-        assertEquals("CLEANED", cleaned.get("status"));
-        assertEquals(1, cleaned.get("deletedFiles"));
-        assertFalse(Files.exists(ggufFile));
-        assertTrue(Files.exists(adapterFile), "Rollback adapter MUST remain intact");
-    }
 
     @Test
     void m51_intelligentLogAnalyzerGroupsTenErrorCategoriesAndStripsSecrets() {
         List<String> logs = List.of(
                 "2026-12-09 ERROR HikariPool-1 - MySQL connection timeout user=admin password=SuperSecret123!",
                 "2026-12-09 ERROR HikariPool-2 - MySQL connection timeout id=991234",
-                "2026-12-09 ERROR Ollama connection refused on 127.0.0.1:11434",
+                "2026-12-09 ERROR ChatApi connection refused on chat-api",
                 "2026-12-09 FATAL CUDA out of memory during inference",
                 "2026-12-09 WARN Prompt injection blocked for token sk-proj-1234567890abcdefghijklmnop"
         );
@@ -734,7 +703,7 @@ class MaintenanceAgentTest {
         }
         Map<String, Integer> counts = logAnalyzer.countByCategory();
         assertEquals(2, counts.get(LogErrorCategory.DATABASE_CONNECTION_ERROR.name()));
-        assertEquals(1, counts.get(LogErrorCategory.OLLAMA_CONNECTION_ERROR.name()));
+        assertEquals(1, counts.get(LogErrorCategory.CHAT_API_CONNECTION_ERROR.name()));
         assertEquals(1, counts.get(LogErrorCategory.OUT_OF_MEMORY.name()));
         assertEquals(1, counts.get(LogErrorCategory.SECURITY_VIOLATION.name()));
     }
@@ -743,7 +712,7 @@ class MaintenanceAgentTest {
     void m52_nightAgentMaintenanceCycleReflectionVerificationMemoryAndAdminController() {
         // Run via AutonomousNightAgentService (02:00 integration)
         AutonomousNightAgentService nightAgent = new AutonomousNightAgentService(
-                documentRepository, ollamaProvider, assistantProperties, objectMapper,
+                documentRepository, assistantProperties, objectMapper,
                 null, null, true, "0 0 2 * * *", 10);
         nightAgent.setMemoryAgentService(memoryAgent);
         nightAgent.setMaintenanceAgentService(maintenanceAgent);

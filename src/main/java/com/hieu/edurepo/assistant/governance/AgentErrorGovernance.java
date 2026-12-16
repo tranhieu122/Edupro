@@ -112,7 +112,7 @@ public class AgentErrorGovernance {
         if (msg.contains("security") || msg.contains("rbac") || msg.contains("forbidden")) return StandardErrorCode.SECURITY_DENIED;
         if (msg.contains("mysql") || msg.contains("hikari") || msg.contains("jdbc") || msg.contains("sql")) return StandardErrorCode.DATABASE_ERROR;
         if (msg.contains("integrity") || msg.contains("corrupt") || msg.contains("constraint")) return StandardErrorCode.DATA_INTEGRITY_ERROR;
-        if (msg.contains("ollama") || msg.contains("llm")) return StandardErrorCode.LLM_ERROR;
+        if ((msg.contains("chatapi") || msg.contains("chat_api")) || msg.contains("llm")) return StandardErrorCode.LLM_ERROR;
         if (msg.contains("embedding") || msg.contains("vector")) return StandardErrorCode.EMBEDDING_ERROR;
         if (msg.contains("rag") || msg.contains("chunk")) return StandardErrorCode.RAG_ERROR;
         if (msg.contains("memory")) return StandardErrorCode.MEMORY_ERROR;

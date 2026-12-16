@@ -784,7 +784,7 @@ public class SelfHealingAgentService {
                     strategy,
                     succeeded ? "RESOLVED" : "FAILED",
                     ver.passed(),
-                    inc.rca() != null ? inc.rca().modelVersion() : "edurepo-qwen35:2b",
+                    inc.rca() != null ? inc.rca().modelVersion() : "configured-chat",
                     scoreBefore,
                     scoreAfter,
                     succeeded && ver.passed()
@@ -958,8 +958,8 @@ public class SelfHealingAgentService {
     }
 
     private void persistCompactStateSafely() {
-        if (assistantProperties == null || assistantProperties.getLocalTrainerDir() == null
-                || assistantProperties.getLocalTrainerDir().isBlank() || objectMapper == null) return;
+        if (assistantProperties == null || assistantProperties.getAgentDataDir() == null
+                || assistantProperties.getAgentDataDir().isBlank() || objectMapper == null) return;
         persistDirty.set(true);
         if (!persistLock.tryLock()) {
             // Another thread is actively flushing the latest incidents snapshot; never stall recovery lock holders
@@ -967,7 +967,7 @@ public class SelfHealingAgentService {
         }
         try {
             while (persistDirty.compareAndSet(true, false)) {
-                Path dir = Path.of(assistantProperties.getLocalTrainerDir(), "reports");
+                Path dir = Path.of(assistantProperties.getAgentDataDir(), "reports");
                 Files.createDirectories(dir);
                 Path out = dir.resolve("self_healing_store.json");
                 List<IncidentRecord> persistedIncidents = incidents.values().stream()
@@ -999,9 +999,9 @@ public class SelfHealingAgentService {
 
     @SuppressWarnings("unchecked")
     private void loadPersistedState() {
-        if (assistantProperties == null || assistantProperties.getLocalTrainerDir() == null
-                || assistantProperties.getLocalTrainerDir().isBlank() || objectMapper == null) return;
-        Path file = Path.of(assistantProperties.getLocalTrainerDir(), "reports", "self_healing_store.json")
+        if (assistantProperties == null || assistantProperties.getAgentDataDir() == null
+                || assistantProperties.getAgentDataDir().isBlank() || objectMapper == null) return;
+        Path file = Path.of(assistantProperties.getAgentDataDir(), "reports", "self_healing_store.json")
                 .toAbsolutePath().normalize();
         if (!Files.exists(file)) return;
         try {

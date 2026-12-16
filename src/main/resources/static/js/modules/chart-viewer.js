@@ -87,10 +87,10 @@ const formatStat = (value) => numberFormat.format(Math.max(0, Number(value) || 0
 
 export const attachChartViewer = ({ chart, host, title, getRows, getStats }) => {
     if (!chart || !host || host.dataset.chartViewerBound === 'true') return;
-    const card = host.closest('.dashboard-echarts-card, .audit-chart-card, .dashboard-structure-card, .audit-trend-panel, .audit-donut-panel') || host.parentElement;
+    const card = host.closest('.dashboard-echarts-card, .audit-chart-card, .dashboard-structure-card, .dashboard-insights, .audit-trend-panel, .audit-donut-panel') || host.parentElement;
     if (!card) return;
     host.dataset.chartViewerBound = 'true';
-    const header = card.querySelector('.dashboard-echarts-card-head, .audit-panel-heading, .audit-chart-heading, .audit-chart-header');
+    const header = card.querySelector('.dashboard-echarts-card-head, .dashboard-insight-heading, .audit-panel-heading, .audit-chart-heading, .audit-chart-header');
     const toolbar = document.createElement('div');
     toolbar.className = 'chart-viewer-toolbar';
     toolbar.innerHTML = `
@@ -134,7 +134,13 @@ export const attachChartViewer = ({ chart, host, title, getRows, getStats }) => 
     const statsHost = card.querySelector('[data-chart-viewer-stats]') || (() => {
         const stats = document.createElement('div');
         stats.className = 'chart-viewer-stats';
-        card.insertBefore(stats, host);
+        if (host.parentElement === card) {
+            card.insertBefore(stats, host);
+        } else if (header && header.parentElement === card) {
+            header.insertAdjacentElement('afterend', stats);
+        } else {
+            card.insertBefore(stats, card.firstChild);
+        }
         return stats;
     })();
     host._chartViewerRefreshStats = () => writeStats(statsHost);

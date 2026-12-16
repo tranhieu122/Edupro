@@ -103,8 +103,8 @@ public class IntelligentLogAnalyzer {
         if (l.contains("communications link failure") || l.contains("hikaripool") || l.contains("mysql") && (l.contains("connection") || l.contains("timeout") || l.contains("deadlock"))) {
             return LogErrorCategory.DATABASE_CONNECTION_ERROR;
         }
-        if (l.contains("ollama") && (l.contains("connect") || l.contains("refused") || l.contains("timeout") || l.contains("unhealthy"))) {
-            return LogErrorCategory.OLLAMA_CONNECTION_ERROR;
+        if ((l.contains("chatapi") || l.contains("chat_api")) && (l.contains("connect") || l.contains("refused") || l.contains("timeout") || l.contains("unhealthy"))) {
+            return LogErrorCategory.CHAT_API_CONNECTION_ERROR;
         }
         if (l.contains("embedding") && (l.contains("fail") || l.contains("error") || l.contains("nan") || l.contains("dimension"))) {
             return LogErrorCategory.EMBEDDING_FAILURE;
@@ -136,7 +136,7 @@ public class IntelligentLogAnalyzer {
                 || l.contains("critical") || l.contains("fatal")) {
             return FindingSeverity.CRITICAL;
         }
-        if (cat == LogErrorCategory.SECURITY_VIOLATION || cat == LogErrorCategory.OLLAMA_CONNECTION_ERROR
+        if (cat == LogErrorCategory.SECURITY_VIOLATION || cat == LogErrorCategory.CHAT_API_CONNECTION_ERROR
                 || cat == LogErrorCategory.EMBEDDING_FAILURE || cat == LogErrorCategory.INDEXING_FAILURE
                 || l.contains("error") || l.contains("exception")) {
             return FindingSeverity.ERROR;

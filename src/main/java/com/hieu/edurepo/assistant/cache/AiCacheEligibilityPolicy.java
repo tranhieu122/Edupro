@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 public class AiCacheEligibilityPolicy {
 
     private static final Pattern PERSONAL_OR_PRIVATE = Pattern.compile(
-            "(?i)\\b(tai khoan cua toi|ho so cua toi|lich su cua toi|diem cua toi|mat khau|password|otp|token|api[_\\s-]?key|email cua toi|so dien thoai|cccd|cmnd|my account|my profile|my history|my password|my private|file rieng|tai lieu rieng|ban nhap cua toi|draft cua toi|quyen cua toi|tai lieu toi gui|tai lieu toi dang|tai lieu toi nop|toi da dang|toi da nop|toi gui|da duyet chua|don xin quyen)\\b");
+            "(?i)\\b(tai khoan cua toi|ho so cua toi|lich su cua toi|diem cua toi|mat khau|password|otp|token|api[_\\s-]?key|email cua toi|so dien thoai|cccd|cmnd|my account|my profile|my history|my password|my private|file rieng|tai lieu rieng|ban nhap cua toi|draft cua toi|quyen cua toi|tai lieu toi gui|tai lieu toi dang|tai lieu toi nop|toi da dang|toi da nop|toi gui|da duyet chua|don xin quyen|nganh cua toi|nganh toi chon|nganh minh chon|nganh nghe cua toi|dinh huong cua toi|phu hop voi toi|phu hop voi minh|toi nen hoc gi|minh nen hoc gi|cho toi biet nganh|bookmarks?|da luu|bo suu tap|collections?|saved)\\b");
 
     private static final Pattern ADMIN_INTERNAL_DATA = Pattern.compile(
             "(?i)\\b(bao nhieu tai khoan|bao nhieu nguoi dung|so luong nguoi dung|danh sach nguoi dung|audit log|nhat ky kiem toan|nguoi dung bi khoa|tai lieu cho duyet|hang cho duyet|chua duyet|thong ke he thong|bao cao noi bo|unpublished|pending review|archived documents|system metrics|database password|submitter|reviewer|khoa tai khoan|trang tiep theo|chi muc rag|index rag|vai tro gi|tim tai lieu)\\b");
@@ -187,6 +187,8 @@ public class AiCacheEligibilityPolicy {
             return EligibilityResult.reject("LIVE_SYSTEM_DATA_NOT_CACHEABLE:" + source);
         }
         boolean isWebResult = source.contains("WEB") || source.contains("HYBRID");
+        boolean isAcademicWebResult = "INTERNET_ACADEMIC".equals(source)
+                || code.startsWith("LOCAL_ACADEMIC_WEB");
         String finalScope = isWebResult
                 ? AiResponseCacheEntity.SCOPE_ADMIN_WEB
                 : questionEligibility.accessScope();
@@ -206,7 +208,7 @@ public class AiCacheEligibilityPolicy {
             }
         }
 
-        String category = isWebResult
+        String category = (isWebResult || isAcademicWebResult)
                 ? "WEB_HYBRID"
                 : ((sources != null && !sources.isEmpty()) ? "REPO_GROUNDED" : questionEligibility.category());
 

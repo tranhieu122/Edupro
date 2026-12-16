@@ -155,9 +155,9 @@ public class SecurityConfig {
                                                 // logout.
                                                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC)
                                                 .permitAll()
-                                                // Các trang công khai: xem kho, tải/xem tài liệu đã
+                                                // Các trang công khai: xem kho, khám phá, tải/xem tài liệu đã
                                                 // publish, SEO, đăng nhập/đăng ký/OTP.
-                                                .requestMatchers("/", "/repository/**", "/download/**", "/view/**",
+                                                .requestMatchers("/", "/explore", "/explore/**", "/repository/**", "/download/**", "/view/**",
                                                                 "/robots.txt", "/sitemap.xml", "/favicon.ico",
                                                                 "/api/search/**", "/api/rankings/**",
                                                                 "/api/recommendations/**",

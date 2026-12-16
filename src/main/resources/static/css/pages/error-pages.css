@@ -140,7 +140,7 @@
 .error-copy > p {
     max-width: 520px;
     margin-bottom: 1.75rem;
-    color: #475569;
+    color: #000000;
     font-size: 1rem;
     line-height: 1.6;
 }
@@ -178,7 +178,7 @@
 
 .error-actions .button-secondary {
     background: #f1f5f9;
-    color: #334155;
+    color: #000000;
     border: 1px solid #cbd5e1;
 }
 
@@ -194,7 +194,7 @@
     gap: 0.75rem;
     margin-top: 2rem;
     padding-top: 1.25rem;
-    color: #64748b;
+    color: #000000;
     border-top: 1px solid #f1f5f9;
     font-size: 0.85rem;
     line-height: 1.5;

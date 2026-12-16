@@ -138,7 +138,7 @@
     border: 1px solid var(--at-border-strong);
     border-radius: 8px;
     background: var(--at-bg);
-    color: #334155;
+    color: #000000;
     font-size: 0.76rem;
     font-weight: 600;
     cursor: pointer;
@@ -151,7 +151,7 @@
     border: 0;
     padding: 2px 6px;
     font-size: 0.9rem;
-    color: #64748b;
+    color: #000000;
 }
 
 .assistant-table-btn:hover,
@@ -388,7 +388,7 @@
 .at-sort-icon {
     margin-left: 6px;
     font-size: 0.72rem;
-    color: #64748b;
+    color: #000000;
 }
 
 .assistant-smart-table tbody td {
@@ -649,7 +649,7 @@
 .assistant-table-modal-close {
     border: 1px solid #cbd5e1;
     background: #ffffff;
-    color: #334155;
+    color: #000000;
     width: 32px;
     height: 32px;
     border-radius: 8px;

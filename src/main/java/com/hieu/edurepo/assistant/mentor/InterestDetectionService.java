@@ -27,6 +27,16 @@ import java.util.regex.Pattern;
 public class InterestDetectionService {
 
     private static final double DECAY_LAMBDA_PER_DAY = 0.03d;
+    static final int MIN_INFERRED_MENTIONS = 2;
+    static final double MIN_EFFECTIVE_INFERRED_SCORE = 0.45d;
+    private static final Set<String> ALIGNMENT_STOPWORDS = Set.copyOf(List.of(
+            "la", "gi", "va", "cua", "cho", "toi", "minh", "ban", "hoc", "tim", "tai", "lieu",
+            "giao", "trinh", "sach", "lo", "ke", "hoach", "tuan", "nay", "thang", "nam",
+            "nguoi", "moi", "co", "nang", "cao", "phu", "hop", "voi", "ve", "tu", "dua",
+            "vao", "nhung", "da", "lap", "hay", "giup", "cac", "mot", "theo", "the", "nao",
+            "for", "and", "with", "study", "plan", "roadmap", "learn", "learning", "course",
+            "book", "documents", "resources", "this", "week", "month", "beginner", "developer", "engineer"
+    ));
 
     private static final Pattern STRUGGLE_PATTERN = Pattern.compile(
             "\\b(kho hieu|chua hieu|khong hieu|bi ket|gap kho khan|nham lan|sai hoai|khong chay|giai thich lai|confused|stuck|struggling)\\b",
@@ -117,11 +127,13 @@ public class InterestDetectionService {
 
         UserInterestEntity saved = interestRepository.save(entity);
 
-        // Cập nhật chủ đề đang tập trung gần nhất trên profile
-        UserLearningProfileEntity profile = profileService.getOrCreateProfile(userId);
-        profile.setCurrentFocusTopic(detected.topicLabel());
-        profile.setMemoryVersion(profile.getMemoryVersion() + 1);
-        profileRepository.save(profile);
+        // Chỉ cập nhật chủ đề trọng tâm khi sở thích đã vượt ngưỡng TEMPORARY (>= 2 lần hoặc đã xác nhận)
+        if (!UserInterestEntity.TYPE_TEMPORARY.equals(saved.getInterestType())) {
+            UserLearningProfileEntity profile = profileService.getOrCreateProfile(userId);
+            profile.setCurrentFocusTopic(detected.topicLabel());
+            profile.setMemoryVersion(profile.getMemoryVersion() + 1);
+            profileRepository.save(profile);
+        }
 
         // Ghi nhận Episodic Memory nếu phát hiện tín hiệu gặp khó khăn hoặc hoàn thành bài học
         if (STRUGGLE_PATTERN.matcher(folded).find()) {
@@ -152,6 +164,163 @@ public class InterestDetectionService {
         }
         return list;
     }
+
+    /**
+     * Lọc chặt các sở thích còn hiệu lực và phù hợp với mục tiêu/ngữ cảnh hiện tại:
+     * - Loại tuyệt đối DISMISSED và TEMPORARY (chỉ nhắc thoáng qua 1 lần).
+     * - Với INFERRED: yêu cầu mentionCount >= 2, điểm hiệu lực sau suy giảm thời gian >= 0.45,
+     *   và nếu có mục tiêu/ngữ cảnh hiện tại thì phải liên quan về từ khóa hoặc cùng miền kiến thức.
+     * - Ưu tiên CAREER_GOAL / CONFIRMED trước INFERRED và giới hạn tối đa maxItems.
+     */
+    public List<UserInterestEntity> selectRelevantInterests(long userId, String activeGoalOrQuery, int maxItems) {
+        if (userId <= 0 || maxItems <= 0) {
+            return List.of();
+        }
+        return filterRelevantInterests(listInterestsWithDecay(userId), activeGoalOrQuery, maxItems, LocalDateTime.now());
+    }
+
+    public static List<UserInterestEntity> filterRelevantInterests(
+            List<UserInterestEntity> raw,
+            String activeGoalOrQuery,
+            int maxItems,
+            LocalDateTime now
+    ) {
+        if (raw == null || raw.isEmpty() || maxItems <= 0) {
+            return List.of();
+        }
+        LocalDateTime refNow = now != null ? now : LocalDateTime.now();
+        String anchorFolded = foldAscii(activeGoalOrQuery);
+        String anchorDomain = anchorFolded.isBlank() ? "GENERAL" : classifyDomain(anchorFolded);
+        Set<String> anchorTokens = meaningfulTokens(anchorFolded);
+        boolean hasExplicitAnchor = !anchorTokens.isEmpty();
+
+        List<ScoredInterest> kept = new ArrayList<>();
+        Set<String> seenKeys = new HashSet<>();
+        for (UserInterestEntity e : raw) {
+            if (e == null || e.getTopicLabel() == null || e.getTopicLabel().isBlank()) {
+                continue;
+            }
+            String type = e.getInterestType() == null ? "" : e.getInterestType();
+            if (UserInterestEntity.TYPE_DISMISSED.equals(type) || UserInterestEntity.TYPE_TEMPORARY.equals(type)) {
+                continue;
+            }
+
+            double liveDecay = computeLiveDecay(e, refNow);
+            double effectiveScore = Math.max(0.0d, e.getConfidenceScore()) * liveDecay;
+            boolean isCareerGoal = UserInterestEntity.TYPE_CAREER_GOAL.equals(type);
+            boolean isConfirmed = UserInterestEntity.TYPE_CONFIRMED.equals(type);
+
+            if (!isCareerGoal && !isConfirmed) {
+                if (e.getMentionCount() < MIN_INFERRED_MENTIONS || effectiveScore < MIN_EFFECTIVE_INFERRED_SCORE) {
+                    continue;
+                }
+            }
+
+            String labelFolded = foldAscii(e.getTopicLabel());
+            String itemDomain = resolveEffectiveDomain(e.getDomainCategory(), labelFolded);
+            boolean aligned = !hasExplicitAnchor || isAlignedWithAnchor(labelFolded, itemDomain, anchorFolded, anchorDomain, anchorTokens);
+
+            if (!isCareerGoal && hasExplicitAnchor && !aligned) {
+                continue;
+            }
+
+            String dedupKey = e.getTopicKey() != null && !e.getTopicKey().isBlank()
+                    ? e.getTopicKey().toLowerCase(Locale.ROOT)
+                    : slugify(labelFolded);
+            if (!seenKeys.add(dedupKey)) {
+                continue;
+            }
+            int priority = isCareerGoal ? 0 : (isConfirmed ? 1 : 2);
+            kept.add(new ScoredInterest(e, priority, aligned, effectiveScore));
+        }
+
+        kept.sort(Comparator
+                .comparingInt(ScoredInterest::priority)
+                .thenComparing((ScoredInterest s) -> !s.aligned())
+                .thenComparingDouble(s -> -s.effectiveScore())
+                .thenComparing(s -> s.entity().getLastSeenAt(), Comparator.nullsLast(Comparator.reverseOrder())));
+
+        List<UserInterestEntity> out = new ArrayList<>(Math.min(maxItems, kept.size()));
+        for (int i = 0; i < kept.size() && i < maxItems; i++) {
+            out.add(kept.get(i).entity());
+        }
+        return out;
+    }
+
+    private static double computeLiveDecay(UserInterestEntity e, LocalDateTime now) {
+        if (e.getLastSeenAt() == null) {
+            return Math.max(0.0d, Math.min(1.0d, e.getDecayWeight()));
+        }
+        long days = Math.max(0L, Duration.between(e.getLastSeenAt(), now).toDays());
+        return Math.exp(-DECAY_LAMBDA_PER_DAY * days);
+    }
+
+    private static String resolveEffectiveDomain(String storedDomain, String labelFolded) {
+        String reclassified = classifyDomain(labelFolded);
+        if (!"GENERAL".equals(reclassified)) {
+            return reclassified;
+        }
+        if (storedDomain != null && !storedDomain.isBlank() && !"GENERAL".equalsIgnoreCase(storedDomain)) {
+            return storedDomain.trim().toUpperCase(Locale.ROOT);
+        }
+        return "GENERAL";
+    }
+
+    private static boolean isAlignedWithAnchor(
+            String labelFolded,
+            String itemDomain,
+            String anchorFolded,
+            String anchorDomain,
+            Set<String> anchorTokens
+    ) {
+        Set<String> itemTokens = meaningfulTokens(labelFolded);
+        for (String t : itemTokens) {
+            if (anchorTokens.contains(t)) {
+                return true;
+            }
+        }
+        if (!"GENERAL".equals(anchorDomain) && anchorDomain.equals(itemDomain)) {
+            // Tránh trộn frontend-only vào mục tiêu backend-only nếu không có token chung
+            boolean anchorBackend = anchorFolded.matches(".*\\b(back[- ]?end|java|spring|sql|mysql|postgresql|api)\\b.*")
+                    && !anchorFolded.matches(".*\\b(front[- ]?end|fullstack|full[- ]?stack|react|vue|angular|css)\\b.*");
+            boolean itemFrontendOnly = labelFolded.matches(".*\\b(front[- ]?end|react|vue|angular|css|html|ui/ux)\\b.*")
+                    && !labelFolded.matches(".*\\b(back[- ]?end|fullstack|api|java|sql)\\b.*");
+            if (anchorBackend && itemFrontendOnly) {
+                return false;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static Set<String> meaningfulTokens(String folded) {
+        if (folded == null || folded.isBlank()) {
+            return Set.of();
+        }
+        Set<String> tokens = new LinkedHashSet<>();
+        for (String w : folded.split("[^a-z0-9+#]+")) {
+            if (w.length() >= 2 && !ALIGNMENT_STOPWORDS.contains(w) && !w.matches("\\d+")) {
+                tokens.add(w);
+            }
+        }
+        return tokens;
+    }
+
+    private static String foldAscii(String text) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        String n = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'D')
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ")
+                .trim();
+        return n;
+    }
+
+    private record ScoredInterest(UserInterestEntity entity, int priority, boolean aligned, double effectiveScore) {}
 
     @Transactional
     public Optional<UserInterestEntity> confirmInterest(long userId, long interestId, boolean asCareerGoal) {
@@ -221,10 +390,13 @@ public class InterestDetectionService {
     }
 
     private static String classifyDomain(String folded) {
-        if (folded.matches(".*\\b(ai|machine learning|deep learning|neural|cnn|yolo|transformer|nlp|computer vision|data science|backpropagation)\\b.*")) {
+        if (folded.matches(".*\\b(ai|machine learning|deep learning|neural|cnn|yolo|transformer|nlp|computer vision|data science|backpropagation|llm)\\b.*")) {
             return "AI_DATA";
         }
-        if (folded.matches(".*\\b(java|spring|python|php|javascript|react|sql|database|backend|frontend|devops|docker|web|software|oop|algorithm)\\b.*")) {
+        if (folded.matches(".*\\b(an toan thong tin|bao mat|mang may tinh|mang va bao mat|mang|cyber|security|pentest|firewall|owasp|cryptography|mat ma)\\b.*")) {
+            return "SECURITY_NETWORK";
+        }
+        if (folded.matches(".*\\b(java|spring|python|php|javascript|typescript|react|sql|mysql|postgresql|database|csdl|backend|back-end|frontend|front-end|devops|docker|web|software|oop|algorithm|dsa|cau truc du lieu)\\b.*")) {
             return "SOFTWARE_ENGINEERING";
         }
         if (folded.matches(".*\\b(kinh te|marketing|tai chinh|ke toan|quan tri|finance|economics|business|accounting)\\b.*")) {

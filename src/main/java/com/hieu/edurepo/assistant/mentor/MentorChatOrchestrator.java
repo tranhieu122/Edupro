@@ -75,7 +75,10 @@ public class MentorChatOrchestrator {
     public boolean isPersonalizedMentorQuery(String question) {
         if (question == null || question.isBlank()) return false;
         String folded = normalizer.stripDiacritics(normalizer.normalize(question));
-        return ROADMAP_INTENT.matcher(folded).find()
+        boolean wantsRoadmap = ROADMAP_INTENT.matcher(folded).find()
+                && !ContextAwareLearningIntent.isConceptOrReferenceToRoadmap(folded);
+        return wantsRoadmap
+                || ContextAwareLearningIntent.isProgressRequest(folded)
                 || CONTINUE_INTENT.matcher(folded).find()
                 || ASSESSMENT_INTENT.matcher(folded).find()
                 || CAREER_INTENT.matcher(folded).find();
@@ -118,7 +121,8 @@ public class MentorChatOrchestrator {
         if (CONTINUE_INTENT.matcher(folded).find()) {
             return handleContinueLesson(userId);
         }
-        if (ROADMAP_INTENT.matcher(folded).find()) {
+        if (ROADMAP_INTENT.matcher(folded).find()
+                && !ContextAwareLearningIntent.isConceptOrReferenceToRoadmap(folded)) {
             return handleRoadmapRequest(userId, question, folded);
         }
         if (ASSESSMENT_INTENT.matcher(folded).find()) {
@@ -166,18 +170,22 @@ public class MentorChatOrchestrator {
         List<StructuredBlock> blocks = new ArrayList<>();
         blocks.add(roadmapService.toRoadmapStructuredBlock(roadmap));
         blocks.add(resourceService.buildResourceBlock(goal, resources));
+        Map<String, Object> startFirstPayload = new LinkedHashMap<>();
+        startFirstPayload.put("roadmapId", roadmap.get("id"));
+        Map<String, Object> adjustHoursPayload = new LinkedHashMap<>();
+        adjustHoursPayload.put("roadmapId", roadmap.get("id"));
         blocks.add(new StructuredBlock("suggested_actions", "Bạn muốn bắt đầu từ đâu?", Map.of(
                 "actions", List.of(
                         new SuggestedAction("start_first", "Bắt đầu bài học đầu tiên", "SEND_PROMPT",
-                                "Bắt đầu bài học đầu tiên trong lộ trình của tôi", Map.of("roadmapId", roadmap.get("id"))),
+                                "Bắt đầu bài học đầu tiên trong lộ trình của tôi", startFirstPayload),
                         new SuggestedAction("take_quiz", "Kiểm tra trình độ trước", "SEND_PROMPT",
                                 "Tạo bài kiểm tra ngắn đánh giá trình độ của tôi về " + goal, Map.of()),
                         new SuggestedAction("adjust_hours", "Điều chỉnh số giờ học/tuần", "OPEN_MENTOR_PANEL",
-                                "", Map.of("roadmapId", roadmap.get("id")))
+                                "", adjustHoursPayload)
                 )
         )));
 
-        List<UserInterestEntity> interests = interestService.listInterestsWithDecay(userId);
+        List<UserInterestEntity> interests = interestService.selectRelevantInterests(userId, goal, 3);
         List<String> recentTopics = interests.stream()
                 .map(UserInterestEntity::getTopicLabel)
                 .filter(Objects::nonNull)
@@ -205,18 +213,20 @@ public class MentorChatOrchestrator {
             Map<String, Object> ctx = roadmapService.getContinueContext(userId, null);
             Map<String, Object> task = (Map<String, Object>) ctx.get("task");
             List<StructuredBlock> blocks = new ArrayList<>();
-            blocks.add(new StructuredBlock("progress", "Tiến độ lộ trình hiện tại", Map.of(
-                    "roadmapId", ctx.get("roadmapId"),
-                    "roadmapTitle", ctx.get("roadmapTitle"),
-                    "progressPercent", ctx.get("progressPercent"),
-                    "hoursPerWeek", ctx.get("hoursPerWeek"),
-                    "estimatedWeeks", ctx.get("estimatedWeeks")
-            )));
+            Map<String, Object> progressPayload = new LinkedHashMap<>();
+            progressPayload.put("roadmapId", ctx.get("roadmapId"));
+            progressPayload.put("roadmapTitle", ctx.get("roadmapTitle"));
+            progressPayload.put("progressPercent", ctx.get("progressPercent"));
+            progressPayload.put("hoursPerWeek", ctx.get("hoursPerWeek"));
+            progressPayload.put("estimatedWeeks", ctx.get("estimatedWeeks"));
+            blocks.add(new StructuredBlock("progress", "Tiến độ lộ trình hiện tại", progressPayload));
             if (task != null) {
                 blocks.add(new StructuredBlock("learning_task", "Bài học tiếp theo của bạn", task));
-                String taskTitle = String.valueOf(task.get("title"));
+                String taskTitle = Objects.toString(task.get("title"), "Bài học tiếp theo");
                 List<ResourceRef> resources = resourceService.findGroundedResources(taskTitle, 3);
                 blocks.add(resourceService.buildResourceBlock(taskTitle, resources));
+                Map<String, Object> markDonePayload = new LinkedHashMap<>();
+                markDonePayload.put("taskId", task.get("id"));
                 blocks.add(new StructuredBlock("suggested_actions", "Chu trình học cùng Gia sư AI", Map.of(
                         "actions", List.of(
                                 new SuggestedAction("explain_theory", "Giải thích lý thuyết & ví dụ", "SEND_PROMPT",
@@ -224,7 +234,7 @@ public class MentorChatOrchestrator {
                                 new SuggestedAction("practice_ex", "Cho tôi bài tập thực hành", "SEND_PROMPT",
                                         "Hãy cho tôi 1 bài tập thực hành có hướng dẫn về: " + taskTitle, Map.of()),
                                 new SuggestedAction("mark_done", "Đánh dấu hoàn thành bài này", "COMPLETE_TASK",
-                                        "", Map.of("taskId", task.get("id")))
+                                        "", markDonePayload)
                         )
                 )));
                 String md = "### Tiếp tục học: " + taskTitle + "\n\n"
@@ -249,8 +259,11 @@ public class MentorChatOrchestrator {
 
     private MentorChatResult handleSkillAssessment(long userId, String question, String folded) {
         InterestDetectionService.DetectedTopic topic = interestService.detectTopic(question, folded);
+        UserLearningProfileEntity profile = profileService.getOrCreateProfile(userId);
         String skillName = topic != null ? topic.topicLabel()
-                : Objects.requireNonNullElse(profileService.getOrCreateProfile(userId).getCurrentFocusTopic(), "Chuyên môn hiện tại");
+                : (profile.getCareerGoal() != null && !profile.getCareerGoal().isBlank()
+                    ? profile.getCareerGoal()
+                    : Objects.requireNonNullElse(profile.getCurrentFocusTopic(), "Chuyên môn hiện tại"));
 
         List<StructuredBlock> blocks = new ArrayList<>();
         blocks.add(skillGapService.buildSkillChartBlock(userId, "Hồ sơ kỹ năng hiện tại của bạn"));
@@ -274,15 +287,16 @@ public class MentorChatOrchestrator {
 
     private MentorChatResult handleCareerAdvice(long userId, String question) {
         UserLearningProfileEntity profile = profileService.getOrCreateProfile(userId);
-        List<UserInterestEntity> interests = interestService.listInterestsWithDecay(userId);
+        String careerGoal = profile.getCareerGoal() != null ? profile.getCareerGoal().trim() : "";
+        String interestAnchor = !careerGoal.isBlank() ? careerGoal : question;
+        List<UserInterestEntity> interests = interestService.selectRelevantInterests(userId, interestAnchor, 3);
         List<String> topTopics = interests.stream()
-                .filter(i -> !UserInterestEntity.TYPE_DISMISSED.equals(i.getInterestType()))
                 .limit(3)
                 .map(UserInterestEntity::getTopicLabel)
                 .toList();
-
-        String focus = !topTopics.isEmpty() ? String.join(", ", topTopics)
-                : (profile.getMajor() != null && !profile.getMajor().isBlank() ? profile.getMajor() : "lĩnh vực bạn đang tìm hiểu");
+        String focus = !careerGoal.isBlank() ? careerGoal
+                : (!topTopics.isEmpty() ? String.join(", ", topTopics)
+                    : (profile.getMajor() != null && !profile.getMajor().isBlank() ? profile.getMajor() : "lĩnh vực bạn đang tìm hiểu"));
 
         List<Map<String, Object>> tracks = List.of(
                 Map.of("track", "Hướng Nghiên cứu & Chuyên sâu Học thuật",
@@ -304,8 +318,10 @@ public class MentorChatOrchestrator {
         ));
 
         String md = "### Gợi ý định hướng phát triển (" + focus + ")\n\n"
-                + "Dựa trên thông tin hiện có trong hồ sơ của bạn"
-                + (topTopics.isEmpty() ? " (chưa có đủ dữ liệu sở thích xác nhận nên tôi trình bày 2 hướng tổng quan để bạn cân nhắc)" : "")
+                + (!careerGoal.isBlank()
+                    ? ("Dựa trên định hướng **" + careerGoal + "** bạn đã chọn trong hồ sơ cá nhân")
+                    : ("Dựa trên thông tin hiện có trong hồ sơ của bạn"
+                        + (topTopics.isEmpty() ? " (chưa có đủ dữ liệu sở thích xác nhận nên tôi trình bày 2 hướng tổng quan để bạn cân nhắc)" : "")))
                 + ", bạn có thể so sánh các hướng đi bên dưới rồi chọn hướng muốn xây dựng lộ trình chi tiết.";
 
         return new MentorChatResult(true, md, "CAREER_ADVICE", List.of(comparison), List.of());

@@ -1,49 +1,531 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hồ sơ cá nhân | EduRepo</title><link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}"></head>
-<body><div th:replace="~{fragments/header :: header}"></div>
+<head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hồ sơ cá nhân | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.34')}">
+    <link rel="stylesheet" th:href="@{/css/pages/profile-refined.css(v='20261216-3')}">
+</head>
+<body>
+<div th:replace="~{fragments/header :: header}"></div>
+
 <main id="main-content" class="profile-page" data-profile-page>
-<header><p class="eyebrow">Không gian cá nhân</p><h1>Hồ sơ của tôi</h1><p>Quản lý thông tin cá nhân và bảo mật tài khoản.</p></header>
-<div th:replace="~{fragments/ui :: flashMessages}"></div>
-<p class="alert" data-profile-remote hidden role="status">Hồ sơ đã thay đổi ở phiên khác. <a th:href="@{/profile}">Tải lại để xem thông tin mới</a>. Nội dung đang nhập vẫn được giữ.</p>
-<div class="profile-grid">
-<section class="profile-card"><h2>Ảnh đại diện</h2>
-<img class="profile-avatar" data-account-avatar data-avatar-preview th:src="@{/profile/avatar(v=${account.avatarRevision})}" alt="Ảnh đại diện của bạn" width="144" height="144">
-<form th:action="@{/profile/avatar}" method="post" enctype="multipart/form-data" data-avatar-form>
-<label for="avatar">Chọn ảnh mới</label><input id="avatar" name="avatar" type="file" accept=".png,.jpg,.jpeg" required data-avatar-input aria-describedby="avatar-help avatar-error">
-<small id="avatar-help">PNG hoặc JPEG, tối đa 2 MB. Mỗi chiều tối đa 4096 px; tối đa 16 triệu điểm ảnh.</small>
-<p id="avatar-error" class="field-error" data-avatar-error role="alert"></p><button type="submit">Lưu ảnh đại diện</button></form>
-<form th:action="@{/profile/avatar/delete}" method="post"><button type="submit" class="button-secondary" data-confirm-label="Xóa ảnh đại diện" data-confirm-message="Xóa ảnh đại diện hiện tại và quay về ảnh mặc định?">Xóa ảnh, dùng ảnh mặc định</button></form></section>
-<section class="profile-card"><h2>Thông tin cá nhân</h2>
-<form th:action="@{/profile}" th:object="${profileForm}" method="post" data-profile-form th:attr="data-preserve-input=${#fields.hasErrors('*')}">
-<label for="fullName">Họ tên</label><input th:field="*{fullName}" required maxlength="150" autocomplete="name" th:attr="aria-invalid=${#fields.hasErrors('fullName')},aria-describedby=${#fields.hasErrors('fullName') ? 'fullName-error' : null}"><small id="fullName-error" class="field-error" th:errors="*{fullName}"></small>
-<label for="profile-email">Email đăng nhập</label><input id="profile-email" type="email" th:value="${account.email}" readonly><small>Liên hệ quản trị viên nếu cần thay đổi email đăng nhập.</small>
-<label for="phoneNumber">Số điện thoại</label><input th:field="*{phoneNumber}" type="tel" maxlength="30" autocomplete="tel" th:attr="aria-invalid=${#fields.hasErrors('phoneNumber')},aria-describedby=${#fields.hasErrors('phoneNumber') ? 'phoneNumber-error' : null}"><small id="phoneNumber-error" class="field-error" th:errors="*{phoneNumber}"></small>
-<label for="affiliation">Đơn vị / Trường học</label><input th:field="*{affiliation}" maxlength="150" autocomplete="organization" th:attr="aria-invalid=${#fields.hasErrors('affiliation')},aria-describedby=${#fields.hasErrors('affiliation') ? 'affiliation-error' : null}"><small id="affiliation-error" class="field-error" th:errors="*{affiliation}"></small>
-<label for="bio">Giới thiệu</label><textarea th:field="*{bio}" maxlength="1000" rows="4" th:attr="aria-invalid=${#fields.hasErrors('bio')},aria-describedby=${#fields.hasErrors('bio') ? 'bio-error' : null}"></textarea><small id="bio-error" class="field-error" th:errors="*{bio}"></small>
-<button type="submit">Lưu thông tin</button></form></section>
-<section class="profile-card"><h2>Đổi mật khẩu</h2><p>Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên các thiết bị.</p>
-<form th:action="@{/profile/password}" method="post" data-password-form>
-<label for="current-password">Mật khẩu hiện tại</label><input id="current-password" type="password" name="currentPassword" autocomplete="current-password" required maxlength="72">
-<label for="new-password">Mật khẩu mới</label><input id="new-password" type="password" name="newPassword" autocomplete="new-password" required minlength="8" maxlength="72" aria-describedby="new-password-help"><small id="new-password-help">Ít nhất 8 ký tự, tối đa 72 byte UTF-8.</small>
-<label for="confirm-password">Xác nhận mật khẩu mới</label><input id="confirm-password" type="password" name="confirmPassword" autocomplete="new-password" required minlength="8" maxlength="72">
-<button type="submit">Đổi mật khẩu</button></form></section>
-<section class="profile-card"><h2>Phiên đăng nhập đang hoạt động</h2>
-<p>Số phiên hoạt động được ghi nhận: <strong th:text="${activeSessionCount != null ? activeSessionCount : 1}">1</strong>. Bạn có thể đăng xuất khỏi tất cả các trình duyệt hoặc thiết bị khác mà không ảnh hưởng tới phiên hiện tại.</p>
-<form th:action="@{/profile/sessions/logout-others}" method="post">
-<button type="submit" class="button-secondary" data-confirm-label="Đăng xuất thiết bị khác" data-confirm-message="Kết thúc tất cả các phiên đăng nhập khác trên thiết bị khác?">Đăng xuất các thiết bị khác</button>
-</form></section>
-<section class="profile-card"><h2>Quyền riêng tư &amp; Dữ liệu cá nhân</h2>
-<p>Bạn có thể tải xuống bản sao dữ liệu cá nhân (hồ sơ đã che thông tin nhạy cảm, dấu trang, bộ nhớ AI và lộ trình học tập) ở định dạng JSON. EduRepo không dùng dữ liệu riêng tư để huấn luyện mô hình bên ngoài.</p>
-<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-<a class="button button-secondary" th:href="@{/api/privacy/export}" download="edurepo-my-data.json">Tải dữ liệu cá nhân (JSON)</a>
-<a class="button button-secondary" th:href="@{/assistant}">Quản lý bộ nhớ AI 4.0</a>
-</div></section>
-<section class="profile-card profile-danger"><h2>Xóa tài khoản</h2><p>Thao tác không thể hoàn tác. Thông tin cá nhân, ảnh, dấu trang và bộ sưu tập riêng sẽ bị xóa. Tài liệu đã nộp và lịch sử nghiệp vụ được giữ dưới tên “Tài khoản đã xóa”.</p>
-<details><summary>Tôi muốn xóa tài khoản</summary><form th:action="@{/profile/delete}" method="post">
-<label for="delete-password">Nhập lại mật khẩu hiện tại</label><input id="delete-password" type="password" name="currentPassword" autocomplete="current-password" required maxlength="72">
-<label for="delete-confirmation">Nhập chính xác: XÓA TÀI KHOẢN</label><input id="delete-confirmation" name="confirmation" required pattern="XÓA TÀI KHOẢN" autocomplete="off">
-<label class="profile-check"><input type="checkbox" name="acknowledged" value="true" required> Tôi hiểu và xác nhận xóa tài khoản của mình.</label>
-<button type="submit" class="button-danger" data-confirm-label="Xóa vĩnh viễn" data-confirm-message="Xóa vĩnh viễn tài khoản của bạn? Thao tác này không thể hoàn tác.">Xóa vĩnh viễn tài khoản của tôi</button></form></details></section>
-</div><p data-profile-loading hidden role="status" aria-live="polite">Đang lưu thay đổi, vui lòng chờ…</p>
-</main><div th:replace="~{fragments/footer :: footer}"></div></body></html>
+
+    <!-- Editorial Cover Hero Card -->
+    <header class="pf-hero-card">
+        <div class="pf-cover-strip">
+            <span class="pf-cover-badge">Hồ sơ EduRepo</span>
+            <div class="pf-completion-pill" title="Mức độ hoàn thiện hồ sơ cá nhân">
+                <span>Hoàn thiện <strong data-pf-pct>0%</strong></span>
+                <span class="pf-completion-track"><span class="pf-completion-fill" data-pf-pct-bar></span></span>
+            </div>
+        </div>
+
+        <div class="pf-hero-body">
+            <div class="pf-hero-left">
+                <div class="pf-hero-avatar-wrap">
+                    <button type="button" class="pf-hero-avatar-trigger" data-pf-avatar-trigger title="Chọn ảnh đại diện từ máy tính" aria-label="Chọn ảnh đại diện từ máy tính">
+                        <img class="pf-hero-avatar" data-account-avatar data-avatar-preview th:src="@{/profile/avatar(v=${account.avatarRevision})}" alt="Ảnh đại diện của bạn" width="98" height="98">
+                        <span class="pf-avatar-plus-btn" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        </span>
+                    </button>
+                </div>
+
+                <div class="pf-hero-copy">
+                    <h1 th:text="${account.fullName != null && !#strings.isEmpty(account.fullName) ? account.fullName : 'Hồ sơ của tôi'}">Hồ sơ của tôi</h1>
+                    <div class="pf-hero-meta">
+                        <span th:text="${account.email}">email@edurepo.local</span>
+                        <span class="pf-track-pill" th:if="${profileForm.careerTrack != null && !#strings.isEmpty(profileForm.careerTrack)}"
+                              th:text="|✦ ${careerTrackOptions[profileForm.careerTrack] ?: profileForm.careerTrack}|">✦ Backend Developer</span>
+                        <span class="pf-school-pill" th:if="${profileForm.affiliation != null && !#strings.isEmpty(profileForm.affiliation)}"
+                              th:text="${profileForm.affiliation}">Trường đại học</span>
+                        <span class="pf-avatar-pending-pill" data-pf-avatar-pending hidden>✓ Đã chọn ảnh mới</span>
+                        <button type="submit" form="avatar-delete-form" class="pf-avatar-inline-reset"
+                                data-confirm-label="Xóa ảnh đại diện"
+                                data-confirm-message="Xóa ảnh đại diện hiện tại và quay về ảnh mặc định?">
+                            Xóa ảnh
+                        </button>
+                    </div>
+                    <p id="avatar-error" class="field-error" data-avatar-error role="alert" style="margin:0.15rem 0 0;"></p>
+                </div>
+            </div>
+
+            <div class="pf-hero-actions">
+                <a class="pf-btn-ghost" th:href="@{/library}">Thư viện</a>
+                <a class="pf-btn-primary" th:href="@{/assistant}">EduRepo AI →</a>
+            </div>
+        </div>
+    </header>
+
+    <div th:replace="~{fragments/ui :: flashMessages}"></div>
+
+    <p class="alert" data-profile-remote hidden role="status">
+        Hồ sơ đã thay đổi ở phiên khác. <a th:href="@{/profile}">Tải lại để xem thông tin mới</a>. Nội dung đang nhập vẫn được giữ.
+    </p>
+
+    <!-- Segmented Tab Navigation -->
+    <nav class="pf-tabs" role="tablist" aria-label="Mục cài đặt tài khoản">
+        <button type="button" class="pf-tab is-active" role="tab" aria-selected="true" data-pf-tab="personal">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            Thông tin cá nhân
+        </button>
+        <button type="button" class="pf-tab" role="tab" aria-selected="false" data-pf-tab="security">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Đổi mật khẩu
+        </button>
+        <button type="button" class="pf-tab" role="tab" aria-selected="false" data-pf-tab="sessions">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            Phiên &amp; Dữ liệu
+        </button>
+        <button type="button" class="pf-tab pf-tab--danger" role="tab" aria-selected="false" data-pf-tab="danger">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Xóa tài khoản
+        </button>
+    </nav>
+
+    <!-- Tab 1: Personal Info + Avatar (Single Unified Save Button) -->
+    <section class="pf-panel" data-pf-panel="personal">
+        <div class="pf-card">
+            <div class="pf-card-head">
+                <h2>Thông tin cá nhân</h2>
+                <span class="pf-dirty-dot" data-pf-dirty hidden>● Có thay đổi chưa lưu</span>
+            </div>
+
+            <form id="profile-main-form" class="pf-form" th:action="@{/profile}" th:object="${profileForm}" method="post" enctype="multipart/form-data" data-profile-form th:attr="data-preserve-input=${#fields.hasErrors('*')}">
+                <input id="avatar" name="avatar" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" data-avatar-input aria-describedby="avatar-error" style="display:none;">
+
+                <div class="pf-row">
+                    <div class="pf-field">
+                        <label for="fullName">Họ và tên</label>
+                        <input th:field="*{fullName}" required maxlength="150" autocomplete="name" data-pf-track-field th:attr="aria-invalid=${#fields.hasErrors('fullName')},aria-describedby=${#fields.hasErrors('fullName') ? 'fullName-error' : null}">
+                        <small id="fullName-error" class="field-error" th:errors="*{fullName}"></small>
+                    </div>
+                    <div class="pf-field">
+                        <label for="profile-email">Email đăng nhập</label>
+                        <input id="profile-email" type="email" th:value="${account.email}" readonly>
+                    </div>
+                </div>
+
+                <div class="pf-row">
+                    <div class="pf-field">
+                        <label for="phoneNumber">Số điện thoại</label>
+                        <input th:field="*{phoneNumber}" type="tel" maxlength="30" placeholder="0912345678" autocomplete="tel" inputmode="tel" data-pf-track-field th:attr="aria-invalid=${#fields.hasErrors('phoneNumber')},aria-describedby=${#fields.hasErrors('phoneNumber') ? 'phoneNumber-error' : null}">
+                        <small id="phoneNumber-error" class="field-error" th:errors="*{phoneNumber}"></small>
+                    </div>
+                    <div class="pf-field">
+                        <label for="dateOfBirth">Ngày sinh</label>
+                        <input th:field="*{dateOfBirth}" type="date" autocomplete="bday" data-pf-track-field th:attr="aria-invalid=${#fields.hasErrors('dateOfBirth')},aria-describedby=${#fields.hasErrors('dateOfBirth') ? 'dateOfBirth-error' : null}">
+                        <small id="dateOfBirth-error" class="field-error" th:errors="*{dateOfBirth}"></small>
+                    </div>
+                </div>
+
+                <div class="pf-row">
+                    <div class="pf-field">
+                        <label for="gender">Giới tính</label>
+                        <select th:field="*{gender}" data-pf-track-field th:attr="aria-invalid=${#fields.hasErrors('gender')},aria-describedby=${#fields.hasErrors('gender') ? 'gender-error' : null}">
+                            <option value="">-- Chọn giới tính --</option>
+                            <option th:each="opt : ${genderOptions}" th:value="${opt.key}" th:text="${opt.value}"></option>
+                        </select>
+                        <small id="gender-error" class="field-error" th:errors="*{gender}"></small>
+                    </div>
+                    <div class="pf-field">
+                        <label for="careerTrack">Định hướng / Ngành nghề</label>
+                        <select th:field="*{careerTrack}" data-pf-track-field th:attr="aria-invalid=${#fields.hasErrors('careerTrack')},aria-describedby=${#fields.hasErrors('careerTrack') ? 'careerTrack-error' : null}">
+                            <option value="">-- Chọn định hướng / ngành nghề --</option>
+                            <option th:each="opt : ${careerTrackOptions}" th:value="${opt.key}" th:text="${opt.value}"></option>
+                        </select>
+                        <small id="careerTrack-error" class="field-error" th:errors="*{careerTrack}"></small>
+                    </div>
+                </div>
+
+                <div class="pf-field pf-uni-wrap" data-pf-uni-wrap>
+                    <label for="affiliation">Đơn vị / Trường học (Hà Nội)</label>
+                    <div class="pf-uni-input-box">
+                        <input th:field="*{affiliation}" maxlength="150"
+                               placeholder="Chọn hoặc gõ tìm trường đại học tại Hà Nội (VD: EAUT, Bách khoa, PTIT, UET, NEU...)"
+                               autocomplete="off"
+                               data-pf-uni-input data-pf-track-field
+                               th:attr="aria-invalid=${#fields.hasErrors('affiliation')},aria-describedby=${#fields.hasErrors('affiliation') ? 'affiliation-error' : null}">
+                        <svg class="pf-uni-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="pf-uni-dropdown" data-pf-uni-list role="listbox" aria-label="Danh sách trường đại học tại Hà Nội" hidden></div>
+                    <small id="affiliation-error" class="field-error" th:errors="*{affiliation}"></small>
+                </div>
+
+                <div class="pf-field">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <label for="bio">Giới thiệu</label>
+                        <span style="font-size:0.78rem;font-weight:750;" data-pf-bio-count>0 / 1000</span>
+                    </div>
+                    <textarea th:field="*{bio}" maxlength="1000" rows="4" data-pf-bio data-pf-track-field placeholder="Chia sẻ ngắn gọn về lĩnh vực học tập hoặc mục tiêu của bạn..." th:attr="aria-invalid=${#fields.hasErrors('bio')},aria-describedby=${#fields.hasErrors('bio') ? 'bio-error' : null}"></textarea>
+                    <small id="bio-error" class="field-error" th:errors="*{bio}"></small>
+                </div>
+
+                <div class="pf-actions">
+                    <button type="submit" class="pf-btn-primary">Lưu thay đổi</button>
+                </div>
+            </form>
+
+            <form id="avatar-delete-form" th:action="@{/profile/avatar/delete}" method="post" class="profile-hidden-form" aria-hidden="true"></form>
+        </div>
+    </section>
+
+    <!-- Tab 2: Change Password with Eye Toggles & Live Strength Meter -->
+    <section class="pf-panel" data-pf-panel="security" hidden>
+        <div class="pf-card">
+            <div class="pf-card-head">
+                <h2>Đổi mật khẩu</h2>
+            </div>
+
+            <form class="pf-form" th:action="@{/profile/password}" method="post" data-password-form>
+                <div class="pf-field">
+                    <label for="current-password">Mật khẩu hiện tại</label>
+                    <div class="pf-pw-box">
+                        <input id="current-password" type="password" name="currentPassword" autocomplete="current-password" required maxlength="72">
+                        <button type="button" class="pf-pw-toggle" data-pw-toggle="current-password" aria-label="Hiện/ẩn mật khẩu">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pf-row">
+                    <div class="pf-field">
+                        <label for="new-password">Mật khẩu mới</label>
+                        <div class="pf-pw-box">
+                            <input id="new-password" type="password" name="newPassword" autocomplete="new-password" required minlength="8" maxlength="72" data-pw-new aria-describedby="new-password-help">
+                            <button type="button" class="pf-pw-toggle" data-pw-toggle="new-password" aria-label="Hiện/ẩn mật khẩu">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                        <div class="pf-strength-wrap" data-pw-strength hidden>
+                            <div class="pf-strength-bars">
+                                <span class="pf-strength-bar" data-sbar="1"></span>
+                                <span class="pf-strength-bar" data-sbar="2"></span>
+                                <span class="pf-strength-bar" data-sbar="3"></span>
+                                <span class="pf-strength-bar" data-sbar="4"></span>
+                            </div>
+                            <span class="pf-strength-label" data-slabel></span>
+                        </div>
+                        <small id="new-password-help" class="pf-field-hint">Ít nhất 8 ký tự.</small>
+                    </div>
+
+                    <div class="pf-field">
+                        <label for="confirm-password">Xác nhận mật khẩu mới</label>
+                        <div class="pf-pw-box">
+                            <input id="confirm-password" type="password" name="confirmPassword" autocomplete="new-password" required minlength="8" maxlength="72" data-pw-confirm>
+                            <button type="button" class="pf-pw-toggle" data-pw-toggle="confirm-password" aria-label="Hiện/ẩn mật khẩu">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                        <small class="pf-field-hint" data-pw-match></small>
+                    </div>
+                </div>
+
+                <div class="pf-actions">
+                    <button type="submit" class="pf-btn-primary">Cập nhật mật khẩu</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- Tab 3: Sessions & Privacy -->
+    <section class="pf-panel" data-pf-panel="sessions" hidden>
+        <div class="pf-two-col">
+            <div class="pf-card">
+                <div class="pf-card-head">
+                    <h2>Phiên đăng nhập</h2>
+                </div>
+                <div class="pf-session-stat">
+                    <span style="width:8px;height:8px;border-radius:50%;background:currentColor;"></span>
+                    <span>Đang hoạt động: <strong th:text="${activeSessionCount != null ? activeSessionCount : 1}">1</strong> phiên</span>
+                </div>
+                <form th:action="@{/profile/sessions/logout-others}" method="post" style="margin-top:auto;">
+                    <button type="submit" class="pf-btn-ghost"
+                            data-confirm-label="Đăng xuất thiết bị khác"
+                            data-confirm-message="Kết thúc tất cả các phiên đăng nhập khác trên thiết bị khác?">
+                        Đăng xuất các thiết bị khác
+                    </button>
+                </form>
+            </div>
+
+            <div class="pf-card">
+                <div class="pf-card-head">
+                    <h2>Quyền riêng tư &amp; Dữ liệu</h2>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-top:auto;">
+                    <a class="pf-btn-ghost" th:href="@{/api/privacy/export}" download="edurepo-my-data.json">Tải dữ liệu (JSON)</a>
+                    <a class="pf-btn-ghost" th:href="@{/assistant}">Quản lý bộ nhớ AI 4.0</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tab 4: Compact Danger Zone -->
+    <section class="pf-panel" data-pf-panel="danger" hidden>
+        <div class="pf-card pf-card--danger">
+            <div class="pf-danger-info">
+                <h2>Xóa tài khoản</h2>
+            </div>
+            <details class="pf-danger-details" open>
+                <summary>Tôi muốn xóa tài khoản</summary>
+                <form class="pf-form" th:action="@{/profile/delete}" method="post">
+                    <div class="pf-row">
+                        <div class="pf-field">
+                            <label for="delete-password">Nhập lại mật khẩu hiện tại</label>
+                            <input id="delete-password" type="password" name="currentPassword" autocomplete="current-password" required maxlength="72">
+                        </div>
+                        <div class="pf-field">
+                            <label for="delete-confirmation">Nhập chính xác: XÓA TÀI KHOẢN</label>
+                            <input id="delete-confirmation" name="confirmation" required pattern="XÓA TÀI KHOẢN" autocomplete="off">
+                        </div>
+                    </div>
+                    <label class="profile-check">
+                        <input type="checkbox" name="acknowledged" value="true" required>
+                        Tôi hiểu và xác nhận xóa vĩnh viễn tài khoản của mình.
+                    </label>
+                    <div>
+                        <button type="submit" class="pf-btn-danger"
+                                data-confirm-label="Xóa vĩnh viễn"
+                                data-confirm-message="Xóa vĩnh viễn tài khoản của bạn? Thao tác này không thể hoàn tác.">
+                            Xóa vĩnh viễn tài khoản của tôi
+                        </button>
+                    </div>
+                </form>
+            </details>
+        </div>
+    </section>
+
+    <p data-profile-loading hidden role="status" aria-live="polite">Đang lưu thay đổi, vui lòng chờ…</p>
+</main>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+<script>
+(() => {
+    // 1. Segmented Tabs
+    const tabs = Array.from(document.querySelectorAll('[data-pf-tab]'));
+    const panels = Array.from(document.querySelectorAll('[data-pf-panel]'));
+    const setTab = (name) => {
+        tabs.forEach((t) => {
+            const active = t.dataset.pfTab === name;
+            t.classList.toggle('is-active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        panels.forEach((p) => { p.hidden = p.dataset.pfPanel !== name; });
+    };
+    tabs.forEach((t) => t.addEventListener('click', () => setTab(t.dataset.pfTab)));
+
+    // 2. Bio Counter + Profile Completeness + Unsaved Indicator
+    const bio = document.querySelector('[data-pf-bio]');
+    const bioCount = document.querySelector('[data-pf-bio-count]');
+    const trackFields = Array.from(document.querySelectorAll('[data-pf-track-field]'));
+    const pctEl = document.querySelector('[data-pf-pct]');
+    const pctBar = document.querySelector('[data-pf-pct-bar]');
+    const dirtyEl = document.querySelector('[data-pf-dirty]');
+
+    const updateProgress = () => {
+        if (bio && bioCount) bioCount.textContent = `${bio.value.length} / 1000`;
+        const filled = trackFields.filter((f) => (f.value || '').trim().length > 0).length;
+        const pct = trackFields.length ? Math.round((filled * 100) / trackFields.length) : 0;
+        if (pctEl) pctEl.textContent = `${pct}%`;
+        if (pctBar) pctBar.style.width = `${pct}%`;
+    };
+    trackFields.forEach((f) => {
+        f.addEventListener('input', () => { updateProgress(); if (dirtyEl) dirtyEl.hidden = false; });
+        f.addEventListener('change', () => { updateProgress(); if (dirtyEl) dirtyEl.hidden = false; });
+    });
+    updateProgress();
+
+    // 3. Direct + Avatar Picker & Live Preview
+    const avatarTrigger = document.querySelector('[data-pf-avatar-trigger]');
+    const avatarInput = document.querySelector('[data-avatar-input]');
+    const avatarPreview = document.querySelector('[data-avatar-preview]');
+    const avatarPending = document.querySelector('[data-pf-avatar-pending]');
+    if (avatarTrigger && avatarInput) {
+        avatarTrigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            avatarInput.click();
+        });
+    }
+    if (avatarInput && avatarPreview) {
+        avatarInput.addEventListener('change', () => {
+            const file = avatarInput.files && avatarInput.files[0];
+            if (file && file.type && file.type.startsWith('image/')) {
+                avatarPreview.src = URL.createObjectURL(file);
+                if (avatarPending) avatarPending.hidden = false;
+                if (dirtyEl) dirtyEl.hidden = false;
+            }
+        });
+    }
+
+    // 4. Password Eye Toggle + Strength Meter + Match Check
+    document.querySelectorAll('[data-pw-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const target = document.getElementById(btn.dataset.pwToggle);
+            if (target) target.type = target.type === 'password' ? 'text' : 'password';
+        });
+    });
+    const pwNew = document.querySelector('[data-pw-new]');
+    const pwConfirm = document.querySelector('[data-pw-confirm]');
+    const pwStrength = document.querySelector('[data-pw-strength]');
+    const pwMatch = document.querySelector('[data-pw-match]');
+    const sLabel = document.querySelector('[data-slabel]');
+    const sBars = Array.from(document.querySelectorAll('[data-sbar]'));
+    const syncPw = () => {
+        if (pwNew && pwStrength) {
+            const v = pwNew.value || '';
+            pwStrength.hidden = v.length === 0;
+            let score = 0;
+            if (v.length >= 8) score += 1;
+            if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score += 1;
+            if (/\d/.test(v)) score += 1;
+            if (/[^A-Za-z0-9]/.test(v) || v.length >= 12) score += 1;
+            const colors = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981'];
+            const labels = ['Yếu', 'Trung bình', 'Mạnh', 'Rất mạnh'];
+            sBars.forEach((b, i) => { b.style.backgroundColor = i < score ? colors[Math.max(0, score - 1)] : ''; });
+            if (sLabel) sLabel.textContent = score ? labels[score - 1] : '';
+        }
+        if (pwNew && pwConfirm && pwMatch) {
+            if (!pwConfirm.value) { pwMatch.textContent = ''; return; }
+            const ok = pwNew.value === pwConfirm.value;
+            pwMatch.textContent = ok ? '✓ Khớp mật khẩu mới' : '✗ Mật khẩu xác nhận chưa khớp';
+            pwMatch.style.color = ok ? '#059669' : '#dc2626';
+        }
+    };
+    if (pwNew) pwNew.addEventListener('input', syncPw);
+    if (pwConfirm) pwConfirm.addEventListener('input', syncPw);
+
+    // 5. Searchable Hanoi Universities Selector
+    const HANOI_UNIVERSITIES = [
+        { name: 'Trường Đại học Công nghệ Đông Á', abbr: 'EAUT' },
+        { name: 'Đại học Bách khoa Hà Nội', abbr: 'HUST' },
+        { name: 'Trường Đại học Công nghệ – ĐHQGHN', abbr: 'UET' },
+        { name: 'Học viện Công nghệ Bưu chính Viễn thông', abbr: 'PTIT' },
+        { name: 'Đại học Kinh tế Quốc dân', abbr: 'NEU' },
+        { name: 'Trường Đại học Ngoại thương', abbr: 'FTU' },
+        { name: 'Trường Đại học FPT Hà Nội', abbr: 'FPTU' },
+        { name: 'Trường Đại học Công nghiệp Hà Nội', abbr: 'HaUI' },
+        { name: 'Học viện Kỹ thuật Mật mã', abbr: 'KMA' },
+        { name: 'Trường Đại học Giao thông Vận tải', abbr: 'UTC' },
+        { name: 'Trường Đại học Xây dựng Hà Nội', abbr: 'HUCE' },
+        { name: 'Trường Đại học Thủy lợi', abbr: 'TLU' },
+        { name: 'Trường Đại học Điện lực', abbr: 'EPU' },
+        { name: 'Trường Đại học Mỏ – Địa chất', abbr: 'HUMG' },
+        { name: 'Trường Đại học Khoa học Tự nhiên – ĐHQGHN', abbr: 'HUS' },
+        { name: 'Trường Đại học Khoa học Xã hội và Nhân văn – ĐHQGHN', abbr: 'USSH' },
+        { name: 'Trường Đại học Ngoại ngữ – ĐHQGHN', abbr: 'ULIS' },
+        { name: 'Trường Đại học Kinh tế – ĐHQGHN', abbr: 'UEB' },
+        { name: 'Trường Đại học Luật – ĐHQGHN', abbr: 'VNU-UL' },
+        { name: 'Trường Đại học Sư phạm Hà Nội', abbr: 'HNUE' },
+        { name: 'Trường Đại học Hà Nội', abbr: 'HANU' },
+        { name: 'Trường Đại học Thương mại', abbr: 'TMU' },
+        { name: 'Học viện Tài chính', abbr: 'AOF' },
+        { name: 'Học viện Ngân hàng', abbr: 'BA' },
+        { name: 'Học viện Ngoại giao', abbr: 'DAV' },
+        { name: 'Học viện Báo chí và Tuyên truyền', abbr: 'AJC' },
+        { name: 'Trường Đại học Luật Hà Nội', abbr: 'HLU' },
+        { name: 'Trường Đại học Y Hà Nội', abbr: 'HMU' },
+        { name: 'Trường Đại học Dược Hà Nội', abbr: 'HUP' },
+        { name: 'Học viện Nông nghiệp Việt Nam', abbr: 'VNUA' },
+        { name: 'Trường Đại học Phenikaa', abbr: 'PKA' },
+        { name: 'Trường Đại học CMC', abbr: 'CMCU' },
+        { name: 'Trường Đại học VinUni', abbr: 'VinUni' },
+        { name: 'Trường Đại học Khoa học và Công nghệ Hà Nội (Việt Pháp)', abbr: 'USTH' },
+        { name: 'Trường Đại học Mở Hà Nội', abbr: 'HOU' },
+        { name: 'Trường Đại học Thủ đô Hà Nội', abbr: 'HNMU' },
+        { name: 'Trường Đại học Thăng Long', abbr: 'TLU-HN' },
+        { name: 'Trường Đại học Kinh doanh và Công nghệ Hà Nội', abbr: 'HUBT' },
+        { name: 'Trường Đại học Kiến trúc Hà Nội', abbr: 'HAU' },
+        { name: 'Trường Đại học Công nghệ Giao thông Vận tải', abbr: 'UTT' },
+        { name: 'Trường Đại học Công đoàn', abbr: 'TUU' },
+        { name: 'Học viện Kỹ thuật Quân sự', abbr: 'MTA' },
+        { name: 'Trường Đại học Đại Nam', abbr: 'DNU' },
+        { name: 'Trường Đại học Phương Đông', abbr: 'PDU' },
+        { name: 'Trường Đại học Thành Đô', abbr: 'TDU' },
+        { name: 'Trường Đại học Nguyễn Trãi', abbr: 'NTU' },
+        { name: 'Trường Đại học Hòa Bình', abbr: 'HBU' },
+        { name: 'Học viện Chính sách và Phát triển', abbr: 'APD' },
+        { name: 'Học viện Phụ nữ Việt Nam', abbr: 'VWA' }
+    ];
+
+    const uniWrap = document.querySelector('[data-pf-uni-wrap]');
+    const uniInput = document.querySelector('[data-pf-uni-input]');
+    const uniList = document.querySelector('[data-pf-uni-list]');
+    if (uniWrap && uniInput && uniList) {
+        let activeIdx = -1;
+        const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+        const renderList = (filterText) => {
+            const q = norm(filterText);
+            const matched = !q
+                ? HANOI_UNIVERSITIES
+                : HANOI_UNIVERSITIES.filter((u) => norm(u.name).includes(q) || norm(u.abbr).includes(q));
+            uniList.textContent = '';
+            activeIdx = -1;
+            if (!matched.length) {
+                const empty = document.createElement('div');
+                empty.className = 'pf-uni-empty';
+                empty.textContent = 'Không có trong danh sách gợi ý — bạn vẫn có thể giữ tên tự nhập.';
+                uniList.appendChild(empty);
+                return;
+            }
+            matched.forEach((u) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'pf-uni-option';
+                btn.setAttribute('role', 'option');
+                const label = document.createElement('span');
+                label.textContent = u.name;
+                const badge = document.createElement('span');
+                badge.className = 'pf-uni-abbr';
+                badge.textContent = u.abbr;
+                btn.appendChild(label);
+                btn.appendChild(badge);
+                btn.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    uniInput.value = u.name;
+                    updateProgress();
+                    if (dirtyEl) dirtyEl.hidden = false;
+                    closeList();
+                });
+                uniList.appendChild(btn);
+            });
+        };
+        const openList = () => { renderList(uniInput.value); uniList.hidden = false; uniWrap.classList.add('is-open'); };
+        const closeList = () => { uniList.hidden = true; uniWrap.classList.remove('is-open'); activeIdx = -1; };
+        uniInput.addEventListener('focus', openList);
+        uniInput.addEventListener('click', openList);
+        uniInput.addEventListener('input', () => {
+            renderList(uniInput.value);
+            if (uniList.hidden) { uniList.hidden = false; uniWrap.classList.add('is-open'); }
+        });
+        uniInput.addEventListener('keydown', (e) => {
+            if (uniList.hidden) return;
+            const opts = Array.from(uniList.querySelectorAll('.pf-uni-option'));
+            if (e.key === 'Escape') { closeList(); return; }
+            if (!opts.length) return;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeIdx = (activeIdx + 1) % opts.length;
+                opts.forEach((o, i) => o.classList.toggle('is-active', i === activeIdx));
+                opts[activeIdx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeIdx = activeIdx <= 0 ? opts.length - 1 : activeIdx - 1;
+                opts.forEach((o, i) => o.classList.toggle('is-active', i === activeIdx));
+                opts[activeIdx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter' && activeIdx >= 0) {
+                e.preventDefault();
+                uniInput.value = opts[activeIdx].firstChild.textContent;
+                updateProgress();
+                if (dirtyEl) dirtyEl.hidden = false;
+                closeList();
+            }
+        });
+        document.addEventListener('click', (e) => { if (!uniWrap.contains(e.target)) closeList(); });
+    }
+})();
+</script>
+</body>
+</html>

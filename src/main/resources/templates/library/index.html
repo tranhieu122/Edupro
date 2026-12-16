@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Thư viện của tôi | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -19,30 +20,37 @@
                 <p>Lưu lại học liệu quan trọng, gom chúng theo từng mục tiêu và tiếp tục học từ đúng nơi bạn dừng lại.</p>
                 <div class="library-hero-actions">
                     <a class="button library-primary-action" th:href="@{/repository}">
-                        Khám phá học liệu <span aria-hidden="true">→</span>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                        <span>Khám phá học liệu</span>
+                        <span class="library-cta-arrow" aria-hidden="true">→</span>
                     </a>
                     <a class="library-text-link" th:href="@{/library/recently-viewed}">
-                        Xem hoạt động gần đây
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        <span>Xem hoạt động gần đây</span>
                     </a>
                 </div>
             </div>
 
             <div class="library-hero-overview" aria-label="Tổng quan thư viện">
-                <div class="library-hero-illustration" aria-hidden="true">
-                    <span class="library-book library-book-one"></span>
-                    <span class="library-book library-book-two"></span>
-                    <span class="library-book library-book-three"></span>
-                    <span class="library-bookmark-ribbon"></span>
-                </div>
                 <div class="library-overview-numbers">
-                    <div>
-                        <strong th:text="${#lists.size(bookmarks)}">0</strong>
-                        <span>Tài liệu đã lưu</span>
-                    </div>
-                    <div>
-                        <strong th:text="${#lists.size(collections)}">0</strong>
-                        <span>Bộ sưu tập</span>
-                    </div>
+                    <a class="library-stat-card" href="#saved-documents-title">
+                        <span class="library-stat-icon library-stat-icon--indigo" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+                        </span>
+                        <div class="library-stat-body">
+                            <strong th:text="${#lists.size(bookmarks)}">0</strong>
+                            <span>Tài liệu đã lưu</span>
+                        </div>
+                    </a>
+                    <a class="library-stat-card" href="#collections-title">
+                        <span class="library-stat-icon library-stat-icon--blue" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4z"/><path d="M12 6v15"/></svg>
+                        </span>
+                        <div class="library-stat-body">
+                            <strong th:text="${#lists.size(collections)}">0</strong>
+                            <span>Bộ sưu tập</span>
+                        </div>
+                    </a>
                 </div>
             </div>
         </section>
@@ -200,111 +208,8 @@
                 <a href="#create-collection-title">Tạo ngay <span aria-hidden="true">↑</span></a>
             </div>
         </section>
-
-        <section class="library-saved-answers" id="saved-answers-section" aria-labelledby="saved-answers-title"
-                 th:attr="data-csrf-token=${_csrf != null ? _csrf.token : ''},data-csrf-header=${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
-            <header class="library-section-heading">
-                <div>
-                    <span class="library-section-kicker">Trợ lý AI EduRepo</span>
-                    <h2 id="saved-answers-title">Câu trả lời AI đã lưu</h2>
-                    <p>Lưu giữ các giải thích hữu ích từ chatbot để ôn tập nhanh và mở lại hội thoại gốc.</p>
-                </div>
-                <div class="library-saved-answers-tools">
-                    <input type="search" id="saved-answers-search" class="library-saved-answers-search"
-                           placeholder="Tìm câu trả lời đã lưu…" aria-label="Tìm câu trả lời đã lưu">
-                    <span class="library-count-badge" id="saved-answers-count"
-                          th:text="|${savedAnswers != null ? #lists.size(savedAnswers) : 0} câu trả lời|">0 câu trả lời</span>
-                </div>
-            </header>
-
-            <div class="library-saved-answers-grid" id="saved-answers-list"
-                 th:if="${savedAnswers != null and !#lists.isEmpty(savedAnswers)}">
-                <article class="library-saved-answer-card" th:each="item : ${savedAnswers}"
-                         th:attr="data-saved-id=${item.id},data-search-text=${#strings.toLowerCase((item.title ?: '') + ' ' + (item.question ?: '') + ' ' + (item.answer ?: ''))}">
-                    <div class="library-saved-answer-head">
-                        <h3 th:text="${item.title}">Tiêu đề câu trả lời</h3>
-                        <button type="button" class="library-saved-answer-remove"
-                                th:attr="data-remove-saved=${item.id}" title="Bỏ lưu câu trả lời này">Bỏ lưu</button>
-                    </div>
-                    <p class="library-saved-answer-question" th:if="${item.question != null and !#strings.isEmpty(item.question)}"
-                       th:text="|Câu hỏi: ${item.question}|"></p>
-                    <p class="library-saved-answer-body"
-                       th:text="${#strings.abbreviate(item.answer, 320)}"></p>
-                    <div class="library-saved-answer-sources" th:if="${item.sources != null and !#lists.isEmpty(item.sources)}">
-                        <a class="library-category-chip" th:each="src : ${item.sources}"
-                           th:if="${src.url != null and #strings.startsWith(src.url, '/')}"
-                           th:href="${src.url}" target="_blank" rel="noopener"
-                           th:text="${src.documentTitle ?: 'Nguồn học liệu'}">Nguồn</a>
-                    </div>
-                    <div class="library-saved-answer-foot">
-                        <time th:if="${item.createdAt != null}" th:text="${#temporals.format(item.createdAt, 'dd/MM/yyyy HH:mm')}"></time>
-                        <a class="library-open-document"
-                           th:href="${item.sessionId != null ? '/assistant?session=' + item.sessionId : '/assistant'}">
-                            Mở lại hội thoại →
-                        </a>
-                    </div>
-                </article>
-            </div>
-
-            <div class="library-empty-state" id="saved-answers-empty"
-                 th:if="${savedAnswers == null or #lists.isEmpty(savedAnswers)}">
-                <h3>Chưa có câu trả lời AI nào được lưu</h3>
-                <p>Nhấn nút ★ Lưu yêu thích bên dưới câu trả lời trong Chatbot học liệu để lưu vào đây.</p>
-                <a class="button" th:href="@{/assistant}">Mở Trợ lý AI</a>
-            </div>
-        </section>
     </main>
 </div>
-<script>
-(() => {
-    const section = document.getElementById('saved-answers-section');
-    if (!section) return;
-    const searchInput = document.getElementById('saved-answers-search');
-    const countBadge = document.getElementById('saved-answers-count');
-    const list = document.getElementById('saved-answers-list');
-
-    function updateCount() {
-        if (!list || !countBadge) return;
-        const visible = [...list.querySelectorAll('.library-saved-answer-card')].filter(c => !c.hidden).length;
-        countBadge.textContent = `${visible} câu trả lời`;
-    }
-
-    searchInput?.addEventListener('input', () => {
-        if (!list) return;
-        const q = searchInput.value.trim().toLowerCase();
-        list.querySelectorAll('.library-saved-answer-card').forEach(card => {
-            const hay = card.dataset.searchText || '';
-            card.hidden = Boolean(q) && !hay.includes(q);
-        });
-        updateCount();
-    });
-
-    section.addEventListener('click', async (event) => {
-        const btn = event.target.closest('[data-remove-saved]');
-        if (!btn) return;
-        const id = btn.dataset.removeSaved;
-        if (!id || !window.confirm('Bỏ lưu câu trả lời này khỏi Thư viện của tôi?')) return;
-        btn.disabled = true;
-        try {
-            const headers = {};
-            const csrfToken = section.dataset.csrfToken;
-            const csrfHeader = section.dataset.csrfHeader || 'X-CSRF-TOKEN';
-            if (csrfToken) headers[csrfHeader] = csrfToken;
-            const res = await fetch(`/api/assistant/saved-answers/${encodeURIComponent(id)}`, {
-                method: 'DELETE',
-                headers,
-                credentials: 'same-origin'
-            });
-            if (!res.ok) throw new Error('Không thể bỏ lưu');
-            btn.closest('.library-saved-answer-card')?.remove();
-            updateCount();
-        } catch {
-            btn.disabled = false;
-            alert('Không thể bỏ lưu câu trả lời lúc này. Vui lòng thử lại.');
-        }
-    });
-})();
-</script>
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

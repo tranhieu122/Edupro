@@ -35,7 +35,7 @@ public class AssistantProperties {
     private String openAiApiKey = "";
     private volatile long lastDotEnvModifiedMs = currentDotEnvMaxModifiedMs();
     private volatile long lastDotEnvCheckAtMs = System.currentTimeMillis();
-    private String openAiModel = "gpt-5-nano";
+    private String openAiModel = "gpt-6-luna";
     private String openAiBaseUrl = "https://api.openai.com/v1";
     private int timeoutSeconds = 45;
     private int maxConcurrent = 5;
@@ -145,15 +145,7 @@ public class AssistantProperties {
     private boolean agentExecutionTraceEnabled = true;
     private int agentMaxToolCalls = 6;
     private int agentMaxPlanningIterations = 3;
-    // Local AI Training & Ollama Multi-Model Routing (Giai đoạn 8-10)
-    private boolean ollamaEnabled = false;
-    private String ollamaBaseUrl = "http://127.0.0.1:11434";
-    private String ollamaEduRepoModel = "edurepo-ai:v1";
-    private String ollamaGeneralModel = "qwen3.5:4b";
-    private String ollamaEmbeddingModel = "nomic-embed-text:latest";
-    private int ollamaTimeoutSeconds = 45;
-    private boolean ollamaFallbackToOpenAi = true;
-    private String localTrainerDir = "local-trainer";
+    private String agentDataDir = ".data/agents";
     private Mcp mcp = new Mcp();
 
     public static class Mcp {
@@ -615,7 +607,7 @@ public class AssistantProperties {
     public void setEmbeddingProviderMode(String value) {
         if (value == null || value.isBlank()) { this.embeddingProviderMode = "LOCAL"; return; }
         String norm = value.strip().toUpperCase(Locale.ROOT);
-        this.embeddingProviderMode = ("LOCAL".equals(norm) || "HYBRID".equals(norm) || "OPENAI".equals(norm) || "OLLAMA".equals(norm)) ? norm : "LOCAL";
+        this.embeddingProviderMode = ("LOCAL".equals(norm) || "HYBRID".equals(norm) || "OPENAI".equals(norm)) ? norm : "LOCAL";
     }
     public boolean isLocalEmbeddingEnabled() { return localEmbeddingEnabled; }
     public void setLocalEmbeddingEnabled(boolean value) { this.localEmbeddingEnabled = value; }
@@ -678,30 +670,8 @@ public class AssistantProperties {
     public int getAgentMaxPlanningIterations() { return agentMaxPlanningIterations; }
     public void setAgentMaxPlanningIterations(int agentMaxPlanningIterations) { this.agentMaxPlanningIterations = Math.max(1, Math.min(5, agentMaxPlanningIterations)); }
 
-    public boolean isOllamaEnabled() { return ollamaEnabled; }
-    public void setOllamaEnabled(boolean ollamaEnabled) { this.ollamaEnabled = ollamaEnabled; }
-    public String getOllamaBaseUrl() { return ollamaBaseUrl; }
-    public void setOllamaBaseUrl(String ollamaBaseUrl) {
-        if (ollamaBaseUrl != null && !ollamaBaseUrl.isBlank()) this.ollamaBaseUrl = ollamaBaseUrl.strip();
-    }
-    public String getOllamaEduRepoModel() { return ollamaEduRepoModel; }
-    public void setOllamaEduRepoModel(String ollamaEduRepoModel) {
-        if (ollamaEduRepoModel != null && !ollamaEduRepoModel.isBlank()) this.ollamaEduRepoModel = ollamaEduRepoModel.strip();
-    }
-    public String getOllamaGeneralModel() { return ollamaGeneralModel; }
-    public void setOllamaGeneralModel(String ollamaGeneralModel) {
-        if (ollamaGeneralModel != null && !ollamaGeneralModel.isBlank()) this.ollamaGeneralModel = ollamaGeneralModel.strip();
-    }
-    public String getOllamaEmbeddingModel() { return ollamaEmbeddingModel; }
-    public void setOllamaEmbeddingModel(String ollamaEmbeddingModel) {
-        if (ollamaEmbeddingModel != null && !ollamaEmbeddingModel.isBlank()) this.ollamaEmbeddingModel = ollamaEmbeddingModel.strip();
-    }
-    public int getOllamaTimeoutSeconds() { return ollamaTimeoutSeconds; }
-    public void setOllamaTimeoutSeconds(int ollamaTimeoutSeconds) { this.ollamaTimeoutSeconds = Math.max(5, Math.min(180, ollamaTimeoutSeconds)); }
-    public boolean isOllamaFallbackToOpenAi() { return ollamaFallbackToOpenAi; }
-    public void setOllamaFallbackToOpenAi(boolean ollamaFallbackToOpenAi) { this.ollamaFallbackToOpenAi = ollamaFallbackToOpenAi; }
-    public String getLocalTrainerDir() { return localTrainerDir; }
-    public void setLocalTrainerDir(String localTrainerDir) {
-        if (localTrainerDir != null && !localTrainerDir.isBlank()) this.localTrainerDir = localTrainerDir.strip();
+    public String getAgentDataDir() { return agentDataDir; }
+    public void setAgentDataDir(String agentDataDir) {
+        if (agentDataDir != null && !agentDataDir.isBlank()) this.agentDataDir = agentDataDir.strip();
     }
 }

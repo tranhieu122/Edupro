@@ -1,7 +1,6 @@
 package com.hieu.edurepo.assistant.selfhealing;
 
 import com.hieu.edurepo.assistant.selfhealing.SelfHealingModels.HealingLevel;
-import com.hieu.edurepo.assistant.selfhealing.SelfHealingModels.IncidentRecord;
 import com.hieu.edurepo.assistant.selfhealing.SelfHealingModels.SelfHealingOutcome;
 import com.hieu.edurepo.enums.RoleName;
 import org.springframework.http.ResponseEntity;

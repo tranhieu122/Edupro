@@ -56,7 +56,7 @@ test('research cards recover trailing sources when the heading is missing', () =
     assert.equal(context.parseResearchResourceRow('- [Bad](http://evil.example/course)'), null);
 });
 
-test('extended 9-field internet resource rows and streaming renderMarkdown call are valid', () => {
+test('extended 9-field internet resource rows and incremental stream renderer are valid', () => {
     const row = '- [Spring Boot Reference](https://docs.spring.io/spring-boot/) | Tài liệu chính thức miễn phí cho người mới. | Spring Documentation | Miễn phí |  | DOCUMENTATION | Spring Documentation | Cơ bản |  | ';
     const card = context.parseResearchResourceRow(row);
     assert.equal(card.title, 'Spring Boot Reference');
@@ -66,7 +66,7 @@ test('extended 9-field internet resource rows and streaming renderMarkdown call 
     assert.equal(card.level, 'Cơ bản');
     assert.equal(card.duration, 'Miễn phí');
     assert.equal(card.internal, false);
-    assert.match(source, /renderMarkdown\(document,\s*streamTarget,\s*streamedText/);
+    assert.match(source, /updateStreamingMarkdown\(document,\s*streamTarget,\s*streamedText/);
     assert.match(source, /INTERNAL_ADVICE_FALLBACK/);
     assert.match(source, /GENERAL_ADVICE_FALLBACK/);
 });

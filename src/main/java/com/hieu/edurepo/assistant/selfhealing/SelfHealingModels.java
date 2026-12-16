@@ -24,7 +24,7 @@ public final class SelfHealingModels {
         CACHE_FAILURE,
         MEMORY_FAILURE,
         DATABASE_FAILURE,
-        OLLAMA_FAILURE,
+        CHAT_API_FAILURE,
         TOOL_FAILURE,
         SCHEDULER_FAILURE,
         RESOURCE_EXHAUSTED,

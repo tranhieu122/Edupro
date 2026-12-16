@@ -12,7 +12,6 @@ import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.dto.AssistantData;
 import com.hieu.edurepo.assistant.dto.DocumentCardDto;
 import com.hieu.edurepo.assistant.memory.agent.MemoryAgentModels.*;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
 import com.hieu.edurepo.assistant.reflection.*;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.*;
 import com.hieu.edurepo.assistant.retrieval.CitationValidationService;
@@ -70,8 +69,7 @@ class MemoryAgentTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         assistantProperties = new AssistantProperties();
-        assistantProperties.setLocalTrainerDir(tempDir.toString());
-        assistantProperties.setOllamaEduRepoModel("edurepo-qwen35:2b");
+        assistantProperties.setAgentDataDir(tempDir.toString());
 
         documentRepository = mock(DocumentRepository.class);
         when(documentRepository.countByStatus(DocumentStatus.PUBLISHED)).thenReturn(350L);
@@ -164,7 +162,7 @@ class MemoryAgentTest {
                 "doc:99", 0.9, 0.95, true, true, null);
         memoryAgent.recordEpisodicEvent(AgentIdentity.NIGHT_AGENT, "RAG_REINDEX",
                 "PDF scan thiếu lớp văn bản EMPTY_TEXT", List.of("rag.reindexSingle"),
-                "REINDEX_FORCE_OCR", "RESOLVED", true, "edurepo-qwen35:2b", 40, 92, true);
+                "REINDEX_FORCE_OCR", "RESOLVED", true, "configured-chat", 40, 92, true);
 
         // Simulate full Spring Boot restart with a brand new MemoryAgentService reading the same disk directory
         MemoryAgentService afterRestart = new MemoryAgentService(
@@ -243,7 +241,7 @@ class MemoryAgentTest {
                 "Tài liệu PDF scan bị lỗi EMPTY_TEXT khi reindex thường",
                 List.of("rag.reindexSingle"),
                 "Chuyển chiến lược sang REINDEX_FORCE_OCR giúp trích xuất đủ chunk",
-                "RESOLVED", true, "edurepo-qwen35:2b", 35, 95, true);
+                "RESOLVED", true, "configured-chat", 35, 95, true);
 
         RetrievalBundle bundle = memoryAgent.retrieve(new MemoryQuery(
                 "xử lý tài liệu PDF scan lỗi EMPTY_TEXT", 1L, Set.of(RoleName.ADMIN),
@@ -259,7 +257,7 @@ class MemoryAgentTest {
                 AgentIdentity.CHAT_AGENT, "PDF_SCAN_REINDEX",
                 "Tài liệu PDF scan lỗi EMPTY_TEXT chưa kiểm chứng",
                 List.of("rag.reindexSingle"), "Thử đoán ngẫu nhiên",
-                "FAILED", false, "edurepo-qwen35:2b", 30, 20, true);
+                "FAILED", false, "configured-chat", 30, 20, true);
 
         RetrievalBundle bundle = memoryAgent.retrieve(new MemoryQuery(
                 "PDF scan EMPTY_TEXT", 1L, Set.of(RoleName.ADMIN),
@@ -323,11 +321,11 @@ class MemoryAgentTest {
 
         var r1 = memoryAgent.storeMemory(MemoryType.LONG_TERM, VisibilityScope.PUBLIC_KNOWLEDGE, null, null,
                 AgentIdentity.RAG_AGENT, 1L, Set.of(RoleName.ADMIN), "dedup-topic",
-                "EduRepo sử dụng mô hình cục bộ edurepo-qwen35:2b trên Ollama.",
+                "EduRepo sử dụng mô hình cục bộ configured-chat trên ChatApi.",
                 "doc:1", 0.7, 0.8, false, true, null).orElseThrow();
         var r2 = memoryAgent.storeMemory(MemoryType.LONG_TERM, VisibilityScope.PUBLIC_KNOWLEDGE, null, null,
                 AgentIdentity.RAG_AGENT, 1L, Set.of(RoleName.ADMIN), "dedup-topic",
-                "EduRepo sử dụng mô hình cục bộ edurepo-qwen35:2b trên Ollama.",
+                "EduRepo sử dụng mô hình cục bộ configured-chat trên ChatApi.",
                 "doc:1", 0.9, 0.95, true, true, null).orElseThrow();
 
         assertEquals(r1.memoryId(), r2.memoryId(), "Same content hash must refresh existing record, not duplicate");
@@ -357,12 +355,12 @@ class MemoryAgentTest {
         MemoryRecord unverified = new MemoryRecord(
                 "m1", MemoryType.SEMANTIC, null, null, "CHAT_AGENT", VisibilityScope.PUBLIC_KNOWLEDGE,
                 "chat", "h1", "limit", "Giới hạn đọc là 25 chunk.", 0.8, 0.8, 1, 0,
-                LifecycleStatus.ACTIVE, "UNVERIFIED", null, null, "edurepo-qwen35:2b",
+                LifecycleStatus.ACTIVE, "UNVERIFIED", null, null, "configured-chat",
                 "2026-12-08T10:00:00Z", "2026-12-08T10:00:00Z", "2026-12-08T10:00:00Z", null, 1);
         MemoryRecord verified = new MemoryRecord(
                 "m2", MemoryType.SEMANTIC, null, null, "RAG_AGENT", VisibilityScope.PUBLIC_KNOWLEDGE,
                 "policy", "h2", "limit", "Giới hạn đọc là 10 chunk.", 0.9, 0.95, 1, 1,
-                LifecycleStatus.VERIFIED, "VERIFIED", null, null, "edurepo-qwen35:2b",
+                LifecycleStatus.VERIFIED, "VERIFIED", null, null, "configured-chat",
                 "2026-12-01T10:00:00Z", "2026-12-01T10:00:00Z", "2026-12-01T10:00:00Z", null, 1);
 
         var outcome = conflictResolver.resolvePair(unverified, verified);
@@ -376,12 +374,12 @@ class MemoryAgentTest {
         MemoryRecord older = new MemoryRecord(
                 "mOld", MemoryType.SEMANTIC, null, null, "RAG_AGENT", VisibilityScope.PUBLIC_KNOWLEDGE,
                 "doc", "h1", "vram", "RTX 2050 VRAM tối đa 4 GB phiên bản 1.", 0.8, 0.85, 1, 1,
-                LifecycleStatus.VERIFIED, "VERIFIED", null, null, "edurepo-qwen35:2b",
+                LifecycleStatus.VERIFIED, "VERIFIED", null, null, "configured-chat",
                 "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z", null, 1);
         MemoryRecord newer = new MemoryRecord(
                 "mNew", MemoryType.SEMANTIC, null, null, "RAG_AGENT", VisibilityScope.PUBLIC_KNOWLEDGE,
                 "doc", "h2", "vram", "RTX 2050 VRAM tối đa 4 GB phiên bản 2.", 0.8, 0.85, 1, 1,
-                LifecycleStatus.VERIFIED, "VERIFIED", null, null, "edurepo-qwen35:2b",
+                LifecycleStatus.VERIFIED, "VERIFIED", null, null, "configured-chat",
                 "2026-12-09T00:00:00Z", "2026-12-09T00:00:00Z", "2026-12-09T00:00:00Z", null, 1);
 
         var outcome = conflictResolver.resolvePair(older, newer);
@@ -531,7 +529,7 @@ class MemoryAgentTest {
 
     @Test
     void t23_cachedResponsePayloadPreservesImagesCardsCitationsPagesAndTables() {
-        String md = "Bảng so sánh hiệu năng:\n| Mô hình | Tốc độ |\n|---|---|\n| edurepo-qwen35:2b | 60 tok/s |\n"
+        String md = "Bảng so sánh hiệu năng:\n| Mô hình | Tốc độ |\n|---|---|\n| configured-chat | 60 tok/s |\n"
                 + "Xem thêm: ![Sơ đồ RAG](https://docs.edurepo.local/rag.png) và [Tài liệu chuẩn](https://docs.edurepo.local/guide) [1].";
         var source = new AssistantData.Source(1, "Giáo trình RAG Cục bộ", 1, 12, "Chương 2", "Nội dung trang 12", "/documents/77");
         var card = new DocumentCardDto(77L, "Giáo trình RAG Cục bộ", "Tóm tắt RAG", "AI", "Nguyễn Văn A",
@@ -544,7 +542,7 @@ class MemoryAgentTest {
         CachedResponsePayload payload = new CachedResponsePayload(
                 CachedResponsePayload.CURRENT_SCHEMA_VERSION, "RAG_ANSWER", "ANSWER", md, md,
                 "DOCUMENT_QA", "RAG", List.of(source), List.of(card), List.of(web),
-                1, "edurepo-qwen35:2b", "STANDARD", "hybrid_rag", true, 0.94, "GLOBAL");
+                1, "configured-chat", "STANDARD", "hybrid_rag", true, 0.94, "GLOBAL");
 
         String json = objectMapper.writeValueAsString(payload);
         CachedResponsePayload restored = objectMapper.readValue(json, CachedResponsePayload.class);
@@ -556,7 +554,7 @@ class MemoryAgentTest {
         assertEquals(77L, ga.documents().get(0).id());
         assertEquals(1, restored.webResources().size());
         assertEquals("https://docs.edurepo.local/rag.png", restored.webResources().get(0).imageUrl());
-        assertTrue(ga.answer().contains("| edurepo-qwen35:2b | 60 tok/s |"));
+        assertTrue(ga.answer().contains("| configured-chat | 60 tok/s |"));
     }
 
     @Test
@@ -611,17 +609,13 @@ class MemoryAgentTest {
     }
 
     @Test
-    void t27_gracefulDegradationWhenOllamaOfflineDuringNightAgentMaintenance() {
-        OllamaChatProvider offlineOllama = mock(OllamaChatProvider.class);
-        when(offlineOllama.isEnabled()).thenReturn(true);
-        when(offlineOllama.isHealthy()).thenReturn(false);
-        when(offlineOllama.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
+    void t27_gracefulDegradationWhenChatApiOfflineDuringNightAgentMaintenance() {
         when(documentRepository.findByStatus(DocumentStatus.PUBLISHED)).thenReturn(List.of());
         when(documentRepository.findByStatusInOrderBySubmittedAtAsc(any())).thenReturn(List.of());
         when(documentRepository.findTopViewedByCumulativeCount(any(), any())).thenReturn(List.of());
 
         AutonomousNightAgentService nightAgent = new AutonomousNightAgentService(
-                documentRepository, offlineOllama, assistantProperties, objectMapper,
+                documentRepository, assistantProperties, objectMapper,
                 null, null, true, "0 0 2 * * *", 10);
         nightAgent.setMemoryAgentService(memoryAgent);
 
@@ -635,7 +629,7 @@ class MemoryAgentTest {
         workingMemoryService.recordTurn(10L, "keep-history", "USER", "Lịch sử hội thoại gốc phải được giữ nguyên", "History");
         memoryAgent.recordEpisodicEvent(AgentIdentity.NIGHT_AGENT, "EMBEDDING_HEAL",
                 "Thiếu embedding trên 5 chunk mới", List.of("embedding.backfillAllMissingOrMismatched"),
-                "Chạy backfill theo batch nhỏ đạt 100%", "RESOLVED", true, "edurepo-qwen35:2b", 60, 98, true);
+                "Chạy backfill theo batch nhỏ đạt 100%", "RESOLVED", true, "configured-chat", 60, 98, true);
 
         MaintenanceSummary maint = memoryAgent.runConsolidationAndMaintenance();
         assertEquals(1, maint.experiencesConsolidated(), "Verified reusable episode should be consolidated into shared memory");
@@ -770,9 +764,9 @@ class MemoryAgentTest {
         AgentPermissionGuard permGuard = new AgentPermissionGuard();
         ReflectionEvaluationService eval = new ReflectionEvaluationService(
                 pol, new SelfRagEvaluator(), new GroundedAnswerValidator(cit), cit,
-                permGuard, new AgentArgumentValidator(), new AgentToolRegistry(permGuard, List.of()), null, cfg);
+                permGuard, new AgentArgumentValidator(), new AgentToolRegistry(permGuard, List.of()), cfg);
         ReflectionMetricsService refMetrics = new ReflectionMetricsService(assistantProperties, cfg, pol, objectMapper);
-        ReflectionAgentService reflectionAgent = new ReflectionAgentService(cfg, pol, eval, refMetrics, null);
+        ReflectionAgentService reflectionAgent = new ReflectionAgentService(cfg, pol, eval, refMetrics);
         reflectionAgent.setMemoryAgent(memoryAgent);
 
         // Candidate answer has fake citation [99] and fake URL -> Reflection repairs it and improves score!
@@ -786,7 +780,7 @@ class MemoryAgentTest {
                 .validDocumentIds(Set.of(10L))
                 .validPagesByDocId(Map.of(10L, Set.of(4)))
                 .actor(Set.of(RoleName.USER), false)
-                .modelVersion("edurepo-qwen35:2b")
+                .modelVersion("configured-chat")
                 .build();
 
         ReflectionOutput out = reflectionAgent.reflect(input);
@@ -809,11 +803,11 @@ class MemoryAgentTest {
                 "Bị chặn", "Gốc", ReflectionFlowType.RAG_QA, ReflectionMode.STANDARD,
                 ReflectionVerdict.BLOCKED_SECURITY, sameScore, ScoreBreakdown.zero(w),
                 List.of(), List.of("SECURITY"), List.of(RevisionStrategy.BLOCK_SECURITY_VIOLATION),
-                1, true, true, false, false, false, 5L, "edurepo-qwen35:2b");
+                1, true, true, false, false, false, 5L, "configured-chat");
         ReflectionOutput unimproved = new ReflectionOutput(
                 "Giữ nguyên", "Gốc", ReflectionFlowType.RAG_QA, ReflectionMode.STANDARD,
                 ReflectionVerdict.PASS, sameScore, sameScore,
-                List.of(), List.of(), List.of(), 1, true, false, false, false, false, 5L, "edurepo-qwen35:2b");
+                List.of(), List.of(), List.of(), 1, true, false, false, false, false, 5L, "configured-chat");
 
         memoryAgent.ingestReflectionExperience(null, blocked);
         memoryAgent.ingestReflectionExperience(null, unimproved);
@@ -941,10 +935,6 @@ class MemoryAgentTest {
 
     @Test
     void t42_autonomousNightAgentRunsMemoryMaintenanceAndReportsInRunReport() {
-        OllamaChatProvider healthyOllama = mock(OllamaChatProvider.class);
-        when(healthyOllama.isEnabled()).thenReturn(true);
-        when(healthyOllama.isHealthy()).thenReturn(true);
-        when(healthyOllama.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
         when(documentRepository.findByStatus(DocumentStatus.PUBLISHED)).thenReturn(List.of());
         when(documentRepository.findByStatusInOrderBySubmittedAtAsc(any())).thenReturn(List.of());
         when(documentRepository.findTopViewedByCumulativeCount(any(), any())).thenReturn(List.of());
@@ -954,7 +944,7 @@ class MemoryAgentTest {
                 "Kho hiện có 322 tài liệu đã công bố.", "mysql:old", 0.8, 0.8, true, true, null);
 
         AutonomousNightAgentService nightAgent = new AutonomousNightAgentService(
-                documentRepository, healthyOllama, assistantProperties, objectMapper,
+                documentRepository, assistantProperties, objectMapper,
                 null, null, true, "0 0 2 * * *", 10);
         nightAgent.setMemoryAgentService(memoryAgent);
 

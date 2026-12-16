@@ -11,7 +11,7 @@ import java.util.*;
  * Incident Correlation Engine (§6).
  *
  * <p>Uses Error Fingerprint, Dependency Mapping, Affected Resource, Service Name, Error Code,
- * and Time Window to correlate cascading failures (e.g., Ollama down causing Chatbot, Reflection,
+ * and Time Window to correlate cascading failures (e.g., ChatApi down causing Chatbot, Reflection,
  * Knowledge, and Night Agent to fail) into a single root incident — preventing Incident Storm
  * and Recovery Storm while NEVER merging unrelated failures that merely share a generic exception text.</p>
  */
@@ -20,9 +20,9 @@ public class IncidentCorrelationService {
 
     /** Root infrastructure service -> downstream dependent components. */
     private static final Map<String, Set<String>> DEPENDENCY_MAP = Map.of(
-            "OLLAMA", Set.of("OLLAMA", "CHATBOT", "CHAT_AGENT", "REFLECTION", "REFLECTION_AGENT", "KNOWLEDGE", "KNOWLEDGE_AGENT", "NIGHT_AGENT"),
+            "CHAT_API", Set.of("CHAT_API", "CHATBOT", "CHAT_AGENT", "REFLECTION", "REFLECTION_AGENT", "KNOWLEDGE", "KNOWLEDGE_AGENT", "NIGHT_AGENT"),
             "MYSQL", Set.of("MYSQL", "DATABASE", "RAG", "INDEXING", "MEMORY", "MEMORY_AGENT", "SCHEDULER", "CACHE", "KNOWLEDGE", "NIGHT_AGENT"),
-            "GPU_VRAM", Set.of("GPU", "GPU_VRAM", "OLLAMA", "EMBEDDING", "OCR", "TRAINING"),
+            "GPU_VRAM", Set.of("GPU", "GPU_VRAM", "CHAT_API", "EMBEDDING", "OCR", "TRAINING"),
             "DISK", Set.of("DISK", "STORAGE", "INDEXING", "BACKUP", "EXPORT", "NIGHT_AGENT")
     );
 
@@ -42,7 +42,7 @@ public class IncidentCorrelationService {
      * <ol>
      *   <li>Exact fingerprint match against an active incident within window -> deduplicate/merge.</li>
      *   <li>Exact fingerprint match against a {@code RESOLVED} incident -> flag as {@code REOPENED} recurrence (§16).</li>
-     *   <li>Shared root infrastructure dependency (e.g. OLLAMA_FAILURE across CHATBOT + REFLECTION + KNOWLEDGE + NIGHT_AGENT)
+     *   <li>Shared root infrastructure dependency (e.g. CHAT_API_FAILURE across CHATBOT + REFLECTION + KNOWLEDGE + NIGHT_AGENT)
      *       within correlation window -> correlate under the same {@code correlationId} and merge storm!</li>
      *   <li>Independent resources (e.g. different documentIds or unrelated services with generic IllegalStateException) -> NEVER merge!</li>
      * </ol>
@@ -105,7 +105,7 @@ public class IncidentCorrelationService {
 
     public String detectRootCauseCandidate(IncidentSignal signal, IncidentType type) {
         String combined = (norm(signal.errorCode()) + " " + norm(signal.message()) + " " + norm(signal.sourceComponent()));
-        if (type == IncidentType.OLLAMA_FAILURE || combined.contains("OLLAMA")) return "OLLAMA";
+        if (type == IncidentType.CHAT_API_FAILURE || combined.contains("CHAT_API")) return "CHAT_API";
         if (type == IncidentType.DATABASE_FAILURE && !combined.contains("DEADLOCK")) return "MYSQL";
         if (combined.contains("GPU_OOM") || combined.contains("CUDA_OOM") || combined.contains("VRAM")) return "GPU_VRAM";
         if (combined.contains("DISK_FULL") || combined.contains("DISK_PRESSURE")) return "DISK";
@@ -114,7 +114,7 @@ public class IncidentCorrelationService {
 
     private String detectRootCauseCandidateFromIncident(IncidentRecord inc) {
         String combined = norm(inc.errorCode()) + " " + norm(inc.sanitizedMessage()) + " " + norm(inc.sourceComponent());
-        if (inc.incidentType() == IncidentType.OLLAMA_FAILURE || combined.contains("OLLAMA")) return "OLLAMA";
+        if (inc.incidentType() == IncidentType.CHAT_API_FAILURE || combined.contains("CHAT_API")) return "CHAT_API";
         if (inc.incidentType() == IncidentType.DATABASE_FAILURE && !combined.contains("DEADLOCK")) return "MYSQL";
         if (combined.contains("GPU_OOM") || combined.contains("CUDA_OOM") || combined.contains("VRAM")) return "GPU_VRAM";
         if (combined.contains("DISK_FULL") || combined.contains("DISK_PRESSURE")) return "DISK";

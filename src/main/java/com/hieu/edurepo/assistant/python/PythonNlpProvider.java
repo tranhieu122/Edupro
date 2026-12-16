@@ -41,9 +41,9 @@ public class PythonNlpProvider {
                     properties.getNlpTimeoutMillis()
             );
             return Optional.of(new NlpAnalysis(
-                    resp.path("normalized_text").asText(""),
-                    resp.path("folded_text").asText(""),
-                    resp.path("language").asText("unknown"),
+                    resp.path("normalized_text").asString(""),
+                    resp.path("folded_text").asString(""),
+                    resp.path("language").asString("unknown"),
                     resp.path("word_count").asInt(0),
                     readStringList(resp.path("keywords")),
                     readStringList(resp.path("preserved_tech_terms")),
@@ -57,7 +57,7 @@ public class PythonNlpProvider {
     private static List<String> readStringList(JsonNode node) {
         if (!node.isArray()) return List.of();
         List<String> list = new ArrayList<>(node.size());
-        for (JsonNode n : node) list.add(n.asText());
+        for (JsonNode n : node) list.add(n.asString());
         return List.copyOf(list);
     }
 }

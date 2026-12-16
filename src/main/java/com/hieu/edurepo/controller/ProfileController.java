@@ -1,9 +1,12 @@
 package com.hieu.edurepo.controller;
 
 import com.hieu.edurepo.dto.ProfileForm;
+import com.hieu.edurepo.enums.CareerTrack;
+import com.hieu.edurepo.enums.Gender;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.ProfileService;
 import com.hieu.edurepo.service.AvatarStorageService;
+import com.hieu.edurepo.util.ProfileFieldValidator;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -53,7 +56,17 @@ public class ProfileController {
      */
     @InitBinder("profileForm")
     void allowedFields(WebDataBinder binder) {
-        binder.setAllowedFields("fullName", "phoneNumber", "affiliation", "bio");
+        binder.setAllowedFields("fullName", "phoneNumber", "dateOfBirth", "gender", "careerTrack",
+                "affiliation", "organization", "bio");
+    }
+
+    private void populateProfileViewModel(CustomUserPrincipal principal, Model model) {
+        model.addAttribute("genderOptions", Gender.options());
+        model.addAttribute("careerTrackOptions", CareerTrack.options());
+        int activeSessions = accountSessionCache != null
+                ? Math.max(1, accountSessionCache.countActiveSessions(principal.getId()))
+                : 1;
+        model.addAttribute("activeSessionCount", activeSessions);
     }
 
     /**
@@ -68,10 +81,7 @@ public class ProfileController {
         var account = profiles.get(principal.getId());
         model.addAttribute("account", account);
         model.addAttribute("profileForm", account.form());
-        int activeSessions = accountSessionCache != null
-                ? Math.max(1, accountSessionCache.countActiveSessions(principal.getId()))
-                : 1;
-        model.addAttribute("activeSessionCount", activeSessions);
+        populateProfileViewModel(principal, model);
         return "profile/index";
     }
 
@@ -98,11 +108,13 @@ public class ProfileController {
     }
 
     /**
-     * Cập nhật thông tin hồ sơ cá nhân (họ tên, số điện thoại, đơn vị công tác, tiểu sử).
+     * Cập nhật thống nhất thông tin hồ sơ cá nhân (họ tên, số điện thoại, ngày sinh, giới tính,
+     * định hướng nghề nghiệp, đơn vị công tác, tiểu sử) và ảnh đại diện tùy chọn trong cùng một yêu cầu.
      *
      * @param principal Thông tin tài khoản người dùng
      * @param profileForm Biểu mẫu hồ sơ cá nhân đã được validate
      * @param binding Kết quả kiểm tra tính hợp lệ dữ liệu
+     * @param avatar Tệp ảnh đại diện tùy chọn (multipart/form-data)
      * @param model Đối tượng truyền dữ liệu sang view nếu có lỗi
      * @param flash Flash attribute thông báo kết quả cập nhật
      * @param response Đối tượng HTTP response để thiết lập status code khi lỗi
@@ -110,15 +122,32 @@ public class ProfileController {
      */
     @PostMapping
     public String save(@AuthenticationPrincipal CustomUserPrincipal principal,
-                       @Valid @ModelAttribute ProfileForm profileForm,
-                       BindingResult binding, Model model, RedirectAttributes flash, HttpServletResponse response) {
+                       @Valid @ModelAttribute("profileForm") ProfileForm profileForm,
+                       BindingResult binding,
+                       @RequestParam(value = "avatar", required = false) MultipartFile avatar,
+                       Model model, RedirectAttributes flash, HttpServletResponse response) {
+        if (!binding.hasFieldErrors("dateOfBirth")
+                && !ProfileFieldValidator.isValidDateOfBirth(profileForm.getDateOfBirth())) {
+            binding.rejectValue("dateOfBirth", "dateOfBirth.invalid",
+                    "Ngày sinh phải là ngày trong quá khứ và từ năm 1900 trở đi.");
+        }
+        if (!Gender.isValid(profileForm.getGender())) {
+            binding.rejectValue("gender", "gender.invalid", "Giới tính không hợp lệ.");
+        }
+        if (!CareerTrack.isValid(profileForm.getCareerTrack())) {
+            binding.rejectValue("careerTrack", "careerTrack.invalid", "Định hướng nghề nghiệp không hợp lệ.");
+        }
         if (binding.hasErrors()) {
             model.addAttribute("account", profiles.get(principal.getId()));
+            populateProfileViewModel(principal, model);
             response.setStatus(400);
             return "profile/index";
         }
-        profiles.update(principal.getId(), profileForm);
-        flash.addFlashAttribute("success", "Đã lưu thông tin cá nhân.");
+        profiles.updateProfile(principal.getId(), profileForm, avatar);
+        flash.addFlashAttribute("success",
+                avatar != null && !avatar.isEmpty()
+                        ? "Đã lưu thông tin cá nhân và cập nhật ảnh đại diện."
+                        : "Đã lưu thông tin cá nhân.");
         return "redirect:/profile";
     }
 

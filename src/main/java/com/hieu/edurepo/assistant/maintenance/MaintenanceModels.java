@@ -19,7 +19,7 @@ public final class MaintenanceModels {
         DATABASE_HEALTH,
         MEMORY_HEALTH,
         CACHE_HEALTH,
-        OLLAMA_HEALTH,
+        CHAT_API_HEALTH,
         RESOURCE_HEALTH
     }
 
@@ -66,7 +66,7 @@ public final class MaintenanceModels {
     /** Log fault categories (§16). */
     public enum LogErrorCategory {
         DATABASE_CONNECTION_ERROR,
-        OLLAMA_CONNECTION_ERROR,
+        CHAT_API_CONNECTION_ERROR,
         OUT_OF_MEMORY,
         EMBEDDING_FAILURE,
         EXTRACTION_FAILURE,

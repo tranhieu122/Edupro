@@ -6,13 +6,19 @@ import com.hieu.edurepo.assistant.mentor.entity.UserLearningProfileEntity;
 import com.hieu.edurepo.assistant.mentor.repository.UserLearningProfileRepository;
 import com.hieu.edurepo.entity.Bookmark;
 import com.hieu.edurepo.entity.Document;
+import com.hieu.edurepo.entity.DocumentDownloadHistory;
 import com.hieu.edurepo.entity.DocumentViewHistory;
+import com.hieu.edurepo.entity.User;
+import com.hieu.edurepo.enums.CareerTrack;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.exception.ResourceNotFoundException;
 import com.hieu.edurepo.repository.BookmarkRepository;
+import com.hieu.edurepo.repository.DocumentDownloadHistoryRepository;
 import com.hieu.edurepo.repository.DocumentRepository;
 import com.hieu.edurepo.repository.DocumentViewHistoryRepository;
+import com.hieu.edurepo.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,6 +62,12 @@ public class IntelligentRecommendationService {
     @Autowired(required = false)
     private UserLearningProfileRepository learningProfileRepository;
     @Autowired(required = false)
+    private UserRepository userRepository;
+    @Autowired(required = false)
+    private DocumentDownloadHistoryRepository downloadHistoryRepository;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
+    @Autowired(required = false)
     private MemoryConsolidationService memoryConsolidationService;
     @Autowired(required = false)
     private LocalEmbeddingService localEmbeddingService;
@@ -88,15 +100,34 @@ public class IntelligentRecommendationService {
             );
         }
 
+        User user = userRepository != null ? userRepository.findById(userId).orElse(null) : null;
+        String careerTrackCode = user != null ? safe(user.getCareerTrack()).trim() : "";
+        String careerTrackLabel = CareerTrack.labelOf(careerTrackCode);
+        if ("OTHER".equalsIgnoreCase(careerTrackCode)) {
+            careerTrackCode = "";
+            careerTrackLabel = "";
+        }
+
         UserLearningProfileEntity profile = learningProfileRepository != null
                 ? learningProfileRepository.findById(userId).orElse(null)
                 : null;
         List<Bookmark> bookmarks = bookmarkRepository.findDetailedByUserId(userId);
         List<DocumentViewHistory> views = viewHistoryRepository.findTop5ByUserIdOrderByViewedAtDesc(userId);
+        List<DocumentDownloadHistory> downloads = downloadHistoryRepository != null
+                ? downloadHistoryRepository.findTop5ByUserIdOrderByDownloadedAtDesc(userId)
+                : List.of();
+        List<String> recentChatQuestions = loadRecentChatQuestions(userId);
 
         Set<Long> seenDocIds = new HashSet<>();
         Map<Long, Integer> preferredCategoryWeights = new HashMap<>();
-        Set<String> profileTokens = new LinkedHashSet<>();
+        Set<String> careerTrackTokens = !careerTrackCode.isBlank()
+                ? tokenize(careerTrackLabel + " " + careerTrackKeywords(careerTrackCode))
+                : Set.of();
+        Set<String> chatTokens = new LinkedHashSet<>();
+        for (String q : recentChatQuestions) {
+            chatTokens.addAll(tokenize(q));
+        }
+        Set<String> historyTokens = new LinkedHashSet<>();
 
         for (Bookmark b : bookmarks) {
             if (b.getDocument() == null) continue;
@@ -104,22 +135,50 @@ public class IntelligentRecommendationService {
             if (b.getDocument().getCategory() != null) {
                 preferredCategoryWeights.merge(b.getDocument().getCategory().getId(), 3, Integer::sum);
             }
-            profileTokens.addAll(tokenize(b.getDocument().getTitle() + " " + safe(b.getDocument().getKeywords())));
+            historyTokens.addAll(tokenize(b.getDocument().getTitle() + " " + safe(b.getDocument().getKeywords())));
         }
         for (DocumentViewHistory v : views) {
             if (v.getDocument() == null) continue;
             if (v.getDocument().getCategory() != null) {
                 preferredCategoryWeights.merge(v.getDocument().getCategory().getId(), 2, Integer::sum);
             }
-            profileTokens.addAll(tokenize(v.getDocument().getTitle() + " " + safe(v.getDocument().getKeywords())));
+            historyTokens.addAll(tokenize(v.getDocument().getTitle() + " " + safe(v.getDocument().getKeywords())));
+        }
+        for (DocumentDownloadHistory d : downloads) {
+            if (d.getDocument() == null) continue;
+            if (d.getDocument().getCategory() != null) {
+                preferredCategoryWeights.merge(d.getDocument().getCategory().getId(), 3, Integer::sum);
+            }
+            historyTokens.addAll(tokenize(d.getDocument().getTitle() + " " + safe(d.getDocument().getKeywords())));
         }
 
         String profileMajor = profile != null ? safe(profile.getMajor()) : "";
         String profileGoal = profile != null ? safe(profile.getCareerGoal()) : "";
         String profileFocus = profile != null ? safe(profile.getCurrentFocusTopic()) : "";
-        profileTokens.addAll(tokenize(profileMajor + " " + profileGoal + " " + profileFocus));
+        // If user explicitly chose a careerTrack in Profile, do NOT let a stale learning-profile focus override it
+        Set<String> focusTokens = (careerTrackCode.isBlank() && !profileFocus.isBlank())
+                ? tokenize(profileFocus)
+                : Set.of();
+        Set<String> goalTokens = (careerTrackCode.isBlank() && !profileGoal.isBlank())
+                ? tokenize(profileGoal)
+                : Set.of();
 
-        boolean hasPersonalSignals = !preferredCategoryWeights.isEmpty() || !profileTokens.isEmpty();
+        Set<String> combinedSemanticTokens = new LinkedHashSet<>();
+        combinedSemanticTokens.addAll(careerTrackTokens);
+        combinedSemanticTokens.addAll(chatTokens);
+        combinedSemanticTokens.addAll(historyTokens);
+        if (careerTrackCode.isBlank()) {
+            combinedSemanticTokens.addAll(focusTokens);
+            combinedSemanticTokens.addAll(goalTokens);
+            combinedSemanticTokens.addAll(tokenize(profileMajor));
+        }
+
+        boolean hasPersonalSignals = !careerTrackTokens.isEmpty()
+                || !chatTokens.isEmpty()
+                || !historyTokens.isEmpty()
+                || !preferredCategoryWeights.isEmpty()
+                || !focusTokens.isEmpty()
+                || !goalTokens.isEmpty();
         if (!hasPersonalSignals) {
             return new RecommendationResponse(
                     false, false, "COLD_START_DIVERSE",
@@ -129,9 +188,9 @@ public class IntelligentRecommendationService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        String profileText = String.join(" ", profileTokens);
-        float[] profileVec = (localEmbeddingService != null && !profileText.isBlank())
-                ? localEmbeddingService.embed(profileText)
+        String semanticProfileText = String.join(" ", combinedSemanticTokens);
+        float[] profileVec = (localEmbeddingService != null && !semanticProfileText.isBlank())
+                ? localEmbeddingService.embed(semanticProfileText)
                 : null;
         List<DocumentRecommendation> scored = new ArrayList<>();
         for (Document doc : published) {
@@ -141,25 +200,40 @@ public class IntelligentRecommendationService {
                     + " " + safe(doc.getSummary()) + " " + (doc.getCategory() != null ? safe(doc.getCategory().getName()) : "");
             Set<String> docTokens = tokenize(docText);
 
-            double contentOverlap = jaccardOverlap(profileTokens, docTokens);
+            // Compute each signal independently so explanations are 100% truthful
+            double careerTrackScore = careerTrackTokens.isEmpty() ? 0.0
+                    : Math.min(0.46, tokenMatchScore(careerTrackTokens, docTokens) * 1.15);
+            double chatScore = chatTokens.isEmpty() ? 0.0
+                    : Math.min(0.38, tokenMatchScore(chatTokens, docTokens) * (careerTrackTokens.isEmpty() ? 1.15 : 0.75));
+            double historyScore = historyTokens.isEmpty() ? 0.0
+                    : Math.min(0.32, tokenMatchScore(historyTokens, docTokens) * (careerTrackTokens.isEmpty() ? 1.0 : 0.65));
+            double focusScore = focusTokens.isEmpty() ? 0.0
+                    : Math.min(0.24, tokenMatchScore(focusTokens, docTokens) * 0.9);
+            double goalScore = goalTokens.isEmpty() ? 0.0
+                    : Math.min(0.24, tokenMatchScore(goalTokens, docTokens) * 0.9);
+
             double localSemantic = (profileVec != null && localEmbeddingService != null)
-                    ? Math.max(0.0, localEmbeddingService.cosineSimilarity(profileVec, localEmbeddingService.embed(docText)))
+                    ? Math.max(0.0, localEmbeddingService.cosineSimilarity(profileVec, localEmbeddingService.embed(docText))) * 0.14
                     : 0.0;
-            double contentScore = Math.min(0.50, (contentOverlap * 0.9) + (localSemantic * 0.35));
 
             double categoryScore = 0.0;
             if (doc.getCategory() != null && preferredCategoryWeights.containsKey(doc.getCategory().getId())) {
                 int w = preferredCategoryWeights.get(doc.getCategory().getId());
-                categoryScore = Math.min(0.25, 0.12 + (w * 0.04));
+                categoryScore = Math.min(0.18, 0.08 + (w * 0.03));
             }
 
             // Anti-manipulation: logarithmic cap ensures raw view/download spikes never dominate content fit
-            double validatedPopularity = Math.min(0.15, Math.log1p(Math.max(0, doc.getViewCount()) + Math.max(0, doc.getDownloadCount()) * 2.0) / 18.0);
+            double validatedPopularity = Math.min(0.12, Math.log1p(Math.max(0, doc.getViewCount()) + Math.max(0, doc.getDownloadCount()) * 2.0) / 20.0);
             double freshness = freshnessScore(doc.getPublishedAt() != null ? doc.getPublishedAt() : doc.getUpdatedAt(), now);
 
-            double total = Math.round((contentScore + categoryScore + validatedPopularity + freshness) * 1000.0) / 1000.0;
-            String strategy = contentScore >= 0.18 ? "LEARNING_PATH" : (categoryScore > 0 ? "PERSONALIZED" : "TRENDING_DIVERSE");
-            String reason = buildReason(doc, contentScore, categoryScore, profileMajor, profileGoal, profileFocus);
+            double bestContentSignal = Math.max(Math.max(careerTrackScore, chatScore), Math.max(historyScore, Math.max(focusScore, goalScore)));
+            double total = Math.round((careerTrackScore + chatScore + historyScore + focusScore + goalScore + localSemantic + categoryScore + validatedPopularity + freshness) * 1000.0) / 1000.0;
+            String strategy = careerTrackScore >= 0.08 ? "CAREER_TRACK"
+                    : (chatScore >= 0.08 ? "CHATBOT_INTEREST"
+                    : (bestContentSignal >= 0.08 ? "LEARNING_PATH"
+                    : (categoryScore > 0 ? "PERSONALIZED" : "TRENDING_DIVERSE")));
+            String reason = buildReason(doc, careerTrackLabel, careerTrackScore, chatScore, historyScore,
+                    focusScore, goalScore, categoryScore, profileMajor, profileGoal, profileFocus);
 
             scored.add(new DocumentRecommendation(
                     doc.getId(),
@@ -259,21 +333,86 @@ public class IntelligentRecommendationService {
         return diverse;
     }
 
-    private String buildReason(Document doc, double contentScore, double categoryScore,
-                               String major, String goal, String focus) {
-        if (contentScore >= 0.18 && !goal.isBlank()) {
+    private String buildReason(Document doc,
+                               String careerTrackLabel,
+                               double careerTrackScore,
+                               double chatScore,
+                               double historyScore,
+                               double focusScore,
+                               double goalScore,
+                               double categoryScore,
+                               String major,
+                               String goal,
+                               String focus) {
+        if (!careerTrackLabel.isBlank() && careerTrackScore >= 0.08) {
+            return "Phù hợp với định hướng \"" + careerTrackLabel + "\" bạn đã chọn trong hồ sơ.";
+        }
+        if (chatScore >= 0.08 && chatScore >= historyScore) {
+            return "Liên quan trực tiếp đến các câu hỏi gần đây của bạn với Trợ lý AI.";
+        }
+        if (historyScore >= 0.08) {
+            return "Tương đồng với các học liệu bạn tìm kiếm, xem và tải nhiều gần đây.";
+        }
+        if (goalScore >= 0.08 && !goal.isBlank()) {
             return "Phù hợp với mục tiêu \"" + goal + "\" và các chủ đề bạn đang quan tâm.";
         }
-        if (contentScore >= 0.18 && !focus.isBlank()) {
+        if (focusScore >= 0.08 && !focus.isBlank()) {
             return "Liên quan trực tiếp đến chủ đề \"" + focus + "\" bạn đang học.";
         }
         if (categoryScore > 0 && doc.getCategory() != null) {
-            return "Cùng lĩnh vực \"" + doc.getCategory().getName() + "\" với học liệu bạn đã xem/lưu gần đây.";
+            return "Cùng lĩnh vực \"" + doc.getCategory().getName() + "\" với học liệu bạn đã xem gần đây.";
+        }
+        if (!careerTrackLabel.isBlank()) {
+            return "Học liệu nền tảng bổ trợ cho định hướng " + careerTrackLabel + ".";
         }
         if (!major.isBlank()) {
             return "Đề xuất mở rộng kiến thức cho ngành " + major + ".";
         }
         return "Học liệu được đánh giá tích cực và cập nhật trong kho EduRepo.";
+    }
+
+    private List<String> loadRecentChatQuestions(Long userId) {
+        if (jdbcTemplate == null || userId == null) return List.of();
+        try {
+            return jdbcTemplate.query(
+                    "SELECT m.content FROM assistant_messages m "
+                            + "JOIN assistant_sessions s ON s.id = m.session_id "
+                            + "WHERE s.owner_id = ? AND m.role = 'USER' AND m.content IS NOT NULL "
+                            + "ORDER BY s.updated_at DESC, m.sequence_number DESC LIMIT 12",
+                    (rs, rowNum) -> rs.getString(1),
+                    userId
+            );
+        } catch (Exception ignored) {
+            return List.of();
+        }
+    }
+
+    private String careerTrackKeywords(String careerTrackCode) {
+        if (careerTrackCode == null) return "";
+        return switch (careerTrackCode.trim().toUpperCase(Locale.ROOT)) {
+            case "BACKEND_DEVELOPER" -> "backend java spring boot sql mysql postgresql database rest api server microservices architecture php laravel nodejs docker web";
+            case "FRONTEND_DEVELOPER" -> "frontend html css javascript typescript react vue angular web interface responsive";
+            case "FULLSTACK_DEVELOPER" -> "fullstack web java spring javascript html css sql database api backend frontend laravel php";
+            case "AI_ENGINEER" -> "ai artificial intelligence machine learning deep learning neural network python llm nlp rag tri tue nhan tao hoc may";
+            case "JAVA_ENGINEER" -> "java spring boot jvm oop hibernate jpa data structures algorithms backend";
+            case "QA_TESTER" -> "testing qa software quality automation selenium junit bug verification kiem thu phan mem";
+            case "PROMPT_ENGINEER" -> "prompt llm ai generative language model nlp rag";
+            case "DATA_ENGINEER" -> "data engineering sql database etl python spark pipeline warehouse du lieu";
+            case "DATA_SCIENTIST" -> "data science python statistics numpy pandas scipy machine learning analytics khoa hoc du lieu";
+            case "DEVOPS_ENGINEER" -> "devops linux docker kubernetes cloud ci cd server network system he dieu hanh mang";
+            case "MOBILE_DEVELOPER" -> "mobile android ios flutter kotlin swift react native di dong";
+            case "CYBERSECURITY_ENGINEER" -> "security cybersecurity network an toan mang bao mat cryptography firewall";
+            case "CLOUD_ENGINEER" -> "cloud aws azure gcp docker kubernetes distributed system microservices dien toan dam may";
+            case "UI_UX_DESIGNER" -> "ui ux design interface prototype wireframe usability web thiet ke giao dien";
+            default -> "";
+        };
+    }
+
+    private double tokenMatchScore(Set<String> signalTokens, Set<String> docTokens) {
+        if (signalTokens.isEmpty() || docTokens.isEmpty()) return 0.0;
+        long hits = signalTokens.stream().filter(docTokens::contains).count();
+        if (hits == 0) return 0.0;
+        return Math.min(1.0, (double) hits / Math.min(5, Math.max(1, docTokens.size())));
     }
 
     private double freshnessScore(LocalDateTime ts, LocalDateTime now) {

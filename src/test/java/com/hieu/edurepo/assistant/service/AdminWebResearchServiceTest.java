@@ -278,4 +278,234 @@ class AdminWebResearchServiceTest {
         assertEquals(1, oaHits.size());
         assertEquals("https://arxiv.org/abs/2501.00001", oaHits.getFirst().url());
     }
+
+    @Test
+    void citeOnlyKnownSourcesPreservesFencedRoadmapResourcesTimeSplitAndJavaGenerics() {
+        var mapper = JsonMapper.builder().build();
+        var web = java.util.List.of(new AdminWebResearchService.Resource(
+                "Spring Boot Official Docs", "https://docs.spring.io/spring-boot/",
+                "https://docs.spring.io/images/boot.png", "DOCUMENTATION"));
+        var internal = java.util.List.of(new DocumentCardDto(
+                12L, "Giáo trình Java Core", "Tổng quan Java OOP", "CNTT", "Giảng viên A",
+                4.8, 10L, 200L, 50L, "2026-01-01", "/view/12", "/download/12"));
+
+        String markdown = """
+                Bắt đầu học Java với `List<String>` và Map<String, Object> theo [D1] cùng [W1]. <script>alert(1)</script>
+                Tránh [link giả](https://evil.example/prose) và https://evil.example/bare.
+
+                ```roadmap
+                {"title":"Lộ trình Backend 7 tháng","steps":[{"period":"Tháng 1","title":"Java Core","subtitle":"OOP và List<String>","color":"teal"}]}
+                ```
+
+                ```resources
+                {
+                  "items": [
+                    {
+                      "title": "Giáo trình Java Core",
+                      "provider": "EduRepo",
+                      "description": "Học Java từ cơ bản",
+                      "url": "/view/12",
+                      "coverUrl": "/documents/12/cover",
+                      "badge": "EduRepo",
+                      "accent": "blue"
+                    },
+                    {
+                      "title": "Spring Boot Official Docs",
+                      "provider": "Spring",
+                      "description": "Tài liệu chính thức",
+                      "url": "https://docs.spring.io/spring-boot/?utm_source=test",
+                      "coverUrl": "https://docs.spring.io/images/boot.png",
+                      "badge": "Giáo trình",
+                      "accent": "teal"
+                    },
+                    {
+                      "title": "Effective Java",
+                      "provider": "Joshua Bloch",
+                      "description": "Sách kinh điển không có link xác minh",
+                      "url": "https://hallucinated.example/effective-java",
+                      "coverUrl": "https://hallucinated.example/cover.png",
+                      "badge": "Giáo trình",
+                      "accent": "amber"
+                    }
+                  ]
+                }
+                ```
+
+                ```time-split
+                {"total":"4 giờ/ngày","segments":[{"label":"Lý thuyết","minutes":60,"duration":"60 phút","color":"blue"}]}
+                ```
+                """;
+
+        String sanitized = AdminWebResearchService.citeOnlyKnownSources(markdown, web, internal);
+
+        // Prose assertions: Java generics preserved, dangerous HTML & unverified prose URLs removed
+        assertTrue(sanitized.contains("List<String>"), "Java generics must be preserved in prose");
+        assertTrue(sanitized.contains("Map<String, Object>"), "Nested Java generics must be preserved in prose");
+        assertFalse(sanitized.contains("<script>"), "Dangerous HTML tags must be stripped");
+        assertTrue(sanitized.contains("[D1](/view/12)"));
+        assertTrue(sanitized.contains("[W1](https://docs.spring.io/spring-boot/)"));
+        assertFalse(sanitized.contains("https://evil.example"));
+        assertFalse(sanitized.contains("https://hallucinated.example"));
+
+        // Verify all 3 fenced JSON blocks remain valid, parseable JSON
+        var roadmapJson = mapper.readTree(extractFence(sanitized, "roadmap"));
+        assertEquals("Lộ trình Backend 7 tháng", roadmapJson.path("title").asString());
+        assertEquals("OOP và List<String>", roadmapJson.path("steps").get(0).path("subtitle").asString());
+
+        var resourcesJson = mapper.readTree(extractFence(sanitized, "resources"));
+        var items = resourcesJson.path("items");
+        assertEquals(3, items.size());
+        assertEquals("/view/12", items.get(0).path("url").asString());
+        assertEquals("/documents/12/cover", items.get(0).path("coverUrl").asString());
+        assertEquals("https://docs.spring.io/spring-boot/", items.get(1).path("url").asString());
+        assertEquals("https://docs.spring.io/images/boot.png", items.get(1).path("coverUrl").asString());
+        assertEquals("Effective Java", items.get(2).path("title").asString());
+        assertFalse(items.get(2).has("url"), "Unverified external url must be removed cleanly from resources JSON");
+        assertFalse(items.get(2).has("coverUrl"), "Unverified external coverUrl must be removed cleanly from resources JSON");
+
+        var timeSplitJson = mapper.readTree(extractFence(sanitized, "time-split"));
+        assertEquals("4 giờ/ngày", timeSplitJson.path("total").asString());
+        assertEquals(60, timeSplitJson.path("segments").get(0).path("minutes").asInt());
+    }
+
+    @Test
+    void sanitizeGeneralKnowledgeMarkdownPreservesFencesAndGenericsWhileStrippingExternalUrls() {
+        var mapper = JsonMapper.builder().build();
+        String raw = """
+                Dùng List<String> khi làm bài tập <iframe src="https://evil.example"></iframe>. Xem https://fake.example/abc.
+
+                ```roadmap
+                {"title":"7 tháng Frontend","steps":[{"period":"Tháng 1","title":"HTML/CSS","subtitle":"Nền tảng","color":"blue"}]}
+                ```
+
+                ```resources
+                {"items":[{"title":"Eloquent JavaScript","provider":"Marijn Haverbeke","description":"Sách JS","url":"https://unverified.example/js","badge":"Giáo trình","accent":"indigo"}]}
+                ```
+                """;
+        String clean = AdminWebResearchService.sanitizeGeneralKnowledgeMarkdown(raw);
+        assertTrue(clean.contains("List<String>"));
+        assertFalse(clean.contains("<iframe"));
+        assertFalse(clean.contains("https://fake.example"));
+        assertFalse(clean.contains("https://unverified.example"));
+
+        var roadmap = mapper.readTree(extractFence(clean, "roadmap"));
+        assertEquals("7 tháng Frontend", roadmap.path("title").asString());
+        var resources = mapper.readTree(extractFence(clean, "resources"));
+        assertEquals("Eloquent JavaScript", resources.path("items").get(0).path("title").asString());
+        assertFalse(resources.path("items").get(0).has("url"));
+    }
+
+    @Test
+    void researchIntentAllowsPersonalCareerTrackStudyWhileBlockingPrivateQueries() {
+        var study = ResearchIntent.classify(
+                "Hiện tại tôi muốn học về ngành của tôi bạn gợi ý cho tôi khóa học với giáo trình hiện có hiện nay xem khoảng 7 tháng từ người mới bắt đầu",
+                "REPOSITORY");
+        assertEquals(ResearchIntent.Scope.HYBRID, study.scope());
+        assertEquals(ResearchIntent.Depth.STANDARD, study.depth());
+
+        assertEquals(ResearchIntent.Scope.NONE,
+                ResearchIntent.classify("Tài liệu riêng của tôi đang chờ duyệt?", "REPOSITORY").scope());
+        assertEquals(ResearchIntent.Scope.NONE,
+                ResearchIntent.classify("Tài khoản của tôi bị khóa?", "REPOSITORY").scope());
+    }
+
+    @Test
+    void personalStudyRoutesNormalUserAcrossNonCsTrackToStreamingRoadmapWithoutStaticOutlineHack() {
+        UserRepository users = mock(UserRepository.class);
+        var user = new com.hieu.edurepo.entity.User();
+        user.setEnabled(true);
+        user.setCareerTrack("FRONTEND_DEVELOPER");
+        user.setAffiliation("Đại học Bách Khoa");
+        when(users.findById(25L)).thenReturn(Optional.of(user));
+
+        var catalog = mock(com.hieu.edurepo.assistant.retrieval.CatalogSearchService.class);
+        var htmlDoc = new DocumentCardDto(55L, "Giáo trình HTML và CSS hiện đại", "Thiết kế web chuẩn",
+                "CNTT", "TS. Lê B", 4.9, 12L, 300L, 120L, "2026-01-01", "/view/55", "/download/55");
+        when(catalog.search(any(), anyString(), isNull())).thenReturn(
+                new com.hieu.edurepo.assistant.dto.DocumentSearchResponse(true, "SEARCH", "DATABASE", "", java.util.List.of(htmlDoc), 1));
+
+        AdminWebResearchService web = mock(AdminWebResearchService.class);
+        when(web.availableTo(25L)).thenReturn(false);
+        when(web.availableInternalTo(25L)).thenReturn(true);
+        String richRoadmap = """
+                Chào bạn! Dựa trên hồ sơ Frontend Developer, đây là lộ trình 7 tháng từ người mới bắt đầu.
+
+                ## 1. Tổng quan lộ trình 7 tháng
+                ```roadmap
+                {"title":"Lộ trình Frontend 7 tháng","steps":[{"period":"Tháng 1","title":"HTML & CSS","subtitle":"Nền tảng web","color":"teal"}]}
+                ```
+                """;
+        when(web.adviseRoadmapStreaming(eq(25L), anyString(), anyList(), anyList(), any(), any()))
+                .thenReturn(new AdminWebResearchService.Result(richRoadmap, java.util.List.of()));
+
+        var chat = new GlobalChatService(null, null, null, null, null,
+                mock(ConversationService.class), null, null, catalog, null);
+        chat.setUserRepository(users);
+        chat.setWebResearch(web);
+
+        var req = new com.hieu.edurepo.assistant.dto.AssistantData.Ask(
+                "Hiện tại tôi muốn học về ngành của tôi bạn gợi ý cho tôi khóa học với giáo trình hiện có hiện nay xem khoảng 7 tháng từ người mới bắt đầu",
+                "msg-frontend-7m");
+        var answer = chat.ask(25L, req);
+
+        assertEquals("PERSONAL_STUDY", answer.code());
+        assertEquals(richRoadmap, answer.answer(), "Must return Gemini rich roadmap directly without prepending static 4-line outline");
+        assertFalse(answer.answer().contains("Mình chưa xác minh được khóa học đang mở trên Internet"));
+        assertEquals(java.util.List.of(55L), answer.documents().stream().map(DocumentCardDto::id).toList());
+        verify(web).adviseRoadmapStreaming(
+                eq(25L),
+                anyString(),
+                argThat(docs -> docs.size() == 1 && docs.getFirst().id().equals(55L)),
+                anyList(),
+                argThat(ctx -> ctx != null
+                        && "Frontend Developer".equals(ctx.careerTrackLabel())
+                        && "Đại học Bách Khoa".equals(ctx.affiliation())
+                        && Integer.valueOf(7).equals(ctx.months())
+                        && ctx.beginner()),
+                any());
+    }
+
+    @Test
+    void resourcesFencePreservesTrustedOfficialLearningUrlsWhileBlockingUnknownDomains() {
+        var mapper = JsonMapper.builder().build();
+        String md = """
+                ```resources
+                {
+                  "items": [
+                    {"title":"MDN HTTP","provider":"Mozilla","url":"https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview?utm_source=test","badge":"Tài liệu"},
+                    {"title":"Udemy Node","provider":"Udemy","url":"https://www.udemy.com/course/nodejs-express-mongodb-bootcamp/","badge":"Khóa học"},
+                    {"title":"Fake site","provider":"Unknown","url":"https://untrusted-random.example/course","badge":"Khóa học"},
+                    {"title":"Loopback","provider":"Local","url":"https://127.0.0.1/secret","badge":"Tài liệu"}
+                  ]
+                }
+                ```
+                """;
+        String clean = AdminWebResearchService.citeOnlyKnownSources(md, java.util.List.of(), java.util.List.of());
+        var items = mapper.readTree(extractFence(clean, "resources")).path("items");
+        assertEquals("https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview", items.get(0).path("url").asString());
+        assertEquals("https://www.udemy.com/course/nodejs-express-mongodb-bootcamp/", items.get(1).path("url").asString());
+        assertFalse(items.get(2).has("url"), "Unknown domain must still be stripped");
+        assertFalse(items.get(3).has("url"), "Loopback URL must still be stripped");
+    }
+
+    @Test
+    void conceptAndSyntaxQuestionsNeverTriggerRoadmapLayoutWhileMonthlySchedulesDo() {
+        assertFalse(AdminWebResearchService.isRoadmapQuestion("ý tôi là hàm trong lộ trình họ ấy cú pháp lập trình ấy"));
+        assertFalse(GlobalChatService.isRichVisualRoadmapRequest("ý tôi là hàm trong lộ trình họ ấy cú pháp lập trình ấy"));
+        assertFalse(AdminWebResearchService.isRoadmapQuestion("giải thích cú pháp hàm trong Java"));
+        assertFalse(AdminWebResearchService.isRoadmapQuestion("so sánh backend với frontend developer"));
+        assertFalse(AdminWebResearchService.isRoadmapQuestion("So sánh mà"));
+
+        assertTrue(GlobalChatService.isRichVisualRoadmapRequest("Lịch tháng này thì ntn"));
+        assertTrue(AdminWebResearchService.isRoadmapQuestion("Lịch tháng này thì ntn"));
+        assertTrue(GlobalChatService.isRichVisualRoadmapRequest("Lộ trình tháng 1 thì như nào"));
+        assertTrue(AdminWebResearchService.isRoadmapQuestion("Lộ trình 7 tháng từ người mới bắt đầu"));
+    }
+
+    private static String extractFence(String markdown, String lang) {
+        var m = java.util.regex.Pattern.compile("(?s)```" + java.util.regex.Pattern.quote(lang) + "\\s*\\n(.*?)\\n```")
+                .matcher(markdown);
+        assertTrue(m.find(), "Expected fenced block ```" + lang + " in:\n" + markdown);
+        return m.group(1).strip();
+    }
 }

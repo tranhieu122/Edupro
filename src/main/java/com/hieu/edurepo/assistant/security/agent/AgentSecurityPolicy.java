@@ -135,14 +135,10 @@ public class AgentSecurityPolicy {
                 ToolPermissionLevel.READ_ONLY,
                 Set.of(AgentIdentity.ADAPTIVE_LEARNING_AGENT, AgentIdentity.CHAT_AGENT, AgentIdentity.NIGHT_AGENT),
                 ALL_AUTHENTICATED, RiskLevel.LOW, "Chỉ đọc kinh nghiệm theo đúng phạm vi quyền sở hữu và RBAC.");
-        register(map, "adaptive_learning_record", "Cập nhật bộ nhớ kinh nghiệm & ứng viên dataset đã lọc",
+        register(map, "adaptive_learning_record", "Cập nhật bộ nhớ kinh nghiệm",
                 ToolPermissionLevel.SAFE_WRITE,
                 Set.of(AgentIdentity.ADAPTIVE_LEARNING_AGENT, AgentIdentity.NIGHT_AGENT),
                 ADMIN_ONLY, RiskLevel.LOW, "Ghi kinh nghiệm đã khử PII/injection vào khu vực cách ly.");
-        register(map, "adaptive_learning_finetune", "Khởi chạy huấn luyện QLoRA có phê duyệt Admin",
-                ToolPermissionLevel.REQUIRES_APPROVAL,
-                Set.of(AgentIdentity.ADAPTIVE_LEARNING_AGENT),
-                ADMIN_ONLY, RiskLevel.HIGH, "Bắt buộc Admin phê duyệt và vượt qua kiểm tra VRAM/dataset trước khi chạy.");
 
         // --- REQUIRES_APPROVAL tools (Human-in-the-Loop mandatory) ---
         register(map, AgentDeterministicTools.TOOL_SUBMIT_DOCUMENT_PREVIEW, "Tạo bản nháp nộp học liệu (Cần xác nhận)",

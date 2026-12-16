@@ -2,7 +2,9 @@ package com.hieu.edurepo.service.impl;
 
 import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.entity.Role;
+import com.hieu.edurepo.enums.Gender;
 import com.hieu.edurepo.enums.RoleName;
+import com.hieu.edurepo.util.ProfileFieldValidator;
 import com.hieu.edurepo.exception.ResourceNotFoundException;
 import com.hieu.edurepo.repository.ApprovalHistoryRepository;
 import com.hieu.edurepo.repository.DocumentRepository;
@@ -17,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -72,15 +75,30 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User register(String fullName, String email, String password) {
-        // Luồng đăng ký thông thường nhận mật khẩu gốc nên phải validate rồi BCrypt trước khi lưu.
-        return createUser(fullName, email, passwordEncoder.encode(requirePassword(password)));
+        return register(fullName, email, password, null, null, null);
     }
 
-    private User createUser(String fullName, String email, String encodedPassword) {
+    @Override
+    public User register(String fullName, String email, String password,
+                         String phoneNumber, LocalDate dateOfBirth, String gender) {
+        // Luồng đăng ký thông thường nhận mật khẩu gốc nên phải validate rồi BCrypt trước khi lưu.
+        return createUser(fullName, email, passwordEncoder.encode(requirePassword(password)),
+                phoneNumber, dateOfBirth, gender);
+    }
+
+    private User createUser(String fullName, String email, String encodedPassword,
+                            String phoneNumber, LocalDate dateOfBirth, String gender) {
         String normalizedEmail = normalizeEmail(email);
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new IllegalStateException("EMAIL_EXISTS");
         }
+        if (!ProfileFieldValidator.isValidRegisterPhone(phoneNumber)) {
+            throw new IllegalArgumentException("Số điện thoại không hợp lệ (cần 9-15 chữ số).");
+        }
+        if (!ProfileFieldValidator.isValidDateOfBirth(dateOfBirth)) {
+            throw new IllegalArgumentException("Ngày sinh không hợp lệ.");
+        }
+        String normalizedGender = Gender.normalize(gender);
         Role userRole = roleRepository.findByName(RoleName.USER)
                 .orElseThrow(() -> new IllegalStateException("Chưa khởi tạo vai trò USER"));
         User user = new User();
@@ -89,6 +107,9 @@ public class UserServiceImpl implements UserService {
         // Email đã unique; dùng chính email làm username để tránh trùng phần trước dấu @.
         user.setUsername(normalizedEmail);
         user.setPassword(encodedPassword);
+        user.setPhoneNumber(phoneNumber == null || phoneNumber.isBlank() ? null : phoneNumber.trim());
+        user.setDateOfBirth(dateOfBirth);
+        user.setGender(normalizedGender);
         user.getRoles().add(userRole);
         return persistUser(user);
     }

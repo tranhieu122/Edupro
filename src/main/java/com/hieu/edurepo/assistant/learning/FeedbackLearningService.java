@@ -36,7 +36,6 @@ public class FeedbackLearningService {
     private final PromptInjectionDetector injectionDetector;
     private final DataLeakageProtectionService dlpService;
     private final ExperienceMemoryService experienceMemory;
-    private final AutomatedDatasetService datasetService;
     private final Clock clock;
 
     private final Deque<FeedbackRecord> records = new ConcurrentLinkedDeque<>();
@@ -54,10 +53,9 @@ public class FeedbackLearningService {
             AdaptiveLearningPolicy policy,
             @Autowired(required = false) PromptInjectionDetector injectionDetector,
             @Autowired(required = false) DataLeakageProtectionService dlpService,
-            ExperienceMemoryService experienceMemory,
-            @Lazy @Autowired(required = false) AutomatedDatasetService datasetService
+            ExperienceMemoryService experienceMemory
     ) {
-        this(policy, injectionDetector, dlpService, experienceMemory, datasetService, Clock.systemUTC());
+        this(policy, injectionDetector, dlpService, experienceMemory, Clock.systemUTC());
     }
 
     public FeedbackLearningService(
@@ -65,14 +63,12 @@ public class FeedbackLearningService {
             PromptInjectionDetector injectionDetector,
             DataLeakageProtectionService dlpService,
             ExperienceMemoryService experienceMemory,
-            AutomatedDatasetService datasetService,
             Clock clock
     ) {
         this.policy = policy;
         this.injectionDetector = injectionDetector != null ? injectionDetector : new PromptInjectionDetector();
         this.dlpService = dlpService != null ? dlpService : new DataLeakageProtectionService(null);
         this.experienceMemory = experienceMemory;
-        this.datasetService = datasetService;
         this.clock = clock == null ? Clock.systemUTC() : clock;
     }
 
@@ -148,35 +144,15 @@ public class FeedbackLearningService {
                     qualityScore,
                     0L,
                     sub.signalType().name(),
-                    "edurepo-qwen35:2b"
+                    "configured-chat"
             ));
             if (expOpt.isPresent()) expId = expOpt.get().experienceId();
         }
 
-        // 6. Stage isolated Dataset Candidate ONLY for high-quality verified positive feedback (NEVER straight to training!)
-        String candidateId = null;
-        if (datasetService != null && positive && qualityScore >= 0.75
-                && sub.questionText() != null && !sub.questionText().isBlank()
-                && sub.answerText() != null && !sub.answerText().isBlank()) {
-            var cand = datasetService.submitCandidate(new DatasetCandidateInput(
-                    DatasetCategory.GROUNDED_ANSWERING,
-                    isAdmin ? "VERIFIED_ANSWER" : "MODERATED_FEEDBACK",
-                    "feedback:" + fbId,
-                    sub.sourceDocumentStatus() == null ? "PUBLISHED" : sub.sourceDocumentStatus(),
-                    sub.questionText(),
-                    sub.answerText(),
-                    sub.hasVerifiedCitations(),
-                    false,
-                    false
-            ));
-            if (cand != null && !"REJECTED".equals(cand.status())) {
-                candidateId = cand.candidateId();
-            }
-        }
 
         return recordAndReturn(new FeedbackRecord(
                 fbId, sub.messageId(), sub.userId(), sub.signalType(), reliability, positive,
-                sanitizedComment, qualityScore, "ACCEPTED", null, expId, candidateId, now.toString()));
+                sanitizedComment, qualityScore, "ACCEPTED", null, expId, null, now.toString()));
     }
 
     private boolean isSpamming(long userId, Instant now) {

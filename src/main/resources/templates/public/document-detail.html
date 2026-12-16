@@ -2,6 +2,7 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" th:content="${ogDescription != null ? ogDescription : (#strings.isEmpty(document.description) ? 'Chi tiết tài liệu trên EduRepo' : document.description)}">
@@ -17,7 +18,7 @@
     <meta name="twitter:description" th:content="${ogDescription != null ? ogDescription : 'Chi tiết tài liệu trên EduRepo'}">
     <meta name="twitter:image" th:if="${ogImageUrl != null}" th:content="${ogImageUrl}">
     <title th:text="${document.title + ' | EduRepo'}">Chi tiết tài liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
     <script th:if="${documentJsonLd != null}" type="application/ld+json" th:utext="${documentJsonLd}"></script>
 </head>
 <body class="document-detail-page">
@@ -50,10 +51,20 @@
                         <span class="verified-label"><i aria-hidden="true">✓</i> Đã kiểm duyệt</span>
                     </div>
                     <h1 th:text="${document.title}">Tên tài liệu</h1>
-                    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-                        <a class="btn btn-primary" th:href="@{/assistant(documentId=${document.id})}">Hỏi về tài liệu này</a>
-                        <a sec:authorize="hasRole('ADMIN')" class="button button-secondary"
-                           th:href="@{/assistant(documentId=${document.id},rubricDocumentId=${document.id})}">AI nhận xét sơ bộ</a>
+                    <div class="detail-hero-actions">
+                        <a class="detail-cta-ai" th:href="@{/assistant(documentId=${document.id})}">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                            <span>Hỏi EduRepo AI</span>
+                        </a>
+                        <a class="detail-cta-download" th:href="@{/download/{id}(id=${document.id})}">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span>Tải tài liệu</span>
+                        </a>
+                        <a sec:authorize="hasRole('ADMIN')" class="detail-cta-rubric"
+                           th:href="@{/assistant(documentId=${document.id},rubricDocumentId=${document.id})}">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                            <span>AI nhận xét sơ bộ</span>
+                        </a>
                     </div>
                     <p class="detail-author">
                         Biên soạn bởi

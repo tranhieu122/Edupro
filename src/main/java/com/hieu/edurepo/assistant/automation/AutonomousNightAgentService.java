@@ -3,7 +3,6 @@ package com.hieu.edurepo.assistant.automation;
 import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.dto.AssistantData.ProviderAnswer;
 import com.hieu.edurepo.assistant.model.QuestionDifficulty;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
 import com.hieu.edurepo.assistant.retrieval.DocumentIndexingAdminService;
 import com.hieu.edurepo.assistant.retrieval.EmbeddingBackfillService;
 import com.hieu.edurepo.dto.DocumentEventRankingProjection;
@@ -48,6 +47,8 @@ import java.util.function.Supplier;
  */
 @Service
 public class AutonomousNightAgentService {
+    @Autowired(required=false)
+    private com.hieu.edurepo.assistant.collaboration.CollaborationSupervisor collaborationSupervisor;
 
     private static final Logger log = LoggerFactory.getLogger(AutonomousNightAgentService.class);
     private static final String DEFAULT_GOAL = "Kiểm tra và tự bảo trì chất lượng toàn bộ kho học liệu EduRepo";
@@ -70,7 +71,6 @@ public class AutonomousNightAgentService {
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss").withZone(ZoneId.systemDefault());
 
     private final DocumentRepository documentRepository;
-    private final OllamaChatProvider ollamaChatProvider;
     private final AssistantProperties assistantProperties;
     private final ObjectMapper objectMapper;
     private final DocumentIndexingAdminService indexingAdminService;
@@ -126,7 +126,6 @@ public class AutonomousNightAgentService {
     @Autowired
     public AutonomousNightAgentService(
             DocumentRepository documentRepository,
-            OllamaChatProvider ollamaChatProvider,
             AssistantProperties assistantProperties,
             ObjectMapper objectMapper,
             @Autowired(required = false) DocumentIndexingAdminService indexingAdminService,
@@ -135,7 +134,6 @@ public class AutonomousNightAgentService {
             @Value("${app.assistant.autonomous-agent-cron:0 0 2 * * *}") String cronExpression,
             @Value("${app.assistant.autonomous-agent-max-items:12}") int maxItemsPerRun) {
         this.documentRepository = documentRepository;
-        this.ollamaChatProvider = ollamaChatProvider;
         this.assistantProperties = assistantProperties;
         this.objectMapper = objectMapper;
         this.indexingAdminService = indexingAdminService;
@@ -169,8 +167,7 @@ public class AutonomousNightAgentService {
         out.put("cron", cronExpression);
         out.put("defaultGoal", DEFAULT_GOAL);
         out.put("maxItemsPerRun", maxItemsPerRun);
-        out.put("activeModel", ollamaChatProvider.getActiveEduRepoModel());
-        out.put("ollamaHealthy", ollamaChatProvider.isEnabled() && ollamaChatProvider.isHealthy());
+        out.put("activeModel", "deterministic");
         out.put("ragMaintenanceAvailable", indexingAdminService != null);
         out.put("embeddingBackfillAvailable", embeddingBackfillService != null);
         out.put("lastRun", state.get("lastRun"));
@@ -215,10 +212,8 @@ public class AutonomousNightAgentService {
             Map<String, Boolean> scope = resolveGoalScope(effectiveGoal);
             Map<String, Object> resourceStatus = checkResourceGuard();
             boolean heavyAllowed = Boolean.TRUE.equals(resourceStatus.get("heavyTasksAllowed"));
-            boolean useAi = ollamaChatProvider.isEnabled() && ollamaChatProvider.isHealthy();
             updateStage(stages, "1_goal", "COMPLETED", "Mục tiêu: " + effectiveGoal);
-            stepLogs.add("[1. Goal] " + effectiveGoal + " | AI=" + (useAi ? ollamaChatProvider.getActiveEduRepoModel() : "deterministic")
-                    + " | JVM Heap=" + resourceStatus.get("heapPercent") + "%.");
+        stepLogs.add("[1. Goal] " + effectiveGoal);
 
             // =========================================================================
             // STAGE 2: PLANNING — Tự lập kế hoạch kiểm tra & bảo trì
@@ -451,7 +446,7 @@ public class AutonomousNightAgentService {
                 int triageLimit = Math.min(pendingDocs.size(), maxItemsPerRun);
                 for (int i = 0; i < triageLimit; i++) {
                     Document doc = pendingDocs.get(i);
-                    Map<String, Object> item = triagePendingDocument(doc, publishedByNormTitle.keySet(), useAi && i < 3);
+                    Map<String, Object> item = triagePendingDocument(doc, publishedByNormTitle.keySet());
                     triageItems.add(item);
                     if ("READY_FOR_REVIEW".equals(item.get("verdict"))) readyCount++;
                     else attentionCount++;
@@ -476,7 +471,7 @@ public class AutonomousNightAgentService {
 
                     List<String> filledFields = new ArrayList<>();
                     if (missingSummary) {
-                        SummaryResult sr = generateAndVerifySummary(doc, useAi && enrichedCount < 3);
+                        SummaryResult sr = generateAndVerifySummary(doc);
                         if (!isBlank(sr.text())) {
                             doc.setSummary(sr.text());
                             filledFields.add("summary");
@@ -538,7 +533,7 @@ public class AutonomousNightAgentService {
             // =========================================================================
             // STAGE 7: MEMORY — Ghi nhớ nguyên nhân lỗi, chiến lược & bài học + Bảo trì Memory Agent 7.0
             // =========================================================================
-            int snapshotCount = writeDatasetSnapshot(publishedDocs);
+        int snapshotCount = publishedDocs.size();
             Map<String, Object> memoryMaintenanceSummary = new LinkedHashMap<>();
             // Phase 06.5 BUG-06: Avoid duplicate memory consolidation when MaintenanceAgent will execute consolidate_memory in this same cycle!
             if (memoryAgentService != null && maintenanceAgentService != null) {
@@ -569,7 +564,7 @@ public class AutonomousNightAgentService {
                 memoryMaintenanceSummary.put("status", "SKIPPED_HIGH_HEAP");
             }
             updateStage(stages, "7_memory", "COMPLETED",
-                    "Lưu " + incidentMemory.size() + " sự cố đang theo dõi, " + lessonsLearned.size() + " bài học lịch sử, snapshot "
+                    "Lưu " + incidentMemory.size() + " sự cố đang theo dõi, " + lessonsLearned.size() + " bài học lịch sử, thống kê "
                             + snapshotCount + " tài liệu"
                             + (memoryMaintenanceSummary.containsKey("scannedRecords")
                                     ? " & bảo trì " + memoryMaintenanceSummary.get("scannedRecords") + " bản ghi Memory Agent."
@@ -596,7 +591,7 @@ public class AutonomousNightAgentService {
             String morningSummary = buildMorningSummary(
                     publishedDocs.size(), pendingDocs.size(), readyCount, attentionCount,
                     enrichedCount, healedEnqueued, backfilledVectors, flaggedUnrecoverable,
-                    suspectedDuplicates.size(), reflection, topDocs, useAi);
+                    suspectedDuplicates.size(), reflection, topDocs);
             // Agent 7.0 – Phase 01: DEEP Reflection audit on Night Agent Morning Digest + 24h Reflection summary (§10)
             if (reflectionAgentService != null) {
                 var nightRef = reflectionAgentService.reflect(
@@ -604,7 +599,7 @@ public class AutonomousNightAgentService {
                                 .builder(effectiveGoal, morningSummary,
                                         com.hieu.edurepo.assistant.reflection.ReflectionResult.ReflectionFlowType.NIGHT_AGENT_REPORT)
                                 .actor(Set.of(com.hieu.edurepo.enums.RoleName.ADMIN), true)
-                                .modelVersion(ollamaChatProvider.getActiveEduRepoModel())
+                        .modelVersion("deterministic")
                                 .build()
                 );
                 morningSummary = nightRef.finalAnswer();
@@ -771,7 +766,7 @@ public class AutonomousNightAgentService {
             runReport.put("completedAtLocal", LOCAL_TIME_FMT.format(Instant.now()));
             runReport.put("durationMs", durationMs);
             runReport.put("status", finalRunStatus);
-            runReport.put("modelUsed", useAi ? ollamaChatProvider.getActiveEduRepoModel() : "deterministic-fallback");
+        runReport.put("modelUsed", "deterministic");
             runReport.put("resourceGuard", resourceStatus);
             runReport.put("stages", stages);
             runReport.put("plan", plan);
@@ -807,6 +802,10 @@ public class AutonomousNightAgentService {
             runReport.put("enrichedItems", enrichedItems);
             runReport.put("topViewed", topDocs);
             runReport.put("logs", stepLogs);
+            if (collaborationSupervisor != null) {
+                try { runReport.put("multiAgentCollaboration", collaborationSupervisor.nightlyDigest()); }
+                catch (RuntimeException unavailable) { runReport.put("multiAgentCollaboration", Map.of("status","UNAVAILABLE")); }
+            }
 
             persistRunReport(runReport, incidentMemory, lessonsLearned);
             return runReport;
@@ -817,33 +816,17 @@ public class AutonomousNightAgentService {
 
     private record SummaryResult(String text, boolean usedFallbackAfterQualityCheck) {}
 
-    private SummaryResult generateAndVerifySummary(Document doc, boolean useAi) {
+    private SummaryResult generateAndVerifySummary(Document doc) {
         String title = safeTitle(doc);
         String desc = doc.getDescription() == null ? "" : doc.getDescription().strip();
         String categoryName = doc.getCategory() != null && doc.getCategory().getName() != null
                 ? doc.getCategory().getName() : "Học liệu tổng hợp";
 
-        boolean fellBack = false;
-        if (useAi) {
-            try {
-                String prompt = "Tóm tắt ngắn gọn trong 2 câu tiếng Việt nội dung tài liệu học thuật sau (không bịa thêm số liệu):\n"
-                        + "Tiêu đề: " + title + "\nDanh mục: " + categoryName
-                        + (desc.isBlank() ? "" : "\nMô tả: " + truncate(desc, 600));
-                ProviderAnswer ans = ollamaChatProvider.generate(prompt, "", "", QuestionDifficulty.SIMPLE);
-                String text = cleanSingleParagraph(ans != null ? ans.answer() : "");
-                if (isAcceptableSummary(text)) {
-                    return new SummaryResult(truncate(text, 480), false);
-                }
-                fellBack = true;
-            } catch (Exception ex) {
-                fellBack = true;
-                log.debug("AI summary fallback for doc {}: {}", doc.getId(), ex.getMessage());
-            }
-        }
+
         String fallback = !desc.isBlank()
                 ? truncate(desc, 360)
                 : ("Học liệu thuộc chuyên mục " + categoryName + ": " + title + ".");
-        return new SummaryResult(fallback, fellBack);
+        return new SummaryResult(fallback, false);
     }
 
     private static boolean isAcceptableSummary(String text) {
@@ -1115,7 +1098,7 @@ public class AutonomousNightAgentService {
         return out;
     }
 
-    private Map<String, Object> triagePendingDocument(Document doc, Set<String> publishedTitles, boolean useAi) {
+    private Map<String, Object> triagePendingDocument(Document doc, Set<String> publishedTitles) {
         List<String> issues = new ArrayList<>();
         int score = 100;
         String title = safeTitle(doc);
@@ -1145,9 +1128,7 @@ public class AutonomousNightAgentService {
         score = Math.max(0, score);
         String verdict = (!possibleDuplicate && score >= 70) ? "READY_FOR_REVIEW" : "NEEDS_ATTENTION";
 
-        String note = useAi
-                ? generateAiTriageNote(doc, issues, verdict)
-                : (issues.isEmpty()
+        String note = (issues.isEmpty()
                 ? "Hồ sơ đầy đủ metadata, không trùng tiêu đề — sẵn sàng để Admin duyệt."
                 : "Cần kiểm tra: " + String.join("; ", issues) + ".");
 
@@ -1161,23 +1142,6 @@ public class AutonomousNightAgentService {
         item.put("issues", issues);
         item.put("recommendation", note);
         return item;
-    }
-
-    private String generateAiTriageNote(Document doc, List<String> issues, String verdict) {
-        try {
-            String prompt = "Viết đúng 1 câu ngắn (tối đa 28 từ) bằng tiếng Việt nhận xét sơ bộ để Admin kiểm duyệt tài liệu: \""
-                    + safeTitle(doc) + "\". Các lỗi metadata phát hiện: "
-                    + (issues.isEmpty() ? "không có" : String.join(", ", issues))
-                    + ". Kết luận sơ bộ: " + verdict + ".";
-            ProviderAnswer ans = ollamaChatProvider.generate(prompt, "", "", QuestionDifficulty.SIMPLE);
-            String text = cleanSingleParagraph(ans != null ? ans.answer() : "");
-            if (!text.isBlank()) return truncate(text, 240);
-        } catch (Exception ex) {
-            log.debug("AI triage note fallback for doc {}: {}", doc.getId(), ex.getMessage());
-        }
-        return issues.isEmpty()
-                ? "Hồ sơ đầy đủ metadata, sẵn sàng để Admin duyệt."
-                : "Cần kiểm tra: " + String.join("; ", issues) + ".";
     }
 
     private String extractKeywords(Document doc) {
@@ -1197,7 +1161,7 @@ public class AutonomousNightAgentService {
     private String buildMorningSummary(int publishedCount, int pendingCount, int readyCount, int attentionCount,
                                        int enrichedCount, int healedEnqueued, long backfilledVectors,
                                        int flaggedUnrecoverable, int duplicateCount,
-                                       Map<String, Object> reflection, List<Map<String, Object>> topDocs, boolean useAi) {
+                                       Map<String, Object> reflection, List<Map<String, Object>> topDocs) {
         String topTitle = topDocs.isEmpty() ? "chưa có dữ liệu lượt xem" : String.valueOf(topDocs.get(0).get("title"));
         String baseFacts = String.format(
                 "Kho hiện có %d tài liệu công bố và %d tài liệu chờ duyệt (%d đạt chuẩn, %d cần lưu ý). "
@@ -1206,47 +1170,9 @@ public class AutonomousNightAgentService {
                 publishedCount, pendingCount, readyCount, attentionCount,
                 healedEnqueued, backfilledVectors, enrichedCount,
                 flaggedUnrecoverable, duplicateCount, reflection.get("status"), topTitle);
-        if (!useAi) return baseFacts;
-        try {
-            String prompt = "Viết lại thật tự nhiên, gọn trong 2-3 câu tiếng Việt thành bản tin 'Báo cáo sáng' cho Quản trị viên EduRepo, giữ chính xác mọi con số sau:\n"
-                    + baseFacts;
-            ProviderAnswer ans = ollamaChatProvider.generate(prompt, "", "", QuestionDifficulty.SIMPLE);
-            String text = cleanSingleParagraph(ans != null ? ans.answer() : "");
-            if (text.length() >= 25) return truncate(text, 520);
-        } catch (Exception ex) {
-            log.debug("AI morning summary fallback: {}", ex.getMessage());
-        }
         return baseFacts;
     }
 
-    private int writeDatasetSnapshot(List<Document> publishedDocs) {
-        try {
-            Path snapshotFile = resolveReportsDir().resolve("nightly_dataset_snapshot.json");
-            Files.createDirectories(snapshotFile.getParent());
-            List<Map<String, Object>> rows = new ArrayList<>();
-            for (Document d : publishedDocs) {
-                Map<String, Object> row = new LinkedHashMap<>();
-                row.put("id", d.getId());
-                row.put("title", safeTitle(d));
-                row.put("category", d.getCategory() != null ? d.getCategory().getName() : null);
-                row.put("summary", truncate(d.getSummary() == null ? "" : d.getSummary(), 260));
-                row.put("keywords", d.getKeywords());
-                row.put("views", d.getViewCount());
-                row.put("downloads", d.getDownloadCount());
-                rows.add(row);
-            }
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("generatedAtUtc", Instant.now().toString());
-            payload.put("publishedCount", rows.size());
-            payload.put("documents", rows);
-            Files.writeString(snapshotFile, objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(payload),
-                    StandardCharsets.UTF_8);
-            return rows.size();
-        } catch (Exception ex) {
-            log.warn("Could not write nightly dataset snapshot: {}", ex.getMessage());
-            return 0;
-        }
-    }
 
     private static void recordIncident(Map<String, Map<String, Object>> memory, String docKey,
                                        String errorCode, int attempts, String strategy, String outcome) {
@@ -1390,8 +1316,8 @@ public class AutonomousNightAgentService {
     }
 
     private Path resolveReportsDir() {
-        String configured = assistantProperties.getLocalTrainerDir();
-        Path base = (configured == null || configured.isBlank()) ? Path.of("local-trainer") : Path.of(configured);
+        String configured = assistantProperties.getAgentDataDir();
+        Path base = (configured == null || configured.isBlank()) ? Path.of(".data/agents") : Path.of(configured);
         return base.resolve("reports").toAbsolutePath().normalize();
     }
 

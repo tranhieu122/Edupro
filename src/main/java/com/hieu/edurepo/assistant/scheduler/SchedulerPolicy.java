@@ -43,8 +43,6 @@ public class SchedulerPolicy {
             "EMBEDDING_BATCH",
             "NIGHT_AGENT_CYCLE",
             "DATASET_EXPORT",
-            "GGUF_PACKAGING",
-            "GPU_FINE_TUNING",
             "DATA_INTEGRITY_INCIDENT",
             "SELF_HEALING_RECOVERY",
             "ADAPTIVE_LEARNING_JOB"
@@ -91,7 +89,7 @@ public class SchedulerPolicy {
             return TaskPriority.P3_LOW;
         }
         if ("MEMORY_CONSOLIDATION".equals(tt) || "DATASET_EXPORT".equals(tt) || "NIGHT_AGENT_CYCLE".equals(tt)
-                || "MAINTENANCE_SAFE_CLEANUP".equals(tt) || "GPU_FINE_TUNING".equals(tt)) {
+                || "MAINTENANCE_SAFE_CLEANUP".equals(tt)) {
             return TaskPriority.P4_BACKGROUND;
         }
         // Reject user/LLM self-escalation to P0_CRITICAL
@@ -146,7 +144,6 @@ public class SchedulerPolicy {
         // User-First rule (§11): P0/P1 interactive tasks proceed unless hardware is in hard OOM danger
         boolean isHeavyBackground = (resClass == TaskResourceClass.CPU_HEAVY
                 || resClass == TaskResourceClass.EMBEDDING_WORKLOAD
-                || resClass == TaskResourceClass.GPU_TRAINING
                 || resClass == TaskResourceClass.DISK_HEAVY)
                 && priority.rank() >= TaskPriority.P3_LOW.rank();
 
@@ -168,7 +165,7 @@ public class SchedulerPolicy {
         if (sample.jvmHeapPercent() != null && sample.jvmHeapPercent() >= 85.0 && priority.rank() >= TaskPriority.P2_NORMAL.rank()) {
             return Optional.of("JVM_HEAP_OVERLOAD: JVM Heap đang ở mức " + sample.jvmHeapPercent() + "%.");
         }
-        if ((resClass == TaskResourceClass.GPU_INFERENCE || resClass == TaskResourceClass.GPU_TRAINING
+        if ((resClass == TaskResourceClass.GPU_INFERENCE
                 || (resClass == TaskResourceClass.EMBEDDING_WORKLOAD && props.isEmbeddingUsesGpu()))
                 && sample.vramPercent() != null && sample.vramPercent() >= 90.0 && priority.rank() >= TaskPriority.P2_NORMAL.rank()) {
             return Optional.of("VRAM_OVERLOAD: VRAM đang ở mức " + sample.vramPercent() + "% trên RTX 2050 4 GB.");
@@ -219,7 +216,7 @@ public class SchedulerPolicy {
         int base = switch (resClass) {
             case CPU_LIGHT -> props.getMaxCpuLightConcurrency();
             case CPU_HEAVY -> props.getMaxCpuHeavyConcurrency();
-            case GPU_INFERENCE, GPU_TRAINING -> props.getMaxLlmConcurrency();
+            case GPU_INFERENCE -> props.getMaxLlmConcurrency();
             case EMBEDDING_WORKLOAD -> props.getMaxEmbeddingConcurrency();
             case DISK_HEAVY -> props.getMaxDiskHeavyConcurrency();
         };

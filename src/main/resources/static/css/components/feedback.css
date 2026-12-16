@@ -309,7 +309,7 @@ body:has([data-assistant-popover]:not([hidden])) .toast-region {
 
 .toast-message {
     margin: 0;
-    color: #334155;
+    color: #000000;
     font-size: 0.87rem;
     font-weight: 450;
     line-height: 1.48;
@@ -319,7 +319,7 @@ body:has([data-assistant-popover]:not([hidden])) .toast-region {
 .toast-detail {
     display: block;
     margin-top: 0.12rem;
-    color: #475569;
+    color: #000000;
     font-size: 0.8rem;
     font-weight: 600;
     white-space: nowrap;
@@ -338,7 +338,7 @@ body:has([data-assistant-popover]:not([hidden])) .toast-region {
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: #64748b;
+    color: #000000;
     cursor: pointer;
     box-shadow: none;
     transition: background-color 150ms ease, color 150ms ease;

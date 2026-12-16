@@ -103,7 +103,7 @@ public class AgentDeterministicTools {
 
         list.add(buildSearchDocumentsHandler(catalogSearchService));
         list.add(buildGetDocumentDetailsHandler(documentRepository, reviewRepository, userRepository));
-        list.add(buildRetrieveChunksHandler(retrievalService, permissionGuard));
+        list.add(buildRetrieveChunksHandler(retrievalService, permissionGuard, assistantStore));
         list.add(buildDocumentStatisticsHandler(assistantStore, documentRepository, effectiveClock));
         list.add(buildCompareDocumentsHandler(documentRepository, reviewRepository));
         list.add(buildCalculateExpressionHandler(calculationEngine));
@@ -204,7 +204,25 @@ public class AgentDeterministicTools {
                     return ToolResult.error(TOOL_GET_DOCUMENT_DETAILS, ToolStatus.ERROR, "SERVICE_UNAVAILABLE",
                             "Kho dữ liệu tài liệu không khả dụng.", elapsedMs(t0));
                 }
-                long docId = ((Number) args.get("documentId")).longValue();
+                Object rawDocId = args != null ? args.get("documentId") : null;
+                long docId;
+                if (rawDocId instanceof Number n) {
+                    docId = n.longValue();
+                } else if (rawDocId instanceof String s && !s.isBlank()) {
+                    try {
+                        docId = Long.parseLong(s.strip());
+                    } catch (NumberFormatException ex) {
+                        return ToolResult.error(TOOL_GET_DOCUMENT_DETAILS, ToolStatus.ERROR, "INVALID_ARGUMENT",
+                                "Mã tài liệu (documentId) không hợp lệ.", elapsedMs(t0));
+                    }
+                } else {
+                    return ToolResult.error(TOOL_GET_DOCUMENT_DETAILS, ToolStatus.ERROR, "INVALID_ARGUMENT",
+                            "Thiếu hoặc sai định dạng mã tài liệu (documentId).", elapsedMs(t0));
+                }
+                if (docId < 1L) {
+                    return ToolResult.error(TOOL_GET_DOCUMENT_DETAILS, ToolStatus.ERROR, "INVALID_ARGUMENT",
+                            "Mã tài liệu (documentId) phải lớn hơn 0.", elapsedMs(t0));
+                }
                 try {
                     Document doc = documentRepository.findById(docId).orElse(null);
                     User actor = userRepository == null ? null : userRepository.findById(ctx.actorId()).orElse(null);
@@ -242,7 +260,7 @@ public class AgentDeterministicTools {
     }
 
     private static AgentToolHandler buildRetrieveChunksHandler(DocumentRetrievalService retrievalService,
-                                                               AgentPermissionGuard permissionGuard) {
+                                                               AgentPermissionGuard permissionGuard, AssistantStore store) {
         ToolMetadata meta = new ToolMetadata(
                 TOOL_RETRIEVE_DOCUMENT_CHUNKS,
                 "Retrieve Document Chunks",
@@ -281,6 +299,10 @@ public class AgentDeterministicTools {
                         String safeContent = permissionGuard.sanitizeUntrustedToolContent(raw);
                         Map<String, Object> row = new LinkedHashMap<>();
                         row.put("chunkId", ch.id());
+                        if (store != null && ctx.taskId().startsWith("study_")) {
+                            row.put("indexId", ch.indexId());
+                            row.put("documentId", store.index(ch.indexId()).documentId());
+                        }
                         row.put("page", ch.pageNumber());
                         row.put("section", ch.section() != null ? ch.section() : "");
                         row.put("content", safeContent);
@@ -340,7 +362,17 @@ public class AgentDeterministicTools {
                 Long docId = args.get("documentId") instanceof Number n ? n.longValue() : null;
 
                 ZonedDateTime nowVn = ZonedDateTime.now(clock).withZoneSameInstant(VIETNAM_ZONE);
-                LocalDate baseDate = (dateStr != null && !dateStr.isBlank()) ? LocalDate.parse(dateStr) : nowVn.toLocalDate();
+                LocalDate baseDate;
+                if (dateStr != null && !dateStr.isBlank()) {
+                    try {
+                        baseDate = LocalDate.parse(dateStr);
+                    } catch (java.time.format.DateTimeParseException ex) {
+                        return ToolResult.error(TOOL_GET_DOCUMENT_STATISTICS, ToolStatus.ERROR, "INVALID_ARGUMENT",
+                                "Định dạng ngày không hợp lệ (cần YYYY-MM-DD): " + dateStr, elapsedMs(t0));
+                    }
+                } else {
+                    baseDate = nowVn.toLocalDate();
+                }
 
                 LocalDateTime from;
                 LocalDateTime to;
@@ -505,23 +537,28 @@ public class AgentDeterministicTools {
                     }
                 }
                 if (docs.isEmpty() && args.get("documentIds") instanceof List<?> idList && documentRepository != null) {
-                    for (Object idObj : idList) {
-                        if (!(idObj instanceof Number n)) continue;
-                        Document d = documentRepository.findById(n.longValue()).orElse(null);
-                        if (d == null || d.getStatus() != DocumentStatus.PUBLISHED) continue;
-                        double rating = reviewRepository != null ? reviewRepository.averageVisibleRating(d.getId()) : 0.0;
-                        Map<String, Object> row = new LinkedHashMap<>();
-                        row.put("id", d.getId());
-                        row.put("title", d.getTitle());
-                        row.put("category", d.getCategory() != null ? d.getCategory().getName() : "—");
-                        row.put("department", d.getDepartment() != null ? d.getDepartment().getName() : "—");
-                        row.put("author", d.getAuthorName() != null ? d.getAuthorName() : "—");
-                        row.put("downloadCount", d.getDownloadCount());
-                        row.put("viewCount", d.getViewCount());
-                        row.put("averageRating", Math.round(rating * 10.0) / 10.0);
-                        row.put("publishedAt", d.getPublishedAt() != null ? d.getPublishedAt().format(DATE_FMT) : "—");
-                        row.put("viewUrl", "/view/" + d.getId());
-                        docs.add(row);
+                    try {
+                        for (Object idObj : idList) {
+                            if (!(idObj instanceof Number n)) continue;
+                            Document d = documentRepository.findById(n.longValue()).orElse(null);
+                            if (d == null || d.getStatus() != DocumentStatus.PUBLISHED) continue;
+                            double rating = reviewRepository != null ? reviewRepository.averageVisibleRating(d.getId()) : 0.0;
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            row.put("id", d.getId());
+                            row.put("title", d.getTitle());
+                            row.put("category", d.getCategory() != null ? d.getCategory().getName() : "—");
+                            row.put("department", d.getDepartment() != null ? d.getDepartment().getName() : "—");
+                            row.put("author", d.getAuthorName() != null ? d.getAuthorName() : "—");
+                            row.put("downloadCount", d.getDownloadCount());
+                            row.put("viewCount", d.getViewCount());
+                            row.put("averageRating", Math.round(rating * 10.0) / 10.0);
+                            row.put("publishedAt", d.getPublishedAt() != null ? d.getPublishedAt().format(DATE_FMT) : "—");
+                            row.put("viewUrl", "/view/" + d.getId());
+                            docs.add(row);
+                        }
+                    } catch (Exception ex) {
+                        return ToolResult.error(TOOL_COMPARE_DOCUMENTS, ToolStatus.ERROR, "DATABASE_UNAVAILABLE",
+                                "Không thể truy vấn thông tin tài liệu để so sánh từ cơ sở dữ liệu lúc này.", elapsedMs(t0));
                     }
                 }
                 if (docs.isEmpty()) {
@@ -892,18 +929,34 @@ public class AgentDeterministicTools {
                 }
                 try {
                     UserLearningProfileEntity p = learningProfileService.getOrCreateProfile(ctx.actorId());
+                    String careerGoal = p.getCareerGoal() != null ? p.getCareerGoal().trim() : "";
+                    String focusTopic = p.getCurrentFocusTopic() != null ? p.getCurrentFocusTopic().trim() : "";
+                    String anchor = !careerGoal.isBlank() ? careerGoal : focusTopic;
+                    List<String> relevantInterests = Optional.ofNullable(
+                                    learningProfileService.getRelevantInterests(ctx.actorId(), anchor, 3))
+                            .orElse(List.of())
+                            .stream()
+                            .map(i -> i != null ? i.getTopicLabel() : null)
+                            .filter(Objects::nonNull)
+                            .filter(s -> !s.isBlank())
+                            .toList();
+                    String learnerLevel = Optional.ofNullable(learningProfileService.resolveLearnerLevel(ctx.actorId(), p))
+                            .filter(s -> !s.isBlank())
+                            .orElse("BEGINNER");
                     Map<String, Object> data = new LinkedHashMap<>();
                     data.put("major", p.getMajor() != null ? p.getMajor() : "");
                     data.put("academicYear", p.getAcademicYear() != null ? p.getAcademicYear() : "");
-                    data.put("careerGoal", p.getCareerGoal() != null ? p.getCareerGoal() : "");
+                    data.put("careerGoal", careerGoal);
                     data.put("careerGoalStatus", p.getCareerGoalStatus());
                     data.put("hoursPerWeek", p.getHoursPerWeek());
                     data.put("learningStyle", p.getLearningStyle());
-                    data.put("currentFocusTopic", p.getCurrentFocusTopic() != null ? p.getCurrentFocusTopic() : "");
+                    data.put("level", learnerLevel);
+                    data.put("currentFocusTopic", focusTopic);
+                    data.put("relevantInterests", relevantInterests);
                     data.put("hasConfiguredProfile",
                             (p.getMajor() != null && !p.getMajor().isBlank())
-                                    || (p.getCareerGoal() != null && !p.getCareerGoal().isBlank())
-                                    || (p.getCurrentFocusTopic() != null && !p.getCurrentFocusTopic().isBlank()));
+                                    || !careerGoal.isBlank()
+                                    || !focusTopic.isBlank());
                     return ToolResult.success(TOOL_GET_LEARNING_PROFILE, data, "DATABASE", "mysql:mentor_learning_profiles", elapsedMs(t0), false);
                 } catch (Exception ex) {
                     return ToolResult.error(TOOL_GET_LEARNING_PROFILE, ToolStatus.ERROR, "DATABASE_UNAVAILABLE",
@@ -945,12 +998,12 @@ public class AgentDeterministicTools {
                 if (topic.isBlank() && learningProfileService != null) {
                     try {
                         UserLearningProfileEntity p = learningProfileService.getOrCreateProfile(ctx.actorId());
-                        if (p.getCurrentFocusTopic() != null && !p.getCurrentFocusTopic().isBlank()) {
-                            topic = p.getCurrentFocusTopic();
-                            derivedFrom = "current_focus_topic";
-                        } else if (p.getCareerGoal() != null && !p.getCareerGoal().isBlank()) {
+                        if (p.getCareerGoal() != null && !p.getCareerGoal().isBlank()) {
                             topic = p.getCareerGoal();
                             derivedFrom = "career_goal";
+                        } else if (p.getCurrentFocusTopic() != null && !p.getCurrentFocusTopic().isBlank()) {
+                            topic = p.getCurrentFocusTopic();
+                            derivedFrom = "current_focus_topic";
                         } else if (p.getMajor() != null && !p.getMajor().isBlank()) {
                             topic = p.getMajor();
                             derivedFrom = "major";
@@ -1087,6 +1140,36 @@ public class AgentDeterministicTools {
                 data.put("query", query);
                 data.put("delegatedToWebResearch", true);
                 data.put("model", webResearchService.activeModel());
+                List<Map<String, Object>> sources = new ArrayList<>();
+                try {
+                    AdminWebResearchService.Result res = webResearchService.search(ctx.actorId(), query);
+                    if (res != null) {
+                        if (res.answer() != null && !res.answer().isBlank()) {
+                            String summary = res.answer().strip();
+                            data.put("summary", summary.length() > 700 ? summary.substring(0, 700) + "..." : summary);
+                        }
+                        if (res.resources() != null) {
+                            for (AdminWebResearchService.Resource r : res.resources()) {
+                                if (r == null || r.url() == null || !r.url().strip().startsWith("https://")) {
+                                    continue;
+                                }
+                                Map<String, Object> item = new LinkedHashMap<>();
+                                item.put("title", r.title() != null ? r.title().strip() : r.url().strip());
+                                item.put("url", r.url().strip());
+                                item.put("resourceType", r.resourceType() != null ? r.resourceType().strip() : "WEB");
+                                sources.add(item);
+                                if (sources.size() >= 5) {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception ex) {
+                    return ToolResult.error(TOOL_SEARCH_INTERNET, ToolStatus.ERROR, "WEB_SEARCH_FAILED",
+                            "Không thể tra cứu bổ sung trên Internet lúc này.", elapsedMs(t0));
+                }
+                data.put("sources", sources);
+                data.put("sourceCount", sources.size());
                 return ToolResult.success(TOOL_SEARCH_INTERNET, data, "WEB_SEARCH", "admin:web-research", elapsedMs(t0), false);
             }
         };

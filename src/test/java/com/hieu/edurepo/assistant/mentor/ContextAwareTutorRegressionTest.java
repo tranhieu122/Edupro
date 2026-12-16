@@ -67,7 +67,7 @@ class ContextAwareTutorRegressionTest {
                 .contains("Biến và kiểu dữ liệu")
                 .doesNotContain("Bạn hãy nêu rõ khái niệm hoặc chủ đề muốn tìm trong kho tài liệu");
         assertThat(step1.result().structuredBlocks())
-                .anyMatch(b -> "tutor_lesson_card".equals(b.type()));
+                .noneMatch(b -> "tutor_lesson_card".equals(b.type()));
 
         // 2. "tôi chưa hiểu phần này" -> EXPLAIN_PREVIOUS_CONTENT
         var step2 = tutorService.tryHandle(uid, sid, "tôi chưa hiểu phần này", history);
@@ -125,6 +125,29 @@ class ContextAwareTutorRegressionTest {
         assertThat(switched.result().answerMarkdown())
                 .contains("Ngữ pháp các thì cốt lõi")
                 .doesNotContain("Spring Boot");
+    }
+
+    @Test
+    void checklistIsShownOnlyWhenRequestedAndViewingDoesNotAdvanceTheLesson() {
+        long uid = 99104L;
+        String sid = "progress-on-request";
+        var history = List.of(new GlobalTurn("Tạo giáo trình AI Engineer", AI_ENGINEER_CURRICULUM, "MENTOR_RESULT"));
+        var started = tutorService.tryHandle(uid, sid, "Bắt đầu tuần 1 đi", history);
+        assertThat(started.result().structuredBlocks()).noneMatch(b -> "tutor_lesson_card".equals(b.type()));
+
+        var first = tutorService.tryHandle(uid, sid, "Xem tiến độ học tập", history);
+        assertThat(first.detectedIntent()).isEqualTo(Intent.SHOW_LEARNING_PROGRESS);
+        var firstCard = first.result().structuredBlocks().stream().filter(b -> "tutor_lesson_card".equals(b.type())).findFirst().orElseThrow();
+        assertThat(firstCard.payload().get("checklist")).isInstanceOf(List.class);
+
+        var again = tutorService.tryHandle(uid, sid, "Cho tôi xem checklist", history);
+        assertThat(again.detectedIntent()).isEqualTo(Intent.SHOW_LEARNING_PROGRESS);
+        var secondCard = again.result().structuredBlocks().stream().filter(b -> "tutor_lesson_card".equals(b.type())).findFirst().orElseThrow();
+        assertThat(secondCard.payload().get("currentLessonTitle")).isEqualTo(firstCard.payload().get("currentLessonTitle"));
+        assertThat(secondCard.payload().get("completedCount")).isEqualTo(firstCard.payload().get("completedCount"));
+
+        var explanation = tutorService.tryHandle(uid, sid, "Tôi chưa hiểu phần này", history);
+        assertThat(explanation.result().structuredBlocks()).noneMatch(b -> "tutor_lesson_card".equals(b.type()));
     }
 
     @Test

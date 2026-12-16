@@ -68,7 +68,7 @@ public class FailureMemoryService {
         if (c.contains("MYSQL") || c.contains("JDBC") || c.contains("DEADLOCK") || c.contains("DATABASE") || c.contains("SQL")) {
             return FailureCategory.DATABASE_FAILURE;
         }
-        if (c.contains("OLLAMA") || c.contains("MODEL_LOAD") || c.contains("INFERENCE") || c.contains("LLM")) {
+        if (c.contains("CHAT_API") || c.contains("MODEL_LOAD") || c.contains("INFERENCE") || c.contains("LLM")) {
             return FailureCategory.MODEL_INFERENCE_FAILURE;
         }
         if (c.contains("INTENT")) {
@@ -182,7 +182,7 @@ public class FailureMemoryService {
                     shStatus,
                     finalRecovered,
                     finalRecovered ? 0.90 : 0.40,
-                    0L, null, "edurepo-qwen35:2b"));
+                    0L, null, "configured-chat"));
         }
 
         String summary = matchedPast

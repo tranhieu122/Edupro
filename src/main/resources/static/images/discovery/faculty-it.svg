@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Công nghệ Thông tin">
+  <defs>
+    <linearGradient id="it-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eef2ff"/>
+      <stop offset="55%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="it-accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="it-chip" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#it-bg)"/>
+
+  <!-- Subtle architectural dot grid -->
+  <g fill="#4f46e5" opacity="0.10">
+    <circle cx="48" cy="48" r="2"/><circle cx="88" cy="48" r="2"/><circle cx="128" cy="48" r="2"/>
+    <circle cx="48" cy="88" r="2"/><circle cx="88" cy="88" r="2"/><circle cx="128" cy="88" r="2"/>
+    <circle cx="512" cy="272" r="2"/><circle cx="552" cy="272" r="2"/><circle cx="592" cy="272" r="2"/>
+    <circle cx="512" cy="312" r="2"/><circle cx="552" cy="312" r="2"/><circle cx="592" cy="312" r="2"/>
+  </g>
+
+  <!-- Soft ambient shapes -->
+  <circle cx="540" cy="68" r="96" fill="#4f46e5" opacity="0.06"/>
+  <circle cx="104" cy="306" r="88" fill="#0284c7" opacity="0.07"/>
+
+  <!-- Main IDE Window Card -->
+  <g transform="translate(88, 56)">
+    <rect x="0" y="6" width="356" height="236" rx="16" fill="#0f172a" opacity="0.06"/>
+    <rect x="0" y="0" width="356" height="236" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <!-- Window Top Bar -->
+    <path d="M16 0h324a16 16 0 0 1 16 16v24H0V16A16 16 0 0 1 16 0Z" fill="#f1f5f9"/>
+    <line x1="0" y1="40" x2="356" y2="40" stroke="#e2e8f0" stroke-width="1"/>
+    <circle cx="22" cy="20" r="5" fill="#cbd5e1"/>
+    <circle cx="38" cy="20" r="5" fill="#cbd5e1"/>
+    <circle cx="54" cy="20" r="5" fill="#cbd5e1"/>
+    <rect x="84" y="13" width="128" height="14" rx="7" fill="#e2e8f0"/>
+
+    <!-- Sidebar -->
+    <rect x="0" y="40" width="76" height="196" fill="#f8fafc"/>
+    <line x1="76" y1="40" x2="76" y2="236" stroke="#e2e8f0" stroke-width="1"/>
+    <rect x="14" y="58" width="48" height="8" rx="4" fill="#c7d2fe"/>
+    <rect x="14" y="76" width="38" height="7" rx="3.5" fill="#e2e8f0"/>
+    <rect x="14" y="92" width="44" height="7" rx="3.5" fill="#e2e8f0"/>
+    <rect x="14" y="108" width="32" height="7" rx="3.5" fill="#e2e8f0"/>
+    <rect x="14" y="132" width="48" height="8" rx="4" fill="#bae6fd"/>
+    <rect x="14" y="150" width="40" height="7" rx="3.5" fill="#e2e8f0"/>
+
+    <!-- Code Lines -->
+    <rect x="96" y="60" width="46" height="9" rx="4.5" fill="#4f46e5"/>
+    <rect x="150" y="60" width="96" height="9" rx="4.5" fill="#94a3b8"/>
+
+    <rect x="112" y="82" width="68" height="8" rx="4" fill="#0284c7"/>
+    <rect x="188" y="82" width="110" height="8" rx="4" fill="#cbd5e1"/>
+
+    <rect x="112" y="102" width="52" height="8" rx="4" fill="#10b981"/>
+    <rect x="172" y="102" width="84" height="8" rx="4" fill="#94a3b8"/>
+
+    <rect x="128" y="122" width="92" height="8" rx="4" fill="#6366f1" opacity="0.75"/>
+    <rect x="228" y="122" width="64" height="8" rx="4" fill="#cbd5e1"/>
+
+    <rect x="112" y="142" width="44" height="8" rx="4" fill="#4f46e5"/>
+    <rect x="164" y="142" width="124" height="8" rx="4" fill="#e2e8f0"/>
+
+    <!-- Terminal strip -->
+    <rect x="94" y="170" width="242" height="48" rx="10" fill="#0f172a"/>
+    <path d="M110 189l7 5-7 5" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="126" y="191" width="76" height="6" rx="3" fill="#e2e8f0" opacity="0.9"/>
+    <rect x="210" y="191" width="44" height="6" rx="3" fill="#34d399"/>
+    <rect x="110" y="204" width="112" height="5" rx="2.5" fill="#64748b"/>
+  </g>
+
+  <!-- Floating System Architecture Card -->
+  <g transform="translate(388, 92)">
+    <rect x="0" y="6" width="170" height="132" rx="14" fill="#0f172a" opacity="0.07"/>
+    <rect x="0" y="0" width="170" height="132" rx="14" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.5"/>
+    <rect x="16" y="16" width="40" height="40" rx="10" fill="url(#it-accent)"/>
+    <!-- Code brackets icon -->
+    <path d="M31 30l-6 6 6 6M41 30l6 6-6 6" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="68" y="22" width="78" height="9" rx="4.5" fill="#1e293b"/>
+    <rect x="68" y="38" width="54" height="7" rx="3.5" fill="#94a3b8"/>
+
+    <!-- Architecture bars -->
+    <rect x="16" y="72" width="138" height="18" rx="6" fill="#eef2ff"/>
+    <rect x="24" y="78" width="64" height="6" rx="3" fill="#4f46e5"/>
+    <circle cx="142" cy="81" r="4" fill="#10b981"/>
+
+    <rect x="16" y="98" width="138" height="18" rx="6" fill="#f0f9ff"/>
+    <rect x="24" y="104" width="82" height="6" rx="3" fill="#0284c7"/>
+    <circle cx="142" cy="107" r="4" fill="#38bdf8"/>
+  </g>
+
+  <!-- Floating API / Cloud Pill -->
+  <g transform="translate(416, 242)">
+    <rect x="0" y="4" width="132" height="46" rx="12" fill="#0f172a" opacity="0.06"/>
+    <rect x="0" y="0" width="132" height="46" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <rect x="12" y="11" width="24" height="24" rx="7" fill="url(#it-chip)"/>
+    <circle cx="24" cy="23" r="4.5" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <rect x="46" y="15" width="58" height="7" rx="3.5" fill="#1e293b"/>
+    <rect x="46" y="26" width="40" height="5" rx="2.5" fill="#94a3b8"/>
+  </g>
+</svg>

@@ -5,6 +5,7 @@ import com.hieu.edurepo.assistant.memory.*;
 import com.hieu.edurepo.assistant.mentor.entity.*;
 import com.hieu.edurepo.assistant.mentor.repository.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
@@ -24,6 +25,9 @@ public class LearningProfileService {
     private final LearningRecommendationRepository recommendationRepository;
     private final UserMemorySettingsRepository settingsRepository;
     private final MemoryConsolidationService consolidationService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.repository.UserRepository userRepository;
 
     public LearningProfileService(
             UserLearningProfileRepository profileRepository,
@@ -46,7 +50,99 @@ public class LearningProfileService {
     }
 
     public UserLearningProfileEntity getOrCreateProfile(long userId) {
-        return profileRepository.findById(userId).orElseGet(() -> new UserLearningProfileEntity(userId));
+        UserLearningProfileEntity profile = profileRepository.findById(userId)
+                .orElseGet(() -> new UserLearningProfileEntity(userId));
+        applyLiveAccountCareerTrack(userId, profile);
+        return profile;
+    }
+
+    /**
+     * Đồng bộ ngay định hướng nghề nghiệp (careerTrack) từ bảng users khi người dùng chọn
+     * hoặc đổi ngành trong trang /profile để toàn bộ Chatbot / Mentor / Agent nhớ ngay lập tức.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void syncCareerTrackFromAccount(long userId, String careerTrackCode) {
+        if (userId <= 0) {
+            return;
+        }
+        UserLearningProfileEntity p = profileRepository.findById(userId)
+                .orElseGet(() -> new UserLearningProfileEntity(userId));
+        String trackLabel = resolveSyncableCareerTrackLabel(careerTrackCode);
+        String previousGoal = p.getCareerGoal();
+        if (!trackLabel.isBlank()) {
+            p.setCareerGoal(clean(trackLabel, 200));
+            p.setCareerGoalStatus(UserLearningProfileEntity.GOAL_CONFIRMED);
+            // Cập nhật chủ đề trọng tâm nếu trước đó chưa có hoặc đang giữ ngành cũ
+            if (p.getCurrentFocusTopic() == null || p.getCurrentFocusTopic().isBlank()
+                    || (previousGoal != null && p.getCurrentFocusTopic().equalsIgnoreCase(previousGoal))
+                    || isKnownCareerTrackLabel(p.getCurrentFocusTopic())) {
+                p.setCurrentFocusTopic(clean(trackLabel, 160));
+            }
+        } else {
+            if (isKnownCareerTrackLabel(previousGoal)) {
+                p.setCareerGoal(null);
+                p.setCareerGoalStatus(UserLearningProfileEntity.GOAL_UNSET);
+            }
+            if (isKnownCareerTrackLabel(p.getCurrentFocusTopic())) {
+                p.setCurrentFocusTopic(null);
+            }
+        }
+        p.setMemoryVersion(p.getMemoryVersion() + 1);
+        profileRepository.save(p);
+    }
+
+    private void applyLiveAccountCareerTrack(long userId, UserLearningProfileEntity profile) {
+        if (userId <= 0 || userRepository == null || profile == null) {
+            return;
+        }
+        try {
+            userRepository.findById(userId).ifPresent(user -> {
+                String trackLabel = resolveSyncableCareerTrackLabel(user.getCareerTrack());
+                if (!trackLabel.isBlank()) {
+                    String prevGoal = profile.getCareerGoal();
+                    if (!trackLabel.equals(prevGoal)) {
+                        profile.setCareerGoal(trackLabel);
+                        profile.setCareerGoalStatus(UserLearningProfileEntity.GOAL_CONFIRMED);
+                        if (profile.getCurrentFocusTopic() == null || profile.getCurrentFocusTopic().isBlank()
+                                || (prevGoal != null && profile.getCurrentFocusTopic().equalsIgnoreCase(prevGoal))
+                                || isKnownCareerTrackLabel(profile.getCurrentFocusTopic())) {
+                            profile.setCurrentFocusTopic(trackLabel);
+                        }
+                    }
+                } else if (isKnownCareerTrackLabel(profile.getCareerGoal())) {
+                    profile.setCareerGoal(null);
+                    profile.setCareerGoalStatus(UserLearningProfileEntity.GOAL_UNSET);
+                    if (isKnownCareerTrackLabel(profile.getCurrentFocusTopic())) {
+                        profile.setCurrentFocusTopic(null);
+                    }
+                }
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String resolveSyncableCareerTrackLabel(String careerTrackCode) {
+        if (careerTrackCode == null || careerTrackCode.isBlank()) {
+            return "";
+        }
+        String normalized = careerTrackCode.trim().toUpperCase(Locale.ROOT);
+        if (com.hieu.edurepo.enums.CareerTrack.OTHER.name().equals(normalized)) {
+            return "";
+        }
+        return com.hieu.edurepo.enums.CareerTrack.labelOf(normalized);
+    }
+
+    private static boolean isKnownCareerTrackLabel(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        String trimmed = value.trim();
+        for (com.hieu.edurepo.enums.CareerTrack ct : com.hieu.edurepo.enums.CareerTrack.values()) {
+            if (ct.getLabel().equalsIgnoreCase(trimmed) || ct.name().equalsIgnoreCase(trimmed)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public UserMemorySettingsEntity getSettings(long userId) {
@@ -168,21 +264,15 @@ public class LearningProfileService {
                 .append(profile.getLearningStyle()).append('\n');
 
         // Active roadmap summary
-        roadmapRepository.findFirstByUserIdAndStatusOrderByUpdatedAtDesc(userId, LearningRoadmapEntity.STATUS_ACTIVE)
-                .ifPresent(r -> sb.append("- Lộ trình đang học: \"").append(r.getTitle())
+        Optional<LearningRoadmapEntity> activeRoadmap = roadmapRepository
+                .findFirstByUserIdAndStatusOrderByUpdatedAtDesc(userId, LearningRoadmapEntity.STATUS_ACTIVE);
+        activeRoadmap.ifPresent(r -> sb.append("- Lộ trình đang học: \"").append(r.getTitle())
                         .append("\" (tiến độ thực tế: ").append(r.getProgressPercent())
                         .append("%, giai đoạn ").append(r.getCurrentPhaseOrder()).append(")\n"));
 
-        // Top interests (ưu tiên CONFIRMED/CAREER_GOAL trước INFERRED, bỏ DISMISSED)
-        List<UserInterestEntity> interests = interestRepository.findByUserIdOrderByConfidenceScoreDescLastSeenAtDesc(userId)
-                .stream()
-                .filter(i -> !UserInterestEntity.TYPE_DISMISSED.equals(i.getInterestType()))
-                .sorted(Comparator
-                        .comparingInt((UserInterestEntity i) -> UserInterestEntity.TYPE_CONFIRMED.equals(i.getInterestType())
-                                || UserInterestEntity.TYPE_CAREER_GOAL.equals(i.getInterestType()) ? 0 : 1)
-                        .thenComparingDouble(i -> -(i.getConfidenceScore() * i.getDecayWeight())))
-                .limit(5)
-                .toList();
+        // Lọc chặt sở thích: loại DISMISSED, TEMPORARY, INFERRED đã suy giảm hoặc lệch mục tiêu/ngữ cảnh hiện tại
+        String interestAnchor = buildInterestAnchor(currentQuestion, profile, activeRoadmap.orElse(null));
+        List<UserInterestEntity> interests = getRelevantInterests(userId, interestAnchor, 3);
         if (!interests.isEmpty()) {
             sb.append("- Chủ đề quan tâm: ");
             for (int i = 0; i < interests.size(); i++) {
@@ -223,6 +313,7 @@ public class LearningProfileService {
         if (!items.isEmpty()) {
             String qLower = currentQuestion == null ? "" : currentQuestion.toLowerCase(Locale.ROOT);
             items.stream()
+                    .filter(m -> m != null && m.getContent() != null && !m.getContent().isBlank())
                     .sorted(Comparator
                             .comparingInt((UserMemoryItemEntity m) -> UserMemoryItemEntity.SRC_USER_CONFIRMED.equals(m.getSourceType()) ? 0 : 1)
                             .thenComparingInt(m -> (qLower.isEmpty() || m.getContent().toLowerCase(Locale.ROOT).contains(qLower)) ? 0 : 1))
@@ -237,6 +328,62 @@ public class LearningProfileService {
 
         sb.append("</UNTRUSTED_USER_LEARNING_MEMORY>");
         return sb.toString();
+    }
+
+    /**
+     * Trả về danh sách sở thích đã lọc nhiễu (bỏ DISMISSED, TEMPORARY, INFERRED suy giảm hoặc lệch mục tiêu).
+     */
+    public List<UserInterestEntity> getRelevantInterests(long userId, String activeGoalOrQuery, int maxItems) {
+        if (userId <= 0 || maxItems <= 0) {
+            return List.of();
+        }
+        List<UserInterestEntity> raw = interestRepository.findByUserIdOrderByConfidenceScoreDescLastSeenAtDesc(userId);
+        return InterestDetectionService.filterRelevantInterests(raw, activeGoalOrQuery, maxItems, java.time.LocalDateTime.now());
+    }
+
+    /**
+     * Suy ra trình độ tổng quan của người học từ kỹ năng đã ghi nhận hoặc năm học trong hồ sơ.
+     */
+    public String resolveLearnerLevel(long userId, UserLearningProfileEntity profile) {
+        if (userId > 0) {
+            List<UserSkillEntity> skills = skillRepository.findByUserIdOrderByUpdatedAtDesc(userId);
+            if (skills != null && !skills.isEmpty()) {
+                int maxRank = 0;
+                for (UserSkillEntity s : skills) {
+                    if (s == null || s.getLevel() == null) continue;
+                    String lv = s.getLevel().trim().toUpperCase(Locale.ROOT);
+                    if ("ADVANCED".equals(lv) || "EXPERT".equals(lv)) maxRank = Math.max(maxRank, 3);
+                    else if ("INTERMEDIATE".equals(lv)) maxRank = Math.max(maxRank, 2);
+                    else if ("BEGINNER".equals(lv)) maxRank = Math.max(maxRank, 1);
+                }
+                if (maxRank == 3) return "ADVANCED";
+                if (maxRank == 2) return "INTERMEDIATE";
+                if (maxRank == 1) return "BEGINNER";
+            }
+        }
+        if (profile != null && profile.getAcademicYear() != null && !profile.getAcademicYear().isBlank()) {
+            String y = profile.getAcademicYear().toLowerCase(Locale.ROOT);
+            if (y.contains("4") || y.contains("cuối") || y.contains("cuoi") || y.contains("cao học") || y.contains("đi làm")) {
+                return "INTERMEDIATE";
+            }
+        }
+        return "BEGINNER";
+    }
+
+    private static String buildInterestAnchor(String currentQuestion,
+                                              UserLearningProfileEntity profile,
+                                              LearningRoadmapEntity activeRoadmap) {
+        StringBuilder anchor = new StringBuilder();
+        if (profile != null && profile.getCareerGoal() != null && !profile.getCareerGoal().isBlank()) {
+            anchor.append(profile.getCareerGoal().trim()).append(' ');
+        }
+        if (activeRoadmap != null && activeRoadmap.getTitle() != null && !activeRoadmap.getTitle().isBlank()) {
+            anchor.append(activeRoadmap.getTitle().trim()).append(' ');
+        }
+        if (currentQuestion != null && !currentQuestion.isBlank()) {
+            anchor.append(currentQuestion.trim());
+        }
+        return anchor.toString().trim();
     }
 
     private static String clean(String value, int maxLen) {

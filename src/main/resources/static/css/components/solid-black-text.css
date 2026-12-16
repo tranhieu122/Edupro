@@ -1,0 +1,218 @@
+/* ==========================================================================
+   SOLID BLACK TYPOGRAPHY OVERRIDE (Light Mode Only)
+   Converts washed-out/muted gray neutral text across light surfaces to crisp
+   #000000 while strictly preserving:
+   - Dark Mode ([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode)
+   - White text on primary/colored buttons, badges, pills, and dark surfaces
+   - Brand/semantic accent colors (indigo, blue, green, red, amber)
+   ========================================================================== */
+
+:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode) {
+    --ink-950: #000000;
+    --ink-900: #000000;
+    --ink-800: #000000;
+    --ink-700: #000000;
+    --ink-600: #000000;
+    --ink-500: #000000;
+    --ink-400: #000000;
+    --navy-950: #000000;
+    --navy-900: #000000;
+    --v3-text: #000000;
+    --v3-text-secondary: #000000;
+    --v3-text-muted: #000000;
+    --text: #000000;
+    --text-main: #000000;
+    --text-strong: #000000;
+    --text-secondary: #000000;
+    --text-muted: #000000;
+    --color-text-primary: #000000;
+    --color-text-secondary: #000000;
+    --color-text-muted: #000000;
+    --muted: #000000;
+    --edurepo-text: #000000;
+    --edurepo-muted: #000000;
+    --home-ink: #000000;
+    --home-muted: #000000;
+    --ux35-ink: #000000;
+    --ux35-ink-soft: #000000;
+    --ux35-muted: #000000;
+    --answer-ink: #000000;
+    --r-text: #000000;
+    --r-muted: #000000;
+    --ac-text: #000000;
+    --ac-text-strong: #000000;
+    --ac-text-muted: #000000;
+    --at-text: #000000;
+    --at-text-strong: #000000;
+    --at-text-muted: #000000;
+    --assistant-card-text: #000000;
+    --assistant-card-muted: #000000;
+    --er-rich-text: #000000;
+    --er-rich-text-strong: #000000;
+    --er-rich-text-muted: #000000;
+    --er-chat-text: #000000;
+    --er-chat-text-secondary: #000000;
+    --er-chat-text-muted: #000000;
+    --vm-text: #000000;
+    --vm-text-secondary: #000000;
+    --vm-text-muted: #000000;
+    --vm-msg-ai-text: #000000;
+    --exp-ink: #000000;
+    --exp-ink-soft: #000000;
+    --exp-muted: #000000;
+    --dc3-ink: #000000;
+    --dc3-ink-soft: #000000;
+    --dc3-muted: #000000;
+}
+
+/* Homepage v2 scoped tokens (Light Mode only) */
+:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode) body.home-v2:not(.dark):not(.dark-mode) {
+    --h2-navy: #000000;
+    --h2-text: #000000;
+    --h2-muted: #000000;
+    color: #000000;
+}
+
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .coursera-topnav a:not(:hover):not(:focus-visible):not([aria-current="page"]):not(.is-active):not(.coursera-compact-link),
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-hero-sub,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-section-sub,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-domain-desc,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-domain-card p,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-domain-count,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-keywords-list a:not(:hover):not(:focus-visible),
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-doc-meta,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-doc-summary,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-doc-card p,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-stat-label,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-step-desc,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) .h2-feature-desc,
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body.home-v2:not(.dark):not(.dark-mode) p {
+    color: #000000;
+}
+
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode)) body:not([data-theme="dark"]):not(.dark):not(.dark-mode) {
+    color: #000000;
+}
+
+/* Override neutral/muted gray body, subtitle, metadata, timestamp, empty-state,
+   hint, description, breadcrumb, caption, and label classes in Light Mode only */
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode) body:not([data-theme="dark"]):not(.dark):not(.dark-mode)) :is(
+    .muted,
+    .text-muted,
+    .text-secondary,
+    .subtext,
+    .subtitle,
+    .description,
+    .help-text,
+    .hint,
+    .form-hint,
+    .field-hint,
+    .field-help,
+    .field-counter,
+    .section-subtitle,
+    .section-lead,
+    .page-subtitle,
+    .page-description,
+    .hero-subheading,
+    .featured-slide-description,
+    .bento-v3-card p,
+    .doc-meta,
+    .doc-description,
+    .doc-author,
+    .doc-summary,
+    .doc-card-v3__author,
+    .doc-card-v3__meta,
+    .doc-card-v3__stat,
+    .card-meta,
+    .card-subtitle,
+    .meta,
+    .meta-text,
+    .stat-label,
+    .kpi-label,
+    .kpi-sub,
+    .metric-label,
+    .user-kpi-sub,
+    .user-table-subtitle,
+    .user-dash-subtitle,
+    .user-dash-list-panel .dashboard-panel-heading p,
+    .user-dash-item-main span,
+    .user-dash-item-meta,
+    .user-dash-empty,
+    .dashboard-panel-heading p,
+    .dashboard-panel-sub,
+    .dashboard-no-data,
+    .explore-hero__subtitle,
+    .explore-section__subtitle,
+    .faculty-card__desc,
+    .faculty-card__meta,
+    .department-card__faculty,
+    .category-discovery-card__count,
+    .faculty-hero__desc,
+    .explore-breadcrumb,
+    .explore-breadcrumb a:not(:hover):not(:focus-visible),
+    .sidebar-note p,
+    .sidebar-note small,
+    .footer-column p,
+    .footer-column a:not(:hover):not(:focus-visible),
+    .footer-mission-text,
+    .footer-copyright,
+    .footer-meta,
+    .contact-label,
+    .breadcrumb,
+    .breadcrumb a:not(:hover):not(:focus-visible),
+    .empty-state p,
+    .empty-state-desc,
+    .empty-state-text,
+    .ranking-state-desc,
+    .ranking-plot-summary,
+    .table-meta,
+    .table-caption,
+    table caption,
+    .profile-save-note,
+    .profile-card small,
+    .edurepo-source-meta,
+    .edurepo-msg-meta,
+    .edurepo-welcome-sub,
+    .edurepo-hero-sub,
+    .edurepo-sub-notice,
+    .assistant-subtitle,
+    .assistant-meta,
+    .assistant-hint,
+    .assistant-source-meta,
+    .assistant-document-subtitle,
+    .assistant-document-author,
+    .assistant-document-metadata,
+    .assistant-response-image-caption,
+    .assistant-response-image-source
+) {
+    color: #000000;
+}
+
+/* Crisp readable medium weight for dashboard subtitles, metadata & empty states */
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode) body:not([data-theme="dark"]):not(.dark):not(.dark-mode)) :is(
+    .user-dash-list-panel .dashboard-panel-heading p,
+    .user-dash-item-main span,
+    .user-dash-empty,
+    .user-table-subtitle,
+    .dashboard-panel-heading p,
+    .empty-state p
+) {
+    font-weight: 500;
+}
+
+/* Light-mode form inputs & crisp dark placeholders */
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode) body:not([data-theme="dark"]):not(.dark):not(.dark-mode)) :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+    textarea,
+    select
+) {
+    color: #000000;
+}
+
+:where(:root:not([data-theme="dark"]):not([data-bs-theme="dark"]):not(.dark):not(.dark-mode) body:not([data-theme="dark"]):not(.dark):not(.dark-mode)) :is(
+    input::placeholder,
+    textarea::placeholder
+) {
+    color: #111827;
+    opacity: 0.78;
+}

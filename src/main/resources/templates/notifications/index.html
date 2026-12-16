@@ -1,71 +1,373 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Thông báo | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <title>Hộp thư thông báo | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.32')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
 <div class="page-shell">
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
-    <main id="main-content" class="content workspace-content notifications-page">
-        <header class="workspace-heading">
-            <div>
-                <span class="workspace-kicker">Không gian cá nhân</span>
-                <h1>Thông báo</h1>
-                <p class="subtitle" th:text="${unreadCount == 0 ? 'Bạn đã đọc hết thông báo mới.' : unreadCount + ' thông báo chưa đọc đang chờ bạn.'}">
+    <main id="main-content" class="content workspace-content notifications-page ntf-page">
+
+        <!-- Editorial Inbox Hero -->
+        <header class="ntf-hero">
+            <div class="ntf-hero-copy">
+                <span class="ntf-eyebrow">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    Hộp thư thông báo
+                </span>
+                <h1>Hộp thư thông báo</h1>
+                <p class="ntf-hero-sub" data-ntf-hero-sub th:text="${unreadCount == 0 ? 'Bạn đã đọc toàn bộ thông báo mới. Mọi cập nhật từ hệ thống và quản trị viên sẽ hiển thị tại đây.' : 'Bạn đang có ' + unreadCount + ' thông báo chưa đọc cần xem.'}">
                     Danh sách thông báo của bạn.
                 </p>
             </div>
-            <form th:if="${unreadCount > 0}" th:action="@{/notifications/read-all}" method="post" class="workspace-actions">
-                <button class="button button-secondary" type="submit">Đánh dấu tất cả đã đọc</button>
-            </form>
+            <div class="ntf-hero-actions">
+                <form th:if="${unreadCount > 0}" th:action="@{/notifications/read-all}" method="post" style="margin:0;" data-ntf-read-all-form>
+                    <button class="ntf-btn-primary" type="submit">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        Đánh dấu tất cả đã đọc
+                    </button>
+                </form>
+                <a class="ntf-btn-ghost" th:href="@{/library}">Thư viện của tôi →</a>
+            </div>
         </header>
 
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
-        <section class="notification-feed" th:if="${!#lists.isEmpty(notificationPage.items)}" aria-label="Danh sách thông báo">
-            <article class="notification-card"
-                     th:each="item : ${notificationPage.items}"
-                     th:classappend="${!item.read} ? ' is-unread' : ''">
-                <a th:href="@{/notifications/{id}(id=${item.id})}">
-                    <div class="notification-card-main">
-                        <span class="notification-dot" aria-hidden="true"></span>
-                        <div>
-                            <h2 th:text="${item.title}">Tiêu đề thông báo</h2>
-                            <p th:text="${item.message}">Nội dung thông báo</p>
-                            <div class="notification-meta">
-                                <span th:text="|Người gửi: ${item.senderName}|">Người gửi</span>
-                                <time th:datetime="${item.sendAt}" th:text="${#temporals.format(item.sendAt, 'dd/MM/yyyy HH:mm')}">Thời gian</time>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="notification-side">
-                        <span class="status-pill" th:classappend="| notification-level-${#strings.toLowerCase(item.level.name())}|"
-                              th:text="${item.level.label}">Mức độ</span>
-                        <span class="read-state" th:text="${item.read ? 'Đã đọc' : 'Chưa đọc'}">Trạng thái</span>
-                    </div>
-                </a>
-            </article>
+        <!-- 3 Interactive KPI Cards -->
+        <section class="ntf-kpi-grid" aria-label="Thống kê hộp thư thông báo">
+            <button type="button" class="ntf-kpi-card is-active" data-ntf-filter="all" aria-pressed="true">
+                <div class="ntf-kpi-top">
+                    <span class="ntf-kpi-icon ntf-kpi-icon--brand" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    </span>
+                    <span class="ntf-kpi-badge">Trang này</span>
+                </div>
+                <strong class="ntf-kpi-value" data-ntf-kpi="total" th:text="${#lists.size(notificationPage.items)}">0</strong>
+                <span class="ntf-kpi-label">Tổng thông báo hiển thị</span>
+            </button>
+
+            <button type="button" class="ntf-kpi-card" data-ntf-filter="unread" aria-pressed="false">
+                <div class="ntf-kpi-top">
+                    <span class="ntf-kpi-icon ntf-kpi-icon--amber" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    </span>
+                    <span class="ntf-kpi-badge">Chưa đọc</span>
+                </div>
+                <strong class="ntf-kpi-value" data-ntf-kpi="unread" th:text="${unreadCount}">0</strong>
+                <span class="ntf-kpi-label">Thông báo chưa đọc</span>
+            </button>
+
+            <button type="button" class="ntf-kpi-card" data-ntf-filter="read" aria-pressed="false">
+                <div class="ntf-kpi-top">
+                    <span class="ntf-kpi-icon ntf-kpi-icon--emerald" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    </span>
+                    <span class="ntf-kpi-badge">Đã đọc</span>
+                </div>
+                <strong class="ntf-kpi-value" data-ntf-kpi="read">0</strong>
+                <span class="ntf-kpi-label">Đã xem (trang này)</span>
+            </button>
         </section>
 
-        <nav class="pagination" th:if="${notificationPage.totalPages > 1}" aria-label="Phân trang thông báo">
-            <a th:if="${notificationPage.page > 0}"
+        <!-- Search & Filter Toolbar -->
+        <section class="ntf-toolbar" th:if="${!#lists.isEmpty(notificationPage.items)}" aria-label="Tìm kiếm và lọc hộp thư">
+            <div class="ntf-search-wrap">
+                <svg class="ntf-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" class="ntf-search-input" data-ntf-search placeholder="Tìm theo tiêu đề, nội dung hoặc người gửi..." aria-label="Tìm kiếm hộp thư">
+            </div>
+            <div class="ntf-pills" role="group" aria-label="Lọc trạng thái đọc">
+                <button type="button" class="ntf-pill is-active" data-ntf-pill="all">Tất cả</button>
+                <button type="button" class="ntf-pill" data-ntf-pill="unread">Chưa đọc</button>
+                <button type="button" class="ntf-pill" data-ntf-pill="read">Đã đọc</button>
+            </div>
+            <select class="ntf-level-select" data-ntf-level-filter aria-label="Lọc mức độ thông báo">
+                <option value="all">Mọi mức độ</option>
+                <option value="NORMAL">Thông thường</option>
+                <option value="IMPORTANT">Quan trọng</option>
+                <option value="URGENT">Khẩn cấp</option>
+            </select>
+            <span class="ntf-kbd-hint" aria-hidden="true">
+                <kbd class="ntf-kbd">↑</kbd><kbd class="ntf-kbd">↓</kbd> chuyển thư
+            </span>
+            <span class="ntf-count" data-ntf-count th:text="|${#lists.size(notificationPage.items)} thông báo|">0 thông báo</span>
+        </section>
+
+        <!-- Split-Pane Master-Detail Inbox -->
+        <section class="ntf-split" th:if="${!#lists.isEmpty(notificationPage.items)}" aria-label="Không gian đọc hộp thư">
+            <!-- Left List Pane -->
+            <div class="ntf-list-pane" data-ntf-list>
+                <a class="ntf-item"
+                   th:each="item, stat : ${notificationPage.items}"
+                   th:href="@{/notifications/{id}(id=${item.id})}"
+                   th:classappend="${(!item.read ? ' is-unread' : '') + (stat.index == 0 ? ' is-selected' : '')}"
+                   th:attr="data-ntf-card='1',
+                            data-id=${item.id},
+                            data-read=${item.read ? 'read' : 'unread'},
+                            data-level=${item.level.name()},
+                            data-level-label=${item.level.label},
+                            data-title=${item.title},
+                            data-message=${item.message},
+                            data-sender=${item.senderName},
+                            data-time=${#temporals.format(item.sendAt, 'dd/MM/yyyy HH:mm')},
+                            data-date-key=${#temporals.format(item.sendAt, 'yyyy-MM-dd')},
+                            data-detail-url=@{/notifications/{id}(id=${item.id})},
+                            data-search=${(item.title ?: '') + ' ' + (item.message ?: '') + ' ' + (item.senderName ?: '')}">
+                    <span class="ntf-icon-box"
+                          th:classappend="| ntf-icon-box--${#strings.toLowerCase(item.level.name())}|"
+                          aria-hidden="true">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    </span>
+                    <div class="ntf-item-body">
+                        <div class="ntf-item-top">
+                            <div style="display:flex;align-items:center;gap:0.42rem;min-width:0;">
+                                <span class="ntf-unread-dot" data-ntf-dot th:if="${!item.read}" aria-hidden="true"></span>
+                                <h2 class="ntf-item-title" th:text="${item.title}">Tiêu đề thông báo</h2>
+                            </div>
+                            <time class="ntf-item-time" th:text="${#temporals.format(item.sendAt, 'dd/MM HH:mm')}">15/12 22:00</time>
+                        </div>
+                        <p class="ntf-item-snippet" th:text="${item.message}">Nội dung thông báo</p>
+                        <div class="ntf-item-foot">
+                            <span th:text="${item.senderName}">Người gửi</span>
+                            <span class="ntf-level-pill"
+                                  style="padding:0.12rem 0.5rem;font-size:0.71rem;"
+                                  th:classappend="| ntf-level-pill--${#strings.toLowerCase(item.level.name())}|"
+                                  th:text="${item.level.label}">Mức độ</span>
+                        </div>
+                    </div>
+                </a>
+
+                <section class="ntf-empty" data-ntf-empty-filter hidden>
+                    <h2>Không tìm thấy thông báo phù hợp</h2>
+                    <p>Thử đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc.</p>
+                    <button type="button" class="ntf-btn-ghost" data-ntf-reset>Xóa bộ lọc</button>
+                </section>
+            </div>
+
+            <!-- Right Live Reading Pane (Desktop) -->
+            <aside class="ntf-reader-pane" data-ntf-reader aria-label="Nội dung thông báo đang chọn">
+                <div class="ntf-detail-head">
+                    <div class="ntf-reader-sender">
+                        <span class="ntf-reader-avatar" data-reader-avatar>H</span>
+                        <div>
+                            <div style="font-size:0.95rem;font-weight:800;" data-reader-sender>Hệ thống EduRepo</div>
+                            <div style="font-size:0.82rem;font-weight:600;" data-reader-time>--</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                        <span class="ntf-level-pill" data-reader-level>Thông tin</span>
+                        <span class="ntf-state-pill" data-reader-state>Đã đọc</span>
+                    </div>
+                </div>
+
+                <h2 class="ntf-reader-title" data-reader-title>Chọn một thông báo để đọc chi tiết</h2>
+
+                <div class="ntf-detail-body" data-reader-body>Nội dung thông báo sẽ hiển thị đầy đủ tại đây mà không cần chuyển trang.</div>
+
+                <div class="ntf-detail-actions">
+                    <a class="ntf-btn-primary" href="#" data-reader-open>Mở trang chi tiết →</a>
+                    <button type="button" class="ntf-btn-ghost" data-reader-mark-read hidden>✓ Đánh dấu đã đọc</button>
+                </div>
+            </aside>
+        </section>
+
+        <!-- Pagination -->
+        <nav class="ntf-pagination" th:if="${notificationPage.totalPages > 1}" aria-label="Phân trang thông báo">
+            <a class="ntf-btn-ghost" th:if="${notificationPage.page > 0}"
                th:href="@{/notifications(page=${notificationPage.page - 1},size=${notificationPage.size})}">← Trang trước</a>
-            <span aria-current="page" th:text="|Trang ${notificationPage.page + 1}/${notificationPage.totalPages}|">Trang 1/1</span>
-            <a th:if="${notificationPage.page + 1 < notificationPage.totalPages}"
+            <span class="ntf-count" aria-current="page" th:text="|Trang ${notificationPage.page + 1} / ${notificationPage.totalPages}|">Trang 1 / 1</span>
+            <a class="ntf-btn-ghost" th:if="${notificationPage.page + 1 < notificationPage.totalPages}"
                th:href="@{/notifications(page=${notificationPage.page + 1},size=${notificationPage.size})}">Trang sau →</a>
         </nav>
 
-        <div class="empty-panel" th:if="${#lists.isEmpty(notificationPage.items)}">
-            <span class="workspace-icon" aria-hidden="true">◎</span>
-            <h2>Chưa có thông báo</h2>
-            <p>Các cập nhật dành cho bạn sẽ xuất hiện tại đây sau khi hệ thống hoặc quản trị viên gửi.</p>
-        </div>
+        <!-- Empty State (0 notifications) -->
+        <section class="ntf-empty" th:if="${#lists.isEmpty(notificationPage.items)}">
+            <span class="ntf-kpi-icon ntf-kpi-icon--brand" style="width:52px;height:52px;border-radius:14px;" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </span>
+            <h2>Hộp thư thông báo đang trống</h2>
+            <p>Các cập nhật về tài liệu, xét duyệt và thông báo hệ thống dành cho bạn sẽ xuất hiện ngay tại đây.</p>
+            <a class="ntf-btn-primary" th:href="@{/explore}">Khám phá học liệu</a>
+        </section>
     </main>
 </div>
 <div th:replace="~{fragments/footer :: footer}"></div>
+
+<script>
+(() => {
+    const cards = Array.from(document.querySelectorAll('[data-ntf-card]'));
+    const total = cards.length;
+    const kpiUnread = document.querySelector('[data-ntf-kpi="unread"]');
+    const kpiRead = document.querySelector('[data-ntf-kpi="read"]');
+    const heroSub = document.querySelector('[data-ntf-hero-sub]');
+    const readAllForm = document.querySelector('[data-ntf-read-all-form]');
+    let serverUnreadCount = Number(kpiUnread?.textContent || 0);
+
+    const refreshCounters = () => {
+        const readOnPage = cards.filter((c) => c.dataset.read === 'read').length;
+        if (kpiRead) kpiRead.textContent = String(readOnPage);
+        if (kpiUnread) kpiUnread.textContent = String(Math.max(0, serverUnreadCount));
+        if (heroSub) {
+            heroSub.textContent = serverUnreadCount <= 0
+                ? 'Bạn đã đọc toàn bộ thông báo mới. Mọi cập nhật từ hệ thống và quản trị viên sẽ hiển thị tại đây.'
+                : `Bạn đang có ${serverUnreadCount} thông báo chưa đọc cần xem.`;
+        }
+        if (readAllForm && serverUnreadCount <= 0) readAllForm.hidden = true;
+    };
+    refreshCounters();
+    if (!total) return;
+
+    const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+    const postHeaders = csrfToken ? { [csrfHeader]: csrfToken } : {};
+
+    const searchInput = document.querySelector('[data-ntf-search]');
+    const levelSelect = document.querySelector('[data-ntf-level-filter]');
+    const kpiBtns = Array.from(document.querySelectorAll('[data-ntf-filter]'));
+    const pillBtns = Array.from(document.querySelectorAll('[data-ntf-pill]'));
+    const countEl = document.querySelector('[data-ntf-count]');
+    const emptyEl = document.querySelector('[data-ntf-empty-filter]');
+    const resetBtn = document.querySelector('[data-ntf-reset]');
+
+    // Reader pane elements
+    const rAvatar = document.querySelector('[data-reader-avatar]');
+    const rSender = document.querySelector('[data-reader-sender]');
+    const rTime = document.querySelector('[data-reader-time]');
+    const rLevel = document.querySelector('[data-reader-level]');
+    const rState = document.querySelector('[data-reader-state]');
+    const rTitle = document.querySelector('[data-reader-title]');
+    const rBody = document.querySelector('[data-reader-body]');
+    const rOpen = document.querySelector('[data-reader-open]');
+    const rMarkRead = document.querySelector('[data-reader-mark-read]');
+
+    let activeCard = cards[0];
+    let mode = 'all';
+    let levelFilter = 'all';
+    let query = '';
+    const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+    async function markCardAsRead(card) {
+        if (!card || card.dataset.read === 'read') return;
+        const id = card.dataset.id;
+        card.dataset.read = 'read';
+        card.classList.remove('is-unread');
+        card.querySelector('[data-ntf-dot]')?.remove();
+        serverUnreadCount = Math.max(0, serverUnreadCount - 1);
+        refreshCounters();
+        if (activeCard === card) renderReader(card);
+        try {
+            await fetch(`/notifications/api/${encodeURIComponent(id)}/read`, {
+                method: 'POST',
+                headers: postHeaders,
+                credentials: 'same-origin'
+            });
+        } catch (_) {}
+    }
+
+    function renderReader(card) {
+        if (!card) return;
+        activeCard = card;
+        cards.forEach((c) => c.classList.toggle('is-selected', c === card));
+        const sender = card.dataset.sender || 'Hệ thống EduRepo';
+        if (rAvatar) rAvatar.textContent = sender.trim().charAt(0).toUpperCase() || 'H';
+        if (rSender) rSender.textContent = sender;
+        if (rTime) rTime.textContent = card.dataset.time || '';
+        if (rTitle) rTitle.textContent = card.dataset.title || '';
+        if (rBody) rBody.textContent = card.dataset.message || '';
+        if (rOpen) rOpen.setAttribute('href', card.dataset.detailUrl || '#');
+        if (rLevel) {
+            rLevel.textContent = card.dataset.levelLabel || 'Thông tin';
+            rLevel.className = `ntf-level-pill ntf-level-pill--${(card.dataset.level || 'info').toLowerCase()}`;
+        }
+        const isUnread = card.dataset.read === 'unread';
+        if (rState) {
+            rState.textContent = isUnread ? 'Chưa đọc' : 'Đã đọc';
+            rState.classList.toggle('is-unread', isUnread);
+        }
+        if (rMarkRead) rMarkRead.hidden = !isUnread;
+    }
+
+    cards.forEach((card) => {
+        card.addEventListener('click', (e) => {
+            if (window.innerWidth > 960 && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                e.preventDefault();
+                renderReader(card);
+                if (card.dataset.read === 'unread') markCardAsRead(card);
+            }
+        });
+    });
+
+    if (rMarkRead) {
+        rMarkRead.addEventListener('click', () => markCardAsRead(activeCard));
+    }
+
+    function syncActiveButtons() {
+        kpiBtns.forEach((b) => {
+            const active = b.dataset.ntfFilter === mode;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        pillBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.ntfPill === mode));
+    }
+
+    function apply() {
+        const q = norm(query);
+        let shown = 0;
+        let firstVisible = null;
+        cards.forEach((card) => {
+            const matchMode = mode === 'all' || card.dataset.read === mode;
+            const matchLevel = levelFilter === 'all' || (card.dataset.level || '').toUpperCase() === levelFilter;
+            const matchQ = !q || norm(card.dataset.search).includes(q);
+            const ok = matchMode && matchLevel && matchQ;
+            card.hidden = !ok;
+            if (ok) {
+                shown += 1;
+                if (!firstVisible) firstVisible = card;
+            }
+        });
+        if (countEl) countEl.textContent = shown === total ? `${total} thông báo` : `Hiển thị ${shown} / ${total} thông báo`;
+        if (emptyEl) emptyEl.hidden = shown > 0;
+        if (firstVisible && (!activeCard || activeCard.hidden)) renderReader(firstVisible);
+    }
+
+    kpiBtns.forEach((b) => b.addEventListener('click', () => { mode = b.dataset.ntfFilter || 'all'; syncActiveButtons(); apply(); }));
+    pillBtns.forEach((b) => b.addEventListener('click', () => { mode = b.dataset.ntfPill || 'all'; syncActiveButtons(); apply(); }));
+    if (levelSelect) levelSelect.addEventListener('change', (e) => { levelFilter = e.target.value || 'all'; apply(); });
+    if (searchInput) searchInput.addEventListener('input', (e) => { query = e.target.value || ''; apply(); });
+    if (resetBtn) resetBtn.addEventListener('click', () => {
+        mode = 'all'; levelFilter = 'all'; query = '';
+        if (searchInput) searchInput.value = '';
+        if (levelSelect) levelSelect.value = 'all';
+        syncActiveButtons(); apply();
+    });
+
+    // Keyboard navigation ↑ / ↓
+    document.addEventListener('keydown', (e) => {
+        if (window.innerWidth <= 960) return;
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const visible = cards.filter((c) => !c.hidden);
+        if (!visible.length) return;
+        e.preventDefault();
+        const idx = visible.indexOf(activeCard);
+        const nextIdx = e.key === 'ArrowDown'
+            ? (idx < visible.length - 1 ? idx + 1 : 0)
+            : (idx > 0 ? idx - 1 : visible.length - 1);
+        const nextCard = visible[nextIdx];
+        renderReader(nextCard);
+        nextCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (nextCard.dataset.read === 'unread') markCardAsRead(nextCard);
+    });
+
+    renderReader(cards[0]);
+})();
+</script>
 </body>
 </html>

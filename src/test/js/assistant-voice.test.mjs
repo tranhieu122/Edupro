@@ -267,11 +267,10 @@ test('browser recognition handles no-speech without getting stuck in ERROR and s
         await Promise.resolve();
         await Promise.resolve();
 
-        panel.querySelector('[data-voice-lang]').value = 'en-US';
         openHost.child.click();
         await Promise.resolve();
         assert.ok(recInstance);
-        assert.equal(recInstance.lang, 'en-US');
+        assert.equal(recInstance.lang, 'vi-VN');
 
         // no-speech resets cleanly to IDLE (not stuck in ERROR)
         recInstance.onerror({ error: 'no-speech' });
@@ -485,17 +484,25 @@ test('Voice 2.0 modal markup guarantees single X close button, 7 dock controls, 
         const xPathMatches = (panel.innerHTML || '').match(/M18 6 6 18M6 6l12 12/g) || [];
         assert.equal(xPathMatches.length, 1, 'must have strictly one X icon in Voice Mode');
 
-        // All 7 bottom dock controls present
+        // Streamlined 2 bottom dock controls present
         for (const attr of [
             'data-voice-record',
-            'data-voice-speaker-toggle',
-            'data-voice-pause',
-            'data-voice-keyboard',
-            'data-voice-captions-toggle',
-            'data-voice-settings-toggle',
             'data-voice-end'
         ]) {
             assert.ok((panel.innerHTML || '').includes(attr), `missing dock control ${attr}`);
+        }
+        // Removed controls & panels must not be rendered
+        for (const removed of [
+            'data-voice-pause',
+            'data-voice-stop',
+            'data-voice-speaker-toggle',
+            'data-voice-keyboard',
+            'data-voice-captions-toggle',
+            'data-voice-settings-toggle',
+            'data-voice-settings-drawer',
+            'data-voice-transcript-pane'
+        ]) {
+            assert.equal((panel.innerHTML || '').includes(removed), false, `removed control ${removed} should not exist`);
         }
 
         // Open Voice Mode -> receive FINAL_TRANSCRIPT -> submit -> SSE RETRIEVING -> AI speaks -> Interrupt AI
@@ -536,10 +543,9 @@ test('Voice 2.0 modal markup guarantees single X close button, 7 dock controls, 
         assert.equal(voice.getState(), 'ERROR');
         assert.equal(panel.querySelector('[data-voice-login-link]').hidden, false);
 
-        // Keyboard button closes modal, releases resources, focuses textarea
-        panel.querySelector('[data-voice-keyboard]').click();
+        // End button closes modal and releases resources
+        panel.querySelector('[data-voice-end]').click();
         assert.equal(panel.hidden, true);
-        assert.equal(textarea.focused, true);
         assert.ok(closedSockets >= 1);
 
         // Backend error mapper never leaks raw unknown codes

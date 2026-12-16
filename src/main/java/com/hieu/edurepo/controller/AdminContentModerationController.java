@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * Admin Content Moderation & Anti-Spam Dashboard (/admin/moderation) + Pre-Check API.
@@ -67,8 +69,10 @@ public class AdminContentModerationController {
     @PostMapping("/api/moderation/precheck")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> precheck(@RequestBody Map<String, String> body) {
-        String text = body.getOrDefault("text", "");
-        String contentType = body.getOrDefault("contentType", "REVIEW_COMMENT");
+        String rawText = body != null ? body.get("text") : null;
+        String text = rawText != null ? rawText : "";
+        String rawContentType = body != null ? body.get("contentType") : null;
+        String contentType = (rawContentType == null || rawContentType.isBlank()) ? "REVIEW_COMMENT" : rawContentType;
         var res = moderationService.previewCheck(text, contentType);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("decision", res.decision());
@@ -98,9 +102,10 @@ public class AdminContentModerationController {
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseBody
     public ResponseEntity<List<Map<String, Object>>> listReviews(@RequestParam(required = false) String status) {
-        List<Map<String, Object>> rows = reviewRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(r -> status == null || status.isBlank() || status.equalsIgnoreCase(r.getModerationStatus()))
-                .limit(100)
+        List<DocumentReview> reviews = (status == null || status.isBlank())
+                ? reviewRepository.findTop100ByOrderByCreatedAtDesc()
+                : reviewRepository.findTop100ByModerationStatusIgnoreCaseOrderByCreatedAtDesc(status.trim());
+        List<Map<String, Object>> rows = reviews.stream()
                 .map(r -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", r.getId());
@@ -127,7 +132,8 @@ public class AdminContentModerationController {
         Optional<DocumentReview> opt = reviewRepository.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         DocumentReview r = opt.get();
-        String action = body.getOrDefault("action", "APPROVE").toUpperCase(Locale.ROOT);
+        String rawAction = body != null ? body.get("action") : null;
+        String action = (rawAction == null || rawAction.isBlank() ? "APPROVE" : rawAction.trim()).toUpperCase(Locale.ROOT);
         switch (action) {
             case "APPROVE", "RESTORE" -> {
                 r.setModerationStatus("PUBLISHED");
@@ -169,11 +175,26 @@ public class AdminContentModerationController {
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> addKeyword(@RequestBody Map<String, Object> body) {
-        String term = String.valueOf(body.getOrDefault("term", "")).trim();
+        Object rawTerm = body != null ? body.get("term") : null;
+        String term = rawTerm == null ? "" : rawTerm.toString().trim();
         if (term.isBlank()) return ResponseEntity.badRequest().body(Map.of("ok", false));
-        String category = String.valueOf(body.getOrDefault("category", "PROFANITY"));
-        String severity = String.valueOf(body.getOrDefault("severity", "HIGH"));
-        boolean isRegex = Boolean.TRUE.equals(body.get("regex"));
+        Object rawCategory = body != null ? body.get("category") : null;
+        String category = (rawCategory == null || rawCategory.toString().isBlank())
+                ? "PROFANITY" : rawCategory.toString().trim();
+        Object rawSeverity = body != null ? body.get("severity") : null;
+        String severity = (rawSeverity == null || rawSeverity.toString().isBlank())
+                ? "HIGH" : rawSeverity.toString().trim();
+        boolean isRegex = body != null && Boolean.TRUE.equals(body.get("regex"));
+        if (isRegex) {
+            try {
+                Pattern.compile(term);
+            } catch (PatternSyntaxException ex) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "ok", false,
+                        "error", "Biểu thức chính quy (regex) không hợp lệ: " + ex.getDescription()
+                ));
+            }
+        }
         var saved = policyService.addKeyword(term, category, severity, isRegex);
         auditLogService.record(AuditAction.MODERATION_KEYWORD_UPDATED, AuditTargetType.MODERATION,
                 saved.getId(), saved.getTerm(), "Thêm từ cấm: " + saved.getTerm(), AuditResult.SUCCESS);
@@ -195,9 +216,12 @@ public class AdminContentModerationController {
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> addWhitelist(@RequestBody Map<String, String> body) {
-        String term = body.getOrDefault("term", "").trim();
+        String rawTerm = body != null ? body.get("term") : null;
+        String term = rawTerm == null ? "" : rawTerm.trim();
         if (term.isBlank()) return ResponseEntity.badRequest().body(Map.of("ok", false));
-        var saved = policyService.addWhitelist(term, body.getOrDefault("domainNote", "Học thuật"));
+        String rawNote = body != null ? body.get("domainNote") : null;
+        String domainNote = (rawNote == null || rawNote.isBlank()) ? "Học thuật" : rawNote.trim();
+        var saved = policyService.addWhitelist(term, domainNote);
         auditLogService.record(AuditAction.MODERATION_KEYWORD_UPDATED, AuditTargetType.MODERATION,
                 saved.getId(), saved.getTerm(), "Thêm từ ngoại lệ: " + saved.getTerm(), AuditResult.SUCCESS);
         return ResponseEntity.ok(Map.of("ok", true, "item", saved));
@@ -207,9 +231,11 @@ public class AdminContentModerationController {
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> deleteWhitelist(@PathVariable Long id) {
-        return policyService.deleteWhitelist(id)
-                ? ResponseEntity.ok(Map.of("ok", true))
-                : ResponseEntity.notFound().build();
+        boolean ok = policyService.deleteWhitelist(id);
+        if (!ok) return ResponseEntity.notFound().build();
+        auditLogService.record(AuditAction.MODERATION_KEYWORD_UPDATED, AuditTargetType.MODERATION,
+                id, "Whitelist#" + id, "Xóa từ ngoại lệ #" + id, AuditResult.SUCCESS);
+        return ResponseEntity.ok(Map.of("ok", true));
     }
 
     @GetMapping("/api/admin/moderation/restrictions")

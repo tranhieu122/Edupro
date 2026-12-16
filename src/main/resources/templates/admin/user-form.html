@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${userForm.id == null ? 'Thêm người dùng mới | EduRepo' : 'Sửa người dùng | EduRepo'}">Người dùng | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
 </head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
@@ -71,7 +72,7 @@
                     </div>
 
                     <fieldset class="role-choice-grid">
-                        <legend style="font-size: 0.88rem; font-weight: 750; color: #334155; margin-bottom: 0.75rem;">Vai trò được cấp</legend>
+                        <legend style="font-size: 0.88rem; font-weight: 750; color: #000000; margin-bottom: 0.75rem;">Vai trò được cấp</legend>
                         <label class="role-choice" th:each="role : ${roleNames}">
                             <input type="checkbox" th:field="*{roles}" th:value="${role}">
                             <span th:text="${role}">ROLE</span>

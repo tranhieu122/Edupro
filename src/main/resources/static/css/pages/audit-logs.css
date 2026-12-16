@@ -17,7 +17,7 @@
 .audit-filter-panel label {
     display: grid;
     gap: 0.45rem;
-    color: #334155;
+    color: #000000;
     font-size: 0.85rem;
     font-weight: 700;
 }
@@ -100,7 +100,7 @@
 
 .audit-chart-header p {
     margin: 0;
-    color: #64748b;
+    color: #000000;
     font-size: 0.85rem;
 }
 
@@ -111,7 +111,7 @@
     flex: none;
     padding: 0.5rem 0 0.5rem 1.2rem;
     border-left: 1px solid #e2e8f0;
-    color: #64748b;
+    color: #000000;
     font-size: 0.79rem;
     white-space: nowrap;
 }
@@ -143,12 +143,12 @@
 }
 
 .audit-chart-main-heading strong {
-    color: #334155;
+    color: #000000;
     font-size: 0.85rem;
 }
 
 .audit-chart-main-heading span {
-    color: #94a3b8;
+    color: #000000;
     font-size: 0.73rem;
     text-align: right;
 }
@@ -161,7 +161,7 @@
 .audit-echarts-host { width: 100%; min-width: 0; height: 470px; }
 .audit-echarts-host[hidden] { display: none; }
 .audit-chart-data { margin-top: .75rem; border-top: 1px solid #e2e8f0; }
-.audit-chart-data > summary { display: flex; align-items: center; min-height: 44px; color: #334155; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.audit-chart-data > summary { display: flex; align-items: center; min-height: 44px; color: #000000; font-size: .82rem; font-weight: 700; cursor: pointer; }
 .audit-chart-data > summary:focus-visible { outline: 3px solid #0056d2; outline-offset: 2px; }
 .audit-chart-data .audit-chart-body { padding-top: .25rem; }
 
@@ -181,7 +181,7 @@
 }
 
 .audit-chart-rank {
-    color: #94a3b8;
+    color: #000000;
     font-size: 0.75rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -194,7 +194,7 @@
 
 .audit-chart-name {
     min-width: 0;
-    color: #334155;
+    color: #000000;
     font-size: 0.82rem;
     font-weight: 600;
     line-height: 1.35;
@@ -263,7 +263,7 @@
 
 .audit-chart-insights h3 {
     margin: 0.4rem 0 0.75rem;
-    color: #475569;
+    color: #000000;
     font-size: 0.8rem;
     font-weight: 700;
 }
@@ -280,7 +280,7 @@
     align-items: baseline;
     gap: 0.45rem;
     margin-top: 0.85rem;
-    color: #64748b;
+    color: #000000;
     font-size: 0.76rem;
 }
 
@@ -297,7 +297,7 @@
 
 .audit-chart-outcomes h3 {
     margin: 0 0 0.9rem;
-    color: #334155;
+    color: #000000;
 }
 
 .audit-outcome-track {
@@ -319,7 +319,7 @@
     justify-content: space-between;
     gap: 0.5rem;
     margin-top: 0.75rem;
-    color: #475569;
+    color: #000000;
     font-size: 0.78rem;
 }
 
@@ -341,7 +341,7 @@
 
 .audit-chart-empty {
     padding: 2rem 0;
-    color: #64748b;
+    color: #000000;
     text-align: center;
 }
 
@@ -362,7 +362,7 @@
 
 .audit-table td:first-child {
     white-space: nowrap;
-    color: #334155;
+    color: #000000;
     font-size: 0.9rem;
     font-weight: 600;
 }
@@ -370,7 +370,7 @@
 .audit-table td small {
     display: block;
     margin-top: 0.25rem;
-    color: #334155;
+    color: #000000;
     font-size: 0.85rem;
     font-weight: 500;
 }
@@ -425,7 +425,7 @@
     gap: 1rem;
     padding: 1.25rem 1.5rem;
     border-top: 1px solid #f1f5f9;
-    color: #64748b;
+    color: #000000;
     font-size: 0.88rem;
     font-weight: 700;
 }
@@ -490,7 +490,7 @@
 
 .audit-detail-card dt {
     margin-bottom: 0.4rem;
-    color: #64748b;
+    color: #000000;
     font-size: 0.76rem;
     font-weight: 800;
     letter-spacing: 0.06em;
@@ -514,7 +514,7 @@
 .audit-user-agent {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.82rem !important;
-    color: #334155;
+    color: #000000;
     background: #ffffff;
     padding: 0.75rem;
     border-radius: 8px;

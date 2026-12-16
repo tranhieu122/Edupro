@@ -188,7 +188,7 @@ summary:focus-visible {
     align-items: center;
     gap: 7px;
     margin: 16px 6px 6px;
-    color: #475569;
+    color: #000000;
     font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.08em;
@@ -226,7 +226,7 @@ summary:focus-visible {
     flex: 0 0 30px;
     border-radius: 9px;
     background: #f1f5f9;
-    color: #64748b;
+    color: #000000;
     transition: background 160ms ease, color 160ms ease, transform 160ms ease;
 }
 .sidebar a .nav-icon svg { width: 16px; height: 16px; }
@@ -280,7 +280,7 @@ summary:focus-visible {
     gap: 3px;
 }
 .sidebar-note strong { color: #1e3a8a; font-size: 0.74rem; font-weight: 700; }
-.sidebar-note small { color: #475569; font-size: 0.68rem; line-height: 1.4; }
+.sidebar-note small { color: #000000; font-size: 0.68rem; line-height: 1.4; }
 .site-header .account-copy strong { font-size: 0.8rem; }
 .site-footer .brand-copy strong { font-size: 1.05rem; }
 .footer-main { padding-block: 36px; }
@@ -339,7 +339,7 @@ summary:focus-visible {
 
 .workspace-content .data-table thead th {
     padding: 13px 18px;
-    color: #334155;
+    color: #000000;
     background: var(--surface-sunken);
     font-size: 0.8rem;
     font-weight: 700;
@@ -651,7 +651,7 @@ summary:focus-visible {
     box-shadow: 0 0 0 3px var(--kpi-soft);
 }
 .dashboard-v2 .dashboard-kpi-label {
-    color: #334155;
+    color: #000000;
     font-size: 0.86rem;
     font-weight: 700;
 }
@@ -680,7 +680,7 @@ summary:focus-visible {
 .dashboard-v2 .dashboard-kpi p {
     margin: 0;
     font-size: 0.78rem;
-    color: #64748b;
+    color: #000000;
 }
 .dashboard-v2 .dashboard-kpi a {
     margin-top: auto;
@@ -811,7 +811,7 @@ summary:focus-visible {
 }
 .dashboard-v2 .dashboard-pending-panel .dashboard-activity-table th {
     padding: 0.88rem 1.05rem;
-    color: #475569;
+    color: #000000;
     font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.06em;
@@ -830,7 +830,7 @@ summary:focus-visible {
 .dashboard-v2 .dashboard-doc-cell {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.9rem;
     min-width: 0;
 }
 .dashboard-v2 .dashboard-doc-badge {
@@ -845,11 +845,149 @@ summary:focus-visible {
     color: #2563eb;
 }
 .dashboard-v2 .dashboard-doc-badge svg { width: 17px; height: 17px; }
+.dashboard-v2 .dashboard-doc-cover {
+    width: 108px;
+    height: 144px;
+    flex: none;
+    display: block;
+    overflow: hidden;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, .14);
+    transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.dashboard-v2 .dashboard-doc-cover img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: top center;
+}
+.dashboard-v2 .dashboard-activity-table .dashboard-doc-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: #000000;
+}
+.dashboard-v2 .dashboard-activity-table tbody tr:hover .dashboard-doc-cover {
+    border-color: #4f46e5;
+    box-shadow: 0 5px 12px rgba(79, 70, 229, .2);
+    transform: scale(1.04);
+}
+:is([data-theme="dark"], .dark, .dark-mode) .dashboard-v2 .dashboard-doc-cover {
+    border-color: rgba(148, 163, 184, .3);
+    background: #1e293b;
+}
+:is([data-theme="dark"], .dark, .dark-mode) .dashboard-v2 .dashboard-activity-table .dashboard-doc-title {
+    color: #f8fafc;
+}
+
+/* My Documents table cover thumbnail */
+.my-doc-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+}
+.my-doc-cover {
+    width: 54px;
+    height: 72px;
+    flex: none;
+    display: block;
+    overflow: hidden;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, .1);
+    transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.my-doc-cover img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: top center;
+}
+tr:hover .my-doc-cover {
+    border-color: #4f46e5;
+    box-shadow: 0 5px 12px rgba(79, 70, 229, .2);
+    transform: scale(1.04);
+}
+:is([data-theme="dark"], .dark, .dark-mode) .my-doc-cover {
+    border-color: rgba(148, 163, 184, .3);
+    background: #1e293b;
+}
+
+/* Document Detail Hero Action Bar */
+.detail-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0.85rem 0 0.75rem;
+}
+.detail-cta-ai,
+.detail-cta-download,
+.detail-cta-rubric {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 38px;
+    padding: 0.5rem 1rem;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.detail-cta-ai {
+    border: 1px solid #4338ca;
+    background: linear-gradient(135deg, #4f46e5 0%, #0056d2 100%);
+    color: #ffffff !important;
+    box-shadow: 0 6px 16px -4px rgba(79, 70, 229, .38);
+}
+.detail-cta-ai:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px -4px rgba(79, 70, 229, .48);
+}
+.detail-cta-download {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #000000;
+}
+.detail-cta-download:hover {
+    border-color: #0056d2;
+    color: #0056d2;
+    background: #eff6ff;
+    transform: translateY(-1px);
+}
+.detail-cta-rubric {
+    border: 1px solid #c7d2fe;
+    background: #eef2ff;
+    color: #3730a3;
+}
+.detail-cta-rubric:hover {
+    border-color: #4f46e5;
+    background: #e0e7ff;
+    color: #312e81;
+    transform: translateY(-1px);
+}
+:is([data-theme="dark"], .dark, .dark-mode) .detail-cta-download {
+    border-color: rgba(148, 163, 184, .3);
+    background: #1e293b;
+    color: #f8fafc;
+}
+:is([data-theme="dark"], .dark, .dark-mode) .detail-cta-rubric {
+    border-color: rgba(129, 140, 248, .35);
+    background: rgba(79, 70, 229, .2);
+    color: #c7d2fe;
+}
 .dashboard-v2 .dashboard-submitter-cell {
     display: inline-flex;
     align-items: center;
     gap: 0.55rem;
-    color: #334155;
+    color: #000000;
     font-weight: 600;
 }
 .dashboard-v2 .dashboard-submitter-avatar {
@@ -880,14 +1018,14 @@ summary:focus-visible {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    color: #475569;
+    color: #000000;
     font-size: 0.84rem;
     font-weight: 600;
 }
 .dashboard-v2 .dashboard-time-cell svg {
     width: 15px;
     height: 15px;
-    color: #94a3b8;
+    color: #000000;
     flex: none;
 }
 .dashboard-v2 .dashboard-pending-panel a.dashboard-review-btn {
@@ -1254,7 +1392,7 @@ form.is-submitting [data-submitting]::after {
 /* Global typography clarity & contrast upgrade (light surfaces) */
 .workspace-content .dashboard-activity-table th,
 .workspace-content .data-table th {
-    color: #334155;
+    color: #000000;
     font-size: 0.8rem;
     font-weight: 700;
 }
@@ -1273,7 +1411,7 @@ form.is-submitting [data-submitting]::after {
 .workspace-content .dashboard-activity-table td small,
 .workspace-content .data-table td small,
 .workspace-content .dashboard-cell-stack small {
-    color: #334155;
+    color: #000000;
     font-size: 0.85rem;
     font-weight: 500;
     line-height: 1.45;
@@ -1289,25 +1427,26 @@ form.is-submitting [data-submitting]::after {
 .workspace-content .audit-panel-heading p:not(.eyebrow),
 .workspace-content .activity-meta small,
 .workspace-content .activity-meta time {
-    color: #334155;
+    color: #000000;
     font-size: 0.86rem;
 }
 .workspace-content .subtitle,
 .workspace-content .dashboard-time-cell {
-    color: #334155;
+    color: #000000;
     font-size: 0.94rem;
 }
 
 /* Make the pending review table easier to scan on the admin dashboard. */
 .dashboard-v2 .dashboard-pending-panel .dashboard-activity-table th {
-    font-size: 0.85rem;
+    font-size: 0.78rem;
     font-weight: 800;
 }
 .dashboard-v2 .dashboard-pending-panel .dashboard-activity-table td {
-    font-size: 1rem;
-    font-weight: 650;
+    font-size: 0.85rem;
+    font-weight: 600;
 }
 .dashboard-v2 .dashboard-pending-panel .dashboard-activity-table td .dashboard-doc-title {
-    font-size: 1.04rem;
-    font-weight: 800;
+    font-size: 0.86rem;
+    font-weight: 700;
+    line-height: 1.4;
 }

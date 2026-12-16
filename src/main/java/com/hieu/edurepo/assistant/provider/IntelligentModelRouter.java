@@ -90,7 +90,7 @@ public class IntelligentModelRouter {
             case NONE -> "none";
         };
 
-        boolean streamingSupported = streamingRequested && ("openai".equals(primaryProvider) || "ollama".equals(primaryProvider));
+        boolean streamingSupported = streamingRequested && "openai".equals(primaryProvider);
         String reason = "complexity=" + intent.complexityScore()
                 + ", primaryIntent=" + intent.primaryIntent()
                 + ", path=" + executionPath;
@@ -103,7 +103,7 @@ public class IntelligentModelRouter {
 
     public boolean isProviderAllowedForPrivateData(String provider) {
         String norm = normalize(provider, "");
-        if ("local".equals(norm) || "ollama".equals(norm) || "local-fallback".equals(norm) || "local-mcp-mysql".equals(norm)) {
+        if ("local".equals(norm) || "local-fallback".equals(norm) || "local-mcp-mysql".equals(norm)) {
             return true;
         }
         if (!routingProperties.isAllowPrivateDataOnExternalProvider()) {

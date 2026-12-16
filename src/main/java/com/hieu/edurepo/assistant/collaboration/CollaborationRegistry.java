@@ -21,6 +21,7 @@ public class CollaborationRegistry {
         if (enabled) disabled.remove(id); else disabled.add(id);
     }
     public boolean enabled(String id) { return agents.containsKey(id) && !disabled.contains(id); }
+    public boolean known(String id) { return agents.containsKey(id); }
     public SpecialistAgent require(String id, Identity actor) {
         var agent = agents.get(id);
         if (!enabled(id)) throw new IllegalStateException("Agent unavailable: " + id);

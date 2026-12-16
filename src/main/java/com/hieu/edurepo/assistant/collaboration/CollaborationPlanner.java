@@ -23,7 +23,8 @@ public class CollaborationPlanner {
             if (profile == Profile.DEEP) tasks.add(new Task("research", "research", List.of("retrieval"), true));
             tasks.add(new Task("reasoning", "reasoning", profile == Profile.DEEP ? List.of("retrieval", "research") : List.of("retrieval"), false));
             tasks.add(new Task("verification", "verification", List.of("reasoning", "retrieval"), false));
-            tasks.add(new Task("learning", "learning", List.of("verification"), true));
+            tasks.add(new Task("recovery", "recovery", List.of("verification"), true));
+            tasks.add(new Task("learning", "learning", List.of("recovery"), true));
         }
         return new Plan(profile, tasks, profile == Profile.MAINTENANCE ? 0 : 1, 1);
     }
@@ -32,10 +33,14 @@ public class CollaborationPlanner {
             throw new IllegalArgumentException("Plan exceeds bounded policy");
         Map<String, Task> pending = new LinkedHashMap<>();
         for (Task t : plan.tasks()) {
-            registry.require(t.agentId(), actor);
+            if(!registry.known(t.agentId())) throw new IllegalArgumentException("Unknown agent");
+            if (!t.optional() || registry.enabled(t.agentId())) registry.require(t.agentId(), actor);
             if (t.id() == null || pending.putIfAbsent(t.id(), t) != null) throw new IllegalArgumentException("Duplicate task");
         }
         for (Task t : pending.values()) if (!pending.keySet().containsAll(t.dependencies())) throw new IllegalArgumentException("Missing dependency");
+        Set<String> skipped=pending.values().stream().filter(t->t.optional() && !registry.enabled(t.agentId())).map(Task::id).collect(java.util.stream.Collectors.toSet());
+        skipped.forEach(pending::remove);
+        pending.replaceAll((id,t)->new Task(t.id(),t.agentId(),t.dependencies().stream().filter(dep->!skipped.contains(dep)).toList(),t.optional()));
         List<Task> sorted = new ArrayList<>(); Set<String> done = new HashSet<>();
         while (!pending.isEmpty()) {
             var ready = pending.values().stream().filter(t -> done.containsAll(t.dependencies())).toList();

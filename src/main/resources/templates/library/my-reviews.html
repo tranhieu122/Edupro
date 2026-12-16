@@ -1,21 +1,356 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Đánh giá của tôi | EduRepo</title><link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}"></head>
+<head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Đánh giá của tôi | EduRepo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.26')}">
+</head>
 <body>
 <div th:replace="~{fragments/header :: header}"></div>
-<div class="page-shell"><div th:replace="~{fragments/sidebar :: sidebar}"></div>
-<main id="main-content" class="content workspace-content library-page">
-    <header class="workspace-heading"><div><span class="workspace-kicker">Không gian cá nhân</span><h1>Đánh giá của tôi</h1><p class="subtitle">Xem lại nhận xét và quay về tài liệu để cập nhật đánh giá khi cần.</p></div></header>
-    <section class="data-panel activity-panel">
-        <div class="data-panel-header"><strong>Đánh giá đã gửi</strong><span class="record-count" th:text="|${#lists.size(reviews)} đánh giá|">0 đánh giá</span></div>
-        <div class="review-history" th:if="${!#lists.isEmpty(reviews)}">
-            <article class="review-history-row" th:each="review : ${reviews}">
-                <div><span class="review-stars" th:text="|${review.rating}/5 sao|">5/5 sao</span><h2><a th:href="@{/repository/{id}(id=${review.document.id})}" th:text="${review.document.title}">Tài liệu</a></h2><p th:text="${review.comment ?: 'Bạn chưa để lại nhận xét bằng chữ.'}">Nhận xét</p></div>
-                <div class="activity-meta"><strong th:text="${#temporals.format(review.updatedAt, 'dd/MM/yyyy HH:mm')}">Thời gian</strong><small th:text="${review.hidden ? 'Đang được ẩn' : 'Đang hiển thị'}">Trạng thái</small><a class="table-action" th:href="@{/repository/{id}(id=${review.document.id})} + '#document-reviews'">Mở tài liệu</a></div>
+<div class="page-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main id="main-content" class="content workspace-content library-page mr-page">
+
+        <!-- Editorial Hero -->
+        <header class="mr-hero">
+            <div class="mr-hero-copy">
+                <span class="mr-eyebrow">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                    Không gian cá nhân
+                </span>
+                <h1>Đánh giá của tôi</h1>
+                <p class="mr-hero-subtitle">Theo dõi điểm số, nhận xét và tiêu chí bạn đã đóng góp cho kho học liệu EduRepo; mở nhanh tài liệu để chỉnh sửa khi cần.</p>
+            </div>
+            <div class="mr-hero-actions">
+                <a class="mr-btn-ghost" th:href="@{/library}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    Thư viện của tôi
+                </a>
+                <a class="mr-btn-primary" th:href="@{/repository}">
+                    Khám phá học liệu
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+                </a>
+            </div>
+        </header>
+
+        <!-- 4 Interactive KPI Cards -->
+        <section class="mr-kpi-grid" aria-label="Thống kê đánh giá của bạn">
+            <button type="button" class="mr-kpi-card is-active" data-mr-status-filter="all" aria-pressed="true">
+                <div class="mr-kpi-top">
+                    <span class="mr-kpi-icon mr-kpi-icon--brand" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    </span>
+                    <span class="mr-kpi-badge">Tất cả</span>
+                </div>
+                <strong class="mr-kpi-value" data-mr-kpi="total" th:text="${#lists.size(reviews)}">0</strong>
+                <span class="mr-kpi-label">Tổng đánh giá đã gửi</span>
+            </button>
+
+            <div class="mr-kpi-card is-static">
+                <div class="mr-kpi-top">
+                    <span class="mr-kpi-icon mr-kpi-icon--amber" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                    </span>
+                    <span class="mr-kpi-badge">Trung bình</span>
+                </div>
+                <strong class="mr-kpi-value" data-mr-kpi="avg">—</strong>
+                <span class="mr-kpi-label">Điểm đánh giá trung bình</span>
+            </div>
+
+            <button type="button" class="mr-kpi-card" data-mr-status-filter="visible" aria-pressed="false">
+                <div class="mr-kpi-top">
+                    <span class="mr-kpi-icon mr-kpi-icon--emerald" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </span>
+                    <span class="mr-kpi-badge">Hiển thị</span>
+                </div>
+                <strong class="mr-kpi-value" data-mr-kpi="visible">0</strong>
+                <span class="mr-kpi-label">Đang hiển thị công khai</span>
+            </button>
+
+            <button type="button" class="mr-kpi-card" data-mr-status-filter="hidden" aria-pressed="false">
+                <div class="mr-kpi-top">
+                    <span class="mr-kpi-icon mr-kpi-icon--slate" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                    </span>
+                    <span class="mr-kpi-badge">Đang ẩn</span>
+                </div>
+                <strong class="mr-kpi-value" data-mr-kpi="hidden">0</strong>
+                <span class="mr-kpi-label">Đánh giá đang được ẩn</span>
+            </button>
+        </section>
+
+        <!-- Search & Filter Toolbar (only shown when there is at least 1 review) -->
+        <section class="mr-toolbar" th:if="${!#lists.isEmpty(reviews)}" aria-label="Tìm kiếm và lọc đánh giá">
+            <div class="mr-search-wrap">
+                <svg class="mr-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" class="mr-search-input" data-mr-search placeholder="Tìm theo tên tài liệu hoặc nội dung nhận xét..." aria-label="Tìm theo tên tài liệu hoặc nội dung nhận xét">
+            </div>
+
+            <div class="mr-filter-group" role="group" aria-label="Lọc theo số sao">
+                <button type="button" class="mr-pill is-active" data-mr-rating-filter="all">Tất cả sao</button>
+                <button type="button" class="mr-pill" data-mr-rating-filter="5">5 ★</button>
+                <button type="button" class="mr-pill" data-mr-rating-filter="4">4 ★</button>
+                <button type="button" class="mr-pill" data-mr-rating-filter="3">3 ★</button>
+                <button type="button" class="mr-pill" data-mr-rating-filter="low">≤ 2 ★</button>
+            </div>
+
+            <div class="mr-toolbar-right">
+                <select class="mr-sort-select" data-mr-sort aria-label="Sắp xếp đánh giá">
+                    <option value="newest">Mới cập nhật nhất</option>
+                    <option value="highest">Điểm cao nhất</option>
+                    <option value="lowest">Điểm thấp nhất</option>
+                </select>
+                <span class="mr-result-count" data-mr-count th:text="|${#lists.size(reviews)} đánh giá|">0 đánh giá</span>
+            </div>
+        </section>
+
+        <!-- Review Cards List -->
+        <section class="mr-list" data-mr-list th:if="${!#lists.isEmpty(reviews)}" aria-label="Danh sách đánh giá đã gửi">
+            <article class="mr-card"
+                     th:each="review : ${reviews}"
+                     th:classappend="${review.hidden ? ' mr-card--hidden' : ''}"
+                     th:attr="data-mr-card='1',
+                              data-rating=${review.rating},
+                              data-status=${review.hidden ? 'hidden' : 'visible'},
+                              data-updated=${review.updatedAt != null ? #temporals.format(review.updatedAt, 'yyyyMMddHHmmss') : '0'},
+                              data-search=${(review.document != null && review.document.title != null ? review.document.title : '') + ' ' + (review.comment != null ? review.comment : '')}">
+
+                <!-- Real Document Cover Thumbnail -->
+                <a class="mr-cover-link"
+                   th:href="@{/repository/{id}(id=${review.document.id})}"
+                   th:aria-label="|Xem tài liệu ${review.document.title}|">
+                    <img class="mr-cover-img"
+                         th:src="@{/repository/{id}/cover(id=${review.document.id})}"
+                         th:alt="|Ảnh bìa ${review.document.title}|"
+                         loading="lazy"
+                         onerror="this.parentElement.classList.add('is-fallback')">
+                    <span class="mr-cover-fallback" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span>HỌC LIỆU</span>
+                    </span>
+                </a>
+
+                <div class="mr-card-body">
+                    <div class="mr-card-top">
+                        <div class="mr-rating-group">
+                            <span class="mr-stars" th:aria-label="|${review.rating} trên 5 sao|">
+                                <svg th:each="i : ${#numbers.sequence(1, 5)}"
+                                     class="mr-star"
+                                     th:classappend="${i <= review.rating ? ' is-filled' : ''}"
+                                     viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                                </svg>
+                            </span>
+                            <span class="mr-rating-score" th:text="|${review.rating}/5|">5/5</span>
+                            <span class="mr-status-pill"
+                                  th:classappend="${review.hidden ? ' mr-status-pill--hidden' : ' mr-status-pill--visible'}">
+                                <span class="mr-status-dot" aria-hidden="true"></span>
+                                <span th:text="${review.hidden ? 'Đang được ẩn' : 'Đang hiển thị'}">Đang hiển thị</span>
+                            </span>
+                        </div>
+
+                        <span class="mr-timestamp" th:if="${review.updatedAt != null}">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            <span th:text="${#temporals.format(review.updatedAt, 'dd/MM/yyyy HH:mm')}">15/12/2026 22:00</span>
+                        </span>
+                    </div>
+
+                    <div>
+                        <h2 class="mr-doc-title">
+                            <a th:href="@{/repository/{id}(id=${review.document.id})}" th:text="${review.document.title}">Tên tài liệu</a>
+                        </h2>
+                        <div class="mr-doc-author" th:if="${review.document.authorName != null && !#strings.isEmpty(review.document.authorName)}" th:text="|Tác giả: ${review.document.authorName}|">Tác giả</div>
+                    </div>
+
+                    <div class="mr-comment-box"
+                         th:classappend="${review.comment == null || #strings.isEmpty(#strings.trim(review.comment)) ? ' mr-comment-box--empty' : ''}"
+                         th:text="${review.comment != null && !#strings.isEmpty(#strings.trim(review.comment)) ? review.comment : 'Bạn chưa để lại nhận xét bằng chữ cho tài liệu này.'}">
+                        Nhận xét của bạn
+                    </div>
+
+                    <div class="mr-criteria-row"
+                         th:if="${review.helpful || review.easyToUnderstand || review.onTopic || review.goodFileQuality}">
+                        <span class="mr-criteria-chip" th:if="${review.helpful}">✓ Hữu ích</span>
+                        <span class="mr-criteria-chip" th:if="${review.easyToUnderstand}">✓ Dễ hiểu</span>
+                        <span class="mr-criteria-chip" th:if="${review.onTopic}">✓ Đúng chủ đề</span>
+                        <span class="mr-criteria-chip" th:if="${review.goodFileQuality}">✓ Chất lượng file tốt</span>
+                    </div>
+
+                    <div class="mr-card-footer">
+                        <a class="mr-action-link" th:href="@{/repository/{id}(id=${review.document.id})}">Xem tài liệu</a>
+                        <a class="mr-action-link mr-action-link--primary" th:href="@{/repository/{id}(id=${review.document.id})} + '#document-reviews'">
+                            Cập nhật đánh giá
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                </div>
             </article>
-        </div>
-        <div class="empty-panel" th:if="${#lists.isEmpty(reviews)}"><h2>Chưa có đánh giá nào</h2><p>Đánh giá học liệu đã đọc để giúp cộng đồng lựa chọn tốt hơn.</p><a class="button" th:href="@{/repository}">Tìm học liệu</a></div>
-    </section>
-</main></div>
+        </section>
+
+        <!-- Empty State (no search/filter matches) -->
+        <section class="mr-empty" data-mr-empty-filter hidden>
+            <div class="mr-empty-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </div>
+            <h2>Không tìm thấy đánh giá phù hợp</h2>
+            <p>Thử thay đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc số sao và trạng thái hiển thị.</p>
+            <button type="button" class="mr-btn-ghost" data-mr-reset>Xóa bộ lọc</button>
+        </section>
+
+        <!-- Empty State (user has 0 reviews) -->
+        <section class="mr-empty" th:if="${#lists.isEmpty(reviews)}">
+            <div class="mr-empty-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            </div>
+            <h2>Chưa có đánh giá nào</h2>
+            <p>Đánh giá những học liệu bạn đã đọc để giúp cộng đồng EduRepo dễ dàng chọn đúng tài liệu chất lượng.</p>
+            <a class="mr-btn-primary" th:href="@{/repository}">Khám phá học liệu ngay</a>
+        </section>
+
+    </main>
+</div>
 <div th:replace="~{fragments/footer :: footer}"></div>
-</body></html>
+
+<script>
+(() => {
+    const cards = Array.from(document.querySelectorAll('[data-mr-card]'));
+    const listEl = document.querySelector('[data-mr-list]');
+    const kpiTotal = document.querySelector('[data-mr-kpi="total"]');
+    const kpiAvg = document.querySelector('[data-mr-kpi="avg"]');
+    const kpiVisible = document.querySelector('[data-mr-kpi="visible"]');
+    const kpiHidden = document.querySelector('[data-mr-kpi="hidden"]');
+
+    // Compute accurate KPIs from real rendered cards
+    const total = cards.length;
+    let sum = 0;
+    let visibleCount = 0;
+    let hiddenCount = 0;
+    cards.forEach((card) => {
+        sum += Number(card.dataset.rating || 0);
+        if (card.dataset.status === 'hidden') hiddenCount += 1;
+        else visibleCount += 1;
+    });
+    if (kpiTotal) kpiTotal.textContent = String(total);
+    if (kpiAvg) kpiAvg.textContent = total > 0 ? (sum / total).toFixed(1) + ' / 5' : '—';
+    if (kpiVisible) kpiVisible.textContent = String(visibleCount);
+    if (kpiHidden) kpiHidden.textContent = String(hiddenCount);
+
+    if (!listEl || total === 0) return;
+
+    const searchInput = document.querySelector('[data-mr-search]');
+    const ratingButtons = Array.from(document.querySelectorAll('[data-mr-rating-filter]'));
+    const statusButtons = Array.from(document.querySelectorAll('[data-mr-status-filter]'));
+    const sortSelect = document.querySelector('[data-mr-sort]');
+    const countEl = document.querySelector('[data-mr-count]');
+    const emptyFilterEl = document.querySelector('[data-mr-empty-filter]');
+    const resetBtn = document.querySelector('[data-mr-reset]');
+
+    let activeStatus = 'all';
+    let activeRating = 'all';
+    let query = '';
+    let sortMode = 'newest';
+
+    const normalize = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+    function applyFilters() {
+        const q = normalize(query);
+        let shown = 0;
+
+        const sorted = [...cards].sort((a, b) => {
+            if (sortMode === 'highest') {
+                return Number(b.dataset.rating || 0) - Number(a.dataset.rating || 0)
+                    || String(b.dataset.updated || '').localeCompare(String(a.dataset.updated || ''));
+            }
+            if (sortMode === 'lowest') {
+                return Number(a.dataset.rating || 0) - Number(b.dataset.rating || 0)
+                    || String(b.dataset.updated || '').localeCompare(String(a.dataset.updated || ''));
+            }
+            return String(b.dataset.updated || '').localeCompare(String(a.dataset.updated || ''));
+        });
+
+        sorted.forEach((card) => {
+            const rating = Number(card.dataset.rating || 0);
+            const status = card.dataset.status || 'visible';
+            const hay = normalize(card.dataset.search);
+
+            const matchStatus = activeStatus === 'all' || status === activeStatus;
+            const matchRating = activeRating === 'all'
+                || (activeRating === 'low' ? rating <= 2 : rating === Number(activeRating));
+            const matchQuery = !q || hay.includes(q);
+
+            const visible = matchStatus && matchRating && matchQuery;
+            card.hidden = !visible;
+            if (visible) shown += 1;
+            listEl.appendChild(card);
+        });
+
+        if (countEl) {
+            countEl.textContent = shown === total
+                ? `${total} đánh giá`
+                : `Hiển thị ${shown} / ${total} đánh giá`;
+        }
+        if (emptyFilterEl) {
+            emptyFilterEl.hidden = shown > 0;
+        }
+    }
+
+    statusButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            activeStatus = btn.dataset.mrStatusFilter || 'all';
+            statusButtons.forEach((b) => {
+                const active = b === btn;
+                b.classList.toggle('is-active', active);
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            applyFilters();
+        });
+    });
+
+    ratingButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            activeRating = btn.dataset.mrRatingFilter || 'all';
+            ratingButtons.forEach((b) => b.classList.toggle('is-active', b === btn));
+            applyFilters();
+        });
+    });
+
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            query = e.target.value || '';
+            applyFilters();
+        });
+    }
+
+    if (sortSelect) {
+        sortSelect.addEventListener('change', (e) => {
+            sortMode = e.target.value || 'newest';
+            applyFilters();
+        });
+    }
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            activeStatus = 'all';
+            activeRating = 'all';
+            query = '';
+            sortMode = 'newest';
+            if (searchInput) searchInput.value = '';
+            if (sortSelect) sortSelect.value = 'newest';
+            statusButtons.forEach((b) => {
+                const active = b.dataset.mrStatusFilter === 'all';
+                b.classList.toggle('is-active', active);
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            ratingButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.mrRatingFilter === 'all'));
+            applyFilters();
+        });
+    }
+
+    applyFilters();
+})();
+</script>
+</body>
+</html>

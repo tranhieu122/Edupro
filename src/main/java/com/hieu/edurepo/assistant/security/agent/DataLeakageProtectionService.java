@@ -35,6 +35,7 @@ public class DataLeakageProtectionService {
             "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern VN_PHONE_PATTERN = Pattern.compile(
             "(?<!\\d)(?:\\+84|0)(?:3|5|7|8|9)\\d{8}(?!\\d)");
+    private static final Pattern DOC_SCOPE_PATTERN = Pattern.compile("^DOC_\\d+$");
 
     private final DocumentRepository documentRepository;
 
@@ -104,7 +105,14 @@ public class DataLeakageProtectionService {
      */
     public boolean isSafeForSharedCache(String accessScope, String answerText, boolean hasPrivateContext) {
         if (hasPrivateContext) return false;
-        if (accessScope == null || !"PUBLIC_SHARED".equalsIgnoreCase(accessScope.strip())) {
+        if (accessScope == null) {
+            return false;
+        }
+        String normalizedScope = accessScope.strip().toUpperCase(Locale.ROOT);
+        boolean allowedScope = "PUBLIC_SHARED".equals(normalizedScope)
+                || "ADMIN_WEB".equals(normalizedScope)
+                || DOC_SCOPE_PATTERN.matcher(normalizedScope).matches();
+        if (!allowedScope) {
             return false;
         }
         DlpInspectionResult dlp = inspectAndRedact(answerText, true);

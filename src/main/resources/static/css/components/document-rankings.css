@@ -94,7 +94,7 @@
     margin: 0;
     font-size: 0.8rem;
     line-height: 1.45;
-    color: #64748b;
+    color: #000000;
 }
 
 /* Filter Bar */
@@ -121,7 +121,7 @@
     border: 1px solid transparent;
     border-radius: 7px;
     background: transparent;
-    color: #64748b;
+    color: #000000;
     box-shadow: none;
     font-size: 0.775rem;
     font-weight: 550;
@@ -162,7 +162,7 @@
     align-items: center;
     gap: 0.38rem;
     font-size: 0.775rem;
-    color: #64748b;
+    color: #000000;
     font-weight: 500;
 }
 
@@ -210,7 +210,7 @@
     justify-content: space-between;
     gap: 0.5rem;
     margin-bottom: 0.4rem;
-    color: #94a3b8;
+    color: #000000;
     font-size: 0.73rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
@@ -303,7 +303,7 @@
     font-size: 0.71rem;
     font-weight: 500;
     line-height: 1.25;
-    color: #64748b;
+    color: #000000;
     transition: color 220ms ease;
 }
 
@@ -377,7 +377,7 @@
     width: 21px;
     font-size: 0.72rem;
     font-weight: 600;
-    color: #94a3b8;
+    color: #000000;
     font-variant-numeric: tabular-nums;
 }
 
@@ -391,7 +391,7 @@
     font-size: 0.795rem;
     font-weight: 550;
     line-height: 1.4;
-    color: #334155;
+    color: #000000;
     transition: color 200ms ease;
 }
 
@@ -420,7 +420,7 @@
 .ranking-pie-pct {
     font-size: 0.69rem;
     font-weight: 550;
-    color: #64748b;
+    color: #000000;
     background: #f8fafc;
     padding: 0.08rem 0.38rem;
     border-radius: 999px;
@@ -527,7 +527,7 @@
     margin: 0;
     font-size: 0.79rem;
     line-height: 1.45;
-    color: #64748b;
+    color: #000000;
 }
 
 .ranking-retry-btn {

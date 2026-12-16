@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.LongAdder;
  * PII-Free Security Audit Log &amp; Real-Time Analytics Service (§12, §13).
  *
  * <p>Persists sanitized audit events (NEVER passwords, OTPs, tokens, or raw sensitive text) to
- * {@code local-trainer/reports/security_audit_log.json} with bounded retention ({@code MAX_LOG_ENTRIES=1000})
+ * {@code .data/agents/reports/security_audit_log.json} with bounded retention ({@code MAX_LOG_ENTRIES=1000})
  * and produces real Day/Week/Month/Year time-series charts and 24h Night Agent digests.</p>
  */
 @Service
@@ -297,8 +297,8 @@ public class SecurityAuditService {
     }
 
     private Path resolveAuditFile() {
-        String dir = assistantProperties != null ? assistantProperties.getLocalTrainerDir() : "local-trainer";
-        Path base = (dir == null || dir.isBlank()) ? Path.of("local-trainer") : Path.of(dir);
+        String dir = assistantProperties != null ? assistantProperties.getAgentDataDir() : ".data/agents";
+        Path base = (dir == null || dir.isBlank()) ? Path.of(".data/agents") : Path.of(dir);
         return base.resolve("reports").resolve("security_audit_log.json").toAbsolutePath().normalize();
     }
 }

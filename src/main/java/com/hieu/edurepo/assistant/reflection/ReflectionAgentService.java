@@ -3,7 +3,6 @@ package com.hieu.edurepo.assistant.reflection;
 import com.hieu.edurepo.assistant.agent.AgentModels.ToolResult;
 import com.hieu.edurepo.assistant.dto.AssistantData;
 import com.hieu.edurepo.assistant.model.QuestionDifficulty;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.*;
 import com.hieu.edurepo.assistant.service.QueryNormalizationService;
 import jakarta.annotation.PreDestroy;
@@ -45,7 +44,6 @@ public class ReflectionAgentService {
     private final ReflectionPolicy policy;
     private final ReflectionEvaluationService evaluationService;
     private final ReflectionMetricsService metricsService;
-    private final OllamaChatProvider ollamaChatProvider;
     @Autowired(required = false)
     private com.hieu.edurepo.assistant.security.agent.SecurityAgentService securityAgent;
     @Autowired(required = false)
@@ -76,14 +74,12 @@ public class ReflectionAgentService {
             ReflectionConfiguration config,
             ReflectionPolicy policy,
             ReflectionEvaluationService evaluationService,
-            ReflectionMetricsService metricsService,
-            @Autowired(required = false) OllamaChatProvider ollamaChatProvider
+            ReflectionMetricsService metricsService
     ) {
         this.config = config;
         this.policy = policy;
         this.evaluationService = evaluationService;
         this.metricsService = metricsService;
-        this.ollamaChatProvider = ollamaChatProvider;
     }
 
     @PreDestroy
@@ -519,23 +515,6 @@ public class ReflectionAgentService {
             }
         }
 
-        // 2. Bounded local Ollama revision (STANDARD/DEEP only when healthy and enough time remains)
-        if ((mode == ReflectionMode.STANDARD || mode == ReflectionMode.DEEP)
-                && ollamaChatProvider != null && ollamaChatProvider.isEnabled() && ollamaChatProvider.isHealthy()
-                && (deadlineNanos - System.nanoTime()) > 1_200_000_000L) {
-            try {
-                String prompt = "Chỉnh sửa ngắn gọn, đúng trọng tâm và kết thúc trọn câu bằng tiếng Việt cho câu hỏi sau (không bịa số liệu hay nguồn mới).\n"
-                        + "Câu hỏi: " + input.question() + "\n"
-                        + "Bản nháp trước: " + currentAnswer + "\n"
-                        + "Lỗi cần sửa: " + String.join("; ", eval.issues());
-                var ans = ollamaChatProvider.generate(prompt, "", "", QuestionDifficulty.SIMPLE);
-                if (ans != null && ans.answer() != null && ans.answer().strip().length() >= 20) {
-                    return ans.answer().strip();
-                }
-            } catch (Exception ex) {
-                log.debug("Ollama local revision skipped: {}", ex.getMessage());
-            }
-        }
 
         // 3. Deterministic completion fix (close unclosed code fence / clean dangling trailing punctuation)
         String fixed = currentAnswer.strip();

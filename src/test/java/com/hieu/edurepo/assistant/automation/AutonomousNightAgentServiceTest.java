@@ -1,7 +1,6 @@
 package com.hieu.edurepo.assistant.automation;
 
 import com.hieu.edurepo.assistant.config.AssistantProperties;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
 import com.hieu.edurepo.assistant.retrieval.DocumentIndexingAdminService;
 import com.hieu.edurepo.assistant.retrieval.EmbeddingBackfillService;
 import com.hieu.edurepo.dto.DocumentEventRankingProjection;
@@ -35,12 +34,9 @@ class AutonomousNightAgentServiceTest {
     @SuppressWarnings("unchecked")
     void executesFullEightStageAutonomousLoopWithStrategySwitchEmbeddingBackfillAndLessons() {
         DocumentRepository repo = Mockito.mock(DocumentRepository.class);
-        OllamaChatProvider ollama = Mockito.mock(OllamaChatProvider.class);
         DocumentIndexingAdminService indexing = Mockito.mock(DocumentIndexingAdminService.class);
         EmbeddingBackfillService backfill = Mockito.mock(EmbeddingBackfillService.class);
 
-        when(ollama.isEnabled()).thenReturn(false);
-        when(ollama.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
 
         when(indexing.getSummary()).thenReturn(Map.of(
                 "readyDocs", 18,
@@ -105,10 +101,10 @@ class AutonomousNightAgentServiceTest {
                         10L, "Lập trình Python cơ bản", "Khoa học máy tính", "Tác giả", "Admin", LocalDateTime.now(), 520L)));
 
         AssistantProperties props = new AssistantProperties();
-        props.setLocalTrainerDir(tempDir.toString());
+        props.setAgentDataDir(tempDir.toString());
 
         AutonomousNightAgentService service = new AutonomousNightAgentService(
-                repo, ollama, props, new ObjectMapper(), indexing, backfill, true, "0 0 2 * * *", 10);
+                repo, props, new ObjectMapper(), indexing, backfill, true, "0 0 2 * * *", 10);
 
         // Night 1: Full 8-stage execution
         Map<String, Object> run1 = service.runCycle("MANUAL_ADMIN", "admin@edurepo.local");
@@ -168,11 +164,8 @@ class AutonomousNightAgentServiceTest {
     @SuppressWarnings("unchecked")
     void customFocusedGoalLimitsPlanToRequestedScope() {
         DocumentRepository repo = Mockito.mock(DocumentRepository.class);
-        OllamaChatProvider ollama = Mockito.mock(OllamaChatProvider.class);
         EmbeddingBackfillService backfill = Mockito.mock(EmbeddingBackfillService.class);
 
-        when(ollama.isEnabled()).thenReturn(false);
-        when(ollama.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
         when(repo.findByStatus(DocumentStatus.PUBLISHED)).thenReturn(List.of());
         when(repo.findByStatusInOrderBySubmittedAtAsc(any())).thenReturn(List.of());
         when(repo.findTopViewedByCumulativeCount(eq(DocumentStatus.PUBLISHED), any(Pageable.class))).thenReturn(List.of());
@@ -182,10 +175,10 @@ class AutonomousNightAgentServiceTest {
         );
 
         AssistantProperties props = new AssistantProperties();
-        props.setLocalTrainerDir(tempDir.toString());
+        props.setAgentDataDir(tempDir.toString());
 
         AutonomousNightAgentService service = new AutonomousNightAgentService(
-                repo, ollama, props, new ObjectMapper(), null, backfill, true, "0 0 2 * * *", 10);
+                repo, props, new ObjectMapper(), null, backfill, true, "0 0 2 * * *", 10);
 
         Map<String, Object> run = service.runCycle("MANUAL_ADMIN", "admin", "Chỉ kiểm tra embedding");
         assertEquals("Chỉ kiểm tra embedding", run.get("goal"));
@@ -197,15 +190,12 @@ class AutonomousNightAgentServiceTest {
     @Test
     void nightCycleReportsPartialSuccessWhenPhase07OrPhase08Degraded() {
         DocumentRepository repo = Mockito.mock(DocumentRepository.class);
-        OllamaChatProvider ollama = Mockito.mock(OllamaChatProvider.class);
         EmbeddingBackfillService backfill = Mockito.mock(EmbeddingBackfillService.class);
         com.hieu.edurepo.assistant.selfhealing.SelfHealingAgentService selfHealing =
                 Mockito.mock(com.hieu.edurepo.assistant.selfhealing.SelfHealingAgentService.class);
         com.hieu.edurepo.assistant.learning.AdaptiveLearningOrchestratorService adaptiveLearning =
                 Mockito.mock(com.hieu.edurepo.assistant.learning.AdaptiveLearningOrchestratorService.class);
 
-        when(ollama.isEnabled()).thenReturn(false);
-        when(ollama.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
         when(repo.findByStatus(DocumentStatus.PUBLISHED)).thenReturn(List.of());
         when(repo.findByStatusInOrderBySubmittedAtAsc(any())).thenReturn(List.of());
         when(repo.findTopViewedByCumulativeCount(eq(DocumentStatus.PUBLISHED), any(Pageable.class))).thenReturn(List.of());
@@ -221,10 +211,10 @@ class AutonomousNightAgentServiceTest {
                         2, 5, "admin", Map.of(), Instant.now().toString(), null));
 
         AssistantProperties props = new AssistantProperties();
-        props.setLocalTrainerDir(tempDir.toString());
+        props.setAgentDataDir(tempDir.toString());
 
         AutonomousNightAgentService service = new AutonomousNightAgentService(
-                repo, ollama, props, new ObjectMapper(), null, backfill, true, "0 0 2 * * *", 10);
+                repo, props, new ObjectMapper(), null, backfill, true, "0 0 2 * * *", 10);
         service.setSelfHealingAgentService(selfHealing);
         service.setAdaptiveLearningService(adaptiveLearning);
 

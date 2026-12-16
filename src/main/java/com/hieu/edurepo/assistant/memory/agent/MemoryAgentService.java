@@ -180,7 +180,7 @@ public class MemoryAgentService {
                 verified ? LifecycleStatus.VERIFIED : LifecycleStatus.ACTIVE,
                 verified ? "VERIFIED" : "UNVERIFIED",
                 embVersion, vec,
-                assistantProperties != null ? assistantProperties.getOllamaEduRepoModel() : "edurepo-qwen35:2b",
+                assistantProperties != null ? assistantProperties.getActiveChatModel() : "configured-chat",
                 now, now, now, exp, 1L);
 
         // Check for topic conflict with existing active record in the same scope
@@ -214,7 +214,7 @@ public class MemoryAgentService {
                 truncate(securityService.sanitizeOnRead(strategy), 220),
                 outcomeStatus == null ? "COMPLETED" : outcomeStatus,
                 verified ? "VERIFIED" : "UNVERIFIED",
-                modelVersion == null ? "edurepo-qwen35:2b" : modelVersion,
+                modelVersion == null ? "configured-chat" : modelVersion,
                 scoreBefore, scoreAfter, verified && reusable);
         episodicEvents.addFirst(ev);
         while (episodicEvents.size() > MAX_EPISODIC_EVENTS) episodicEvents.pollLast();
@@ -693,8 +693,8 @@ public class MemoryAgentService {
     }
 
     private Path resolveStoreFile() {
-        String dir = assistantProperties != null ? assistantProperties.getLocalTrainerDir() : "local-trainer";
-        Path base = (dir == null || dir.isBlank()) ? Path.of("local-trainer") : Path.of(dir);
+        String dir = assistantProperties != null ? assistantProperties.getAgentDataDir() : ".data/agents";
+        Path base = (dir == null || dir.isBlank()) ? Path.of(".data/agents") : Path.of(dir);
         return base.resolve("reports").resolve("intelligent_memory_store.json").toAbsolutePath().normalize();
     }
 

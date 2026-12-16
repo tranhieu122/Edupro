@@ -1,12 +1,14 @@
 // Workspace chatbot EduRepo: quản lý session, index status, message và source.
 // Tích hợp an toàn CSRF, Markdown an toàn qua assistant-markdown.js.
-import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, prepareStreamingMarkdown, renderDocumentCards, renderMarkdown, renderMermaidDiagrams } from './assistant-markdown.js?v=5.3';
+import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, prepareStreamingMarkdown, renderDocumentCards, renderMarkdown, renderMermaidDiagrams, updateStreamingMarkdown } from './assistant-markdown.js?v=12.7';
 import { CHAT_SCOPES, isDocumentScope, numericDocumentId, requiresDocumentSession, resolveChatScope, scopeDescription } from './assistant-scope.js';
 import { Toast } from './modules/toast.js?v=1.1';
-import { mountAssistantVoice } from './assistant-voice.js?v=21.0';
+import { mountAssistantVoice } from './assistant-voice.js?v=22.0';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
-import { renderStructuredBlocks } from './assistant-mentor.js?v=1.0';
+import { renderStructuredBlocks } from './assistant-mentor.js?v=10.0';
+import { insertResourceCard } from './assistant-resource-layout.js?v=11.0';
+import { classifyResponseLayout, deduplicateSources, polishNaturalOpeningText, sanitizeSafeImageUrl, sanitizeSafeUrl } from './assistant-adaptive-layout.js?v=11.0';
 
 const $ = id => document.getElementById(id);
 const base = $('main-content').dataset.base.replace(/\/$/, '');
@@ -16,9 +18,11 @@ const csrfHeader = document.querySelector('meta[name="csrf-header"]').content;
 let session = null, configured = false, ready = false, busy = false, sessionPage = 0, messagePage = 0;
 let voiceMode = null;
 let indexTimer, historyTimer, documentsTimer, generation = 0;
+let sessionListRequest = 0, messageListRequest = 0;
 let closeOpenSessionMenu = null;
 let activePrivateFileToken = null;
 let activePrivateFileName = null;
+let privateUpload = null;
 let currentDocumentId = null;
 let allDocsList = [];
 let showAllDocs = false;
@@ -124,21 +128,11 @@ function buildAgentTraceDetails(events) {
 function updateLiveProcessStatus(phase, mode = 'running') {
     const el = $('live-process-status');
     const toolbar = $('conversation-toolbar');
-    if (toolbar && renderedConversationMessages.length > 0) toolbar.hidden = false;
-    if (!el) return;
-    if (!phase) {
+    liveProcessPhase = phase || '';
+    if (toolbar) toolbar.hidden = true;
+    if (el) {
         el.hidden = true;
         el.textContent = '';
-        return;
-    }
-    liveProcessPhase = phase;
-    el.hidden = false;
-    el.dataset.state = mode;
-    if (mode === 'running') {
-        const elapsed = liveProcessStartedAt ? ` (${formatElapsedSeconds(performance.now() - liveProcessStartedAt)})` : '';
-        el.textContent = `${phase}${elapsed}`;
-    } else {
-        el.textContent = phase;
     }
 }
 
@@ -267,6 +261,11 @@ function rememberSession(id = null) {
     history.replaceState(history.state, '', url);
 }
 
+function privateFileBlockReason() {
+    if (activePrivateFileName === null || activePrivateFileToken) return '';
+    return privateUpload ? 'Vui lòng đợi tệp xử lý xong.' : 'Hãy tải lại hoặc gỡ tệp trước khi gửi.';
+}
+
 function updateSendBtnState() {
     const sendBtn = $('send-question');
     const q = $('question');
@@ -284,6 +283,13 @@ function updateSendBtnState() {
 
     sendBtn.classList.remove('mode-stop');
     sendBtn.type = 'submit';
+    const blocked = privateFileBlockReason();
+    if (blocked) {
+        sendBtn.disabled = true;
+        sendBtn.title = blocked;
+        sendBtn.setAttribute('aria-label', sendBtn.title);
+        return;
+    }
     const hasText = q.value.trim().length > 0 || Boolean(pendingImageFile);
     if (hasText) {
         sendBtn.classList.add('mode-send');
@@ -371,7 +377,7 @@ async function api(path, method = 'GET', data, options = {}) {
         controller = new AbortController();
         activeRequestController = controller;
     }
-    let response;
+    let response, result;
     try {
         response = await fetch(base + path, {
             method,
@@ -381,20 +387,22 @@ async function api(path, method = 'GET', data, options = {}) {
             signal: controller ? controller.signal : undefined,
             body: data === undefined ? undefined : JSON.stringify(data)
         });
+        const type = response.headers.get('Content-Type') || '';
+        result = type.includes('json') ? await response.json() : null;
+        controller?.signal.throwIfAborted();
     } catch (error) {
         if (error?.name === 'AbortError' || controller?.signal?.aborted) {
             const cancelled = new Error('Đã dừng tạo câu trả lời.');
             cancelled.isCancelled = true;
             throw cancelled;
         }
+        if (response) throw error;
         throw new Error('Không kết nối được máy chủ. Kiểm tra kết nối rồi thử lại.', {cause: error});
     } finally {
         if (controller && activeRequestController === controller) {
             activeRequestController = null;
         }
     }
-    const type = response.headers.get('Content-Type') || '';
-    const result = type.includes('json') ? await response.json() : null;
     if (!response.ok || response.redirected) {
         let msg = result?.detail || result?.message;
         if (response.status === 401 || response.redirected) {
@@ -566,10 +574,11 @@ async function pinSession(id, pinned) {
 }
 
 async function loadSessions(reset = true) {
+    const more = $('more-sessions');
+    if (!reset && (more?.disabled || more?.hidden)) return;
     closeOpenSessionMenu?.();
     const listEl = $('session-list');
     if (reset && listEl) {
-        sessionPage = 0;
         if (!listEl.children.length) {
             const skel = document.createElement('div');
             skel.className = 'edurepo-sidebar-skeleton';
@@ -582,8 +591,20 @@ async function loadSessions(reset = true) {
             listEl.replaceChildren(skel);
         }
     }
-    const searchVal = $('history-search') ? $('history-search').value : '';
-    const page = await api('/api/assistant/sessions?page=' + sessionPage + '&q=' + encodeURIComponent(searchVal));
+    const searchVal = $('history-search')?.value || '';
+    const request = ++sessionListRequest;
+    const pageNumber = reset ? 0 : sessionPage + 1;
+    if (more) more.disabled = true;
+    let page;
+    try {
+        page = await api('/api/assistant/sessions?page=' + pageNumber + '&q=' + encodeURIComponent(searchVal));
+    } catch (error) {
+        if (request !== sessionListRequest) return;
+        throw error;
+    } finally {
+        if (more && request === sessionListRequest) more.disabled = false;
+    }
+    if (request !== sessionListRequest) return;
     if (reset && listEl) listEl.replaceChildren();
     let lastGroup = reset ? '' : (listEl?.dataset?.lastGroup || '');
     for (const item of page.items) {
@@ -683,7 +704,8 @@ async function loadSessions(reset = true) {
         empty.textContent = searchVal.trim() ? 'Không tìm thấy hội thoại phù hợp.' : 'Chưa có hội thoại.';
         $('session-list').append(empty);
     }
-    if ($('more-sessions')) $('more-sessions').hidden = !page.hasNext;
+    sessionPage = pageNumber;
+    if (more) more.hidden = !page.hasNext;
 }
 
 document.addEventListener('click', () => closeOpenSessionMenu?.());
@@ -776,10 +798,8 @@ async function selectSession(id, expectedDocumentId = null, duringSend = false) 
     const selectionGeneration = generation;
     clearTimeout(indexTimer);
     closeHistory();
-    activePrivateFileToken = null;
-    activePrivateFileName = null;
-    if ($('selected-file-chip')) $('selected-file-chip').hidden = true;
-    if ($('local-file-input')) $('local-file-input').value = '';
+    clearPrivateFile();
+    clearPendingImage();
     const selected = await api('/api/assistant/sessions/' + encodeURIComponent(id));
     if (selectionGeneration !== generation) return;
     if (expectedDocumentId !== null && numericDocumentId(selected.documentId) !== numericDocumentId(expectedDocumentId)) {
@@ -800,6 +820,7 @@ async function selectSession(id, expectedDocumentId = null, duringSend = false) 
     updateLiveProcessStatus('');
     syncConversationToolbar();
     messagePage = 0;
+    if ($('older-messages')) $('older-messages').hidden = true;
     ready = false;
 
     const documentScoped = isDocumentScope(session, currentDocumentId);
@@ -826,24 +847,10 @@ async function selectSession(id, expectedDocumentId = null, duringSend = false) 
     await loadSessions();
     if (selectionGeneration !== generation) return;
 
-    // Nếu hội thoại chưa có tin nhắn nào, không để màn hình trống trơn mà hiển thị card tài liệu kèm gợi ý (Ảnh 4 & 5)
     const hasMessages = $('messages').children.length > 0;
     if ($('welcome')) {
         $('welcome').hidden = hasMessages;
         if (!hasMessages) {
-            if ($('welcome-title')) $('welcome-title').textContent = session.documentTitle;
-            if ($('welcome-sub')) $('welcome-sub').textContent = 'Bạn có thể đặt câu hỏi hoặc chọn một trong các tác vụ nhanh bên dưới để EduRepo AI phân tích tài liệu này.';
-            const panel = $('selected-doc-panel');
-            if (panel) {
-                panel.hidden = false;
-                if ($('selected-doc-title')) {
-                    $('selected-doc-title').textContent = session.documentTitle;
-                    $('selected-doc-title').title = session.documentTitle;
-                }
-                if ($('selected-doc-status')) {
-                    $('selected-doc-status').textContent = ready ? 'Sẵn sàng hỏi đáp' : 'Đang xử lý';
-                }
-            }
             setDocumentPickerVisibility(false);
         }
     }
@@ -1413,11 +1420,260 @@ function appendMessageActions(article, message) {
         actions.append(regenBtn);
     }
 
+    // 5. Chia sẻ nội dung đã làm sạch (Web Share API hoặc sao chép kèm nguồn)
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'assistant-message-action';
+    shareBtn.title = 'Chia sẻ câu trả lời';
+    shareBtn.setAttribute('aria-label', 'Chia sẻ câu trả lời');
+    shareBtn.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg><span>Chia sẻ</span>';
+    shareBtn.addEventListener('click', async () => {
+        const plain = typeof stripMarkdownToPlainText === 'function'
+            ? stripMarkdownToPlainText(message.content)
+            : String(message.content || '');
+        const deduped = deduplicateSources(message.sources || []);
+        const sourcesFooter = deduped.length
+            ? '\n\nNguồn tham khảo:\n' + deduped.map((s, idx) => `${idx + 1}. ${s.title}${s.url ? ` (${s.url})` : ''}`).join('\n')
+            : '';
+        const shareText = `${plain}${sourcesFooter}`.trim();
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                await navigator.share({ title: 'EduRepo AI', text: shareText });
+            } else {
+                await copyAnswer(shareText, shareBtn);
+                notifyToast('success', 'Đã sao chép nội dung để chia sẻ.');
+            }
+        } catch (err) {
+            if (err && err.name !== 'AbortError') showError(err);
+        }
+    });
+    actions.append(shareBtn);
+
+    // 6. Nút mở nhanh danh sách nguồn tham khảo (chỉ hiển thị khi có nguồn thật)
+    const sourcesDrawer = article.querySelector('.assistant-sources-drawer');
+    if (sourcesDrawer) {
+        const count = sourcesDrawer.dataset.sourceCount || '';
+        const srcToggle = document.createElement('button');
+        srcToggle.type = 'button';
+        srcToggle.className = 'assistant-message-action assistant-sources-action';
+        srcToggle.title = 'Mở hoặc thu gọn nguồn tham khảo';
+        srcToggle.setAttribute('aria-label', `Nguồn tham khảo (${count})`);
+        srcToggle.setAttribute('aria-expanded', 'false');
+        srcToggle.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg><span>Nguồn (${count})</span>`;
+        srcToggle.addEventListener('click', () => {
+            const listEl = sourcesDrawer.querySelector('.assistant-sources-list');
+            const summaryBtn = sourcesDrawer.querySelector('.assistant-sources-toggle');
+            if (!listEl) return;
+            const nextOpen = listEl.hidden;
+            listEl.hidden = !nextOpen;
+            srcToggle.setAttribute('aria-expanded', String(nextOpen));
+            summaryBtn?.setAttribute('aria-expanded', String(nextOpen));
+            sourcesDrawer.classList.toggle('is-open', nextOpen);
+        });
+        actions.append(srcToggle);
+    }
+
     article.append(actions);
 
     if (message.showFollowUps) {
         appendFollowUpSuggestions(article, message, questionText);
     }
+}
+
+let docDetailTriggerEl = null;
+
+function closeDocumentDetailPanel() {
+    const panel = $('doc-detail-panel');
+    if (!panel || panel.hidden) return;
+    panel.hidden = true;
+    panel.classList.remove('is-open');
+    document.body.classList.remove('has-doc-detail-open');
+    if (docDetailTriggerEl && typeof docDetailTriggerEl.focus === 'function') {
+        docDetailTriggerEl.focus();
+    }
+    docDetailTriggerEl = null;
+}
+
+function openDocumentDetailPanel(item, triggerEl = null) {
+    const panel = $('doc-detail-panel');
+    const content = $('doc-detail-content');
+    if (!panel || !content || !item) return;
+
+    docDetailTriggerEl = triggerEl || document.activeElement;
+    content.replaceChildren();
+
+    const titleText = String(item.title || item.documentTitle || 'Tài liệu EduRepo').trim();
+    const docId = Number.isSafeInteger(Number(item.id ?? item.documentId)) && Number(item.id ?? item.documentId) > 0
+        ? Number(item.id ?? item.documentId) : null;
+    const safeCover = docId != null
+        ? `/repository/${docId}/cover`
+        : sanitizeSafeImageUrl(item.coverUrl || item.imageUrl);
+    const safeView = sanitizeSafeUrl(item.viewUrl || item.url || (docId != null ? `/repository/${docId}` : ''));
+    const safeDownload = sanitizeSafeUrl(item.downloadUrl);
+
+    if (safeCover) {
+        const coverBox = document.createElement('div');
+        coverBox.className = 'edurepo-doc-detail-cover-box';
+        const img = document.createElement('img');
+        img.className = 'edurepo-doc-detail-cover';
+        img.src = safeCover;
+        img.alt = titleText;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.addEventListener('error', () => coverBox.remove());
+        coverBox.append(img);
+        content.append(coverBox);
+    }
+
+    const heading = document.createElement('h3');
+    heading.className = 'edurepo-doc-detail-title';
+    heading.textContent = titleText;
+    content.append(heading);
+
+    const metaList = document.createElement('dl');
+    metaList.className = 'edurepo-doc-detail-meta';
+    const metaPairs = [
+        ['Tác giả', item.authorName],
+        ['Định dạng', item.fileFormat ? String(item.fileFormat).toUpperCase() : ''],
+        ['Trang trích dẫn', item.page != null ? `Trang ${item.page}` : ''],
+        ['Danh mục', item.categoryName],
+        ['Chuyên ngành', item.departmentName],
+        ['Ngày đăng', item.publishedAt],
+        ['Nguồn', item.originType === 'INTERNET' ? 'Nguồn Internet đã xác minh' : (docId != null ? 'Kho học liệu EduRepo' : '')]
+    ];
+    for (const [k, v] of metaPairs) {
+        if (v !== null && v !== undefined && String(v).trim() !== '') {
+            const dt = document.createElement('dt');
+            dt.textContent = k;
+            const dd = document.createElement('dd');
+            dd.textContent = String(v).trim();
+            metaList.append(dt, dd);
+        }
+    }
+    if (metaList.children.length) content.append(metaList);
+
+    const descText = String(item.summary || item.description || '').trim();
+    if (descText) {
+        const desc = document.createElement('p');
+        desc.className = 'edurepo-doc-detail-desc';
+        desc.textContent = descText;
+        content.append(desc);
+    }
+
+    const quoteText = String(item.quote || '').trim();
+    if (quoteText) {
+        const quote = document.createElement('blockquote');
+        quote.className = 'edurepo-doc-detail-quote';
+        quote.textContent = quoteText;
+        content.append(quote);
+    }
+
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'edurepo-doc-detail-actions';
+    if (safeView) {
+        const openLink = document.createElement('a');
+        openLink.className = 'assistant-document-action assistant-document-action-primary';
+        openLink.href = safeView;
+        openLink.target = '_blank';
+        openLink.rel = 'noopener noreferrer';
+        openLink.textContent = 'Mở tài liệu ↗';
+        actionsRow.append(openLink);
+    }
+    if (safeDownload) {
+        const dlLink = document.createElement('a');
+        dlLink.className = 'assistant-document-action assistant-document-action-secondary';
+        dlLink.href = safeDownload;
+        dlLink.textContent = 'Tải xuống';
+        actionsRow.append(dlLink);
+    }
+    if (actionsRow.children.length) content.append(actionsRow);
+
+    panel.hidden = false;
+    panel.classList.add('is-open');
+    document.body.classList.add('has-doc-detail-open');
+    $('close-doc-detail')?.focus();
+}
+
+function renderCollapsibleSources(article, message) {
+    if (!article || message.role === 'USER') return;
+    const deduped = deduplicateSources(message.sources || []);
+    if (deduped.length === 0) return;
+
+    const drawer = document.createElement('section');
+    drawer.className = 'assistant-sources-drawer';
+    drawer.dataset.sourceCount = String(deduped.length);
+    drawer.setAttribute('aria-label', `Nguồn tham khảo (${deduped.length})`);
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'assistant-sources-toggle';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.innerHTML = `<span class="assistant-sources-toggle-label">Nguồn tham khảo (${deduped.length})</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+
+    const list = document.createElement('ul');
+    list.className = 'assistant-sources-list';
+    list.hidden = true;
+
+    deduped.forEach((src, idx) => {
+        const li = document.createElement('li');
+        li.className = `assistant-source-item is-${src.originType.toLowerCase()}`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'assistant-source-item-btn';
+        btn.addEventListener('click', () => {
+            if (src.documentId != null || src.quote) {
+                openDocumentDetailPanel(src, btn);
+            } else if (src.url) {
+                window.open(src.url, '_blank', 'noopener,noreferrer');
+            }
+        });
+
+        const badge = document.createElement('span');
+        badge.className = 'assistant-source-index';
+        badge.textContent = `[${src.number ?? (idx + 1)}]`;
+
+        const info = document.createElement('span');
+        info.className = 'assistant-source-info';
+        const titleEl = document.createElement('span');
+        titleEl.className = 'assistant-source-title';
+        titleEl.textContent = src.title;
+        info.append(titleEl);
+
+        const metaParts = [];
+        metaParts.push(src.originType === 'INTERNAL' ? 'Nội bộ EduRepo' : 'Internet');
+        if (src.page != null) metaParts.push(`Trang ${src.page}`);
+        const metaEl = document.createElement('span');
+        metaEl.className = 'assistant-source-meta';
+        metaEl.textContent = metaParts.join(' · ');
+        info.append(metaEl);
+
+        btn.append(badge, info);
+        li.append(btn);
+        list.append(li);
+    });
+
+    toggle.addEventListener('click', () => {
+        const nextOpen = list.hidden;
+        list.hidden = !nextOpen;
+        toggle.setAttribute('aria-expanded', String(nextOpen));
+        drawer.classList.toggle('is-open', nextOpen);
+    });
+
+    drawer.append(toggle, list);
+    article.append(drawer);
+}
+
+function applyAdaptiveLayoutTag(article, body, message) {
+    if (!article || !body || message.role === 'USER') return;
+    const domSignals = {
+        hasTable: Boolean(body.querySelector('table')),
+        hasCode: Boolean(body.querySelector('pre code, .assistant-code-block')),
+        hasImages: Boolean(body.querySelector('img'))
+    };
+    const layout = classifyResponseLayout(message, domSignals);
+    article.dataset.responseLayout = layout;
+    body.dataset.responseLayout = layout;
 }
 
 async function openSource(messageId, number, issuedSources = []) {
@@ -1614,6 +1870,14 @@ function renderWebResourceCards(body, content) {
     if (!parsed) return false;
     const { prefix, resources } = parsed;
     if (!renderHybridPrefix(body, prefix)) renderResearchContent(body, prefix);
+    const hasInlineResourceCards = Boolean(body.querySelector('.assistant-resources-list'));
+    const inlineResourceUrls = new Set();
+    if (hasInlineResourceCards) {
+        body.querySelectorAll('.assistant-resources-list a.assistant-resource-link[href]').forEach(a => {
+            const h = (a.getAttribute('href') || '').trim();
+            if (h) inlineResourceUrls.add(h);
+        });
+    }
     const internalList = document.createElement('div');
     internalList.className = 'assistant-web-resource-grid';
     const webList = document.createElement('div');
@@ -1738,7 +2002,7 @@ function renderWebResourceCards(body, content) {
                 icon.hidden = true;
             });
             preview.append(icon);
-            attachZoomTrigger(icon);
+            if (resource.imageUrl) attachZoomTrigger(icon);
         }
         preview.append(fallback);
 
@@ -1837,15 +2101,31 @@ function renderWebResourceCards(body, content) {
         contentCol.append(footer);
         card.append(preview, contentCol);
 
-        const citation = [...body.querySelectorAll('a[data-research-source-id]')].find(link =>
+        const matchingCitations = [...body.querySelectorAll('a[data-research-source-id]')].filter(link =>
             link.getAttribute('href') === resource.url);
-        if (citation) {
-            citation.classList.add('assistant-resource-citation');
-            citation.textContent = resource.title;
-            citation.title = `${resource.title} · ${resource.domain}`;
-            const block = citation.closest('li')?.parentElement || citation.closest('p') || citation.parentElement;
-            (lastCardByBlock.get(block) || block)?.insertAdjacentElement('afterend', card);
-            if (block) lastCardByBlock.set(block, card);
+        if (matchingCitations.length > 0) {
+            let insertedInline = false;
+            matchingCitations.forEach((citation, idx) => {
+                citation.classList.add('assistant-resource-citation');
+                citation.title = `${resource.title} · ${resource.domain}`;
+                if (hasInlineResourceCards) {
+                    const refId = citation.getAttribute('data-research-source-id');
+                    citation.textContent = refId ? `[${refId}]` : 'Nguồn';
+                    citation.classList.add('assistant-compact-source');
+                    insertedInline = true;
+                } else if (idx === 0) {
+                    insertedInline = insertResourceCard(citation, card, lastCardByBlock);
+                } else {
+                    const refId = citation.getAttribute('data-research-source-id');
+                    citation.textContent = refId ? `[${refId}]` : 'Nguồn';
+                    citation.classList.add('assistant-compact-source');
+                }
+            });
+            if (!insertedInline && !(hasInlineResourceCards && inlineResourceUrls.has(resource.url))) {
+                (resource.internal ? internalList : webList).append(card);
+            }
+        } else if (hasInlineResourceCards && (inlineResourceUrls.has(resource.url) || resource.internal)) {
+            // Already showcased inline inside ```resources cards — skip redundant bottom duplication
         } else if (resource.internal) {
             internalList.append(card);
         } else {
@@ -1888,6 +2168,32 @@ function renderWebResourceCards(body, content) {
             if (heading.textContent.trim() === 'Nguồn tham khảo') heading.remove();
         });
     }
+    // Ensure zero leftover verbose "Nguồn: EduRepo" citations remain anywhere in prose
+    body.querySelectorAll('a[data-research-source-id]').forEach(link => {
+        if (link.classList.contains('assistant-compact-source')) return;
+        const refId = link.getAttribute('data-research-source-id');
+        if (refId) {
+            link.textContent = `[${refId}]`;
+            link.classList.add('assistant-compact-source');
+        }
+    });
+    // Upgrade Section 5 ("Định hướng riêng dành cho bạn") paragraphs into a refined editorial callout card
+    body.querySelectorAll('h2, h3').forEach(heading => {
+        const headingText = (heading.textContent || '').toLowerCase();
+        if (!headingText.includes('định hướng riêng')) return;
+        const collected = [];
+        let cursor = heading.nextElementSibling;
+        while (cursor && cursor.tagName === 'P') {
+            collected.push(cursor);
+            cursor = cursor.nextElementSibling;
+        }
+        if (collected.length > 0) {
+            const card = document.createElement('div');
+            card.className = 'assistant-advisory-card';
+            heading.insertAdjacentElement('afterend', card);
+            collected.forEach(p => card.append(p));
+        }
+    });
     hydrateDocumentCardStats(pendingStats);
     return true;
 }
@@ -1929,12 +2235,17 @@ function renderMessage(message, fragment) {
     article.append(heading);
 
     const body = document.createElement('div');
-    body.className = 'assistant-msg-body';
+    body.className = message.role === 'USER' ? 'assistant-msg-body' : 'assistant-msg-body assistant-response';
     article.append(body);
 
-    if (message.role !== 'USER' && Array.isArray(message.agentTrace) && message.agentTrace.length > 0) {
-        article.insertBefore(buildAgentTraceDetails(message.agentTrace), body);
-    }
+    // Internal agent traces stay out of the conversational response.
+
+    const displayContent = message.role === 'USER'
+        ? (message.content || '')
+        : polishNaturalOpeningText(message.content || '');
+    const displayResultMessage = message.role === 'USER'
+        ? (message.resultMessage || '')
+        : polishNaturalOpeningText(message.resultMessage || '');
 
     if (message.role === 'USER') {
         lastUserQuestionText = message.content || '';
@@ -1942,17 +2253,17 @@ function renderMessage(message, fragment) {
         p.textContent = message.content;
         body.append(p);
     } else if ((['WEB_RESEARCH', 'HYBRID_RESEARCH', 'INTERNAL_ADVICE', 'INTERNAL_ADVICE_FALLBACK', 'GENERAL_ADVICE_FALLBACK', 'CACHE_HIT'].includes(message.code)
-            || Boolean(splitResearchResources(message.content || '')))
-            && renderWebResourceCards(body, message.content || '')) {
+            || Boolean(splitResearchResources(displayContent)))
+            && renderWebResourceCards(body, displayContent)) {
         // Unified rich renderer for live Cache Miss, Exact/Semantic Cache Hit, and F5 history reload.
         appendResearchOriginBadge(body, message.code === 'CACHE_HIT' ? 'HYBRID_RESEARCH' : message.code);
-    } else if (message.code === 'HYBRID_RESEARCH' && renderHybridPrefix(body, message.content || '')) {
+    } else if (message.code === 'HYBRID_RESEARCH' && renderHybridPrefix(body, displayContent)) {
         appendResearchOriginBadge(body, message.code);
-    } else if (!renderDocumentCards(document, body, message.documents, message.resultMessage)) {
+    } else if (!renderDocumentCards(document, body, message.documents, displayResultMessage, { onOpenDetail: openDocumentDetailPanel })) {
         renderMarkdown(
             document,
             body,
-            message.content || 'Đang tìm nguồn và tạo câu trả lời…',
+            displayContent || 'Đang tìm nguồn và tạo câu trả lời…',
             new Set((message.sources || []).map(s => s.number)),
             n => jumpToSourcePage(message.id, n, message.sources || []).catch(showError)
         );
@@ -1975,7 +2286,7 @@ function renderMessage(message, fragment) {
         const scopeBadge = document.createElement('p');
         scopeBadge.className = 'assistant-scope-badge';
         const scopeName = message.scope === CHAT_SCOPES.DOCUMENT ? session?.documentTitle
-            : message.scope === CHAT_SCOPES.PRIVATE_FILE ? activePrivateFileName : '';
+            : message.scope === CHAT_SCOPES.PRIVATE_FILE ? message.privateFileName ?? activePrivateFileName : '';
         scopeBadge.textContent = scopeDescription(message.scope, scopeName);
         body.append(scopeBadge);
     }
@@ -2101,6 +2412,8 @@ function renderMessage(message, fragment) {
         if (mentorContainer) article.append(mentorContainer);
     }
 
+    applyAdaptiveLayoutTag(article, body, message);
+    renderCollapsibleSources(article, message);
     appendMessageActions(article, message);
     fragment.append(article);
 }
@@ -2166,10 +2479,24 @@ function appendInventoryLoadMore(container, inventory) {
 }
 
 async function loadMessages(reset = true, preserveReading = false) {
+    const older = $('older-messages');
+    if (!session || (!reset && (older?.disabled || older?.hidden))) return;
     const id = session.id, currentGeneration = generation;
     const messages = $('messages');
-    const page = await api('/api/assistant/sessions/' + id + '/messages?page=' + (reset ? 0 : messagePage));
-    if (currentGeneration !== generation) return;
+    const request = ++messageListRequest;
+    const pageNumber = reset ? 0 : messagePage + 1;
+    const isCurrent = () => request === messageListRequest && currentGeneration === generation && session?.id === id;
+    if (older) older.disabled = true;
+    let page;
+    try {
+        page = await api('/api/assistant/sessions/' + id + '/messages?page=' + pageNumber);
+    } catch (error) {
+        if (!isCurrent()) return;
+        throw error;
+    } finally {
+        if (older && request === messageListRequest) older.disabled = false;
+    }
+    if (!isCurrent()) return;
     const fragment = document.createDocumentFragment();
     if (reset) {
         renderedConversationMessages = page.items.map(m => ({ ...m }));
@@ -2203,8 +2530,9 @@ async function loadMessages(reset = true, preserveReading = false) {
     }
     if (reset) messages.scrollTop = follow ? messages.scrollHeight : previousTop;
     else messages.scrollTop = previousTop + (messages.scrollHeight - previousHeight);
-    if ($('older-messages') && (!preserveReading || messagePage === 0)) {
-        $('older-messages').hidden = !page.hasNext;
+    if (!preserveReading || messagePage === 0) {
+        messagePage = pageNumber;
+        if (older) older.hidden = !page.hasNext;
     }
 
     const last = page.items.at(-1), lastUser = [...page.items].reverse().find(m => m.role === 'USER');
@@ -2232,6 +2560,11 @@ function clearComposerInput() {
 
 async function send(question, clientMessageId = crypto.randomUUID()) {
     if (busy) return;
+    const blocked = privateFileBlockReason();
+    if (blocked) {
+        state(blocked, true);
+        return;
+    }
     busy = true;
     activeCancelId = clientMessageId;
     controls();
@@ -2472,6 +2805,8 @@ async function sendQuestion(question, clientMessageId) {
 
     // Luồng 1: Hỏi đáp dựa trên tệp riêng tải lên từ máy tính (Requirement 1)
     if (activeScope === CHAT_SCOPES.PRIVATE_FILE) {
+        const fileToken = activePrivateFileToken;
+        const privateFileName = activePrivateFileName;
         state('Đang tìm câu trả lời từ tài liệu máy tính…');
         if ($('welcome')) $('welcome').hidden = true;
 
@@ -2481,20 +2816,20 @@ async function sendQuestion(question, clientMessageId) {
         const loadingMsg = document.createElement('article');
         loadingMsg.className = 'assistant-message';
         loadingMsg.dataset.role = 'MODEL';
-        loadingMsg.innerHTML = '<h3 class="assistant-msg-bot-header"><span class="assistant-msg-bot-avatar"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2.75l1.45 5.8L19.25 10l-5.8 1.45L12 17.25l-1.45-5.8L4.75 10l5.8-1.45L12 2.75Z"/></svg></span><span>EduRepo AI</span></h3><div><p style="color:#334155;font-style:italic">Đang xử lý câu hỏi với tài liệu tải lên…</p></div>';
+        loadingMsg.innerHTML = '<h3 class="assistant-msg-bot-header"><span class="assistant-msg-bot-avatar"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2.75l1.45 5.8L19.25 10l-5.8 1.45L12 17.25l-1.45-5.8L4.75 10l5.8-1.45L12 2.75Z"/></svg></span><span>EduRepo AI</span></h3><div class="assistant-msg-body"><div class="edurepo-ai-thinking" role="status" aria-live="polite" aria-label="Đang trả lời"><span class="edurepo-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span></div></div>';
         $('messages').append(loadingMsg);
         if (followQuestion) scrollToLatest(true);
 
         try {
             updateLiveProcessStatus('Đang phân tích tài liệu…', 'running');
             const currentGen = generation;
-            const answer = await api('/api/assistant/private-files/' + activePrivateFileToken + '/messages', 'POST',
+            const answer = await api('/api/assistant/private-files/' + fileToken + '/messages', 'POST',
                 { question, clientMessageId }, { stoppable: true });
             if (currentGen !== generation) { loadingMsg.remove(); return; }
             const followAnswer = isNearBottom($('messages'));
             loadingMsg.remove();
             const botMsg = { role: 'MODEL', content: answer.answer, status: answer.status,
-                scope: answer.scope || CHAT_SCOPES.PRIVATE_FILE, questionText: question, showFollowUps: true };
+                scope: answer.scope || CHAT_SCOPES.PRIVATE_FILE, privateFileName, questionText: question, showFollowUps: true };
             renderedConversationMessages.push({ role: 'USER', content: question }, botMsg);
             renderMessage(botMsg, $('messages'));
             syncConversationToolbar();
@@ -2511,39 +2846,25 @@ async function sendQuestion(question, clientMessageId) {
             resetComposerIfEmpty();
             updateSendBtnState();
             if (answer.autoPublished) {
-                if ($('selected-file-status')) {
+                if (activePrivateFileToken === fileToken && $('selected-file-status')) {
                     $('selected-file-status').textContent = 'Đã xuất bản lên kho học liệu';
                     $('selected-file-status').className = 'file-chip-status ready';
                 }
-                state('Đã tự động xuất bản tệp ' + activePrivateFileName + ' lên kho học liệu.');
+                state('Đã tự động xuất bản tệp ' + privateFileName + ' lên kho học liệu.');
                 documents().catch(() => {});
             } else {
-                state('Đã trả lời từ tệp ' + activePrivateFileName);
+                state('Đã trả lời từ tệp ' + privateFileName);
             }
             if (followAnswer) scrollToLatest(true);
         } catch (error) {
             loadingMsg.remove();
             if (error?.isCancelled) {
-                const kept = streamedText.trim();
-                const cleaned = kept && typeof prepareStreamingMarkdown === 'function'
-                    ? prepareStreamingMarkdown(kept)
-                    : { safeMarkdown: kept, hasIncompleteTable: false };
-                const safeBody = cleaned.safeMarkdown.trim();
-                const stopNote = cleaned.hasIncompleteTable
-                    ? '_Đã dừng tạo câu trả lời — bảng dữ liệu chưa hoàn thành._'
-                    : '_Đã dừng tạo câu trả lời — nội dung phía trên có thể chưa đầy đủ._';
-                const partialContent = safeBody
-                    ? `${safeBody}\n\n${stopNote}`
-                    : '_Đã dừng tạo câu trả lời. Bạn có thể gửi câu hỏi tiếp theo._';
-                renderMessage({ role: 'ASSISTANT', content: partialContent, status: 'INCOMPLETE', showFollowUps: false }, $('messages'));
+                renderMessage({ role: 'ASSISTANT', content: '_Đã dừng tạo câu trả lời. Bạn có thể gửi câu hỏi tiếp theo._', status: 'INCOMPLETE', showFollowUps: false }, $('messages'));
                 return;
             }
             if (['PRIVATE_FILE_EXPIRED', 'PRIVATE_FILE_NOT_FOUND', 'PRIVATE_FILE_ACCESS_DENIED'].includes(error.code)) {
-                activePrivateFileToken = null;
-                activePrivateFileName = null;
-                if ($('selected-file-chip')) $('selected-file-chip').hidden = true;
-                if ($('local-file-input')) $('local-file-input').value = '';
-                state(error.code === 'PRIVATE_FILE_EXPIRED' ? 'Tệp riêng đã hết hạn. Hãy tải tệp lên lại.' : (error.message || 'Không tìm thấy tệp riêng.'), true);
+                if (activePrivateFileToken === fileToken) clearPrivateFile();
+                state(error.code === 'PRIVATE_FILE_EXPIRED' ? 'Tệp ' + privateFileName + ' đã hết hạn. Hãy tải tệp lên lại.' : (error.message || 'Không tìm thấy tệp riêng.'), true);
             } else {
                 showError(error);
             }
@@ -2574,7 +2895,7 @@ async function sendQuestion(question, clientMessageId) {
         const loadingMsg = document.createElement('article');
         loadingMsg.className = 'assistant-message is-streaming-active';
         loadingMsg.dataset.role = 'MODEL';
-        loadingMsg.innerHTML = '<h3 class="assistant-msg-bot-header"><span class="assistant-msg-bot-avatar"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2.75l1.45 5.8L19.25 10l-5.8 1.45L12 17.25l-1.45-5.8L4.75 10l5.8-1.45L12 2.75Z"/></svg></span><span>EduRepo AI</span></h3><div class="assistant-msg-body"><div class="edurepo-ai-thinking" role="status" aria-live="polite"><span class="edurepo-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span><p class="edurepo-thinking-label">Đang tìm kiếm tài liệu phù hợp…</p></div></div>';
+        loadingMsg.innerHTML = '<h3 class="assistant-msg-bot-header"><span class="assistant-msg-bot-avatar"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2.75l1.45 5.8L19.25 10l-5.8 1.45L12 17.25l-1.45-5.8L4.75 10l5.8-1.45L12 2.75Z"/></svg></span><span>EduRepo AI</span></h3><div class="assistant-msg-body"><div class="edurepo-ai-thinking" role="status" aria-live="polite" aria-label="Đang trả lời"><span class="edurepo-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span></div></div>';
         $('messages').append(loadingMsg);
         if (followQuestion) scrollToLatest(true);
 
@@ -2588,11 +2909,11 @@ async function sendQuestion(question, clientMessageId) {
             let renderScheduled = false;
             const flushStreamRender = () => {
                 renderScheduled = false;
-                if (currentGen !== generation || !streamTarget || !streamedText) return;
-                streamTarget.className = 'assistant-msg-body';
-                streamTarget.replaceChildren();
-                renderMarkdown(document, streamTarget, streamedText, new Set(), () => {}, { streaming: true });
-                if (isNearBottom($('messages'))) scrollToLatest(false);
+                if (currentGen !== generation || !streamTarget?.isConnected || !streamedText) return;
+                const followStream = isNearBottom($('messages'));
+                streamTarget.className = 'assistant-msg-body assistant-response';
+                updateStreamingMarkdown(document, streamTarget, streamedText);
+                if (followStream) scrollToLatest(false);
             };
             const answer = await streamGlobalChat(
                 { question, clientMessageId, sessionId: activeGlobalSessionId },
@@ -2606,9 +2927,6 @@ async function sendQuestion(question, clientMessageId) {
                             message: String(statusPayload.message),
                             sourceCount: Number(statusPayload.sourceCount || 0)
                         });
-                        if (streamTarget && !streamedText) {
-                            renderLiveAgentTrace(streamTarget, agentTraceEvents);
-                        }
                     }
                     document.dispatchEvent(new CustomEvent('edurepo:voice-stage', {
                         detail: {
@@ -2618,10 +2936,6 @@ async function sendQuestion(question, clientMessageId) {
                             sourceCount: statusPayload.sourceCount || 0
                         }
                     }));
-                    if (streamTarget && !streamedText) {
-                        const statusNote = streamTarget.querySelector('p');
-                        if (statusNote) statusNote.textContent = statusPayload.message;
-                    }
                 },
                 deltaChunk => {
                     if (currentGen !== generation || !deltaChunk) return;
@@ -2631,11 +2945,7 @@ async function sendQuestion(question, clientMessageId) {
                     }));
                     if (streamTarget && !renderScheduled) {
                         renderScheduled = true;
-                        if (typeof requestAnimationFrame === 'function') {
-                            requestAnimationFrame(flushStreamRender);
-                        } else {
-                            flushStreamRender();
-                        }
+                        setTimeout(flushStreamRender, 80);
                     }
                 }
             );
@@ -2882,7 +3192,14 @@ document.addEventListener('click', () => {
 
 $('question-form')?.addEventListener('submit', event => {
     event.preventDefault();
-    if (busy) return;
+    if (busy) {
+        if (voiceMode?.isOpen?.()) {
+            document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
+                detail: { scope: 'workspace', code: 'BUSY', message: 'EduRepo AI đang xử lý câu hỏi trước. Vui lòng đợi giây lát.' }
+            }));
+        }
+        return;
+    }
     const q = $('question').value.trim();
     if (q || pendingImageFile) send(q).catch(showError);
 });
@@ -2893,6 +3210,7 @@ if (typeof mountAssistantVoice === 'function') {
         textarea: $('question'),
         form: $('question-form'),
         scope: 'workspace',
+        autoSendOnSilence: true,
         getLatestAnswer: () => {
             const answers = $('messages')?.querySelectorAll(
                 'article.assistant-message[data-role="ASSISTANT"] .assistant-msg-body, article.assistant-message[data-role="MODEL"] .assistant-msg-body'
@@ -2942,10 +3260,8 @@ $('new-session')?.addEventListener('click', () => {
     session = null;
     currentDocumentId = null;
     ready = false;
-    activePrivateFileToken = null;
-    activePrivateFileName = null;
-    if ($('selected-file-chip')) $('selected-file-chip').hidden = true;
-    if ($('local-file-input')) $('local-file-input').value = '';
+    clearPrivateFile();
+    clearPendingImage();
     clearTimeout(indexTimer);
     closeHistory();
     controls();
@@ -2960,8 +3276,6 @@ $('new-session')?.addEventListener('click', () => {
     updateLiveProcessStatus('');
     syncConversationToolbar();
     if ($('welcome')) $('welcome').hidden = false;
-    if ($('welcome-title')) $('welcome-title').textContent = 'Bạn muốn học điều gì hôm nay?';
-    if ($('welcome-sub')) $('welcome-sub').textContent = 'Tra cứu học liệu số, tóm tắt tài liệu PDF hoặc đặt câu hỏi học thuật từ kho kiến thức EduRepo.';
     if ($('selected-doc-panel')) $('selected-doc-panel').hidden = true;
     if ($('document-search')) $('document-search').value = '';
     showAllDocs = false;
@@ -2987,6 +3301,9 @@ $('clear-scope-btn')?.addEventListener('click', () => {
     session = null;
     currentDocumentId = null;
     ready = false;
+    clearPrivateFile();
+    clearPendingImage();
+    if ($('older-messages')) $('older-messages').hidden = true;
     if ($('scope-label')) $('scope-label').textContent = 'Kho học liệu EduRepo';
     if ($('clear-scope-btn')) $('clear-scope-btn').hidden = true;
     if (typeof closeActiveRichModal === 'function') closeActiveRichModal();
@@ -2999,8 +3316,6 @@ $('clear-scope-btn')?.addEventListener('click', () => {
     updateLiveProcessStatus('');
     syncConversationToolbar();
     if ($('welcome')) $('welcome').hidden = false;
-    if ($('welcome-title')) $('welcome-title').textContent = 'Bạn muốn học điều gì hôm nay?';
-    if ($('welcome-sub')) $('welcome-sub').textContent = 'Tra cứu học liệu số, tóm tắt tài liệu PDF hoặc đặt câu hỏi học thuật từ kho kiến thức EduRepo.';
     if ($('selected-doc-panel')) $('selected-doc-panel').hidden = true;
     if ($('document-search')) $('document-search').value = '';
     showAllDocs = false;
@@ -3038,6 +3353,15 @@ const fileNameEl = $('selected-file-name');
 const fileStatusEl = $('selected-file-status');
 const removeFileBtn = $('remove-selected-file-btn');
 
+function clearPrivateFile() {
+    privateUpload?.abort();
+    privateUpload = null;
+    activePrivateFileToken = null;
+    activePrivateFileName = null;
+    if (localFileInput) localFileInput.value = '';
+    if (fileChip) fileChip.hidden = true;
+}
+
 uploadFileBtn?.addEventListener('click', () => {
     if (localFileInput) {
         localFileInput.value = '';
@@ -3053,6 +3377,11 @@ localFileInput?.addEventListener('change', async () => {
         return;
     }
 
+    clearPrivateFile();
+    const controller = new AbortController();
+    privateUpload = controller;
+    activePrivateFileName = file.name;
+    updateSendBtnState();
     if (fileChip) fileChip.hidden = false;
     if (fileNameEl) {
         fileNameEl.textContent = file.name;
@@ -3073,11 +3402,13 @@ localFileInput?.addEventListener('change', async () => {
             method: 'POST',
             headers,
             credentials: 'same-origin',
+            signal: controller.signal,
             body: formData
         });
 
         const contentType = response.headers.get('Content-Type') || '';
         const data = contentType.includes('json') ? await response.json() : null;
+        if (controller.signal.aborted) return;
         if (!response.ok || response.redirected) {
             const msg = response.status === 401 || response.redirected
                 ? 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'
@@ -3085,8 +3416,10 @@ localFileInput?.addEventListener('change', async () => {
             throw new Error(msg);
         }
 
+        if (typeof data?.token !== 'string' || !/^[a-f0-9-]{36}$/.test(data.token)) {
+            throw new Error('Máy chủ chưa trả về mã tệp hợp lệ.');
+        }
         activePrivateFileToken = data.token;
-        activePrivateFileName = file.name;
         setDocumentPickerVisibility(false);
         if (fileStatusEl) {
             const expires = data.expiresAt ? new Date(data.expiresAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : null;
@@ -3096,23 +3429,24 @@ localFileInput?.addEventListener('change', async () => {
         }
         state('Đã thêm tài liệu: ' + file.name + '. Hãy đặt câu hỏi.');
         $('question')?.focus();
-        updateSendBtnState();
     } catch (err) {
+        if (controller.signal.aborted) return;
         activePrivateFileToken = null;
-        activePrivateFileName = null;
         if (fileStatusEl) {
             fileStatusEl.textContent = 'Thất bại: ' + (err.message || 'Lỗi đọc tệp');
             fileStatusEl.className = 'file-chip-status error';
         }
         state('Tải tài liệu thất bại: ' + err.message, true);
+    } finally {
+        if (privateUpload === controller) {
+            privateUpload = null;
+            updateSendBtnState();
+        }
     }
 });
 
 removeFileBtn?.addEventListener('click', () => {
-    activePrivateFileToken = null;
-    activePrivateFileName = null;
-    if (localFileInput) localFileInput.value = '';
-    if (fileChip) fileChip.hidden = true;
+    clearPrivateFile();
     if (!session && !$('messages')?.children.length) setDocumentPickerVisibility(true);
     state(session ? ('Đang chọn: ' + session.documentTitle) : 'Đã xóa tài liệu tải lên.');
     updateSendBtnState();
@@ -3606,10 +3940,13 @@ $('reindex')?.addEventListener('click', () => {
     if (session?.documentId) requestReindex('DOCUMENT', session.documentId);
 });
 
-$('more-sessions')?.addEventListener('click', () => { sessionPage++; loadSessions(false).catch(showError); });
-$('older-messages')?.addEventListener('click', () => { messagePage++; loadMessages(false).catch(showError); });
+$('more-sessions')?.addEventListener('click', () => loadSessions(false).catch(showError));
+$('older-messages')?.addEventListener('click', () => loadMessages(false).catch(showError));
 
 $('history-search')?.addEventListener('input', () => {
+    // Invalidate the previous query immediately, including the debounce interval.
+    sessionListRequest++;
+    if ($('more-sessions')) $('more-sessions').hidden = true;
     clearTimeout(historyTimer);
     historyTimer = setTimeout(() => loadSessions().catch(showError), 250);
 });
@@ -3915,11 +4252,29 @@ function initPersonalMemoryModal() {
                         editBtn.type = 'button';
                         editBtn.textContent = 'Sửa';
                         editBtn.addEventListener('click', async () => {
-                            const next = window.prompt('Chỉnh sửa mục bộ nhớ cá nhân:', item.content);
-                            if (next && next.trim()) {
-                                await api('/api/assistant/memory/items/' + item.id, 'PUT', { content: next.trim(), category: item.category });
-                                await loadProfile();
-                            }
+                            if (row.querySelector('textarea')) return;
+                            const editor = document.createElement('textarea');
+                            editor.value = item.content;
+                            editor.setAttribute('aria-label', 'Chỉnh sửa thông tin đã nhớ');
+                            editor.maxLength = 1000;
+                            editor.style.width = '100%';
+                            const save = document.createElement('button');
+                            save.type = 'button';
+                            save.textContent = 'Lưu thay đổi';
+                            save.addEventListener('click', async () => {
+                                if (!editor.value.trim()) return;
+                                save.disabled = true;
+                                try {
+                                    await api('/api/assistant/memory/items/' + item.id, 'PUT', { content: editor.value.trim(), category: item.category });
+                                    await loadProfile();
+                                } catch (error) { showError(error); save.disabled = false; }
+                            });
+                            const cancel = document.createElement('button');
+                            cancel.type = 'button';
+                            cancel.textContent = 'Hủy sửa';
+                            cancel.addEventListener('click', () => { editor.remove(); save.remove(); cancel.remove(); });
+                            row.append(editor, save, cancel);
+                            editor.focus();
                         });
                         const delBtn = document.createElement('button');
                         delBtn.type = 'button';
@@ -3969,17 +4324,17 @@ function initPersonalMemoryModal() {
     };
 
     const closeMemoryModal = () => {
-        modal.hidden = true;
+        modal.close();
         openBtn.focus();
     };
     openBtn.addEventListener('click', () => {
-        modal.hidden = false;
+        modal.showModal();
         closeBtn?.focus();
         void loadProfile();
     });
     closeBtn?.addEventListener('click', closeMemoryModal);
     modal.addEventListener('click', (ev) => { if (ev.target === modal) closeMemoryModal(); });
-    modal.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !modal.hidden) closeMemoryModal(); });
+    modal.addEventListener('cancel', (ev) => { ev.preventDefault(); closeMemoryModal(); });
 
     const saveToggles = async () => {
         await api('/api/assistant/memory/settings', 'PATCH', {
@@ -4023,3 +4378,11 @@ function initPersonalMemoryModal() {
         await loadProfile();
     });
 }
+
+// Document Detail Panel (UI/UX 11.0 — đóng theo yêu cầu bằng nút hoặc phím Escape)
+$('close-doc-detail')?.addEventListener('click', closeDocumentDetailPanel);
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && $('doc-detail-panel') && !$('doc-detail-panel').hidden) {
+        closeDocumentDetailPanel();
+    }
+});

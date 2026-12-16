@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Kho tri thức học thuật">
+  <defs>
+    <linearGradient id="def-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eef2ff"/>
+      <stop offset="55%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e0e7ff"/>
+    </linearGradient>
+    <linearGradient id="def-brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#def-bg)"/>
+
+  <circle cx="524" cy="78" r="96" fill="#4f46e5" opacity="0.06"/>
+  <circle cx="112" cy="292" r="92" fill="#6366f1" opacity="0.06"/>
+
+  <!-- Academic Archive Card -->
+  <g transform="translate(108, 62)">
+    <rect x="0" y="8" width="424" height="236" rx="20" fill="#0f172a" opacity="0.06"/>
+    <rect x="0" y="0" width="424" height="236" rx="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Left emblem column -->
+    <rect x="24" y="24" width="144" height="188" rx="14" fill="#eef2ff"/>
+    <!-- Mortarboard / Academic Icon -->
+    <g transform="translate(56, 72)">
+      <polygon points="40,8 78,24 40,40 2,24" fill="url(#def-brand)"/>
+      <path d="M16 32v20c0 8 11 14 24 14s24-6 24-14V32L40 42 16 32Z" fill="#4338ca"/>
+      <line x1="72" y1="27" x2="72" y2="52" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="72" cy="54" r="3.5" fill="#6366f1"/>
+    </g>
+    <rect x="46" y="166" width="100" height="8" rx="4" fill="#c7d2fe"/>
+    <rect x="62" y="182" width="68" height="6" rx="3" fill="#a5b4fc"/>
+
+    <!-- Right knowledge rows -->
+    <rect x="192" y="34" width="148" height="11" rx="5.5" fill="#1e293b"/>
+    <rect x="192" y="54" width="196" height="7" rx="3.5" fill="#94a3b8"/>
+    <rect x="192" y="69" width="172" height="7" rx="3.5" fill="#cbd5e1"/>
+
+    <!-- Three shelf items -->
+    <rect x="192" y="96" width="204" height="30" rx="9" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <rect x="204" y="106" width="10" height="10" rx="3" fill="#4f46e5"/>
+    <rect x="224" y="108" width="112" height="6" rx="3" fill="#334155"/>
+
+    <rect x="192" y="136" width="204" height="30" rx="9" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <rect x="204" y="146" width="10" height="10" rx="3" fill="#0284c7"/>
+    <rect x="224" y="148" width="134" height="6" rx="3" fill="#334155"/>
+
+    <rect x="192" y="176" width="204" height="30" rx="9" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <rect x="204" y="186" width="10" height="10" rx="3" fill="#10b981"/>
+    <rect x="224" y="188" width="96" height="6" rx="3" fill="#334155"/>
+  </g>
+</svg>

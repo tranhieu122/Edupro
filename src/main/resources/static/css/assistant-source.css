@@ -307,7 +307,7 @@ body.is-pdf-viewer {
     padding: 8px 12px;
     border-radius: 6px;
     background: #f1f5f9;
-    color: #64748b;
+    color: #000000;
     font-size: 12.5px;
 }
 
@@ -322,7 +322,7 @@ body.is-pdf-viewer {
     margin: 0 0 6px;
     font-size: 13px;
     font-weight: 700;
-    color: #64748b;
+    color: #000000;
     text-transform: uppercase;
     letter-spacing: 0.03em;
 }

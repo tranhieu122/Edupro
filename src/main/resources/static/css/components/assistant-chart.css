@@ -102,7 +102,7 @@
 
 .assistant-chart-kpi-sub {
     font-size: 0.71rem;
-    color: #64748b;
+    color: #000000;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -191,7 +191,7 @@
     gap: 6px;
     font-size: 0.78rem;
     font-weight: 600;
-    color: #334155;
+    color: #000000;
 }
 
 .assistant-t2c-y-group {

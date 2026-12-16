@@ -1,69 +1,391 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Báo cáo và đánh giá tài liệu | EduRepo</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='11.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.26')}">
 </head>
 <body class="moderation-page">
 <div th:replace="~{fragments/header :: header}"></div>
 <div class="page-shell">
     <div th:replace="~{fragments/sidebar :: sidebar}"></div>
-    <main id="main-content" class="content workspace-content">
-        <header class="workspace-heading">
-            <div><span class="eyebrow">Kiểm soát chất lượng</span><h1>Báo cáo tài liệu</h1>
-                <p class="subtitle">Xem xét phản hồi về file, nội dung, trùng lặp và bản quyền. Báo cáo không tự động xóa tài liệu.</p></div>
+    <main id="main-content" class="content workspace-content aw-page">
+
+        <!-- Editorial Command Hero -->
+        <header class="aw-hero">
+            <div class="aw-hero-copy">
+                <span class="aw-eyebrow">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v18M5 5h12l-2 4 2 4H5"/></svg>
+                    Kiểm soát chất lượng
+                </span>
+                <h1>Báo cáo tài liệu &amp; Điều tiết nhận xét</h1>
+                <p class="aw-hero-subtitle">Xem xét phản hồi về tệp tin, nội dung, trùng lặp hoặc bản quyền và điều tiết nhận xét cộng đồng. Báo cáo không tự động xóa tài liệu.</p>
+            </div>
+            <div class="aw-hero-actions">
+                <a class="aw-btn-ghost" th:href="@{/reviews/pending}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M8 12l3 3 5-6"/></svg>
+                    Hàng chờ kiểm duyệt
+                </a>
+                <a class="aw-btn-primary" th:href="@{/repository}">
+                    Kho học liệu
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+                </a>
+            </div>
         </header>
+
         <div th:replace="~{fragments/ui :: flashMessages}"></div>
 
-        <section class="data-panel moderation-panel" aria-labelledby="report-list-title">
-            <header class="data-panel-header"><strong id="report-list-title">Danh sách cần xem xét</strong><span class="record-count" th:text="|${#lists.size(reports)} báo cáo|">0 báo cáo</span></header>
-            <div class="table-scroll">
-                <table class="data-table moderation-table">
-                    <thead><tr><th>Tài liệu</th><th>Lý do &amp; mô tả</th><th>Người báo cáo</th><th>Thời gian</th><th>Trạng thái xử lý</th></tr></thead>
-                    <tbody>
-                    <tr th:each="report : ${reports}" th:classappend="${seriousDocumentIds.contains(report.document.id) ? ' serious-report-row' : ''}">
-                        <td><div class="entity-copy"><strong><a th:href="@{/repository/{id}(id=${report.document.id})}" th:text="${report.document.title}">Tài liệu</a></strong>
-                            <small class="serious-warning" th:if="${seriousDocumentIds.contains(report.document.id)}">⚠ Nhiều báo cáo nghiêm trọng chưa đóng</small></div></td>
-                        <td><strong th:text="${report.reason.label}">Lý do</strong><small class="report-description" th:text="${#strings.isEmpty(report.description) ? 'Không có mô tả bổ sung' : report.description}">Mô tả</small></td>
-                        <td><span th:text="${report.reporter.fullName}">Người báo cáo</span><small th:text="${report.reporter.email}">email</small></td>
-                        <td><time th:text="${#temporals.format(report.createdAt, 'dd/MM/yyyy HH:mm')}">Thời gian</time></td>
-                        <td><form class="status-update-form" th:action="@{/moderation/reports/{id}/status(id=${report.id})}" method="post">
-                            <select name="status" th:attr="aria-label=${'Trạng thái báo cáo ' + report.id}"><option th:each="status : ${reportStatuses}" th:value="${status}" th:text="${status.label}" th:selected="${status == report.status}">Trạng thái</option></select>
-                            <button class="button button-secondary" type="submit">Cập nhật</button>
-                        </form></td>
-                    </tr>
-                    <tr th:if="${#lists.isEmpty(reports)}"><td colspan="5" class="empty-cell">Chưa có báo cáo tài liệu.</td></tr>
-                    </tbody>
-                </table>
+        <!-- 4 KPI Cards -->
+        <section class="aw-kpi-grid" aria-label="Tổng quan báo cáo và nhận xét">
+            <button type="button" class="aw-kpi-card is-active" data-mrp-kpi-action="reports-all">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--brand" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18M5 5h12l-2 4 2 4H5"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Báo cáo</span>
+                </div>
+                <strong class="aw-kpi-value" th:text="${#lists.size(reports)}">0</strong>
+                <span class="aw-kpi-label">Tổng báo cáo tài liệu</span>
+            </button>
+
+            <button type="button" class="aw-kpi-card" data-mrp-kpi-action="reports-serious">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--red" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Ưu tiên</span>
+                </div>
+                <strong class="aw-kpi-value" data-mrp-kpi="serious">0</strong>
+                <span class="aw-kpi-label">Báo cáo nghiêm trọng</span>
+            </button>
+
+            <button type="button" class="aw-kpi-card" data-mrp-kpi-action="reviews-all">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--blue" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Nhận xét</span>
+                </div>
+                <strong class="aw-kpi-value" th:text="${#lists.size(reviews)}">0</strong>
+                <span class="aw-kpi-label">Tổng đánh giá cộng đồng</span>
+            </button>
+
+            <button type="button" class="aw-kpi-card" data-mrp-kpi-action="reviews-hidden">
+                <div class="aw-kpi-top">
+                    <span class="aw-kpi-icon aw-kpi-icon--amber" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                    </span>
+                    <span class="aw-kpi-badge">Đang ẩn</span>
+                </div>
+                <strong class="aw-kpi-value" data-mrp-kpi="hiddenReviews">0</strong>
+                <span class="aw-kpi-label">Nhận xét đang được ẩn</span>
+            </button>
+        </section>
+
+        <!-- View Switcher Tabs -->
+        <div class="aw-tabs" role="tablist" aria-label="Chuyển đổi khu vực xử lý">
+            <button type="button" class="aw-tab is-active" role="tab" aria-selected="true" data-mrp-tab="all">Tất cả khu vực</button>
+            <button type="button" class="aw-tab" role="tab" aria-selected="false" data-mrp-tab="reports">
+                Báo cáo tài liệu
+                <span class="aw-tab-count" th:text="${#lists.size(reports)}">0</span>
+            </button>
+            <button type="button" class="aw-tab" role="tab" aria-selected="false" data-mrp-tab="reviews">
+                Điều tiết nhận xét
+                <span class="aw-tab-count" th:text="${#lists.size(reviews)}">0</span>
+            </button>
+        </div>
+
+        <!-- Panel 1: Document Reports -->
+        <section class="aw-panel" data-mrp-panel="reports" aria-labelledby="report-list-title">
+            <header class="aw-panel-head">
+                <div class="aw-panel-title-wrap">
+                    <h2 class="aw-panel-title" id="report-list-title">Danh sách báo cáo cần xem xét</h2>
+                    <p class="aw-panel-desc">Cập nhật trạng thái xử lý cho từng báo cáo vi phạm, lỗi file hoặc trùng lặp.</p>
+                </div>
+                <span class="aw-count-badge" data-mrp-report-count th:text="|${#lists.size(reports)} báo cáo|">0 báo cáo</span>
+            </header>
+
+            <div class="aw-toolbar" th:if="${!#lists.isEmpty(reports)}">
+                <div class="aw-search-wrap">
+                    <svg class="aw-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="search" class="aw-search-input" data-mrp-report-search placeholder="Tìm theo tên tài liệu, lý do hoặc người báo cáo..." aria-label="Tìm báo cáo tài liệu">
+                </div>
+                <div class="aw-pills" role="group" aria-label="Lọc báo cáo">
+                    <button type="button" class="aw-pill is-active" data-mrp-report-filter="all">Tất cả</button>
+                    <button type="button" class="aw-pill" data-mrp-report-filter="serious">⚠ Nghiêm trọng</button>
+                    <button type="button" class="aw-pill" th:each="st : ${reportStatuses}" th:attr="data-mrp-report-filter=${st.name()}" th:text="${st.label}">Trạng thái</button>
+                </div>
+            </div>
+
+            <div class="aw-card-list" th:if="${!#lists.isEmpty(reports)}">
+                <article class="aw-report-card"
+                         th:each="report : ${reports}"
+                         th:classappend="${seriousDocumentIds.contains(report.document.id) ? ' is-serious' : ''}"
+                         th:attr="data-mrp-report-row='1',
+                                  data-serious=${seriousDocumentIds.contains(report.document.id) ? '1' : '0'},
+                                  data-status=${report.status != null ? report.status.name() : ''},
+                                  data-search=${(report.document != null ? report.document.title : '') + ' ' + (report.reason != null ? report.reason.label : '') + ' ' + (report.description ?: '') + ' ' + (report.reporter != null ? report.reporter.fullName + ' ' + report.reporter.email : '')}">
+
+                    <a class="aw-doc-thumb aw-report-cover" th:href="@{/repository/{id}(id=${report.document.id})}" th:aria-label="|Mở ${report.document.title}|">
+                        <img th:src="@{/repository/{id}/cover(id=${report.document.id})}" th:alt="|Ảnh bìa ${report.document.title}|" loading="lazy" onerror="this.parentElement.classList.add('is-fallback')">
+                        <span class="aw-doc-thumb-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </span>
+                    </a>
+
+                    <div class="aw-report-main">
+                        <div class="aw-report-head">
+                            <span class="aw-reason-tag" th:text="${report.reason.label}">Lý do</span>
+                            <span class="aw-serious-badge" th:if="${seriousDocumentIds.contains(report.document.id)}">⚠ Nhiều báo cáo nghiêm trọng chưa đóng</span>
+                        </div>
+
+                        <a class="aw-doc-title" th:href="@{/repository/{id}(id=${report.document.id})}" th:text="${report.document.title}">Tài liệu</a>
+
+                        <div class="aw-report-desc-box" th:text="${#strings.isEmpty(report.description) ? 'Không có mô tả bổ sung từ người báo cáo.' : report.description}">Mô tả</div>
+
+                        <div class="aw-report-meta-bar">
+                            <div class="aw-person">
+                                <span class="aw-avatar" th:text="${#strings.substring(report.reporter.fullName != null && !#strings.isEmpty(report.reporter.fullName) ? report.reporter.fullName : report.reporter.email, 0, 1)}">U</span>
+                                <div class="aw-person-info">
+                                    <span class="aw-person-name" th:text="${report.reporter.fullName}">Người báo cáo</span>
+                                    <span class="aw-person-email" th:text="${report.reporter.email}">email</span>
+                                </div>
+                            </div>
+                            <time class="aw-time">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                <span th:text="${#temporals.format(report.createdAt, 'dd/MM/yyyy HH:mm')}">Thời gian</span>
+                            </time>
+                        </div>
+                    </div>
+
+                    <div class="aw-report-side">
+                        <span class="aw-side-label">Trạng thái xử lý</span>
+                        <form class="aw-inline-form" th:action="@{/moderation/reports/{id}/status(id=${report.id})}" method="post">
+                            <select class="aw-select" name="status" th:attr="aria-label=${'Trạng thái báo cáo ' + report.id}">
+                                <option th:each="status : ${reportStatuses}" th:value="${status}" th:text="${status.label}" th:selected="${status == report.status}">Trạng thái</option>
+                            </select>
+                            <button class="aw-btn-sm aw-btn-sm--brand" type="submit">Cập nhật</button>
+                        </form>
+                    </div>
+                </article>
+            </div>
+
+            <div class="aw-empty" data-mrp-report-empty hidden>
+                <h3>Không có báo cáo nào khớp bộ lọc</h3>
+                <p>Thử xóa từ khóa hoặc chuyển sang trạng thái khác.</p>
+            </div>
+            <div class="aw-empty" th:if="${#lists.isEmpty(reports)}">
+                <h3>Chưa có báo cáo tài liệu</h3>
+                <p>Hệ thống hiện chưa ghi nhận báo cáo vi phạm hoặc lỗi tài liệu nào cần xử lý.</p>
             </div>
         </section>
 
-        <section id="review-moderation" class="data-panel moderation-panel" aria-labelledby="review-list-title">
-            <header class="data-panel-header"><strong id="review-list-title">Điều tiết nhận xét</strong><span class="record-count" th:text="|${#lists.size(reviews)} đánh giá|">0 đánh giá</span></header>
-            <div class="table-scroll">
-                <table class="data-table moderation-table review-moderation-table">
-                    <thead><tr><th>Tài liệu</th><th>Đánh giá chất lượng</th><th>Người đọc</th><th>Hiển thị</th></tr></thead>
-                    <tbody>
-                    <tr th:each="review : ${reviews}">
-                        <td><a th:href="@{/repository/{id}(id=${review.document.id})}" th:text="${review.document.title}">Tài liệu</a></td>
-                        <td><span class="review-stars"><i th:each="star : ${#numbers.sequence(1, 5)}" th:classappend="${star <= review.rating ? ' is-active' : ''}">★</i></span>
-                            <p th:text="${#strings.isEmpty(review.comment) ? 'Không có nhận xét' : review.comment}">Nhận xét</p></td>
-                        <td><span th:text="${review.user.fullName}">Người đọc</span><small th:text="${review.user.email}">email</small></td>
-                        <td><form th:action="@{/moderation/reviews/{id}/visibility(id=${review.id})}" method="post">
+        <!-- Panel 2: Review Moderation -->
+        <section id="review-moderation" class="aw-panel" data-mrp-panel="reviews" aria-labelledby="review-list-title">
+            <header class="aw-panel-head">
+                <div class="aw-panel-title-wrap">
+                    <h2 class="aw-panel-title" id="review-list-title">Điều tiết nhận xét</h2>
+                    <p class="aw-panel-desc">Ẩn hoặc hiển thị lại các nhận xét của người đọc trên trang chi tiết học liệu.</p>
+                </div>
+                <span class="aw-count-badge" data-mrp-review-count th:text="|${#lists.size(reviews)} đánh giá|">0 đánh giá</span>
+            </header>
+
+            <div class="aw-toolbar" th:if="${!#lists.isEmpty(reviews)}">
+                <div class="aw-search-wrap">
+                    <svg class="aw-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="search" class="aw-search-input" data-mrp-review-search placeholder="Tìm theo tên tài liệu, nội dung nhận xét hoặc người đọc..." aria-label="Tìm nhận xét">
+                </div>
+                <div class="aw-pills" role="group" aria-label="Lọc trạng thái hiển thị">
+                    <button type="button" class="aw-pill is-active" data-mrp-review-filter="all">Tất cả</button>
+                    <button type="button" class="aw-pill" data-mrp-review-filter="visible">Đang hiển thị</button>
+                    <button type="button" class="aw-pill" data-mrp-review-filter="hidden">Đang ẩn</button>
+                </div>
+            </div>
+
+            <div class="aw-card-list" th:if="${!#lists.isEmpty(reviews)}">
+                <article class="aw-report-card"
+                         th:each="review : ${reviews}"
+                         th:attr="data-mrp-review-row='1',
+                                  data-visibility=${review.hidden ? 'hidden' : 'visible'},
+                                  data-search=${(review.document != null ? review.document.title : '') + ' ' + (review.comment ?: '') + ' ' + (review.user != null ? review.user.fullName + ' ' + review.user.email : '')}">
+
+                    <a class="aw-doc-thumb aw-report-cover" th:href="@{/repository/{id}(id=${review.document.id})}" th:aria-label="|Mở ${review.document.title}|">
+                        <img th:src="@{/repository/{id}/cover(id=${review.document.id})}" th:alt="|Ảnh bìa ${review.document.title}|" loading="lazy" onerror="this.parentElement.classList.add('is-fallback')">
+                        <span class="aw-doc-thumb-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </span>
+                    </a>
+
+                    <div class="aw-report-main">
+                        <div class="aw-report-head">
+                            <span class="aw-stars" style="margin-bottom:0;" th:aria-label="|${review.rating} trên 5 sao|">
+                                <svg th:each="star : ${#numbers.sequence(1, 5)}"
+                                     class="aw-star"
+                                     style="width:16px;height:16px;"
+                                     th:classappend="${star <= review.rating ? ' is-filled' : ''}"
+                                     viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                                </svg>
+                            </span>
+                            <strong style="font-size:0.9rem;color:#000000;" th:text="|${review.rating}/5|">5/5</strong>
+                            <span class="aw-status-pill" th:classappend="${review.hidden ? ' aw-status-pill--hidden' : ' aw-status-pill--active'}">
+                                <span class="aw-status-dot" aria-hidden="true"></span>
+                                <span th:text="${review.hidden ? 'Đang ẩn' : 'Đang hiển thị'}">Đang hiển thị</span>
+                            </span>
+                        </div>
+
+                        <a class="aw-doc-title" th:href="@{/repository/{id}(id=${review.document.id})}" th:text="${review.document.title}">Tài liệu</a>
+
+                        <div class="aw-report-desc-box" th:text="${#strings.isEmpty(review.comment) ? 'Không có nhận xét bằng chữ.' : review.comment}">Nhận xét</div>
+
+                        <div class="aw-report-meta-bar">
+                            <div class="aw-person">
+                                <span class="aw-avatar" th:text="${#strings.substring(review.user.fullName != null && !#strings.isEmpty(review.user.fullName) ? review.user.fullName : review.user.email, 0, 1)}">U</span>
+                                <div class="aw-person-info">
+                                    <span class="aw-person-name" th:text="${review.user.fullName}">Người đọc</span>
+                                    <span class="aw-person-email" th:text="${review.user.email}">email</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="aw-report-side">
+                        <span class="aw-side-label">Điều tiết hiển thị</span>
+                        <form class="aw-inline-form" th:action="@{/moderation/reviews/{id}/visibility(id=${review.id})}" method="post">
                             <input type="hidden" name="hidden" th:value="${!review.hidden}">
-                            <span class="status-pill" th:classappend="${review.hidden ? ' status-rejected' : ' is-active'}" th:text="${review.hidden ? 'Đang ẩn' : 'Đang hiển thị'}">Hiển thị</span>
-                            <button class="table-action" type="submit" th:text="${review.hidden ? 'Hiển thị lại' : 'Ẩn nhận xét'}">Ẩn</button>
-                        </form></td>
-                    </tr>
-                    <tr th:if="${#lists.isEmpty(reviews)}"><td colspan="4" class="empty-cell">Chưa có đánh giá tài liệu.</td></tr>
-                    </tbody>
-                </table>
+                            <button class="aw-btn-sm" th:classappend="${review.hidden ? ' aw-btn-sm--brand' : ''}" type="submit" th:text="${review.hidden ? 'Hiển thị lại' : 'Ẩn nhận xét'}">Ẩn nhận xét</button>
+                        </form>
+                    </div>
+                </article>
+            </div>
+
+            <div class="aw-empty" data-mrp-review-empty hidden>
+                <h3>Không có nhận xét nào khớp bộ lọc</h3>
+                <p>Thử thay đổi từ khóa hoặc chọn lại trạng thái hiển thị.</p>
+            </div>
+            <div class="aw-empty" th:if="${#lists.isEmpty(reviews)}">
+                <h3>Chưa có đánh giá tài liệu</h3>
+                <p>Khi người dùng gửi đánh giá mới, danh sách sẽ xuất hiện tại đây để bạn theo dõi.</p>
             </div>
         </section>
+
     </main>
 </div>
 <div th:replace="~{fragments/footer :: footer}"></div>
+
+<script>
+(() => {
+    const reportRows = Array.from(document.querySelectorAll('[data-mrp-report-row]'));
+    const reviewRows = Array.from(document.querySelectorAll('[data-mrp-review-row]'));
+    const kpiSerious = document.querySelector('[data-mrp-kpi="serious"]');
+    const kpiHiddenReviews = document.querySelector('[data-mrp-kpi="hiddenReviews"]');
+    if (kpiSerious) kpiSerious.textContent = String(reportRows.filter((r) => r.dataset.serious === '1').length);
+    if (kpiHiddenReviews) kpiHiddenReviews.textContent = String(reviewRows.filter((r) => r.dataset.visibility === 'hidden').length);
+
+    const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+    // Tabs
+    const tabBtns = Array.from(document.querySelectorAll('[data-mrp-tab]'));
+    const panels = Array.from(document.querySelectorAll('[data-mrp-panel]'));
+    function setTab(name) {
+        tabBtns.forEach((b) => {
+            const active = b.dataset.mrpTab === name;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        panels.forEach((p) => {
+            p.hidden = name !== 'all' && p.dataset.mrpPanel !== name;
+        });
+    }
+    tabBtns.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.mrpTab)));
+
+    // Report filters
+    let reportFilter = 'all';
+    let reportQuery = '';
+    const reportSearch = document.querySelector('[data-mrp-report-search]');
+    const reportFilterBtns = Array.from(document.querySelectorAll('[data-mrp-report-filter]'));
+    const reportCount = document.querySelector('[data-mrp-report-count]');
+    const reportEmpty = document.querySelector('[data-mrp-report-empty]');
+    function applyReportFilter() {
+        if (!reportRows.length) return;
+        const q = norm(reportQuery);
+        let shown = 0;
+        reportRows.forEach((row) => {
+            const matchFilter = reportFilter === 'all'
+                || (reportFilter === 'serious' ? row.dataset.serious === '1' : row.dataset.status === reportFilter);
+            const matchQ = !q || norm(row.dataset.search).includes(q);
+            const ok = matchFilter && matchQ;
+            row.hidden = !ok;
+            if (ok) shown += 1;
+        });
+        if (reportCount) reportCount.textContent = shown === reportRows.length ? `${reportRows.length} báo cáo` : `Hiển thị ${shown} / ${reportRows.length} báo cáo`;
+        if (reportEmpty) reportEmpty.hidden = shown > 0;
+    }
+    reportFilterBtns.forEach((b) => b.addEventListener('click', () => {
+        reportFilter = b.dataset.mrpReportFilter || 'all';
+        reportFilterBtns.forEach((x) => x.classList.toggle('is-active', x === b));
+        applyReportFilter();
+    }));
+    if (reportSearch) reportSearch.addEventListener('input', (e) => { reportQuery = e.target.value || ''; applyReportFilter(); });
+
+    // Review filters
+    let reviewFilter = 'all';
+    let reviewQuery = '';
+    const reviewSearch = document.querySelector('[data-mrp-review-search]');
+    const reviewFilterBtns = Array.from(document.querySelectorAll('[data-mrp-review-filter]'));
+    const reviewCount = document.querySelector('[data-mrp-review-count]');
+    const reviewEmpty = document.querySelector('[data-mrp-review-empty]');
+    function applyReviewFilter() {
+        if (!reviewRows.length) return;
+        const q = norm(reviewQuery);
+        let shown = 0;
+        reviewRows.forEach((row) => {
+            const matchFilter = reviewFilter === 'all' || row.dataset.visibility === reviewFilter;
+            const matchQ = !q || norm(row.dataset.search).includes(q);
+            const ok = matchFilter && matchQ;
+            row.hidden = !ok;
+            if (ok) shown += 1;
+        });
+        if (reviewCount) reviewCount.textContent = shown === reviewRows.length ? `${reviewRows.length} đánh giá` : `Hiển thị ${shown} / ${reviewRows.length} đánh giá`;
+        if (reviewEmpty) reviewEmpty.hidden = shown > 0;
+    }
+    reviewFilterBtns.forEach((b) => b.addEventListener('click', () => {
+        reviewFilter = b.dataset.mrpReviewFilter || 'all';
+        reviewFilterBtns.forEach((x) => x.classList.toggle('is-active', x === b));
+        applyReviewFilter();
+    }));
+    if (reviewSearch) reviewSearch.addEventListener('input', (e) => { reviewQuery = e.target.value || ''; applyReviewFilter(); });
+
+    // KPI quick actions
+    const kpiCards = Array.from(document.querySelectorAll('[data-mrp-kpi-action]'));
+    kpiCards.forEach((card) => card.addEventListener('click', () => {
+        kpiCards.forEach((c) => c.classList.toggle('is-active', c === card));
+        const action = card.dataset.mrpKpiAction;
+        if (action === 'reports-all') {
+            setTab('reports');
+            reportFilter = 'all';
+            reportFilterBtns.forEach((x) => x.classList.toggle('is-active', x.dataset.mrpReportFilter === 'all'));
+            applyReportFilter();
+        } else if (action === 'reports-serious') {
+            setTab('reports');
+            reportFilter = 'serious';
+            reportFilterBtns.forEach((x) => x.classList.toggle('is-active', x.dataset.mrpReportFilter === 'serious'));
+            applyReportFilter();
+        } else if (action === 'reviews-all') {
+            setTab('reviews');
+            reviewFilter = 'all';
+            reviewFilterBtns.forEach((x) => x.classList.toggle('is-active', x.dataset.mrpReviewFilter === 'all'));
+            applyReviewFilter();
+        } else if (action === 'reviews-hidden') {
+            setTab('reviews');
+            reviewFilter = 'hidden';
+            reviewFilterBtns.forEach((x) => x.classList.toggle('is-active', x.dataset.mrpReviewFilter === 'hidden'));
+            applyReviewFilter();
+        }
+    }));
+})();
+</script>
 </body>
 </html>

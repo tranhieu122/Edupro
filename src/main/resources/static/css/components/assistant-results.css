@@ -160,7 +160,7 @@
     gap: 6px 14px;
     margin: 0 !important;
     padding: 0 !important;
-    color: var(--color-text-muted, #64748b);
+    color: var(--color-text-muted, #000000);
     border-top: 0;
     font-size: 0.75rem;
     line-height: 1.35;
@@ -189,7 +189,7 @@
 
 .assistant-document-date {
     margin: 0 0 0 auto !important;
-    color: var(--color-text-muted, #64748b);
+    color: var(--color-text-muted, #000000);
     font-size: 0.75rem;
     line-height: 1.35;
 }

@@ -3,9 +3,12 @@ package com.hieu.edurepo.service;
 import com.hieu.edurepo.dto.ProfileForm;
 import com.hieu.edurepo.dto.ProfileView;
 import com.hieu.edurepo.entity.User;
+import com.hieu.edurepo.enums.CareerTrack;
+import com.hieu.edurepo.enums.Gender;
 import com.hieu.edurepo.enums.RoleName;
 import com.hieu.edurepo.repository.*;
 import com.hieu.edurepo.util.PasswordPolicy;
+import com.hieu.edurepo.util.ProfileFieldValidator;
 import jakarta.validation.Validator;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -38,6 +41,10 @@ public class ProfileService {
     private final RealtimeChangeTracker realtimeChanges;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.hieu.edurepo.security.AccountSessionCacheService accountSessionCache;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.mentor.LearningProfileService learningProfileService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.agent.AgentToolResultCache agentToolResultCache;
     public ProfileService(UserRepository users, RoleRepository roles, BookmarkRepository bookmarks,
                           DocumentCollectionRepository collections, CollectionItemRepository items,
                           PasswordEncoder encoder, AvatarStorageService avatars, Validator validator,
@@ -63,12 +70,65 @@ public class ProfileService {
         return ProfileView.from(active(users.findById(id).orElseThrow(() -> new AccessDeniedException("Không tìm thấy tài khoản."))));
     }
     public void update(Long id, ProfileForm form) {
+        updateProfile(id, form, null);
+    }
+
+    /**
+     * Cập nhật đồng bộ cả thông tin hồ sơ cá nhân và ảnh đại diện (nếu có tệp tải lên)
+     * trong cùng một giao dịch (atomic transaction).
+     *
+     * @param id     Mã người dùng
+     * @param form   Biểu mẫu thông tin cá nhân
+     * @param avatar Tệp ảnh đại diện tùy chọn (bỏ qua nếu null hoặc rỗng)
+     */
+    public void updateProfile(Long id, ProfileForm form, MultipartFile avatar) {
         var violations = validator.validate(form);
         if (!violations.isEmpty()) throw new IllegalArgumentException(violations.iterator().next().getMessage());
+        if (!ProfileFieldValidator.isValidDateOfBirth(form.getDateOfBirth())) {
+            throw new IllegalArgumentException("Ngày sinh phải là ngày trong quá khứ và từ năm 1900 trở đi.");
+        }
+        String normalizedGender = Gender.normalize(form.getGender());
+        String normalizedCareerTrack = CareerTrack.normalize(form.getCareerTrack());
+
         User account = locked(id);
-        account.setFullName(clean(form.getFullName())); account.setPhoneNumber(clean(form.getPhoneNumber()));
-        account.setAffiliation(clean(form.getAffiliation())); account.setBio(clean(form.getBio()));
+        if (avatar != null && !avatar.isEmpty()) {
+            String old = account.getAvatarKey();
+            String key = avatars.store(id, avatar);
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCompletion(int status) {
+                    avatars.delete(id, status == STATUS_COMMITTED ? old : key);
+                }
+            });
+            account.setAvatarKey(key);
+        }
+        String previousCareerTrack = account.getCareerTrack();
+        account.setFullName(clean(form.getFullName()));
+        account.setPhoneNumber(clean(form.getPhoneNumber()));
+        account.setDateOfBirth(form.getDateOfBirth());
+        account.setGender(normalizedGender);
+        account.setCareerTrack(normalizedCareerTrack);
+        account.setAffiliation(clean(form.getAffiliation()));
+        account.setBio(clean(form.getBio()));
+        if (!java.util.Objects.equals(previousCareerTrack, normalizedCareerTrack)) {
+            syncCareerTrackToAssistantMemory(id, normalizedCareerTrack);
+        }
         realtimeChanges.changedForUserAfterCommit(id);
+    }
+
+    private void syncCareerTrackToAssistantMemory(Long userId, String normalizedCareerTrack) {
+        if (userId == null || userId <= 0) {
+            return;
+        }
+        try {
+            if (learningProfileService != null) {
+                learningProfileService.syncCareerTrackFromAccount(userId, normalizedCareerTrack);
+            }
+            if (agentToolResultCache != null) {
+                agentToolResultCache.invalidateTool(com.hieu.edurepo.assistant.agent.AgentDeterministicTools.TOOL_GET_LEARNING_PROFILE);
+                agentToolResultCache.invalidateTool(com.hieu.edurepo.assistant.agent.AgentDeterministicTools.TOOL_RECOMMEND_DOCUMENTS);
+            }
+        } catch (Exception ignored) {
+        }
     }
     private String clean(String value) { return value == null ? "" : value.strip(); }
     private void verify(User account, String password) {
@@ -152,13 +212,16 @@ public class ProfileService {
         }
         removeAfterCommit(id, account.getAvatarKey());
         account.setAvatarKey(null); account.setFullName("Tài khoản đã xóa");
-        account.setPhoneNumber(null); account.setAffiliation(null); account.setBio(null);
+        account.setPhoneNumber(null); account.setDateOfBirth(null);
+        account.setGender(null); account.setCareerTrack(null);
+        account.setAffiliation(null); account.setBio(null);
         String tombstone = "deleted-" + UUID.randomUUID();
         account.setEmail(tombstone + "@deleted.invalid"); account.setUsername(tombstone);
         account.setPassword(encoder.encode(UUID.randomUUID().toString()));
         account.setEnabled(false); account.getRoles().clear(); account.setPasswordResetRequestedAt(null);
         account.setDeletedAt(java.time.LocalDateTime.now());
         users.flush();
+        syncCareerTrackToAssistantMemory(id, null);
         if (accountSessionCache != null) {
             accountSessionCache.invalidateAndExpireSessions(id, null);
         }

@@ -169,7 +169,7 @@
     background: var(--table-header-bg);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    color: #475569;
+    color: #000000;
     border-bottom: 1.5px solid rgba(203, 213, 225, 0.85);
     font-weight: 700;
     transition: background-color var(--table-dur-fast) ease, color var(--table-dur-fast) ease;

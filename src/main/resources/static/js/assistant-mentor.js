@@ -5,7 +5,7 @@
  * - Tự động fallback sang text thuần nếu dữ liệu structured không hợp lệ.
  */
 
-import { renderEnhancedTable } from "./assistant-table.js";
+import { renderEnhancedTable } from "./assistant-table.js?v=10.0";
 
 export const ALLOWED_STRUCTURED_TYPES = new Set([
     "text", "table", "learning_roadmap", "learning_timeline",
@@ -391,7 +391,9 @@ export function renderStructuredBlocks(blocks, handlers = {}) {
             }
             case "suggested_actions":
             case "memory_confirmation": {
-                const c = el("section", "mentor-card mentor-proactive-card");
+                const c = el("section", block.type === "suggested_actions"
+                    ? "mentor-card mentor-proactive-card mentor-learning-options"
+                    : "mentor-card mentor-proactive-card");
                 if (block.title) c.append(el("h4", "mentor-card-title", block.title));
                 if (payload.message) c.append(el("p", "mentor-card-subtitle", payload.message));
                 c.append(renderActions(payload.actions, handlers));

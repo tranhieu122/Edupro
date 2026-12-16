@@ -48,6 +48,17 @@ public class ConversationalQueryResolver {
             + "(sửa|chỉnh sửa|bổ sung|cập nhật|rút gọn|viết lại|mở rộng)( thêm| lại)? (câu trả lời|lộ trình|phần trên|phần vừa rồi|bảng trên)|"
             + "explain further|give me (another )?example|continue|start week|start lesson|next lesson|skip this|why is that|"
             + "how long (should i|does it take to) learn|any (good |recommended )?(books?|courses?))\\b");
+    private static final Pattern SHORT_REPLY = Pattern.compile(
+            "^(?:(?:vay |the )?(?:tai sao|vi sao|sao)(?: lai)?(?: vay| the| nhu vay)?|"
+            + "(?:noi|lam|viet|giai thich|phan tich) (?:tiep|ro|ky|ki|chi tiet|ngan gon|de hieu)(?: hon)?|"
+            + "chi tiet hon|cu the hon|tiep di|tiep|roi sao nua|sau do thi sao|"
+            + "(?:cho )?(?:minh |toi )?(?:them )?(?:mot )?vi du(?: nua| thuc te| khac)?|"
+            + "co (?:ung dung|tac dung|loi ich) gi|dung de lam gi|(?:tom tat|rut gon|viet lai)(?: lai)?)"
+            + "(?: di| nhe| a| duoc khong)?[?!.]*$");
+    private static final Pattern STUDY_STEP = Pattern.compile(
+            "^(?:(?:lo trinh|lich hoc|ke hoach|chi tiet|con|bat dau|hoc) )?"
+            + "(?:tuan|thang|ngay|bai|chuong|giai doan) *(?:thu )?(?:[1-9]\\d*|dau tien|tiep theo)"
+            + "(?: (?:thi sao|hoc gi|can hoc gi|nen hoc gi|lam gi|di|chi tiet))?[?!.]*$");
     private static final Pattern COMPARE = Pattern.compile(
             "(?iu)^(?:so sánh|so sanh|compare)\\s+(.+?)\\s+(?:và|va|với|voi|and|with|vs\\.?|versus)\\s+(.+?)[?.!]*$");
     private static final Pattern DIFF_COMPARE = Pattern.compile(
@@ -95,7 +106,7 @@ public class ConversationalQueryResolver {
             return new Resolution(original, null, true);
         if (original.matches("(?iuU)^(?:trong (?:các|những) tài liệu vừa (?:giới thiệu|nêu)|trong số (?:các|những) (?:tài liệu|nguồn|khóa học) (?:trên|đó)).*"))
             return new Resolution(original, null, true);
-        if (LEARNING_CONTINUATION.matcher(original).find())
+        if (LEARNING_CONTINUATION.matcher(original).find() || STUDY_STEP.matcher(fold(original)).matches())
             return new Resolution(original, null, true);
 
         // Aspect follow-up ("Còn phần bảo mật thì sao?", "What about security?")
@@ -157,10 +168,19 @@ public class ConversationalQueryResolver {
     }
 
     public boolean isFollowUp(String question) {
+        return refersToHistory(question);
+    }
+
+    public static boolean refersToHistory(String question) {
         if (question == null || question.isBlank()) return false;
         String clean = question.strip();
         String folded = fold(clean);
-        return VI_REFERENCE.matcher(clean).find()
+        if (folded.matches("^cho (?:toi |minh )?(?:mot )?vi du ve .+")
+                && !REFERENCE.matcher(clean).find()) return false;
+        return SHORT_REPLY.matcher(folded).matches()
+                || folded.matches(".*\\b(khai niem do|buoc [0-9]+|phuong phap thu|vi du nua|vi du them|phan tren|vua neu)\\b.*")
+                || STUDY_STEP.matcher(folded).matches()
+                || VI_REFERENCE.matcher(clean).find()
                 || VI_REFERENCE.matcher(folded).find()
                 || EN_REFERENCE.matcher(clean).find()
                 || CHOICE_FOLLOWUP.matcher(clean).find()
@@ -226,6 +246,7 @@ public class ConversationalQueryResolver {
         if (question == null || isFollowUp(question)) return null;
         if (question.indexOf('\n') >= 0 || question.indexOf('\r') >= 0) return null;
         String clean = question.strip().replaceAll("[?.!]+$", "");
+        if (fold(clean).matches("(?:ok|oke|okey|cam on(?: ban)?|thanks?|xin chao|hello|hi|duoc roi)")) return null;
         if (COMPARE.matcher(clean).find()) return null;
         String[] tails = {" là gì", " la gi", " hoạt động", " hoat dong", " giúp", " giup",
                 " có vai trò", " co vai tro", " khác", " khac", " xử lý", " xu ly", " works", " is "};

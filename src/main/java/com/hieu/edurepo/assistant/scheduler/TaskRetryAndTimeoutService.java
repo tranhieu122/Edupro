@@ -85,7 +85,7 @@ public class TaskRetryAndTimeoutService {
             case "REFLECTION_AUDIT" -> 60_000L;
             case "CHAT_INFERENCE" -> 120_000L;
             case "OCR_PROCESSING", "EMBEDDING_BATCH", "PDF_EXTRACTION" -> 180_000L;
-            case "NIGHT_AGENT_CYCLE", "GPU_FINE_TUNING", "GGUF_PACKAGING" -> 600_000L;
+            case "NIGHT_AGENT_CYCLE" -> 600_000L;
             default -> 30_000L;
         };
     }

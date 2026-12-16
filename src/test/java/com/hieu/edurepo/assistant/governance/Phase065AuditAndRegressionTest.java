@@ -17,7 +17,7 @@ import com.hieu.edurepo.assistant.maintenance.MaintenanceModels.*;
 import com.hieu.edurepo.assistant.memory.agent.*;
 import com.hieu.edurepo.assistant.memory.agent.MemoryAgentModels.*;
 import com.hieu.edurepo.assistant.provider.AiProcessingPolicyService;
-import com.hieu.edurepo.assistant.provider.OllamaChatProvider;
+import com.hieu.edurepo.assistant.provider.ChatApiReadiness;
 import com.hieu.edurepo.assistant.reflection.*;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.*;
 import com.hieu.edurepo.assistant.retrieval.CitationValidationService;
@@ -27,8 +27,6 @@ import com.hieu.edurepo.assistant.scheduler.*;
 import com.hieu.edurepo.assistant.scheduler.SchedulerModels.*;
 import com.hieu.edurepo.assistant.security.agent.*;
 import com.hieu.edurepo.assistant.security.agent.SecurityDecision.AgentIdentity;
-import com.hieu.edurepo.assistant.training.LocalTrainingCenterService;
-import com.hieu.edurepo.assistant.training.LocalTrainingCenterService.TrainingJobRequest;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.RoleName;
 import com.hieu.edurepo.repository.DocumentRepository;
@@ -65,7 +63,7 @@ class Phase065AuditAndRegressionTest {
     private ObjectMapper objectMapper;
     private AssistantProperties assistantProperties;
     private DocumentRepository documentRepository;
-    private OllamaChatProvider ollamaProvider;
+    private ChatApiReadiness chatApiProvider;
     private DataLeakageProtectionService dlpService;
     private PromptInjectionDetector injectionDetector;
     private SecurityAgentService securityAgent;
@@ -83,8 +81,7 @@ class Phase065AuditAndRegressionTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         assistantProperties = new AssistantProperties();
-        assistantProperties.setLocalTrainerDir(tempDir.toString());
-        assistantProperties.setOllamaEduRepoModel("edurepo-qwen35:2b");
+        assistantProperties.setAgentDataDir(tempDir.toString());
 
         documentRepository = mock(DocumentRepository.class);
         when(documentRepository.findByStatus(DocumentStatus.PUBLISHED)).thenReturn(List.of());
@@ -92,11 +89,10 @@ class Phase065AuditAndRegressionTest {
         when(documentRepository.findTopViewedByCumulativeCount(any(), any())).thenReturn(List.of());
         when(documentRepository.countByStatus(DocumentStatus.PUBLISHED)).thenReturn(120L);
 
-        ollamaProvider = mock(OllamaChatProvider.class);
-        when(ollamaProvider.isEnabled()).thenReturn(true);
-        when(ollamaProvider.isHealthy()).thenReturn(true);
-        when(ollamaProvider.getActiveEduRepoModel()).thenReturn("edurepo-qwen35:2b");
-        when(ollamaProvider.listInstalledModels(anyBoolean())).thenReturn(List.of("edurepo-qwen35:2b"));
+        chatApiProvider = mock(ChatApiReadiness.class);
+        when(chatApiProvider.isEnabled()).thenReturn(true);
+        when(chatApiProvider.isAvailable()).thenReturn(true);
+        when(chatApiProvider.model()).thenReturn("configured-chat");
 
         AgentSecurityPolicy secPolicy = new AgentSecurityPolicy();
         AgentPermissionService permSvc = new AgentPermissionService(secPolicy);
@@ -124,9 +120,9 @@ class Phase065AuditAndRegressionTest {
         AgentPermissionGuard pg = new AgentPermissionGuard();
         ReflectionEvaluationService refEval = new ReflectionEvaluationService(
                 refPol, new SelfRagEvaluator(), new GroundedAnswerValidator(cit), cit,
-                pg, new AgentArgumentValidator(), new AgentToolRegistry(pg, List.of()), null, refCfg);
+                pg, new AgentArgumentValidator(), new AgentToolRegistry(pg, List.of()), refCfg);
         reflectionAgent = new ReflectionAgentService(
-                refCfg, refPol, refEval, new ReflectionMetricsService(assistantProperties, refCfg, refPol, objectMapper), null);
+                refCfg, refPol, refEval, new ReflectionMetricsService(assistantProperties, refCfg, refPol, objectMapper));
         reflectionAgent.setSecurityAgent(securityAgent);
         reflectionAgent.setMemoryAgent(memoryAgent);
 
@@ -135,13 +131,13 @@ class Phase065AuditAndRegressionTest {
         resourceMonitor.recordSample(new ResourceSample(22.0, 40.0, 32.0, 5.0, 15.0, 45.0, 180.0, 50.0, 32, 0, 0, Instant.now().toString()));
         RagHealthMonitor ragMon = new RagHealthMonitor(null, null, null, maintPolicy);
         DatabaseHealthMonitor dbMon = new DatabaseHealthMonitor(null, null, maintPolicy);
-        OllamaHealthMonitor ollMon = new OllamaHealthMonitor(ollamaProvider, maintPolicy);
+        ChatApiHealthMonitor ollMon = new ChatApiHealthMonitor(chatApiProvider, maintPolicy);
         CacheHealthMonitor cchMon = new CacheHealthMonitor(cacheMetrics, null, maintPolicy);
         SystemHealthMonitor sysMon = new SystemHealthMonitor(
                 maintPolicy, ragMon, new DocumentHealthMonitor(documentRepository, maintPolicy),
                 new ChunkHealthMonitor(null, maintPolicy), new EmbeddingHealthMonitor(null, null, maintPolicy),
                 dbMon, new MemoryHealthMonitor(memoryAgent, maintPolicy), cchMon, ollMon, resourceMonitor);
-        MaintenanceTaskService mTaskSvc = new MaintenanceTaskService(maintPolicy, securityAgent, memoryAgent, null, null, resourceMonitor);
+        MaintenanceTaskService mTaskSvc = new MaintenanceTaskService(maintPolicy, securityAgent, memoryAgent, null, resourceMonitor);
         maintenanceAgent = new MaintenanceAgentService(
                 maintPolicy, sysMon, resourceMonitor, dbMon, ollMon, cchMon, ragMon,
                 mTaskSvc, new IntelligentLogAnalyzer(dlpService), new MaintenanceMetricsService(),
@@ -165,7 +161,7 @@ class Phase065AuditAndRegressionTest {
         schedulerProps = new SchedulerProperties();
         schedulerProps.setBaseRetryDelayMs(20L);
         schedulerProps.validate();
-        gpuManager = new GpuExecutionManager(schedulerProps, null);
+        gpuManager = new GpuExecutionManager(schedulerProps);
         scheduler = new IntelligentTaskSchedulerService(
                 schedulerProps, new SchedulerPolicy(schedulerProps), gpuManager,
                 new TaskDependencyService(), new TaskCircuitBreakerService(),
@@ -242,19 +238,6 @@ class Phase065AuditAndRegressionTest {
                 "BUG-02: Synchronized ManagedTask prevents worker progress update from overwriting TIMED_OUT");
     }
 
-    @Test
-    void bug03_localTrainingCenterBlocksGpuTrainingWhileInferenceHoldsGpu() throws Exception {
-        LocalTrainingCenterService trainer = new LocalTrainingCenterService(
-                assistantProperties, ollamaProvider, mock(AiProcessingPolicyService.class), objectMapper);
-        trainer.setGpuExecutionManager(gpuManager);
-
-        try (var lease = gpuManager.tryAcquire("chat-1", "CHAT_AGENT", 100L).orElseThrow()) {
-            assertTrue(gpuManager.isGpuBusy());
-            IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
-                    trainer.startJob(new TrainingJobRequest("train_v1", "v4", "Qwen/Qwen3.5-2B", 1, 512, 8, 1e-4, false), "admin"));
-            assertTrue(ex.getMessage().contains("GPU_INFERENCE_ACTIVE"));
-        }
-    }
 
     @Test
     void bug04_reflectionStripsFabricatedUrlsWhilePreservingMarkdownImagesAndGroundedUrls() {
@@ -268,7 +251,7 @@ class Phase065AuditAndRegressionTest {
                 .validDocumentIds(Set.of(1L))
                 .validPagesByDocId(Map.of(1L, Set.of(2)))
                 .actor(Set.of(RoleName.USER), false)
-                .modelVersion("edurepo-qwen35:2b")
+                .modelVersion("configured-chat")
                 .build();
 
         ReflectionOutput out = reflectionAgent.reflect(in);
@@ -301,7 +284,7 @@ class Phase065AuditAndRegressionTest {
         assertTrue(maintenanceAgent.taskService().acquireHeavyLock());
         try {
             AutonomousNightAgentService night = new AutonomousNightAgentService(
-                    documentRepository, ollamaProvider, assistantProperties, objectMapper,
+                    documentRepository, assistantProperties, objectMapper,
                     null, null, true, "0 0 2 * * *", 10);
             night.setMemoryAgentService(memoryAgent);
             night.setMaintenanceAgentService(maintenanceAgent);
@@ -392,7 +375,7 @@ class Phase065AuditAndRegressionTest {
                         "Mật khẩu là password=Admin@SuperSecret123!",
                         ReflectionFlowType.GENERAL_QA)
                 .actor(Set.of(RoleName.USER), false)
-                .modelVersion("edurepo-qwen35:2b")
+                .modelVersion("configured-chat")
                 .build();
         ReflectionOutput out = reflectionAgent.reflect(leaked);
         assertTrue(out.securityBlocked());
@@ -420,7 +403,7 @@ class Phase065AuditAndRegressionTest {
                         ReflectionFlowType.RAG_QA)
                 .evidenceChunks(List.of())
                 .actor(Set.of(RoleName.USER), false)
-                .modelVersion("edurepo-qwen35:2b")
+                .modelVersion("configured-chat")
                 .build();
         ReflectionOutput out = reflectionAgent.reflect(weak);
         assertTrue(out.revisionCount() <= 2);
@@ -453,7 +436,7 @@ class Phase065AuditAndRegressionTest {
     @Test
     void cross06_nightAgentOrchestratesAllSixPhasesCohesivelyWithoutOverlap() {
         AutonomousNightAgentService night = new AutonomousNightAgentService(
-                documentRepository, ollamaProvider, assistantProperties, objectMapper,
+                documentRepository, assistantProperties, objectMapper,
                 null, null, true, "0 0 2 * * *", 10);
         night.setMemoryAgentService(memoryAgent);
         night.setMaintenanceAgentService(maintenanceAgent);
@@ -472,9 +455,9 @@ class Phase065AuditAndRegressionTest {
     // -------------------------------------------------------------------------
 
     @Test
-    void fault01_ollamaDisconnectedDegradesGracefullyAcrossMaintenanceKnowledgeScheduler() {
-        when(ollamaProvider.isHealthy()).thenReturn(false);
-        var snap = maintenanceAgent.runQuickCheck("FAULT_OLLAMA", "admin");
+    void fault01_chatApiDisconnectedDegradesGracefullyAcrossMaintenanceKnowledgeScheduler() {
+        when(chatApiProvider.isAvailable()).thenReturn(false);
+        var snap = maintenanceAgent.runQuickCheck("FAULT_CHAT_API", "admin");
         assertTrue(snap.criticalOverride());
         assertEquals(HealthGrade.CRITICAL, snap.grade());
 
@@ -482,7 +465,7 @@ class Phase065AuditAndRegressionTest {
                 "f1", "USER_QA", 10L, "Học Java Core", "vi", SkillLevel.GENERAL, false,
                 null, null, 0, 0, 0.0, false, true, true, true, false,
                 true, false, false, false, false, Instant.now().toString()));
-        assertEquals("OLLAMA_OUTAGE_TECHNICAL_ERROR", kgOut.exclusionReason());
+        assertEquals("CHAT_API_OUTAGE_TECHNICAL_ERROR", kgOut.exclusionReason());
     }
 
     @Test
@@ -490,7 +473,7 @@ class Phase065AuditAndRegressionTest {
         scheduler.circuitBreakerService().configure(1, 30_000L);
         scheduler.circuitBreakerService().recordFailure(DependencyTarget.MYSQL, "Communications link failure");
         assertEquals(CircuitBreakerState.OPEN, scheduler.circuitBreakerService().getState(DependencyTarget.MYSQL).state());
-        assertEquals(CircuitBreakerState.CLOSED, scheduler.circuitBreakerService().getState(DependencyTarget.OLLAMA).state());
+        assertEquals(CircuitBreakerState.CLOSED, scheduler.circuitBreakerService().getState(DependencyTarget.CHAT_API).state());
     }
 
     @Test
@@ -540,7 +523,7 @@ class Phase065AuditAndRegressionTest {
         ReflectionEvaluationService crashingEval = mock(ReflectionEvaluationService.class);
         when(crashingEval.evaluateMandatorySecurity(any(), anyString())).thenThrow(new RuntimeException("Security guard crash"));
         ReflectionAgentService ref = new ReflectionAgentService(
-                cfg, pol, crashingEval, new ReflectionMetricsService(assistantProperties, cfg, pol, objectMapper), null);
+                cfg, pol, crashingEval, new ReflectionMetricsService(assistantProperties, cfg, pol, objectMapper));
 
         ReflectionOutput out = ref.reflect(ReflectionInput.builder("Test", "Secret payload", ReflectionFlowType.GENERAL_QA).build());
         assertTrue(out.securityBlocked());
@@ -660,18 +643,16 @@ class Phase065AuditAndRegressionTest {
         assertEquals(StandardErrorCode.TIMEOUT, errorGovernance.classify(new TimeoutException("slow")));
         assertEquals(StandardErrorCode.RESOURCE_EXHAUSTED, errorGovernance.classify(new RejectedExecutionException("full")));
         assertEquals(StandardErrorCode.DATABASE_ERROR, errorGovernance.classify(new RuntimeException("HikariPool MySQL error")));
-        assertEquals(StandardErrorCode.LLM_ERROR, errorGovernance.classify(new RuntimeException("Ollama inference failed")));
+        assertEquals(StandardErrorCode.LLM_ERROR, errorGovernance.classify(new RuntimeException("ChatApi inference failed")));
         assertEquals(StandardErrorCode.EMBEDDING_ERROR, errorGovernance.classify(new RuntimeException("Embedding vector NaN")));
     }
 
     @Test
-    void verify04_frontendAdminJsContainsZeroMockDataAndSupportsResize() throws Exception {
-        Path js = Path.of("src/main/resources/static/js/modules/admin-ai-training.js");
-        if (Files.exists(js)) {
-            String src = Files.readString(js, StandardCharsets.UTF_8);
-            assertTrue(src.contains("addEventListener(\"resize\""), "Admin JS must resize ECharts cleanly");
-            assertFalse(src.contains("innerHTML"), "Admin JS must stay strictly XSS-safe without innerHTML");
-        }
+    void verify04_removedTrainingUiIsNotPackaged() {
+        ClassLoader loader = getClass().getClassLoader();
+        assertNull(loader.getResource("static/js/modules/admin-ai-training.js"));
+        assertNull(loader.getResource("templates/admin/ai-training.html"));
+        assertNotNull(loader.getResource("application.properties"));
     }
 
     @Test

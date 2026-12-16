@@ -66,7 +66,7 @@ public class MultimodalDocumentAnalyzer {
     ) {}
 
     private static final String HARDWARE_NOTE =
-            "Chế độ Local Multimodal (CPU PDFBox/POI + Tesseract OCR): hỗ trợ bảng biểu, chú thích hình/sơ đồ/biểu đồ, công thức, mã nguồn và OCR chữ trong ảnh; chưa bật Vision LLM đa phương thức nặng do giới hạn 4GB VRAM (dành trọn cho Ollama edurepo-qwen35:v2).";
+                "Trích xuất nội dung bằng PDFBox, POI và Tesseract OCR.";
 
     private static final Pattern FIGURE_CAPTION = Pattern.compile(
             "(?im)^\\s*((?:Hình|Hinh|Figure|Fig\\.)\\s*\\d+(?:[.\\-]\\d+)*\\s*[:.\\-–]?\\s*.{4,180})$");

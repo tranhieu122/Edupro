@@ -23,7 +23,7 @@
     display: inline-block;
     font-size: 0.85em;
     line-height: 1;
-    color: #475569;
+    color: #000000;
     text-decoration: none;
     transition: transform 0.15s ease, color 0.15s ease;
 }
@@ -77,6 +77,6 @@
     letter-spacing: 0.02em;
 }
 .assistant-widget-resource-title { font-size: 13.5px; font-weight: 650; color: #0f172a; line-height: 1.3; }
-.assistant-widget-resource-subtitle { font-size: 12px; font-weight: 400; color: #64748b; }
+.assistant-widget-resource-subtitle { font-size: 12px; font-weight: 400; color: #000000; }
 .assistant-widget-resource-desc { font-size: 12.5px; font-weight: 400; color: #1e293b; line-height: 1.4; }
 .assistant-widget-resource-action { color: #1d4ed8; font-size: 12.5px; font-weight: 600; margin-top: 2px; }

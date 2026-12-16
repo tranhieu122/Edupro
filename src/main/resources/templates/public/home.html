@@ -2,11 +2,12 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
+    <th:block th:replace="~{fragments/favicon :: favicon}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="EduRepo - Khám phá kho học liệu số, tiếp cận nguồn tài liệu học thuật và nâng cao hiệu quả học tập cùng trợ lý AI EduRepo.">
     <title>EduRepo | Khám phá tri thức. Kiến tạo tương lai.</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v='12.0')}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v='13.21')}">
 </head>
 <body class="home-page home-v2">
 <div th:replace="~{fragments/header :: header}"></div>
@@ -139,32 +140,36 @@
                 </div>
             </div>
 
-            <!-- Right Column: Academic Digital Library + Interactive 3D Visual -->
+            <!-- Right Column: Editorial 3D Soft-Glass Digital Library Visual -->
             <div class="h2-hero-visual">
-                <div class="h2-visual-stage" data-hero-3d-stage th:attr="data-model-url=@{/images/models/books-stack.glb}"
-                     role="region" aria-label="Minh họa học liệu số 3D tương tác của EduRepo">
-                    <canvas class="hero-3d-canvas" data-hero-3d-canvas></canvas>
+                <div class="h2-editorial-stage" role="region" aria-label="Minh họa kho học liệu số và trợ lý AI EduRepo">
+                    <img class="h2-editorial-img"
+                         th:src="@{/images/hero-edurepo-visual.jpg}"
+                         alt="Kho học liệu số và Trợ lý AI EduRepo"
+                         width="460" height="345"
+                         decoding="async" fetchpriority="high">
 
-                    <!-- Subtle Academic Feature Chips -->
-                    <div class="h2-stage-chip h2-stage-chip-top" aria-hidden="true">
-                        <span class="h2-stage-chip-icon is-ai">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
-                        </span>
-                        <div>
+                    <a th:href="@{/assistant}" class="h2-floating-badge h2-floating-badge--top" data-open-assistant>
+                        <div class="h2-fb-icon is-indigo" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                        </div>
+                        <div class="h2-fb-text">
                             <strong>EduRepo AI</strong>
                             <span>Hỏi đáp có trích dẫn nguồn</span>
                         </div>
-                    </div>
+                        <span class="h2-fb-arrow" aria-hidden="true">→</span>
+                    </a>
 
-                    <div class="h2-stage-chip h2-stage-chip-bottom" aria-hidden="true">
-                        <span class="h2-stage-chip-icon is-verified">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                        </span>
-                        <div>
+                    <a th:href="@{/explore}" class="h2-floating-badge h2-floating-badge--bottom">
+                        <div class="h2-fb-icon is-emerald" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        </div>
+                        <div class="h2-fb-text">
                             <strong>Thẩm định học thuật</strong>
                             <span>PDF · DOCX · TXT chuẩn hóa</span>
                         </div>
-                    </div>
+                        <span class="h2-fb-arrow" aria-hidden="true">→</span>
+                    </a>
                 </div>
             </div>
         </div>
@@ -284,7 +289,7 @@
                         <img class="document-cover-image"
                              th:src="@{/repository/{id}/cover(id=${doc.id})}"
                              th:alt="|Ảnh bìa ${doc.title}|"
-                             width="88" height="112"
+                             width="102" height="136"
                              loading="lazy" decoding="async">
                     </a>
                     <div class="h2-continue-body">

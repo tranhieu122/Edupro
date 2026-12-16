@@ -26,7 +26,7 @@ const initPageFeatures = () => {
         loadFeature("[data-review-list]", "./modules/review-queue.js", "initReviewQueue"),
         loadFeature("[data-admin-dashboard]", "./modules/admin-dashboard.js?v=3.0", "initAdminDashboard"),
         loadFeature("[data-admin-ai-cache]", "./modules/admin-ai-cache.js?v=2.1", "initAdminAiCache"),
-        loadFeature("[data-admin-moderation]", "./modules/admin-moderation.js?v=1.0", "initAdminModeration"),
+        loadFeature("[data-admin-moderation]", "./modules/admin-moderation.js?v=1.2", "initAdminModeration"),
         loadFeature("[data-user-dashboard]", "./modules/user-dashboard.js?v=1.0", "initUserDashboard"),
         loadFeature("[data-document-rankings]", "./modules/document-rankings.js?v=7.0", "initDocumentRankings"),
         loadFeature("[data-profile-page]", "./modules/profile.js", "initProfile"),

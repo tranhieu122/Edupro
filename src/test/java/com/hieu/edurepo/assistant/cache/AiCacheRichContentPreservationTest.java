@@ -11,7 +11,6 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -134,11 +133,11 @@ class AiCacheRichContentPreservationTest {
         // Test 8: JSON field-by-field parity between Cache Miss and Cache Hit
         JsonNode missJson = objectMapper.readTree(objectMapper.writeValueAsString(originalMissAnswer));
         JsonNode hitJson = objectMapper.readTree(objectMapper.writeValueAsString(exactAnswer));
-        assertThat(hitJson.get("code").asText()).isEqualTo(missJson.get("code").asText());
-        assertThat(hitJson.get("status").asText()).isEqualTo(missJson.get("status").asText());
-        assertThat(hitJson.get("answer").asText()).isEqualTo(missJson.get("answer").asText());
-        assertThat(hitJson.get("source").asText()).isEqualTo(missJson.get("source").asText());
-        assertThat(hitJson.get("intent").asText()).isEqualTo(missJson.get("intent").asText());
+        assertThat(hitJson.get("code").asString()).isEqualTo(missJson.get("code").asString());
+        assertThat(hitJson.get("status").asString()).isEqualTo(missJson.get("status").asString());
+        assertThat(hitJson.get("answer").asString()).isEqualTo(missJson.get("answer").asString());
+        assertThat(hitJson.get("source").asString()).isEqualTo(missJson.get("source").asString());
+        assertThat(hitJson.get("intent").asString()).isEqualTo(missJson.get("intent").asString());
         assertThat(hitJson.get("total").asInt()).isEqualTo(missJson.get("total").asInt());
         assertThat(hitJson.get("sources")).isEqualTo(missJson.get("sources"));
         assertThat(hitJson.get("documents")).isEqualTo(missJson.get("documents"));
@@ -222,5 +221,86 @@ class AiCacheRichContentPreservationTest {
 
         var userReq = new AiResponseCacheService.LookupRequest(q, "HYBRID", false, false, null, false, "HYBRID");
         assertThat(cacheService.lookup(userReq).hit()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Test 10: Fenced roadmap, resources, time-split JSON blocks and GFM checklists survive full L1/L2 cache round-trip")
+    void visualRoadmapFencesAndChecklistsSurviveCacheRoundTrip() throws Exception {
+        String visualRoadmapMd = """
+                Chào bạn! Dưới đây là lộ trình 7 tháng dành cho Backend Developer từ người mới bắt đầu (~750 giờ học).
+
+                ## 1. Tổng quan lộ trình 7 tháng
+                ```roadmap
+                {"title":"Lộ trình Backend 7 tháng","steps":[{"period":"Tháng 1","title":"Java Core & OOP","subtitle":"Biến, Collections, List<String>","color":"teal"},{"period":"Tháng 2","title":"SQL & MySQL","subtitle":"Thiết kế CSDL chuẩn hóa","color":"blue"}]}
+                ```
+
+                ## 2. Khóa học và giáo trình theo từng tháng
+                ### Tháng 1: Nền tảng Java Core & OOP
+                ```resources
+                {"items":[{"title":"Giáo trình Java Core","provider":"EduRepo","description":"Nền tảng Java từ con số 0","url":"/view/101","linkLabel":"Xem trong EduRepo","coverUrl":"/documents/101/cover","badge":"EduRepo","accent":"blue"},{"title":"Spring Boot Official Guide","provider":"Spring","description":"Tài liệu chính thức","url":"https://docs.spring.io/spring-boot/","linkLabel":"Đọc giáo trình","badge":"Giáo trình","accent":"teal"}]}
+                ```
+                **Kết quả cuối tháng:** Xây dựng ứng dụng CLI quản lý thư viện bằng Java.
+
+                ## 3. Phân bổ thời gian học mỗi ngày
+                ```time-split
+                {"total":"4 giờ/ngày","segments":[{"label":"Lý thuyết & đọc giáo trình","minutes":60,"duration":"60 phút","color":"slate"},{"label":"Code thực hành","minutes":120,"duration":"120 phút","color":"blue"},{"label":"Dự án & ôn tập","minutes":60,"duration":"60 phút","color":"teal"}]}
+                ```
+
+                ## 4. Checklist mục tiêu sau 7 tháng
+                - [ ] Thành thạo Java Core, OOP và Collections (`List<String>`, `Map<K, V>`)
+                - [ ] Thiết kế CSDL quan hệ chuẩn 3NF và tối ưu truy vấn SQL
+                - [ ] Xây dựng REST API hoàn chỉnh với Spring Boot, Spring Security và JUnit 5
+
+                ## 5. Định hướng riêng dành cho bạn
+                Hãy ưu tiên code đều đặn mỗi ngày và đẩy dự án lên GitHub để tạo portfolio thực tế.
+                """;
+
+        AssistantData.GlobalAnswer visualAnswer = new AssistantData.GlobalAnswer(
+                visualRoadmapMd, "ANSWER", List.of(), "HYBRID_RESEARCH",
+                true, "HYBRID_RESEARCH", "HYBRID", visualRoadmapMd,
+                List.of(), 2, "gemini-3.5-flash-lite", "STANDARD",
+                "hybrid_research", true, 0.95, "GLOBAL"
+        );
+
+        String q = "Lộ trình học Java Backend 7 tháng kèm khóa học và giáo trình cho người mới bắt đầu";
+        var req = new AiResponseCacheService.LookupRequest(q, "HYBRID", true, false, null, false, "HYBRID");
+        var miss = cacheService.lookup(req);
+        assertThat(miss.hit()).isFalse();
+        cacheService.store(req, miss, visualAnswer, 2100L);
+
+        // Verify L1 exact hit preserves fenced JSON + GFM checklists
+        var l1Hit = cacheService.lookup(req);
+        assertThat(l1Hit.hit()).isTrue();
+        assertThat(l1Hit.answer().answer()).isEqualTo(visualRoadmapMd);
+
+        // Wipe memory caches to force L2 MySQL deserialization round-trip
+        cacheService.clearAllMemoryCaches();
+        var l2Hit = cacheService.lookup(req);
+        assertThat(l2Hit.hit()).isTrue();
+        assertThat(l2Hit.layer()).isEqualTo("L2_MYSQL");
+        String restored = l2Hit.answer().answer();
+        assertThat(restored)
+                .contains("```roadmap")
+                .contains("```resources")
+                .contains("```time-split")
+                .contains("- [ ] Thành thạo Java Core, OOP và Collections (`List<String>`, `Map<K, V>`)")
+                .contains("- [ ] Xây dựng REST API hoàn chỉnh với Spring Boot, Spring Security và JUnit 5");
+
+        // Parse each restored fenced JSON block to verify zero corruption
+        var roadmapMatcher = java.util.regex.Pattern.compile("(?s)```roadmap\\s*\\n(.*?)\\n```").matcher(restored);
+        assertThat(roadmapMatcher.find()).isTrue();
+        assertThat(objectMapper.readTree(roadmapMatcher.group(1)).path("steps")).hasSize(2);
+
+        var resourcesMatcher = java.util.regex.Pattern.compile("(?s)```resources\\s*\\n(.*?)\\n```").matcher(restored);
+        assertThat(resourcesMatcher.find()).isTrue();
+        JsonNode resItems = objectMapper.readTree(resourcesMatcher.group(1)).path("items");
+        assertThat(resItems).hasSize(2);
+        assertThat(resItems.get(0).path("url").asString()).isEqualTo("/view/101");
+        assertThat(resItems.get(0).path("coverUrl").asString()).isEqualTo("/documents/101/cover");
+        assertThat(resItems.get(1).path("url").asString()).isEqualTo("https://docs.spring.io/spring-boot/");
+
+        var timeSplitMatcher = java.util.regex.Pattern.compile("(?s)```time-split\\s*\\n(.*?)\\n```").matcher(restored);
+        assertThat(timeSplitMatcher.find()).isTrue();
+        assertThat(objectMapper.readTree(timeSplitMatcher.group(1)).path("segments")).hasSize(3);
     }
 }
