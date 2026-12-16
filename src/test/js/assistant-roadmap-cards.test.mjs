@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    extractAgentConfirmationActions,
     extractMonogram,
     isRichCardFenceLang,
     parseResourcesJsonBlock,
     parseRoadmapJsonBlock,
     parseTimeSplitJsonBlock,
+    renderAgentConfirmationBar,
     sanitizeCoverUrl,
     sanitizeResourceLinkUrl,
 } from '../../main/resources/static/js/assistant-roadmap-cards.js';
@@ -557,4 +559,39 @@ test('kpi-strip and interactive week-plan accordion render safely and update liv
     const streamPrep = prepareStreamingMarkdown('## Lịch học\n```week-plan\n{"days":[{"day":"Ngày 1"');
     assert.equal(streamPrep.hasIncompleteRichCard, true);
     assert.equal(streamPrep.incompleteRichCardType, 'week-plan');
+});
+
+test('extractAgentConfirmationActions and renderAgentConfirmationBar support one-click confirm/cancel and StudyActions', () => {
+    const token = 'agcfm_0123456789abcdef0123456789abcdef';
+    const previewMd = `### Yêu cầu xác nhận trước khi thực thi\n- Mã xác nhận: \`${token}\`\nGửi **Xác nhận ${token}** để thực thi.`;
+    const spec = extractAgentConfirmationActions(previewMd);
+    assert.equal(spec?.kind, 'CONFIRMATION_GATE');
+    assert.equal(spec?.actions.length, 2);
+    assert.equal(spec?.actions[0].prompt, `Xác nhận ${token}`);
+    assert.equal(spec?.actions[1].prompt, `Hủy ${token}`);
+
+    // Already confirmed / cancelled / expired responses do NOT show confirm buttons again
+    assert.equal(extractAgentConfirmationActions(`Đã hủy yêu cầu chờ xác nhận \`${token}\`.`), null);
+    assert.equal(extractAgentConfirmationActions(`Mã xác nhận \`${token}\` không tồn tại hoặc đã hết hạn.`), null);
+
+    // One-click button fires prompt once and disables both buttons
+    const sent = [];
+    const bar = renderAgentConfirmationBar(doc, spec, (prompt) => sent.push(prompt));
+    const buttons = flatten(bar).filter(e => e.tag === 'button');
+    assert.equal(buttons.length, 2);
+    buttons[0].events.click();
+    buttons[0].events.click(); // duplicate click ignored
+    assert.deepEqual(sent, [`Xác nhận ${token}`]);
+    assert.equal(buttons[0].disabled, true);
+    assert.equal(buttons[1].disabled, true);
+
+    // StudyActions consent tokens also render one-click quick buttons
+    const studySpec = extractAgentConfirmationActions(
+        'Trong 20 phút, gửi **Tạo bộ sưu tập abcdef1234** để lưu hoặc **Lưu mục tiêu abcdef1234** để ghi nhớ.'
+    );
+    assert.equal(studySpec?.kind, 'STUDY_ACTIONS');
+    assert.deepEqual(studySpec?.actions.map(a => a.prompt), [
+        'Tạo bộ sưu tập abcdef1234',
+        'Lưu mục tiêu abcdef1234',
+    ]);
 });

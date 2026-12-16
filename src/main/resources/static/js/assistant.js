@@ -8,6 +8,7 @@ import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
 import { renderStructuredBlocks } from './assistant-mentor.js?v=10.0';
 import { insertResourceCard } from './assistant-resource-layout.js?v=11.0';
+import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './assistant-roadmap-cards.js?v=12.8';
 import { classifyResponseLayout, deduplicateSources, polishNaturalOpeningText, sanitizeSafeImageUrl, sanitizeSafeUrl } from './assistant-adaptive-layout.js?v=11.0';
 
 const $ = id => document.getElementById(id);
@@ -2410,6 +2411,25 @@ function renderMessage(message, fragment) {
             }
         });
         if (mentorContainer) article.append(mentorContainer);
+    }
+
+    if (message.role === 'ASSISTANT' && typeof message.content === 'string') {
+        const confirmSpec = extractAgentConfirmationActions(message.content);
+        if (confirmSpec) {
+            const confirmBar = renderAgentConfirmationBar(document, confirmSpec, (promptText) => {
+                if ($('question')) {
+                    $('question').value = promptText;
+                    updateSendBtnState();
+                    const form = $('question-form');
+                    if (form && typeof form.requestSubmit === 'function') {
+                        form.requestSubmit();
+                    } else if ($('send')) {
+                        $('send').click();
+                    }
+                }
+            });
+            if (confirmBar) article.append(confirmBar);
+        }
     }
 
     applyAdaptiveLayoutTag(article, body, message);

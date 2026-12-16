@@ -180,6 +180,13 @@ public class BoundedAgentOrchestrator {
                         List.of(), List.of(), 0, 0, dur, null);
             }
         }
+
+        // Chat-inline confirmation / cancellation for pending confirmation-gated write actions ("Xác nhận agcfm_..." / "Hủy agcfm_...")
+        AgentOutcome inlineConfirmOutcome = tryHandleInlineConfirmationCommand(
+                actorId, actorRoles, isAdmin, question, startedNanos, safeListener);
+        if (inlineConfirmOutcome != null) {
+            return inlineConfirmOutcome;
+        }
         var planning = planner.plan(question, isAdmin, scopedDocumentId, priorSessionDocuments);
         TaskPlan plan = planning.plan();
 
@@ -821,17 +828,137 @@ public class BoundedAgentOrchestrator {
         return new AggregationOutput(sb.toString().strip(), primarySource, cards);
     }
 
+    private AgentOutcome tryHandleInlineConfirmationCommand(
+            long actorId,
+            Set<RoleName> actorRoles,
+            boolean isAdmin,
+            String question,
+            long startedNanos,
+            AdminWebResearchService.StreamListener safeListener
+    ) {
+        if (question == null || question.isBlank() || confirmationGate == null) {
+            return null;
+        }
+        String trimmed = question.strip();
+        var confirmMatch = java.util.regex.Pattern
+                .compile("(?iu)^(?:xác\\s+nhận|xac\\s+nhan|confirm)\\s+(agcfm_[a-f0-9]{16,64})$")
+                .matcher(trimmed);
+        if (confirmMatch.matches()) {
+            String token = confirmMatch.group(1).strip();
+            var pendingOpt = confirmationGate.peek(token, actorId);
+            if (pendingOpt.isEmpty()) {
+                long dur = elapsedMs(startedNanos);
+                return new AgentOutcome(true, "cfm_" + UUID.randomUUID().toString().substring(0, 8),
+                        ExecutionMode.MODE_3_SINGLE_TOOL, AgentState.BLOCKED,
+                        "Mã xác nhận `" + token + "` không tồn tại, đã hết hạn, đã được dùng hoặc không thuộc tài khoản của bạn.",
+                        "CONFIRMATION_TOKEN_INVALID", "AGENT_CONFIRMATION", "CONFIRMATION_GATE",
+                        List.of(), List.of(), 0, 0, dur, null);
+            }
+            var rec = pendingOpt.get();
+            ToolResult res = confirmPendingAction(actorId, actorRoles, isAdmin, token, rec.toolId(), rec.frozenArgs());
+            long dur = elapsedMs(startedNanos);
+            AgentState finalState = res.isSuccess() ? AgentState.COMPLETED
+                    : (res.status() == ToolStatus.DENIED ? AgentState.BLOCKED : AgentState.FAILED);
+            String msg = String.valueOf(res.data().getOrDefault("message",
+                    res.isSuccess() ? "Đã thực thi thao tác đã xác nhận." : "Không thể thực thi thao tác đã xác nhận."));
+            safeListener.onStage(res.isSuccess() ? "TASK_COMPLETED" : "TASK_BLOCKED", msg, 1);
+            monitoring.recordAgent6Task(ExecutionMode.MODE_3_SINGLE_TOOL.name(), finalState.name(), 1, 0, dur,
+                    finalState == AgentState.BLOCKED, false);
+            return new AgentOutcome(true, "cfm_" + UUID.randomUUID().toString().substring(0, 8),
+                    ExecutionMode.MODE_3_SINGLE_TOOL, finalState,
+                    msg, res.isSuccess() ? "AGENT_CONFIRMED" : (res.errorCode() != null ? res.errorCode() : "CONFIRM_FAILED"),
+                    "AGENT_CONFIRMATION", res.source(),
+                    List.of(),
+                    List.of(new AgentTraceStep("step_confirm", rec.toolId(), rec.toolId(),
+                            res.status().name(), res.executionTimeMs(), 1, res.source(), res.errorCode())),
+                    1, 0, dur, null);
+        }
+
+        var cancelMatch = java.util.regex.Pattern
+                .compile("(?iu)^(?:hủy|huy|cancel)\\s+(agcfm_[a-f0-9]{16,64})$")
+                .matcher(trimmed);
+        if (cancelMatch.matches()) {
+            String token = cancelMatch.group(1).strip();
+            boolean cancelled = confirmationGate.cancel(token, actorId);
+            long dur = elapsedMs(startedNanos);
+            String msg = cancelled
+                    ? "Đã hủy yêu cầu chờ xác nhận `" + token + "`. Không có thay đổi nào được ghi."
+                    : "Không tìm thấy yêu cầu chờ xác nhận `" + token + "` thuộc tài khoản của bạn.";
+            return new AgentOutcome(true, "cancel_" + UUID.randomUUID().toString().substring(0, 8),
+                    ExecutionMode.MODE_3_SINGLE_TOOL, cancelled ? AgentState.CANCELLED : AgentState.BLOCKED,
+                    msg, cancelled ? "CONFIRMATION_CANCELLED" : "CONFIRMATION_TOKEN_INVALID",
+                    "AGENT_CONFIRMATION", "CONFIRMATION_GATE",
+                    List.of(), List.of(), 0, 0, dur, null);
+        }
+        return null;
+    }
+
     @SuppressWarnings("unchecked")
     private static String formatConfirmationMarkdown(Map<String, Object> payload) {
         Map<String, Object> preview = payload.get("preview") instanceof Map<?, ?> m
                 ? (Map<String, Object>) m : Map.of();
-        return "### Yêu cầu xác nhận trước khi thực thi\n\n"
-                + "- **Hành động:** " + payload.getOrDefault("actionSummary", "") + "\n"
-                + "- **Tiêu đề bản nháp:** " + preview.getOrDefault("title", "") + "\n"
-                + "- **Danh mục dự kiến:** " + preview.getOrDefault("category", "") + "\n"
-                + "- **Chế độ an toàn:** Bản nháp (`DRAFT`), **không tự động phê duyệt hay xuất bản**.\n"
-                + "- **Mã xác nhận (hiệu lực 5 phút):** `" + payload.getOrDefault("confirmationToken", "") + "`\n\n"
-                + "Xác nhận qua API `/api/assistant/agent/confirm` hoặc tải tệp trực tiếp tại [Trang nộp học liệu](/documents/upload).";
+        String toolId = String.valueOf(payload.getOrDefault("toolId", ""));
+        String token = String.valueOf(payload.getOrDefault("confirmationToken", ""));
+        StringBuilder sb = new StringBuilder();
+        sb.append("### Yêu cầu xác nhận trước khi thực thi\n\n")
+                .append("- **Hành động:** ").append(payload.getOrDefault("actionSummary", "")).append("\n");
+
+        if (AgentDeterministicTools.TOOL_CREATE_COLLECTION.equals(toolId)) {
+            sb.append("- **Tên bộ sưu tập:** ").append(preview.getOrDefault("name", "")).append("\n");
+            if (payload.get("verifiedDocumentTitles") instanceof List<?> titles && !titles.isEmpty()) {
+                sb.append("- **Học liệu đã xác minh (").append(titles.size()).append("):** ")
+                        .append(String.join(", ", titles.stream().map(String::valueOf).toList())).append("\n");
+            } else if (preview.get("documentIds") instanceof List<?> ids && !ids.isEmpty()) {
+                sb.append("- **Số học liệu đính kèm:** ").append(ids.size()).append("\n");
+            }
+            sb.append("- **Chế độ an toàn:** Chỉ ghi vào Thư viện cá nhân sau khi bạn xác nhận một lần.\n")
+                    .append("- **Mã xác nhận (hiệu lực 5 phút):** `").append(token).append("`\n\n")
+                    .append("Gửi **`Xác nhận ").append(token).append("`** để thực thi, **`Hủy ").append(token)
+                    .append("`** để bỏ qua, hoặc xác nhận qua API `/api/assistant/agent/confirm`.");
+            return sb.toString();
+        }
+
+        if (AgentDeterministicTools.TOOL_BOOKMARK_DOCUMENTS.equals(toolId)) {
+            if (payload.get("verifiedDocumentTitles") instanceof List<?> titles && !titles.isEmpty()) {
+                sb.append("- **Học liệu đã xác minh (").append(titles.size()).append("):** ")
+                        .append(String.join(", ", titles.stream().map(String::valueOf).toList())).append("\n");
+            } else if (preview.get("documentIds") instanceof List<?> ids && !ids.isEmpty()) {
+                sb.append("- **Số học liệu sẽ đánh dấu:** ").append(ids.size()).append("\n");
+            }
+            sb.append("- **Chế độ an toàn:** Chỉ thêm vào danh sách Yêu thích của bạn sau khi xác nhận (không gỡ các mục đã lưu trước đó).\n")
+                    .append("- **Mã xác nhận (hiệu lực 5 phút):** `").append(token).append("`\n\n")
+                    .append("Gửi **`Xác nhận ").append(token).append("`** để thực thi, **`Hủy ").append(token)
+                    .append("`** để bỏ qua, hoặc xác nhận qua API `/api/assistant/agent/confirm`.");
+            return sb.toString();
+        }
+
+        if (AgentDeterministicTools.TOOL_UPDATE_LEARNING_PLAN.equals(toolId)) {
+            Map<String, Object> cur = payload.get("currentProfile") instanceof Map<?, ?> m
+                    ? (Map<String, Object>) m : Map.of();
+            if (preview.containsKey("careerGoal")) {
+                sb.append("- **Mục tiêu học:** `").append(cur.getOrDefault("careerGoal", "Chưa đặt"))
+                        .append("` → **").append(preview.get("careerGoal")).append("**\n");
+            }
+            if (preview.containsKey("hoursPerWeek")) {
+                sb.append("- **Quỹ thời gian:** `").append(cur.getOrDefault("hoursPerWeek", ""))
+                        .append(" giờ/tuần` → **").append(preview.get("hoursPerWeek")).append(" giờ/tuần**\n");
+            }
+            if (preview.containsKey("learningStyle")) {
+                sb.append("- **Phong cách học:** **").append(preview.get("learningStyle")).append("**\n");
+            }
+            sb.append("- **Chế độ an toàn:** Chỉ cập nhật hồ sơ cá nhân của chính bạn sau khi xác nhận.\n")
+                    .append("- **Mã xác nhận (hiệu lực 5 phút):** `").append(token).append("`\n\n")
+                    .append("Gửi **`Xác nhận ").append(token).append("`** để lưu thay đổi, **`Hủy ").append(token)
+                    .append("`** để bỏ qua, hoặc xác nhận qua API `/api/assistant/agent/confirm`.");
+            return sb.toString();
+        }
+
+        sb.append("- **Tiêu đề bản nháp:** ").append(preview.getOrDefault("title", "")).append("\n")
+                .append("- **Danh mục dự kiến:** ").append(preview.getOrDefault("category", "")).append("\n")
+                .append("- **Chế độ an toàn:** Bản nháp (`DRAFT`), **không tự động phê duyệt hay xuất bản**.\n")
+                .append("- **Mã xác nhận (hiệu lực 5 phút):** `").append(token).append("`\n\n")
+                .append("Gửi **`Xác nhận ").append(token).append("`** hoặc xác nhận qua API `/api/assistant/agent/confirm`, hoặc tải tệp trực tiếp tại [Trang nộp học liệu](/documents/upload).");
+        return sb.toString();
     }
 
     private static ToolResult firstSuccess(Map<String, ToolResult> results) {

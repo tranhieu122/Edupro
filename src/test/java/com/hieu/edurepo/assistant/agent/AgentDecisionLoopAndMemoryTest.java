@@ -3,13 +3,26 @@ package com.hieu.edurepo.assistant.agent;
 import com.hieu.edurepo.assistant.agent.AgentModels.*;
 import com.hieu.edurepo.assistant.config.AssistantProperties;
 import com.hieu.edurepo.assistant.dto.DocumentCardDto;
+import com.hieu.edurepo.assistant.dto.DocumentSearchRequest;
+import com.hieu.edurepo.assistant.dto.DocumentSearchResponse;
 import com.hieu.edurepo.assistant.memory.SessionTaskStateEntity;
 import com.hieu.edurepo.assistant.memory.SessionTaskStateService;
 import com.hieu.edurepo.assistant.mentor.InterestDetectionService;
+import com.hieu.edurepo.assistant.mentor.LearningProfileService;
+import com.hieu.edurepo.assistant.mentor.MentorDtos;
 import com.hieu.edurepo.assistant.mentor.entity.UserInterestEntity;
+import com.hieu.edurepo.assistant.mentor.entity.UserLearningProfileEntity;
 import com.hieu.edurepo.assistant.provider.*;
+import com.hieu.edurepo.assistant.retrieval.CatalogSearchService;
 import com.hieu.edurepo.assistant.service.AdminWebResearchService.StreamListener;
+import com.hieu.edurepo.entity.Document;
+import com.hieu.edurepo.entity.DocumentCollection;
+import com.hieu.edurepo.entity.User;
+import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.RoleName;
+import com.hieu.edurepo.repository.DocumentRepository;
+import com.hieu.edurepo.repository.UserRepository;
+import com.hieu.edurepo.service.LibraryService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -271,5 +284,299 @@ class AgentDecisionLoopAndMemoryTest {
         assertEquals("INVALID", outcome.code());
         assertFalse(promptsSeen.get(0).contains("search_internet"), "search_internet must not be exposed to USER");
         assertFalse(executedTools.contains(AgentDeterministicTools.TOOL_SEARCH_INTERNET), "USER must never execute search_internet");
+    }
+
+    @Test
+    void confirmationGatedCreateCollectionBlocksSilentWriteCrossUserAndReplay() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        var docRepo = mock(DocumentRepository.class);
+        var pubDoc = new Document();
+        pubDoc.setId(10L);
+        pubDoc.setTitle("Giáo trình Java Core");
+        pubDoc.setStatus(DocumentStatus.PUBLISHED);
+        var draftDoc = new Document();
+        draftDoc.setId(11L);
+        draftDoc.setTitle("Tài liệu nháp chưa duyệt");
+        draftDoc.setStatus(DocumentStatus.DRAFT);
+        when(docRepo.findById(10L)).thenReturn(Optional.of(pubDoc));
+        when(docRepo.findById(11L)).thenReturn(Optional.of(draftDoc));
+
+        var userRepo = mock(UserRepository.class);
+        var actor = mock(User.class);
+        when(actor.isEnabled()).thenReturn(true);
+        when(actor.getDeletedAt()).thenReturn(null);
+        when(userRepo.findById(1L)).thenReturn(Optional.of(actor));
+
+        var library = mock(LibraryService.class);
+        var created = new DocumentCollection();
+        created.setId(77L);
+        created.setName("Java Tuần 1");
+        when(library.createCollection(eq(actor), eq("Java Tuần 1"), anyString())).thenReturn(created);
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                null, docRepo, null, userRepo, null, null, null, library, null,
+                new LocalCalculationEngine(), gate, guard, mapper, null);
+        var registry = new AgentToolRegistry(guard, handlers);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), registry, guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+
+        try {
+            List<DocumentCardDto> priorDocs = List.of(
+                    new DocumentCardDto(10L, "Giáo trình Java Core", "", "", "", 4.9, 5L, 20L, 15L, "", "/view/10", ""),
+                    new DocumentCardDto(11L, "Tài liệu nháp chưa duyệt", "", "", "", 0.0, 0L, 0L, 0L, "", "/view/11", "")
+            );
+
+            // Step 1: Preview pauses at WAITING_FOR_CONFIRMATION with zero DB writes
+            AgentOutcome preview = orchestrator.execute(
+                    1L, Set.of(RoleName.USER), false, "sid-col", "req-1", null,
+                    "Tạo bộ sưu tập \"Java Tuần 1\" từ các tài liệu vừa tìm", null, priorDocs, StreamListener.noop());
+            assertEquals(AgentState.WAITING_FOR_CONFIRMATION, preview.finalState());
+            assertNotNull(preview.confirmationRequest());
+            String token = String.valueOf(preview.confirmationRequest().get("confirmationToken"));
+            assertTrue(token.startsWith("agcfm_"));
+            assertTrue(preview.answerMarkdown().contains("Xác nhận " + token));
+            verify(library, never()).createCollection(any(), any(), any());
+
+            // Step 2: Cross-user confirmation attempt is BLOCKED
+            AgentOutcome crossUser = orchestrator.execute(
+                    99L, Set.of(RoleName.USER), false, "sid-col", "req-2", null,
+                    "Xác nhận " + token, null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.BLOCKED, crossUser.finalState());
+            verify(library, never()).createCollection(any(), any(), any());
+
+            // Step 3: Owner confirms inline -> creates collection & adds ONLY published doc 10 (skips pending doc 11)
+            AgentOutcome confirmed = orchestrator.execute(
+                    1L, Set.of(RoleName.USER), false, "sid-col", "req-3", null,
+                    "Xác nhận " + token, null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.COMPLETED, confirmed.finalState());
+            assertTrue(confirmed.answerMarkdown().contains("Java Tuần 1"));
+            verify(library, times(1)).createCollection(eq(actor), eq("Java Tuần 1"), anyString());
+            verify(library, times(1)).addToCollection(77L, 10L, 1L);
+            verify(library, never()).addToCollection(77L, 11L, 1L);
+
+            // Step 4: Replay is rejected
+            AgentOutcome replay = orchestrator.execute(
+                    1L, Set.of(RoleName.USER), false, "sid-col", "req-4", null,
+                    "Xác nhận " + token, null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.BLOCKED, replay.finalState());
+            verify(library, times(1)).createCollection(eq(actor), eq("Java Tuần 1"), anyString());
+        } finally {
+            orchestrator.shutdown();
+        }
+    }
+
+    @Test
+    void confirmationGatedUpdateLearningPlanSupportsPreviewConfirmAndCancel() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        var profiles = mock(LearningProfileService.class);
+        var current = new UserLearningProfileEntity(5L);
+        current.setCareerGoal("Backend cơ bản");
+        current.setHoursPerWeek(6);
+        when(profiles.getOrCreateProfile(5L)).thenReturn(current);
+
+        var updated = new UserLearningProfileEntity(5L);
+        updated.setCareerGoal("Java Backend Developer");
+        updated.setHoursPerWeek(12);
+        updated.setMemoryVersion(2L);
+        when(profiles.updateProfile(eq(5L), any(MentorDtos.UpdateProfileRequest.class))).thenReturn(updated);
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                null, null, null, null, null, null, profiles, null, null,
+                new LocalCalculationEngine(), gate, guard, mapper, null);
+        var registry = new AgentToolRegistry(guard, handlers);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), registry, guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+
+        try {
+            // 1. Preview pauses with before -> after diff, zero mutation
+            AgentOutcome preview = orchestrator.execute(
+                    5L, Set.of(RoleName.USER), false, "sid-plan", "req-p1", null,
+                    "Cập nhật kế hoạch học: mục tiêu \"Java Backend Developer\", 12 giờ/tuần",
+                    null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.WAITING_FOR_CONFIRMATION, preview.finalState());
+            String token = String.valueOf(preview.confirmationRequest().get("confirmationToken"));
+            assertTrue(preview.answerMarkdown().contains("Java Backend Developer"));
+            assertTrue(preview.answerMarkdown().contains("12 giờ/tuần"));
+            verify(profiles, never()).updateProfile(anyLong(), any());
+
+            // 2. Owner confirms -> updates profile exactly once
+            AgentOutcome confirmed = orchestrator.execute(
+                    5L, Set.of(RoleName.USER), false, "sid-plan", "req-p2", null,
+                    "Xác nhận " + token, null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.COMPLETED, confirmed.finalState());
+            verify(profiles, times(1)).updateProfile(eq(5L), argThat(r ->
+                    "Java Backend Developer".equals(r.careerGoal()) && Integer.valueOf(12).equals(r.hoursPerWeek())));
+
+            // 3. Cancel flow leaves profile untouched
+            AgentOutcome preview2 = orchestrator.execute(
+                    5L, Set.of(RoleName.USER), false, "sid-plan", "req-p3", null,
+                    "Đổi thời gian học lên 15 giờ/tuần", null, List.of(), StreamListener.noop());
+            String token2 = String.valueOf(preview2.confirmationRequest().get("confirmationToken"));
+            AgentOutcome cancelled = orchestrator.execute(
+                    5L, Set.of(RoleName.USER), false, "sid-plan", "req-p4", null,
+                    "Hủy " + token2, null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.CANCELLED, cancelled.finalState());
+            verify(profiles, times(1)).updateProfile(anyLong(), any());
+        } finally {
+            orchestrator.shutdown();
+        }
+    }
+
+    @Test
+    void generalizedAgentRoutingSupportsDeepResearchWithoutHijackingWriteCommands() {
+        var planner = new AgentTaskPlanner(new AgentPermissionGuard(), new AssistantProperties());
+        assertTrue(planner.studyRequest(
+                "Tìm tài liệu Spring Security và JWT, so sánh nội dung và đề xuất bài tập", null));
+        assertFalse(planner.studyRequest(
+                "Tạo bộ sưu tập \"Java Tuần 1\" từ các tài liệu vừa tìm", null));
+        assertFalse(planner.studyRequest(
+                "Cập nhật kế hoạch học: mục tiêu \"Java Backend\", 10 giờ/tuần", null));
+        assertFalse(planner.studyRequest(
+                "Tìm 3 tài liệu Java rồi lưu vào yêu thích", null));
+    }
+
+    @Test
+    void multiStepSearchThenCreateCollectionChainsRealDocumentsBeforeConfirmation() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        var catalog = mock(CatalogSearchService.class);
+        var card1 = new DocumentCardDto(21L, "Spring Boot Thực Chiến", "", "", "", 4.9, 12L, 300L, 120L, "", "/view/21", "");
+        var card2 = new DocumentCardDto(22L, "Spring Security & JWT", "", "", "", 4.8, 9L, 210L, 95L, "", "/view/22", "");
+        when(catalog.search(any(DocumentSearchRequest.class), anyString(), any()))
+                .thenReturn(new DocumentSearchResponse(true, "Spring Boot", "MOST_DOWNLOADED", "DATABASE", List.of(card1, card2), 2));
+
+        var docRepo = mock(DocumentRepository.class);
+        var d21 = new Document();
+        d21.setId(21L);
+        d21.setTitle("Spring Boot Thực Chiến");
+        d21.setStatus(DocumentStatus.PUBLISHED);
+        var d22 = new Document();
+        d22.setId(22L);
+        d22.setTitle("Spring Security & JWT");
+        d22.setStatus(DocumentStatus.PUBLISHED);
+        when(docRepo.findById(21L)).thenReturn(Optional.of(d21));
+        when(docRepo.findById(22L)).thenReturn(Optional.of(d22));
+
+        var userRepo = mock(UserRepository.class);
+        var actor = mock(User.class);
+        when(actor.isEnabled()).thenReturn(true);
+        when(actor.getDeletedAt()).thenReturn(null);
+        when(userRepo.findById(7L)).thenReturn(Optional.of(actor));
+
+        var library = mock(LibraryService.class);
+        var created = new DocumentCollection();
+        created.setId(88L);
+        created.setName("Spring Boot Top 3");
+        when(library.createCollection(eq(actor), eq("Spring Boot Top 3"), anyString())).thenReturn(created);
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                catalog, docRepo, null, userRepo, null, null, null, library, null,
+                new LocalCalculationEngine(), gate, guard, mapper, null);
+        var registry = new AgentToolRegistry(guard, handlers);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), registry, guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+
+        try {
+            // Single prompt chains step_search -> step_create_collection and pauses for confirmation
+            AgentOutcome preview = orchestrator.execute(
+                    7L, Set.of(RoleName.USER), false, "sid-chain", "req-c1", null,
+                    "Tìm 3 tài liệu Spring Boot tải nhiều nhất rồi tạo bộ sưu tập \"Spring Boot Top 3\"",
+                    null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.WAITING_FOR_CONFIRMATION, preview.finalState());
+            assertEquals(2, preview.toolCallsExecuted());
+            assertTrue(preview.answerMarkdown().contains("Spring Boot Thực Chiến"));
+            assertTrue(preview.answerMarkdown().contains("Spring Security & JWT"));
+            String token = String.valueOf(preview.confirmationRequest().get("confirmationToken"));
+            verify(library, never()).createCollection(any(), any(), any());
+
+            // Confirming creates collection with both chained documents
+            AgentOutcome confirmed = orchestrator.execute(
+                    7L, Set.of(RoleName.USER), false, "sid-chain", "req-c2", null,
+                    "Xác nhận " + token, null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.COMPLETED, confirmed.finalState());
+            verify(library, times(1)).createCollection(eq(actor), eq("Spring Boot Top 3"), anyString());
+            verify(library, times(1)).addToCollection(88L, 21L, 7L);
+            verify(library, times(1)).addToCollection(88L, 22L, 7L);
+        } finally {
+            orchestrator.shutdown();
+        }
+    }
+
+    @Test
+    void confirmationGatedBookmarkDocumentsIsIdempotentAndRequiresConsent() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        var catalog = mock(CatalogSearchService.class);
+        var card1 = new DocumentCardDto(31L, "Java Core", "", "", "", 4.7, 5L, 50L, 25L, "", "/view/31", "");
+        var card2 = new DocumentCardDto(32L, "SQL Cơ Bản", "", "", "", 4.6, 4L, 40L, 20L, "", "/view/32", "");
+        when(catalog.search(any(DocumentSearchRequest.class), anyString(), any()))
+                .thenReturn(new DocumentSearchResponse(true, "Java", "SEARCH", "DATABASE", List.of(card1, card2), 2));
+
+        var docRepo = mock(DocumentRepository.class);
+        var d31 = new Document();
+        d31.setId(31L);
+        d31.setTitle("Java Core");
+        d31.setStatus(DocumentStatus.PUBLISHED);
+        var d32 = new Document();
+        d32.setId(32L);
+        d32.setTitle("SQL Cơ Bản");
+        d32.setStatus(DocumentStatus.PUBLISHED);
+        when(docRepo.findById(31L)).thenReturn(Optional.of(d31));
+        when(docRepo.findById(32L)).thenReturn(Optional.of(d32));
+
+        var userRepo = mock(UserRepository.class);
+        var actor = mock(User.class);
+        when(actor.isEnabled()).thenReturn(true);
+        when(actor.getDeletedAt()).thenReturn(null);
+        when(userRepo.findById(9L)).thenReturn(Optional.of(actor));
+
+        var library = mock(LibraryService.class);
+        when(library.isBookmarked(9L, 31L)).thenReturn(false);
+        when(library.isBookmarked(9L, 32L)).thenReturn(true); // Already bookmarked -> must NOT toggle off!
+        when(library.toggleBookmark(actor, 31L)).thenReturn(true);
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                catalog, docRepo, null, userRepo, null, null, null, library, null,
+                new LocalCalculationEngine(), gate, guard, mapper, null);
+        var registry = new AgentToolRegistry(guard, handlers);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), registry, guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+
+        try {
+            AgentOutcome preview = orchestrator.execute(
+                    9L, Set.of(RoleName.USER), false, "sid-bm", "req-b1", null,
+                    "Tìm 2 tài liệu Java rồi lưu vào yêu thích", null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.WAITING_FOR_CONFIRMATION, preview.finalState());
+            String token = String.valueOf(preview.confirmationRequest().get("confirmationToken"));
+            verify(library, never()).toggleBookmark(any(), anyLong());
+
+            AgentOutcome confirmed = orchestrator.execute(
+                    9L, Set.of(RoleName.USER), false, "sid-bm", "req-b2", null,
+                    "Xác nhận " + token, null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.COMPLETED, confirmed.finalState());
+            assertTrue(confirmed.answerMarkdown().contains("**1**"));
+            verify(library, times(1)).toggleBookmark(actor, 31L);
+            verify(library, never()).toggleBookmark(actor, 32L);
+        } finally {
+            orchestrator.shutdown();
+        }
     }
 }

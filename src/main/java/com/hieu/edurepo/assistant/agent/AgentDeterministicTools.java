@@ -6,6 +6,7 @@ import com.hieu.edurepo.assistant.dto.DocumentSearchRequest;
 import com.hieu.edurepo.assistant.dto.DocumentSearchResponse;
 import com.hieu.edurepo.assistant.mcp.AssistantDataAuthorization;
 import com.hieu.edurepo.assistant.mentor.LearningProfileService;
+import com.hieu.edurepo.assistant.mentor.MentorDtos;
 import com.hieu.edurepo.assistant.mentor.entity.UserLearningProfileEntity;
 import com.hieu.edurepo.assistant.model.RoutingResult.CatalogSortType;
 import com.hieu.edurepo.assistant.retrieval.AssistantStore;
@@ -13,12 +14,15 @@ import com.hieu.edurepo.assistant.retrieval.CatalogSearchService;
 import com.hieu.edurepo.assistant.retrieval.DocumentRetrievalService;
 import com.hieu.edurepo.assistant.service.AdminWebResearchService;
 import com.hieu.edurepo.entity.Document;
+import com.hieu.edurepo.entity.DocumentCollection;
 import com.hieu.edurepo.entity.User;
 import com.hieu.edurepo.enums.DocumentStatus;
 import com.hieu.edurepo.enums.RoleName;
 import com.hieu.edurepo.repository.DocumentRepository;
 import com.hieu.edurepo.repository.DocumentReviewRepository;
 import com.hieu.edurepo.repository.UserRepository;
+import com.hieu.edurepo.service.LibraryService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,6 +32,7 @@ import java.sql.Timestamp;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Supplier;
 
 /**
  * Registers all 13 bounded, deterministic, permission-aware EduRepo AI Agent 6.0 tools.
@@ -49,6 +54,9 @@ public class AgentDeterministicTools {
     public static final String TOOL_GET_LEARNING_PROFILE = "get_learning_profile_summary";
     public static final String TOOL_RECOMMEND_DOCUMENTS = "recommend_documents";
     public static final String TOOL_SUBMIT_DOCUMENT_PREVIEW = "submit_document_draft_preview";
+    public static final String TOOL_CREATE_COLLECTION = "create_study_collection";
+    public static final String TOOL_BOOKMARK_DOCUMENTS = "bookmark_documents";
+    public static final String TOOL_UPDATE_LEARNING_PLAN = "update_learning_plan";
     public static final String TOOL_SEARCH_INTERNET = AgentPermissionGuard.TOOL_SEARCH_INTERNET;
     public static final String TOOL_EXPORT_REPORT = "export_report_contract";
 
@@ -68,20 +76,24 @@ public class AgentDeterministicTools {
             @Autowired(required = false) AssistantStore assistantStore,
             @Autowired(required = false) DocumentRetrievalService retrievalService,
             @Autowired(required = false) LearningProfileService learningProfileService,
+            ObjectProvider<LibraryService> libraryServiceProvider,
             @Autowired(required = false) AdminWebResearchService webResearchService,
             LocalCalculationEngine calculationEngine,
             AgentConfirmationGate confirmationGate,
             AgentPermissionGuard permissionGuard,
             ObjectMapper objectMapper
     ) {
+        Supplier<LibraryService> lazyLibrary = libraryServiceProvider == null
+                ? () -> null
+                : libraryServiceProvider::getIfAvailable;
         return createDefaultHandlers(
                 catalogSearchService, documentRepository, reviewRepository, userRepository,
-                assistantStore, retrievalService, learningProfileService, webResearchService,
+                assistantStore, retrievalService, learningProfileService, lazyLibrary, webResearchService,
                 calculationEngine, confirmationGate, permissionGuard, objectMapper, Clock.system(VIETNAM_ZONE)
         );
     }
 
-    /** Factory usable directly in Spring and in lightweight unit tests without Boot context. */
+    /** Backward-compatible 13-arg factory usable directly in lightweight unit tests without Boot context. */
     public static List<AgentToolHandler> createDefaultHandlers(
             CatalogSearchService catalogSearchService,
             DocumentRepository documentRepository,
@@ -90,6 +102,53 @@ public class AgentDeterministicTools {
             AssistantStore assistantStore,
             DocumentRetrievalService retrievalService,
             LearningProfileService learningProfileService,
+            AdminWebResearchService webResearchService,
+            LocalCalculationEngine calculationEngine,
+            AgentConfirmationGate confirmationGate,
+            AgentPermissionGuard permissionGuard,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
+        return createDefaultHandlers(
+                catalogSearchService, documentRepository, reviewRepository, userRepository,
+                assistantStore, retrievalService, learningProfileService, (Supplier<LibraryService>) () -> null, webResearchService,
+                calculationEngine, confirmationGate, permissionGuard, objectMapper, clock
+        );
+    }
+
+    /** Full factory including confirmation-gated personal library & learning-plan write tools. */
+    public static List<AgentToolHandler> createDefaultHandlers(
+            CatalogSearchService catalogSearchService,
+            DocumentRepository documentRepository,
+            DocumentReviewRepository reviewRepository,
+            UserRepository userRepository,
+            AssistantStore assistantStore,
+            DocumentRetrievalService retrievalService,
+            LearningProfileService learningProfileService,
+            LibraryService libraryService,
+            AdminWebResearchService webResearchService,
+            LocalCalculationEngine calculationEngine,
+            AgentConfirmationGate confirmationGate,
+            AgentPermissionGuard permissionGuard,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
+        return createDefaultHandlers(
+                catalogSearchService, documentRepository, reviewRepository, userRepository,
+                assistantStore, retrievalService, learningProfileService, () -> libraryService, webResearchService,
+                calculationEngine, confirmationGate, permissionGuard, objectMapper, clock
+        );
+    }
+
+    private static List<AgentToolHandler> createDefaultHandlers(
+            CatalogSearchService catalogSearchService,
+            DocumentRepository documentRepository,
+            DocumentReviewRepository reviewRepository,
+            UserRepository userRepository,
+            AssistantStore assistantStore,
+            DocumentRetrievalService retrievalService,
+            LearningProfileService learningProfileService,
+            Supplier<LibraryService> libraryServiceSupplier,
             AdminWebResearchService webResearchService,
             LocalCalculationEngine calculationEngine,
             AgentConfirmationGate confirmationGate,
@@ -112,6 +171,9 @@ public class AgentDeterministicTools {
         list.add(buildLearningProfileHandler(learningProfileService));
         list.add(buildRecommendDocumentsHandler(catalogSearchService, learningProfileService));
         list.add(buildSubmitDocumentPreviewHandler(confirmationGate));
+        list.add(buildCreateCollectionHandler(libraryServiceSupplier, documentRepository, userRepository, confirmationGate));
+        list.add(buildBookmarkDocumentsHandler(libraryServiceSupplier, documentRepository, userRepository, confirmationGate));
+        list.add(buildUpdateLearningPlanHandler(learningProfileService, confirmationGate));
         list.add(buildSearchInternetHandler(webResearchService));
         list.add(buildExportReportHandler(mapper));
         return Collections.unmodifiableList(list);
@@ -1103,6 +1165,433 @@ public class AgentDeterministicTools {
                 out.put("message", "Đã xác nhận bản nháp nộp tài liệu \"" + title
                         + "\". Vui lòng đính kèm tệp tại `/documents/upload` để gửi vào hàng chờ kiểm duyệt.");
                 return ToolResult.success(TOOL_SUBMIT_DOCUMENT_PREVIEW, out, "WORKFLOW", "agent:draft-confirmed", elapsedMs(t0), false);
+            }
+        };
+    }
+
+    private static AgentToolHandler buildCreateCollectionHandler(
+            Supplier<LibraryService> libraryServiceSupplier,
+            DocumentRepository documentRepository,
+            UserRepository userRepository,
+            AgentConfirmationGate confirmationGate
+    ) {
+        ToolMetadata meta = new ToolMetadata(
+                TOOL_CREATE_COLLECTION,
+                "Create Study Collection (Requires Confirmation)",
+                "Tạo bộ sưu tập học liệu cá nhân (cần xác nhận)",
+                "Tạo bộ sưu tập mới trong Thư viện cá nhân và thêm các học liệu đã công bố (PUBLISHED). Bắt buộc xác nhận một lần trước khi ghi dữ liệu.",
+                "PERSONAL_LIBRARY",
+                schema(Map.of(
+                        "name", Map.of("type", "string", "maxLength", 120),
+                        "description", Map.of("type", "string", "maxLength", 400),
+                        "documentIds", Map.of("type", "array", "maxItems", 20, "items", Map.of("type", "integer", "minimum", 1)),
+                        "sourceStepId", Map.of("type", "string", "maxLength", 60),
+                        "confirmedToken", Map.of("type", "string", "maxLength", 120)
+                ), List.of("name")),
+                Map.of("type", "object"),
+                Set.of("LIBRARY_WRITE_SELF"),
+                ALL_AUTHENTICATED,
+                ToolRiskLevel.MEDIUM_RISK,
+                false, true, 4_000L, 0, CachePolicy.NONE, true, "LOW", true, "1.0"
+        );
+        return new AgentToolHandler() {
+            @Override public ToolMetadata metadata() { return meta; }
+
+            @Override
+            public ToolResult execute(Map<String, Object> args, ToolExecutionContext ctx) {
+                long t0 = System.nanoTime();
+                if (confirmationGate == null) {
+                    return ToolResult.error(TOOL_CREATE_COLLECTION, ToolStatus.ERROR, "CONFIRMATION_GATE_UNAVAILABLE",
+                            "Cổng xác nhận thao tác hiện không khả dụng.", elapsedMs(t0));
+                }
+                String name = stringArg(args, "name", "");
+                if (name.isBlank()) {
+                    return ToolResult.error(TOOL_CREATE_COLLECTION, ToolStatus.ERROR, "MISSING_COLLECTION_NAME",
+                            "Vui lòng cung cấp tên bộ sưu tập cần tạo.", elapsedMs(t0));
+                }
+                String description = stringArg(args, "description", "Bộ sưu tập học liệu được tạo từ EduRepo AI Agent");
+                String confirmedToken = stringArg(args, "confirmedToken", null);
+
+                List<Long> requestedIds = collectDocumentIdsFromArgsOrPriorStep(args, ctx);
+
+                List<Long> verifiedIds = new ArrayList<>();
+                List<String> verifiedTitles = new ArrayList<>();
+                if (documentRepository != null && !requestedIds.isEmpty()) {
+                    for (Long docId : requestedIds) {
+                        Optional<Document> docOpt = documentRepository.findById(docId);
+                        if (docOpt.isPresent()) {
+                            Document d = docOpt.get();
+                            if (d.getStatus() == DocumentStatus.PUBLISHED) {
+                                verifiedIds.add(docId);
+                                verifiedTitles.add(d.getTitle() != null ? d.getTitle().strip() : ("Tài liệu #" + docId));
+                            }
+                        }
+                    }
+                } else {
+                    verifiedIds.addAll(requestedIds);
+                }
+
+                Map<String, Object> payloadArgs = new LinkedHashMap<>();
+                payloadArgs.put("name", name);
+                payloadArgs.put("description", description);
+                payloadArgs.put("documentIds", List.copyOf(verifiedIds));
+
+                if (confirmedToken == null || confirmedToken.isBlank()) {
+                    String summary = "Tạo bộ sưu tập cá nhân \"" + name + "\""
+                            + (verifiedIds.isEmpty() ? "" : (" gồm " + verifiedIds.size() + " học liệu đã xác minh"));
+                    var rec = confirmationGate.issue(
+                            ctx.actorId(),
+                            TOOL_CREATE_COLLECTION,
+                            payloadArgs,
+                            summary,
+                            "PERSONAL_COLLECTION_CREATE",
+                            ctx.idempotencyKey()
+                    );
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("confirmationRequired", true);
+                    data.put("toolId", TOOL_CREATE_COLLECTION);
+                    data.put("confirmationToken", rec.token());
+                    data.put("expiresAt", rec.expiresAt().toString());
+                    data.put("actionSummary", rec.actionSummaryVi());
+                    data.put("preview", payloadArgs);
+                    data.put("verifiedDocumentTitles", verifiedTitles);
+                    data.put("nextStepUrl", "/my-library");
+                    return new ToolResult(UUID.randomUUID().toString(), TOOL_CREATE_COLLECTION,
+                            ToolStatus.CONFIRMATION_REQUIRED, data, "CONFIRMATION_GATE",
+                            List.of("Chờ người dùng xác nhận trước khi tạo bộ sưu tập."), null,
+                            elapsedMs(t0), "1.0", "agent:confirmation-gate", false);
+                }
+
+                var verify = confirmationGate.verifyAndConsume(confirmedToken, ctx.actorId(),
+                        TOOL_CREATE_COLLECTION, payloadArgs);
+                if (!verify.valid()) {
+                    return ToolResult.error(TOOL_CREATE_COLLECTION, ToolStatus.DENIED,
+                            verify.errorCode(), verify.messageVi(), elapsedMs(t0));
+                }
+                LibraryService libraryService = libraryServiceSupplier != null ? libraryServiceSupplier.get() : null;
+                if (libraryService == null || userRepository == null) {
+                    return ToolResult.error(TOOL_CREATE_COLLECTION, ToolStatus.ERROR, "SERVICE_UNAVAILABLE",
+                            "Dịch vụ thư viện cá nhân hiện chưa sẵn sàng.", elapsedMs(t0));
+                }
+                Optional<User> actorOpt = userRepository.findById(ctx.actorId())
+                        .filter(u -> u.isEnabled() && u.getDeletedAt() == null);
+                if (actorOpt.isEmpty()) {
+                    return ToolResult.error(TOOL_CREATE_COLLECTION, ToolStatus.DENIED, "ACTOR_DISABLED",
+                            "Tài khoản không hợp lệ hoặc đang bị vô hiệu hóa.", elapsedMs(t0));
+                }
+
+                DocumentCollection created = libraryService.createCollection(actorOpt.get(), name, description);
+                int added = 0;
+                for (Long docId : verifiedIds) {
+                    try {
+                        libraryService.addToCollection(created.getId(), docId, ctx.actorId());
+                        added++;
+                    } catch (Exception ignored) {
+                    }
+                }
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("confirmed", true);
+                out.put("collectionId", created.getId());
+                out.put("name", created.getName() != null ? created.getName() : name);
+                out.put("addedDocumentCount", added);
+                out.put("libraryUrl", "/my-library");
+                out.put("message", "Đã tạo bộ sưu tập **" + name + "**"
+                        + (added > 0 ? (" với " + added + " học liệu đã xác minh") : "")
+                        + ". Xem tại [Thư viện của tôi](/my-library).");
+                return ToolResult.success(TOOL_CREATE_COLLECTION, out, "DATABASE", "mysql:document_collections", elapsedMs(t0), false);
+            }
+        };
+    }
+
+    private static AgentToolHandler buildBookmarkDocumentsHandler(
+            Supplier<LibraryService> libraryServiceSupplier,
+            DocumentRepository documentRepository,
+            UserRepository userRepository,
+            AgentConfirmationGate confirmationGate
+    ) {
+        ToolMetadata meta = new ToolMetadata(
+                TOOL_BOOKMARK_DOCUMENTS,
+                "Bookmark Documents (Requires Confirmation)",
+                "Lưu học liệu vào mục yêu thích (cần xác nhận)",
+                "Đánh dấu các học liệu đã công bố (PUBLISHED) vào danh sách Yêu thích của chính người dùng (an toàn, không bỏ đánh dấu tài liệu đã lưu trước đó). Bắt buộc xác nhận một lần trước khi ghi.",
+                "PERSONAL_LIBRARY",
+                schema(Map.of(
+                        "documentIds", Map.of("type", "array", "maxItems", 20, "items", Map.of("type", "integer", "minimum", 1)),
+                        "sourceStepId", Map.of("type", "string", "maxLength", 60),
+                        "confirmedToken", Map.of("type", "string", "maxLength", 120)
+                ), List.of()),
+                Map.of("type", "object"),
+                Set.of("LIBRARY_WRITE_SELF"),
+                ALL_AUTHENTICATED,
+                ToolRiskLevel.MEDIUM_RISK,
+                false, true, 4_000L, 0, CachePolicy.NONE, true, "LOW", true, "1.0"
+        );
+        return new AgentToolHandler() {
+            @Override public ToolMetadata metadata() { return meta; }
+
+            @Override
+            public ToolResult execute(Map<String, Object> args, ToolExecutionContext ctx) {
+                long t0 = System.nanoTime();
+                if (confirmationGate == null) {
+                    return ToolResult.error(TOOL_BOOKMARK_DOCUMENTS, ToolStatus.ERROR, "CONFIRMATION_GATE_UNAVAILABLE",
+                            "Cổng xác nhận thao tác hiện không khả dụng.", elapsedMs(t0));
+                }
+                String confirmedToken = stringArg(args, "confirmedToken", null);
+                List<Long> requestedIds = collectDocumentIdsFromArgsOrPriorStep(args, ctx);
+                if (requestedIds.isEmpty()) {
+                    return ToolResult.error(TOOL_BOOKMARK_DOCUMENTS, ToolStatus.ERROR, "NO_DOCUMENTS_TO_BOOKMARK",
+                            "Chưa có học liệu hợp lệ nào để đánh dấu yêu thích. Hãy tìm kiếm tài liệu trước hoặc nêu mã tài liệu.", elapsedMs(t0));
+                }
+
+                List<Long> verifiedIds = new ArrayList<>();
+                List<String> verifiedTitles = new ArrayList<>();
+                if (documentRepository != null) {
+                    for (Long docId : requestedIds) {
+                        Optional<Document> docOpt = documentRepository.findById(docId);
+                        if (docOpt.isPresent() && docOpt.get().getStatus() == DocumentStatus.PUBLISHED) {
+                            verifiedIds.add(docId);
+                            String title = docOpt.get().getTitle();
+                            verifiedTitles.add(title != null && !title.isBlank() ? title.strip() : ("Tài liệu #" + docId));
+                        }
+                    }
+                } else {
+                    verifiedIds.addAll(requestedIds);
+                }
+                if (verifiedIds.isEmpty()) {
+                    return ToolResult.error(TOOL_BOOKMARK_DOCUMENTS, ToolStatus.ERROR, "NO_PUBLISHED_DOCUMENTS",
+                            "Không có tài liệu trạng thái đã công bố (PUBLISHED) hợp lệ để lưu yêu thích.", elapsedMs(t0));
+                }
+
+                Map<String, Object> payloadArgs = new LinkedHashMap<>();
+                payloadArgs.put("documentIds", List.copyOf(verifiedIds));
+
+                if (confirmedToken == null || confirmedToken.isBlank()) {
+                    var rec = confirmationGate.issue(
+                            ctx.actorId(),
+                            TOOL_BOOKMARK_DOCUMENTS,
+                            payloadArgs,
+                            "Đánh dấu yêu thích " + verifiedIds.size() + " học liệu đã xác minh vào Thư viện cá nhân",
+                            "PERSONAL_BOOKMARK_ADD",
+                            ctx.idempotencyKey()
+                    );
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("confirmationRequired", true);
+                    data.put("toolId", TOOL_BOOKMARK_DOCUMENTS);
+                    data.put("confirmationToken", rec.token());
+                    data.put("expiresAt", rec.expiresAt().toString());
+                    data.put("actionSummary", rec.actionSummaryVi());
+                    data.put("preview", payloadArgs);
+                    data.put("verifiedDocumentTitles", verifiedTitles);
+                    data.put("nextStepUrl", "/my-library");
+                    return new ToolResult(UUID.randomUUID().toString(), TOOL_BOOKMARK_DOCUMENTS,
+                            ToolStatus.CONFIRMATION_REQUIRED, data, "CONFIRMATION_GATE",
+                            List.of("Chờ người dùng xác nhận trước khi lưu vào mục yêu thích."), null,
+                            elapsedMs(t0), "1.0", "agent:confirmation-gate", false);
+                }
+
+                var verify = confirmationGate.verifyAndConsume(confirmedToken, ctx.actorId(),
+                        TOOL_BOOKMARK_DOCUMENTS, payloadArgs);
+                if (!verify.valid()) {
+                    return ToolResult.error(TOOL_BOOKMARK_DOCUMENTS, ToolStatus.DENIED,
+                            verify.errorCode(), verify.messageVi(), elapsedMs(t0));
+                }
+                LibraryService libraryService = libraryServiceSupplier != null ? libraryServiceSupplier.get() : null;
+                if (libraryService == null || userRepository == null) {
+                    return ToolResult.error(TOOL_BOOKMARK_DOCUMENTS, ToolStatus.ERROR, "SERVICE_UNAVAILABLE",
+                            "Dịch vụ thư viện cá nhân hiện chưa sẵn sàng.", elapsedMs(t0));
+                }
+                Optional<User> actorOpt = userRepository.findById(ctx.actorId())
+                        .filter(u -> u.isEnabled() && u.getDeletedAt() == null);
+                if (actorOpt.isEmpty()) {
+                    return ToolResult.error(TOOL_BOOKMARK_DOCUMENTS, ToolStatus.DENIED, "ACTOR_DISABLED",
+                            "Tài khoản không hợp lệ hoặc đang bị vô hiệu hóa.", elapsedMs(t0));
+                }
+
+                int newlyBookmarked = 0;
+                int alreadyBookmarked = 0;
+                for (Long docId : verifiedIds) {
+                    if (libraryService.isBookmarked(ctx.actorId(), docId)) {
+                        alreadyBookmarked++;
+                    } else if (libraryService.toggleBookmark(actorOpt.get(), docId)) {
+                        newlyBookmarked++;
+                    }
+                }
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("confirmed", true);
+                out.put("bookmarkedCount", newlyBookmarked);
+                out.put("alreadyBookmarkedCount", alreadyBookmarked);
+                out.put("libraryUrl", "/my-library");
+                out.put("message", "Đã lưu **" + newlyBookmarked + "** học liệu mới vào mục Yêu thích"
+                        + (alreadyBookmarked > 0 ? (" (" + alreadyBookmarked + " tài liệu đã có sẵn)") : "")
+                        + ". Xem tại [Thư viện của tôi](/my-library).");
+                return ToolResult.success(TOOL_BOOKMARK_DOCUMENTS, out, "DATABASE", "mysql:bookmarks", elapsedMs(t0), false);
+            }
+        };
+    }
+
+    private static List<Long> collectDocumentIdsFromArgsOrPriorStep(Map<String, Object> args, ToolExecutionContext ctx) {
+        Set<Long> dedup = new LinkedHashSet<>();
+        if (args != null && args.get("documentIds") instanceof List<?> rawIds) {
+            for (Object o : rawIds) {
+                if (o instanceof Number n && n.longValue() > 0) {
+                    dedup.add(n.longValue());
+                    if (dedup.size() >= 20) return List.copyOf(dedup);
+                }
+            }
+        }
+        String sourceStepId = args == null ? null : stringArg(args, "sourceStepId", null);
+        if (dedup.isEmpty() && sourceStepId != null && ctx != null
+                && ctx.priorStepResults() != null && ctx.priorStepResults().containsKey(sourceStepId)) {
+            ToolResult prior = ctx.priorStepResults().get(sourceStepId);
+            if (prior != null && prior.isSuccess() && prior.data() != null) {
+                if (prior.data().get("documentIds") instanceof List<?> pIds) {
+                    for (Object o : pIds) {
+                        if (o instanceof Number n && n.longValue() > 0) {
+                            dedup.add(n.longValue());
+                            if (dedup.size() >= 20) return List.copyOf(dedup);
+                        }
+                    }
+                }
+                if (dedup.isEmpty() && prior.data().get("cards") instanceof List<?> cards) {
+                    for (Object o : cards) {
+                        if (o instanceof DocumentCardDto card && card.id() != null && card.id() > 0) {
+                            dedup.add(card.id());
+                            if (dedup.size() >= 20) return List.copyOf(dedup);
+                        }
+                    }
+                }
+            }
+        }
+        return List.copyOf(dedup);
+    }
+
+    private static AgentToolHandler buildUpdateLearningPlanHandler(
+            LearningProfileService learningProfileService,
+            AgentConfirmationGate confirmationGate
+    ) {
+        ToolMetadata meta = new ToolMetadata(
+                TOOL_UPDATE_LEARNING_PLAN,
+                "Update Learning Plan & Goal (Requires Confirmation)",
+                "Cập nhật mục tiêu & kế hoạch học tập (cần xác nhận)",
+                "Cập nhật mục tiêu nghề nghiệp, quỹ thời gian học/tuần, ngành học hoặc phong cách học trong hồ sơ cá nhân. Bắt buộc xác nhận trước khi ghi.",
+                "LEARNING_MENTOR",
+                schema(Map.of(
+                        "careerGoal", Map.of("type", "string", "maxLength", 200),
+                        "hoursPerWeek", Map.of("type", "integer", "minimum", 1, "maximum", 60),
+                        "learningStyle", Map.of("type", "string", "enum", List.of("PRACTICAL", "BALANCED", "THEORETICAL", "PROJECT_BASED")),
+                        "major", Map.of("type", "string", "maxLength", 160),
+                        "confirmedToken", Map.of("type", "string", "maxLength", 120)
+                ), List.of()),
+                Map.of("type", "object"),
+                Set.of("PROFILE_WRITE_SELF"),
+                ALL_AUTHENTICATED,
+                ToolRiskLevel.MEDIUM_RISK,
+                false, true, 4_000L, 0, CachePolicy.NONE, true, "LOW", true, "1.0"
+        );
+        return new AgentToolHandler() {
+            @Override public ToolMetadata metadata() { return meta; }
+
+            @Override
+            public ToolResult execute(Map<String, Object> args, ToolExecutionContext ctx) {
+                long t0 = System.nanoTime();
+                if (confirmationGate == null) {
+                    return ToolResult.error(TOOL_UPDATE_LEARNING_PLAN, ToolStatus.ERROR, "CONFIRMATION_GATE_UNAVAILABLE",
+                            "Cổng xác nhận thao tác hiện không khả dụng.", elapsedMs(t0));
+                }
+                String careerGoal = stringArg(args, "careerGoal", null);
+                Integer hoursPerWeek = args.get("hoursPerWeek") instanceof Number n ? n.intValue() : null;
+                String learningStyle = stringArg(args, "learningStyle", null);
+                String major = stringArg(args, "major", null);
+                String confirmedToken = stringArg(args, "confirmedToken", null);
+
+                if (careerGoal == null && hoursPerWeek == null && learningStyle == null && major == null) {
+                    return ToolResult.error(TOOL_UPDATE_LEARNING_PLAN, ToolStatus.ERROR, "NO_PLAN_CHANGES",
+                            "Cần chỉ rõ ít nhất một thay đổi (mục tiêu học, số giờ/tuần, ngành học hoặc phong cách học).", elapsedMs(t0));
+                }
+
+                Map<String, Object> payloadArgs = new LinkedHashMap<>();
+                if (careerGoal != null) payloadArgs.put("careerGoal", careerGoal);
+                if (hoursPerWeek != null) payloadArgs.put("hoursPerWeek", hoursPerWeek);
+                if (learningStyle != null) payloadArgs.put("learningStyle", learningStyle);
+                if (major != null) payloadArgs.put("major", major);
+
+                if (confirmedToken == null || confirmedToken.isBlank()) {
+                    Map<String, Object> currentSnapshot = new LinkedHashMap<>();
+                    if (learningProfileService != null) {
+                        try {
+                            UserLearningProfileEntity cur = learningProfileService.getOrCreateProfile(ctx.actorId());
+                            currentSnapshot.put("careerGoal", cur.getCareerGoal() != null ? cur.getCareerGoal() : "");
+                            currentSnapshot.put("hoursPerWeek", cur.getHoursPerWeek());
+                            currentSnapshot.put("learningStyle", cur.getLearningStyle());
+                            currentSnapshot.put("major", cur.getMajor() != null ? cur.getMajor() : "");
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    List<String> changeParts = new ArrayList<>();
+                    if (careerGoal != null) changeParts.add("Mục tiêu -> " + careerGoal);
+                    if (hoursPerWeek != null) changeParts.add("Quỹ thời gian -> " + hoursPerWeek + " giờ/tuần");
+                    if (learningStyle != null) changeParts.add("Phong cách -> " + learningStyle);
+                    if (major != null) changeParts.add("Ngành học -> " + major);
+
+                    var rec = confirmationGate.issue(
+                            ctx.actorId(),
+                            TOOL_UPDATE_LEARNING_PLAN,
+                            payloadArgs,
+                            "Cập nhật kế hoạch học tập cá nhân (" + String.join(", ", changeParts) + ")",
+                            "LEARNING_PLAN_UPDATE",
+                            ctx.idempotencyKey()
+                    );
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("confirmationRequired", true);
+                    data.put("toolId", TOOL_UPDATE_LEARNING_PLAN);
+                    data.put("confirmationToken", rec.token());
+                    data.put("expiresAt", rec.expiresAt().toString());
+                    data.put("actionSummary", rec.actionSummaryVi());
+                    data.put("preview", payloadArgs);
+                    data.put("currentProfile", currentSnapshot);
+                    data.put("nextStepUrl", "/profile");
+                    return new ToolResult(UUID.randomUUID().toString(), TOOL_UPDATE_LEARNING_PLAN,
+                            ToolStatus.CONFIRMATION_REQUIRED, data, "CONFIRMATION_GATE",
+                            List.of("Chờ người dùng xác nhận trước khi cập nhật hồ sơ học tập."), null,
+                            elapsedMs(t0), "1.0", "agent:confirmation-gate", false);
+                }
+
+                var verify = confirmationGate.verifyAndConsume(confirmedToken, ctx.actorId(),
+                        TOOL_UPDATE_LEARNING_PLAN, payloadArgs);
+                if (!verify.valid()) {
+                    return ToolResult.error(TOOL_UPDATE_LEARNING_PLAN, ToolStatus.DENIED,
+                            verify.errorCode(), verify.messageVi(), elapsedMs(t0));
+                }
+                if (learningProfileService == null) {
+                    return ToolResult.error(TOOL_UPDATE_LEARNING_PLAN, ToolStatus.ERROR, "SERVICE_UNAVAILABLE",
+                            "Dịch vụ hồ sơ học tập hiện chưa sẵn sàng.", elapsedMs(t0));
+                }
+
+                UserLearningProfileEntity updated = learningProfileService.updateProfile(
+                        ctx.actorId(),
+                        new MentorDtos.UpdateProfileRequest(
+                                major,
+                                null,
+                                careerGoal,
+                                careerGoal != null ? UserLearningProfileEntity.GOAL_CONFIRMED : null,
+                                hoursPerWeek,
+                                learningStyle,
+                                null
+                        )
+                );
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("confirmed", true);
+                out.put("careerGoal", updated.getCareerGoal() != null ? updated.getCareerGoal() : "");
+                out.put("hoursPerWeek", updated.getHoursPerWeek());
+                out.put("learningStyle", updated.getLearningStyle());
+                out.put("major", updated.getMajor() != null ? updated.getMajor() : "");
+                out.put("memoryVersion", updated.getMemoryVersion());
+                out.put("profileUrl", "/profile");
+                out.put("message", "Đã cập nhật kế hoạch học tập cá nhân: "
+                        + (updated.getCareerGoal() != null && !updated.getCareerGoal().isBlank()
+                        ? ("mục tiêu **" + updated.getCareerGoal() + "**, ") : "")
+                        + "**" + updated.getHoursPerWeek() + " giờ/tuần**. Xem tại [Hồ sơ cá nhân](/profile).");
+                return ToolResult.success(TOOL_UPDATE_LEARNING_PLAN, out, "DATABASE", "mysql:mentor_learning_profiles", elapsedMs(t0), false);
             }
         };
     }

@@ -139,6 +139,16 @@ public class AgentConfirmationGate {
         return VerificationResult.ok(record);
     }
 
+    public Optional<ConfirmationTokenRecord> peek(String token, long actorId) {
+        if (token == null || token.isBlank() || actorId <= 0) return Optional.empty();
+        evictExpired();
+        ConfirmationTokenRecord rec = pending.get(token.strip());
+        if (rec == null || rec.actorId() != actorId || clock.instant().isAfter(rec.expiresAt())) {
+            return Optional.empty();
+        }
+        return Optional.of(rec);
+    }
+
     public boolean cancel(String token, long actorId) {
         if (token == null || token.isBlank()) return false;
         ConfirmationTokenRecord rec = pending.get(token.strip());

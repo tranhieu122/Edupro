@@ -143,9 +143,18 @@ public class AgentTaskPlanner {
             return buildTimeBoundedStatsPlan(taskId, folded, maxTools);
         }
 
-        // 7. Submit Document Draft Preview with Human-in-the-loop Confirmation Gate (Scenario 5)
+        // 7. Confirmation-gated Write Actions (Submission Draft, Create Collection, Bookmark Documents, Update Learning Plan)
         if (isSubmissionDraftRequest(folded)) {
             return buildSubmissionDraftPlan(taskId, original, folded, maxTools);
+        }
+        if (isCreateCollectionRequest(original, folded)) {
+            return buildCreateCollectionPlan(taskId, original, folded, priorSessionDocuments, maxTools);
+        }
+        if (isBookmarkRequest(folded)) {
+            return buildBookmarkPlan(taskId, original, folded, priorSessionDocuments, maxTools);
+        }
+        if (isUpdateLearningPlanRequest(original, folded)) {
+            return buildUpdateLearningPlanPlan(taskId, original, folded, maxTools);
         }
 
         // 8. Personal Learning Profile + Recommended Next Documents (Scenario 4)
@@ -179,9 +188,18 @@ public class AgentTaskPlanner {
     boolean studyRequest(String question, Long scope) {
         if (scope != null || question == null || !properties.isMultiToolExecutionEnabled()) return false;
         String q = QueryNormalizationService.fold(question);
-        if (isExplicitInternetSearchRequest(q) || isSubmissionDraftRequest(q)) return false;
-        return StudyActions.command(question) || (q.matches(".*(tai lieu|hoc lieu|giao trinh|sach|textbooks?|documents?|resources?).*")
-                && q.matches(".*(lo trinh|ke hoach(?: hoc)?|lich hoc|learning path|roadmap|study plan|weekly plan).*"));
+        if (isExplicitInternetSearchRequest(q) || isSubmissionDraftRequest(q)
+                || isCreateCollectionRequest(question, q) || isBookmarkRequest(q)
+                || isUpdateLearningPlanRequest(question, q)) {
+            return false;
+        }
+        if (StudyActions.command(question)) return true;
+        boolean mentionsResources = q.matches(".*(tai lieu|hoc lieu|giao trinh|sach|textbooks?|documents?|resources?).*");
+        if (!mentionsResources) return false;
+        boolean asksPlan = q.matches(".*(lo trinh|ke hoach(?: hoc)?|lich hoc|learning path|roadmap|study plan|weekly plan).*");
+        boolean asksDeepResearchSynthesis = q.matches(".*(so sanh noi dung|danh gia chi tiet|tong hop kien thuc|phan tich chuyen sau|de xuat bai tap).*")
+                && !q.matches(".*(bieu do|chart|luot tai|luot xem|top\\s*\\d+).*");
+        return asksPlan || asksDeepResearchSynthesis;
     }
 
     /** Validates a TaskPlan DAG: max step budget, no duplicate IDs, valid dependencies, acyclic, no forbidden tools. */
@@ -371,6 +389,193 @@ public class AgentTaskPlanner {
                 "High-risk submission preview requiring confirmation gate"));
     }
 
+    private PlanningOutcome buildCreateCollectionPlan(String taskId, String original, String folded,
+                                                      List<DocumentCardDto> prior, int maxTools) {
+        String name = extractCollectionName(original);
+        if (name.isBlank() || name.length() < 2) {
+            return PlanningOutcome.clarify(taskId, "COLLECTION_NAME_REQUIRED",
+                    "Để tạo bộ sưu tập học liệu an toàn (có bước xem trước và xác nhận), bạn hãy nêu **tên bộ sưu tập** trong dấu ngoặc kép (ví dụ: *\"Tạo bộ sưu tập \\\"Java Backend Tuần 1\\\" từ các tài liệu vừa tìm\"*).");
+        }
+        List<Long> docIds = extractReferencedDocumentIds(original, prior);
+        boolean wantsFreshSearch = docIds.isEmpty() && startsWithFreshSearchIntent(folded);
+        if (wantsFreshSearch && properties.isMultiToolExecutionEnabled()) {
+            Map<String, Object> searchArgs = buildChainedSearchArgs(original, folded);
+            TaskStep searchStep = new TaskStep("step_search", AgentDeterministicTools.TOOL_SEARCH_DOCUMENTS,
+                    searchArgs, List.of(), 4_000L, false);
+            Map<String, Object> colArgs = new LinkedHashMap<>();
+            colArgs.put("name", truncate(name, 120));
+            colArgs.put("description", "Bộ sưu tập học liệu được tìm và chuẩn bị bởi EduRepo AI Agent (cần xác nhận trước khi lưu).");
+            colArgs.put("sourceStepId", "step_search");
+            TaskStep colStep = new TaskStep("step_create_collection", AgentDeterministicTools.TOOL_CREATE_COLLECTION,
+                    colArgs, List.of("step_search"), 4_000L, false);
+            return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_4_MULTI_TOOL,
+                    List.of(searchStep, colStep), maxTools, 0, "SEARCH_AND_CREATE_COLLECTION_PREVIEW",
+                    "Multi-step search then confirmation-gated personal collection creation"));
+        }
+
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("name", truncate(name, 120));
+        args.put("description", "Bộ sưu tập học liệu được chuẩn bị qua EduRepo AI Agent (cần xác nhận trước khi lưu).");
+        if (!docIds.isEmpty()) {
+            args.put("documentIds", docIds);
+        }
+        TaskStep step = new TaskStep("step_create_collection", AgentDeterministicTools.TOOL_CREATE_COLLECTION,
+                args, List.of(), 4_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_3_SINGLE_TOOL,
+                List.of(step), maxTools, 0, "CREATE_COLLECTION_PREVIEW",
+                "Confirmation-gated personal collection creation"));
+    }
+
+    private PlanningOutcome buildBookmarkPlan(String taskId, String original, String folded,
+                                              List<DocumentCardDto> prior, int maxTools) {
+        List<Long> docIds = extractReferencedDocumentIds(original, prior);
+        if (docIds.isEmpty() && startsWithFreshSearchIntent(folded) && properties.isMultiToolExecutionEnabled()) {
+            Map<String, Object> searchArgs = buildChainedSearchArgs(original, folded);
+            TaskStep searchStep = new TaskStep("step_search", AgentDeterministicTools.TOOL_SEARCH_DOCUMENTS,
+                    searchArgs, List.of(), 4_000L, false);
+            TaskStep bmStep = new TaskStep("step_bookmark", AgentDeterministicTools.TOOL_BOOKMARK_DOCUMENTS,
+                    Map.of("sourceStepId", "step_search"), List.of("step_search"), 4_000L, false);
+            return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_4_MULTI_TOOL,
+                    List.of(searchStep, bmStep), maxTools, 0, "SEARCH_AND_BOOKMARK_PREVIEW",
+                    "Multi-step search then confirmation-gated bookmarking"));
+        }
+        if (docIds.isEmpty()) {
+            return PlanningOutcome.clarify(taskId, "BOOKMARK_DOCUMENTS_REQUIRED",
+                    "Mình chưa thấy tài liệu nào từ lượt tra cứu trước để lưu yêu thích. Bạn hãy tìm kiếm tài liệu trước hoặc thử: *\"Tìm 3 tài liệu Java tải nhiều nhất rồi lưu vào yêu thích\"*.");
+        }
+        TaskStep step = new TaskStep("step_bookmark", AgentDeterministicTools.TOOL_BOOKMARK_DOCUMENTS,
+                Map.of("documentIds", docIds), List.of(), 4_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_3_SINGLE_TOOL,
+                List.of(step), maxTools, 0, "BOOKMARK_DOCUMENTS_PREVIEW",
+                "Confirmation-gated personal bookmarking"));
+    }
+
+    private boolean startsWithFreshSearchIntent(String folded) {
+        if (folded.contains("vua tim") || folded.contains("vua roi") || folded.contains("o tren") || folded.contains("cac tai lieu nay")) {
+            return false;
+        }
+        return folded.contains("tim ") || folded.contains("top ") || TOP_N_PATTERN.matcher(folded).find();
+    }
+
+    private Map<String, Object> buildChainedSearchArgs(String original, String folded) {
+        int limit = 5;
+        Matcher lm = TOP_N_PATTERN.matcher(folded);
+        if (lm.find()) {
+            try {
+                limit = Math.max(1, Math.min(20, Integer.parseInt(lm.group(1))));
+            } catch (NumberFormatException ignored) {}
+        }
+        String sortBy = "relevance";
+        if (folded.contains("luot tai") || folded.contains("tai nhieu") || folded.contains("download")) {
+            sortBy = "downloads";
+        } else if (folded.contains("danh gia") || folded.contains("hay nhat") || folded.contains("rating")) {
+            sortBy = "rating";
+        } else if (folded.contains("luot xem") || folded.contains("xem nhieu")) {
+            sortBy = "views";
+        } else if (folded.contains("moi nhat")) {
+            sortBy = "newest";
+        }
+        String beforeAction = original.replaceAll("(?iu)(?:rồi|roi|và|va|để|de)?\\s*(?:tạo\\s+bộ\\s+sưu\\s+tập|tao\\s+bo\\s+suu\\s+tap|lưu\\s+vào|luu\\s+vao|đánh\\s+dấu|danh\\s+dau|bookmark).*$", "").strip();
+        String keyword = extractCatalogTopic(beforeAction.isBlank() ? original : beforeAction);
+        Map<String, Object> searchArgs = new LinkedHashMap<>();
+        if (!keyword.isBlank()) {
+            searchArgs.put("keyword", truncate(keyword, 140));
+        }
+        searchArgs.put("sortBy", sortBy);
+        searchArgs.put("limit", limit);
+        return searchArgs;
+    }
+
+    private PlanningOutcome buildUpdateLearningPlanPlan(String taskId, String original, String folded, int maxTools) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        Matcher hm = Pattern.compile("\\b([1-5]?\\d)\\s*(?:gio|h)\\s*(?:/|moi\\s*)?tuan\\b").matcher(folded);
+        if (hm.find()) {
+            try {
+                int hours = Integer.parseInt(hm.group(1));
+                if (hours >= 1 && hours <= 60) {
+                    args.put("hoursPerWeek", hours);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        String goal = extractUpdatedCareerGoal(original);
+        if (!goal.isBlank()) {
+            args.put("careerGoal", truncate(goal, 180));
+        }
+        if (folded.contains("du an") || folded.contains("project")) {
+            args.put("learningStyle", "PROJECT_BASED");
+        } else if (folded.contains("thuc hanh") || folded.contains("practical")) {
+            args.put("learningStyle", "PRACTICAL");
+        } else if (folded.contains("ly thuyet") || folded.contains("theoretical")) {
+            args.put("learningStyle", "THEORETICAL");
+        } else if (folded.contains("can bang") || folded.contains("balanced")) {
+            args.put("learningStyle", "BALANCED");
+        }
+        if (args.isEmpty()) {
+            return PlanningOutcome.clarify(taskId, "LEARNING_PLAN_CHANGE_REQUIRED",
+                    "Vui lòng nêu rõ thông tin bạn muốn cập nhật trong kế hoạch học (ví dụ: *\"Cập nhật kế hoạch học: mục tiêu \\\"Java Backend Developer\\\", 12 giờ/tuần\"*).");
+        }
+        TaskStep step = new TaskStep("step_update_plan", AgentDeterministicTools.TOOL_UPDATE_LEARNING_PLAN,
+                args, List.of(), 4_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_3_SINGLE_TOOL,
+                List.of(step), maxTools, 0, "UPDATE_LEARNING_PLAN_PREVIEW",
+                "Confirmation-gated learning profile and plan update"));
+    }
+
+    private static String extractCollectionName(String original) {
+        Matcher qm = QUOTED_TITLE.matcher(original);
+        if (qm.find()) {
+            return qm.group(1).strip();
+        }
+        Matcher m = Pattern.compile("(?iu)(?:tạo\\s+bộ\\s+sưu\\s+tập|tao\\s+bo\\s+suu\\s+tap|vào\\s+bộ\\s+sưu\\s+tập|vao\\s+bo\\s+suu\\s+tap)\\s*(?:tên|ten|là|la|:)?\\s*([^,.;!?]{2,100})").matcher(original);
+        if (m.find()) {
+            String candidate = m.group(1)
+                    .replaceAll("(?iu)\\s+(?:gồm|gom|từ|tu|với|voi|cho|các\\s+tài\\s+liệu|cac\\s+tai\\s+lieu).*$", "")
+                    .strip();
+            if (candidate.length() >= 2) {
+                return candidate;
+            }
+        }
+        return "";
+    }
+
+    private static List<Long> extractReferencedDocumentIds(String original, List<DocumentCardDto> prior) {
+        Set<Long> ids = new LinkedHashSet<>();
+        Matcher idm = Pattern.compile("(?iu)(?:#|tài\\s*liệu\\s*#?|tai\\s*lieu\\s*#?|id\\s*[:=]?\\s*)([1-9]\\d{0,7})\\b").matcher(original);
+        while (idm.find() && ids.size() < 20) {
+            try {
+                ids.add(Long.parseLong(idm.group(1)));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (ids.isEmpty() && prior != null) {
+            for (DocumentCardDto card : prior) {
+                if (card != null && card.id() != null && card.id() > 0) {
+                    ids.add(card.id());
+                    if (ids.size() >= 20) break;
+                }
+            }
+        }
+        return List.copyOf(ids);
+    }
+
+    private static String extractUpdatedCareerGoal(String original) {
+        Matcher qm = QUOTED_TITLE.matcher(original);
+        if (qm.find()) {
+            return qm.group(1).strip();
+        }
+        Matcher m = Pattern.compile("(?iu)(?:mục\\s+tiêu(?:\\s+nghề\\s+nghiệp|\\s+học)?|muc\\s+tieu(?:\\s+nghe\\s+nghiep|\\s+hoc)?)\\s*(?:là|la|thành|thanh|sang|:)?\\s*([^,.;!?\\n]{3,120})").matcher(original);
+        if (m.find()) {
+            String candidate = m.group(1)
+                    .replaceAll("(?iu)\\s+(?:với|voi|và|va)?\\s*\\d+\\s*(?:giờ|gio|h).*$", "")
+                    .strip();
+            if (candidate.length() >= 3) {
+                return candidate;
+            }
+        }
+        return "";
+    }
+
     private PlanningOutcome buildLearningProfilePlan(String taskId, String original, String folded, int maxTools) {
         TaskStep profileStep = new TaskStep("step_profile", AgentDeterministicTools.TOOL_GET_LEARNING_PROFILE,
                 Map.of(), List.of(), 3_000L, false);
@@ -528,6 +733,32 @@ public class AgentTaskPlanner {
     private static boolean isSubmissionDraftRequest(String folded) {
         return (folded.contains("ban nhap") && (folded.contains("nop tai lieu") || folded.contains("dang tai") || folded.contains("tai lieu")))
                 || (folded.contains("nop tai lieu moi") && !folded.contains("quy trinh") && !folded.contains("huong dan") && !folded.contains("so do"));
+    }
+
+    private static boolean isCreateCollectionRequest(String original, String folded) {
+        if (StudyActions.command(original)) return false;
+        boolean mentionsCollection = folded.contains("bo suu tap") || folded.contains("collection");
+        if (!mentionsCollection) return false;
+        return folded.contains("tao bo suu tap") || folded.contains("luu ") || folded.contains("them ")
+                || folded.contains("create collection");
+    }
+
+    private static boolean isBookmarkRequest(String folded) {
+        boolean mentionsBookmark = folded.contains("yeu thich") || folded.contains("bookmark")
+                || folded.contains("thu vien cua toi");
+        if (!mentionsBookmark) return false;
+        return folded.contains("luu ") || folded.contains("danh dau") || folded.contains("them ")
+                || folded.contains("bookmark");
+    }
+
+    private static boolean isUpdateLearningPlanRequest(String original, String folded) {
+        if (StudyActions.command(original)) return false;
+        boolean hasUpdateVerb = folded.contains("cap nhat") || folded.contains("chinh sua")
+                || folded.contains("thay doi") || folded.contains("doi ") || folded.contains("update ");
+        if (!hasUpdateVerb) return false;
+        return folded.contains("ke hoach hoc") || folded.contains("muc tieu")
+                || folded.contains("quy thoi gian") || folded.contains("thoi gian hoc")
+                || folded.contains("ho so hoc tap") || folded.matches(".*\\b\\d+\\s*(?:gio|h)\\s*(?:/|moi\\s*)?tuan\\b.*");
     }
 
     private static boolean isLearningProfileRecommendationRequest(String folded) {

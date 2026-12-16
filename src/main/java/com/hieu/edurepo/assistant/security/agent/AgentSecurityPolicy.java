@@ -141,6 +141,18 @@ public class AgentSecurityPolicy {
                 ADMIN_ONLY, RiskLevel.LOW, "Ghi kinh nghiệm đã khử PII/injection vào khu vực cách ly.");
 
         // --- REQUIRES_APPROVAL tools (Human-in-the-Loop mandatory) ---
+        register(map, AgentDeterministicTools.TOOL_CREATE_COLLECTION, "Tạo bộ sưu tập học liệu cá nhân (Cần xác nhận)",
+                ToolPermissionLevel.REQUIRES_APPROVAL,
+                Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT),
+                ALL_AUTHENTICATED, RiskLevel.MEDIUM, "Bắt buộc người dùng xác nhận trước khi tạo bộ sưu tập và thêm học liệu đã công bố.");
+        register(map, AgentDeterministicTools.TOOL_BOOKMARK_DOCUMENTS, "Lưu học liệu yêu thích (Cần xác nhận)",
+                ToolPermissionLevel.REQUIRES_APPROVAL,
+                Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT),
+                ALL_AUTHENTICATED, RiskLevel.MEDIUM, "Bắt buộc người dùng xác nhận trước khi đánh dấu yêu thích các học liệu đã công bố.");
+        register(map, AgentDeterministicTools.TOOL_UPDATE_LEARNING_PLAN, "Cập nhật mục tiêu & kế hoạch học tập (Cần xác nhận)",
+                ToolPermissionLevel.REQUIRES_APPROVAL,
+                Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT),
+                ALL_AUTHENTICATED, RiskLevel.MEDIUM, "Bắt buộc người dùng xác nhận bản xem trước trước khi cập nhật hồ sơ học tập cá nhân.");
         register(map, AgentDeterministicTools.TOOL_SUBMIT_DOCUMENT_PREVIEW, "Tạo bản nháp nộp học liệu (Cần xác nhận)",
                 ToolPermissionLevel.REQUIRES_APPROVAL,
                 Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT),

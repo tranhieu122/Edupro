@@ -1121,3 +1121,116 @@ export function renderWeekPlanCard(doc, spec) {
     section.append(list);
     return section;
 }
+
+// ============================================================================
+// 6. One-Click Agent Confirmation Action Bar (agcfm_* & StudyActions tokens)
+// ============================================================================
+
+export function extractAgentConfirmationActions(markdownText) {
+    if (typeof markdownText !== 'string' || !markdownText.trim()) return null;
+
+    // 1. AgentConfirmationGate token (agcfm_<hex>)
+    const gateMatch = markdownText.match(/\b(agcfm_[a-f0-9]{16,64})\b/i);
+    if (gateMatch && !/đã\s+(?:xác\s+nhận|hủy|thực\s+thi)|không\s+tồn\s+tại|đã\s+hết\s+hạn/i.test(markdownText)) {
+        const token = gateMatch[1];
+        return {
+            kind: 'CONFIRMATION_GATE',
+            token,
+            title: 'Xác nhận thao tác AI Agent',
+            note: 'Mã xác nhận dùng một lần · Không có thay đổi nào được ghi trước khi bạn bấm xác nhận.',
+            actions: [
+                { id: 'confirm', label: 'Xác nhận & Thực thi', prompt: `Xác nhận ${token}`, variant: 'primary' },
+                { id: 'cancel', label: 'Hủy thao tác', prompt: `Hủy ${token}`, variant: 'secondary' },
+            ],
+        };
+    }
+
+    // 2. StudyActions one-time consent buttons (Tạo bộ sưu tập <10-hex> / Lưu mục tiêu <10-hex>)
+    const colMatch = markdownText.match(/Tạo\s+bộ\s+sưu\s+tập\s+([a-f0-9]{10})\b/i);
+    const goalMatch = markdownText.match(/Lưu\s+mục\s+tiêu\s+([a-f0-9]{10})\b/i);
+    if (colMatch || goalMatch) {
+        const actions = [];
+        if (colMatch) {
+            actions.push({
+                id: 'create_collection',
+                label: 'Lưu thành bộ sưu tập',
+                prompt: `Tạo bộ sưu tập ${colMatch[1]}`,
+                variant: 'primary',
+            });
+        }
+        if (goalMatch) {
+            actions.push({
+                id: 'save_goal',
+                label: 'Lưu mục tiêu học',
+                prompt: `Lưu mục tiêu ${goalMatch[1]}`,
+                variant: 'secondary',
+            });
+        }
+        return {
+            kind: 'STUDY_ACTIONS',
+            token: (colMatch || goalMatch)[1],
+            title: 'Thao tác nhanh cho lộ trình này',
+            note: 'Xác nhận một lần · Chỉ áp dụng cho phiên trò chuyện hiện tại.',
+            actions,
+        };
+    }
+
+    return null;
+}
+
+export function renderAgentConfirmationBar(doc, spec, onSendPrompt) {
+    if (!doc || !spec || !Array.isArray(spec.actions) || spec.actions.length === 0) return null;
+
+    const card = doc.createElement('section');
+    card.className = 'agent-confirm-card';
+    card.setAttribute('data-confirm-kind', spec.kind || 'CONFIRMATION_GATE');
+    card.setAttribute('aria-label', spec.title || 'Xác nhận thao tác AI Agent');
+
+    const header = doc.createElement('div');
+    header.className = 'agent-confirm-header';
+
+    const title = doc.createElement('strong');
+    title.className = 'agent-confirm-title';
+    title.textContent = spec.title || 'Xác nhận thao tác';
+
+    const badge = doc.createElement('span');
+    badge.className = 'agent-confirm-badge';
+    badge.textContent = 'Cần xác nhận 1 lần';
+
+    header.append(title, badge);
+    card.append(header);
+
+    if (spec.note) {
+        const note = doc.createElement('p');
+        note.className = 'agent-confirm-note';
+        note.textContent = spec.note;
+        card.append(note);
+    }
+
+    const row = doc.createElement('div');
+    row.className = 'agent-confirm-actions';
+    const buttons = [];
+
+    for (const act of spec.actions) {
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = `agent-confirm-btn agent-confirm-btn--${act.variant === 'primary' ? 'primary' : 'secondary'}`;
+        btn.textContent = act.label;
+        btn.addEventListener('click', () => {
+            if (btn.disabled) return;
+            for (const other of buttons) {
+                other.disabled = true;
+            }
+            btn.textContent = act.id === 'cancel' ? 'Đang hủy…' : 'Đang gửi xác nhận…';
+            card.setAttribute('data-submitted', 'true');
+            if (typeof onSendPrompt === 'function') {
+                onSendPrompt(act.prompt);
+            }
+        });
+        buttons.push(btn);
+        row.append(btn);
+    }
+
+    card.append(row);
+    return card;
+}
