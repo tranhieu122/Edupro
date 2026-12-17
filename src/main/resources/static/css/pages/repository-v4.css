@@ -1,0 +1,597 @@
+/* ==========================================================================
+   Kho Học Liệu (/repository) Flagship 4.1 — Strictly Scoped & Loaded Last
+   Overrides legacy color-clarity / ux-ui-35 / solid-black rules cleanly
+   ========================================================================== */
+body.repository-page.repository-v2 {
+    background: #f8fafc !important;
+    color: #0f172a;
+}
+
+body.repository-page.repository-v2 .public-main {
+    background: #f8fafc !important;
+    padding-bottom: 64px;
+}
+
+body.repository-page.repository-v2 .page-container {
+    max-width: 1240px;
+    padding-left: clamp(18px, 3vw, 32px);
+    padding-right: clamp(18px, 3vw, 32px);
+    box-sizing: border-box;
+}
+
+/* 1. Atmospheric Repository Hero */
+body.repository-page.repository-v2 .repository-intro {
+    padding: clamp(2.5rem, 4.6vw, 3.8rem) clamp(18px, 3vw, 32px) 2.3rem !important;
+    background:
+        radial-gradient(ellipse 62% 60% at 14% 8%, rgba(37, 99, 235, 0.08), transparent 65%),
+        radial-gradient(ellipse 52% 55% at 88% 18%, rgba(14, 165, 233, 0.075), transparent 65%),
+        linear-gradient(180deg, #ffffff 0%, #f8faff 65%, #f8fafc 100%) !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07) !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-inner {
+    max-width: 1176px;
+    margin: 0 auto;
+    text-align: left;
+}
+
+body.repository-page.repository-v2 .repository-intro-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 14px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    border: 1px solid rgba(37, 99, 235, 0.16) !important;
+    box-shadow: 0 2px 10px -4px rgba(37, 99, 235, 0.16);
+    color: #1d4ed8 !important;
+    font-size: 0.75rem;
+    font-weight: 720;
+    letter-spacing: 0.08em;
+}
+
+body.repository-page.repository-v2 .repository-intro-eyebrow::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+body.repository-page.repository-v2 .repository-intro h1 {
+    max-width: 760px;
+    margin: 14px 0 10px !important;
+    font-size: clamp(2.1rem, 3.8vw, 3.2rem) !important;
+    font-weight: 800 !important;
+    line-height: 1.09 !important;
+    letter-spacing: -0.038em !important;
+    color: #0f172a !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-description {
+    max-width: 650px;
+    margin: 0 !important;
+    font-size: 1.02rem !important;
+    line-height: 1.62 !important;
+    color: #475569 !important;
+}
+
+/* Full-Pill Executive Search Bar */
+body.repository-page.repository-v2 .repository-intro-search {
+    max-width: 720px;
+    margin: 24px 0 0 !important;
+    min-height: 58px !important;
+    padding: 6px 6px 6px 18px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(15, 23, 42, 0.13) !important;
+    background: #ffffff !important;
+    box-shadow:
+        0 14px 32px -14px rgba(15, 23, 42, 0.14),
+        0 2px 6px rgba(15, 23, 42, 0.04) !important;
+    transition: border-color 160ms ease, box-shadow 180ms ease;
+}
+
+body.repository-page.repository-v2 .repository-intro-search:hover {
+    border-color: rgba(37, 99, 235, 0.34) !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-search:focus-within {
+    border-color: #2563eb !important;
+    box-shadow:
+        0 0 0 4px rgba(37, 99, 235, 0.11),
+        0 16px 36px -14px rgba(37, 99, 235, 0.2) !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-search-icon {
+    color: #64748b !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-search:focus-within .repository-intro-search-icon {
+    color: #2563eb !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-search input {
+    color: #0f172a !important;
+    font-size: 0.96rem;
+}
+
+body.repository-page.repository-v2 .repository-intro-search input::placeholder {
+    color: #64748b !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-search button {
+    border-radius: 999px !important;
+    padding: 0 22px !important;
+    min-height: 44px !important;
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+    color: #ffffff !important;
+    font-weight: 680 !important;
+    border: 0 !important;
+    box-shadow:
+        0 6px 16px -4px rgba(29, 78, 216, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+    transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+body.repository-page.repository-v2 .repository-intro-search button:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+    box-shadow: 0 10px 22px -6px rgba(29, 78, 216, 0.54) !important;
+}
+
+/* Suggestion Pills */
+body.repository-page.repository-v2 .repository-intro-topics {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-topics > span {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #64748b !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-topics a {
+    padding: 5px 13px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    border: 1px solid rgba(15, 23, 42, 0.1) !important;
+    color: #334155 !important;
+    font-size: 0.8rem !important;
+    font-weight: 560 !important;
+    text-decoration: none;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+body.repository-page.repository-v2 .repository-intro-topics a:hover {
+    border-color: rgba(37, 99, 235, 0.36) !important;
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    transform: translateY(-1px);
+}
+
+/* Hero Bottom Stats Strip */
+body.repository-page.repository-v2 .repository-intro-bottom {
+    margin-top: 24px !important;
+    padding-top: 18px !important;
+    border-top: 1px solid rgba(15, 23, 42, 0.07) !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+body.repository-page.repository-v2 .repository-intro-stats {
+    gap: 10px;
+}
+
+body.repository-page.repository-v2 .repository-intro-stats span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    font-size: 0.82rem;
+    color: #475569 !important;
+    font-variant-numeric: tabular-nums;
+}
+
+body.repository-page.repository-v2 .repository-intro-stats strong {
+    color: #0f172a !important;
+    font-weight: 780;
+}
+
+body.repository-page.repository-v2 .repository-intro-bottom > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 15px;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid rgba(37, 99, 235, 0.2);
+    color: #1d4ed8 !important;
+    font-size: 0.83rem;
+    font-weight: 660;
+    text-decoration: none;
+    transition: background-color 150ms ease, transform 150ms ease;
+}
+
+body.repository-page.repository-v2 .repository-intro-bottom > a:hover {
+    background: #dbeafe;
+    transform: translateY(1px);
+}
+
+/* 2. Discovery Shelves — Remove Legacy Rainbow Top Borders, Add Crisp Depth */
+body.repository-page.repository-v2 .repository-discovery {
+    padding-top: 36px;
+}
+
+body.repository-page.repository-v2 .repository-shelf-heading .eyebrow,
+body.repository-page.repository-v2 .section-intro .eyebrow {
+    color: #2563eb !important;
+    font-size: 0.74rem;
+    font-weight: 720;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+body.repository-page.repository-v2 .repository-shelf-heading h2,
+body.repository-page.repository-v2 .section-intro h2 {
+    color: #0f172a !important;
+    font-weight: 800;
+    letter-spacing: -0.028em;
+}
+
+body.repository-page.repository-v2 .section-intro p:not(.eyebrow) {
+    color: #475569 !important;
+}
+
+body.repository-page.repository-v2 .repository-shelf-heading > a {
+    padding: 7px 15px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    color: #1d4ed8 !important;
+    font-size: 0.84rem;
+    font-weight: 660;
+    box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.07);
+    transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+body.repository-page.repository-v2 .repository-shelf-heading > a:hover {
+    background: #eff6ff;
+    border-color: rgba(37, 99, 235, 0.34);
+    transform: translateY(-1px);
+}
+
+body.repository-page.repository-v2 .repository-shelf-grid {
+    gap: 18px;
+}
+
+body.repository-page.repository-v2 .repository-shelf-card,
+body.repository-page.repository-v2 .repository-shelf-card:nth-child(4n + 1),
+body.repository-page.repository-v2 .repository-shelf-card:nth-child(4n + 2),
+body.repository-page.repository-v2 .repository-shelf-card:nth-child(4n + 3),
+body.repository-page.repository-v2 .repository-shelf-card:nth-child(4n + 4) {
+    padding: 15px !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+    border-radius: 18px !important;
+    background: #ffffff !important;
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 220ms ease !important;
+}
+
+body.repository-page.repository-v2 .repository-shelf-card:hover {
+    transform: translateY(-4px) !important;
+    border-color: rgba(37, 99, 235, 0.32) !important;
+    box-shadow: 0 18px 34px -16px rgba(37, 99, 235, 0.22), 0 4px 10px -4px rgba(15, 23, 42, 0.06) !important;
+}
+
+body.repository-page.repository-v2 .repository-shelf-cover {
+    border-radius: 11px !important;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 6px 14px -8px rgba(15, 23, 42, 0.22);
+}
+
+body.repository-page.repository-v2 .repository-shelf-cover img {
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.repository-page.repository-v2 .repository-shelf-card:hover .repository-shelf-cover img {
+    transform: scale(1.04);
+}
+
+body.repository-page.repository-v2 .repository-shelf-category {
+    align-self: flex-start;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8 !important;
+    font-size: 0.71rem;
+    font-weight: 680;
+}
+
+body.repository-page.repository-v2 .repository-shelf-copy h3 {
+    color: #0f172a !important;
+    font-weight: 740;
+    letter-spacing: -0.015em;
+}
+
+body.repository-page.repository-v2 .repository-shelf-copy h3 a:hover {
+    color: #1d4ed8 !important;
+    text-decoration: none;
+}
+
+body.repository-page.repository-v2 .repository-shelf-copy p,
+body.repository-page.repository-v2 .repository-shelf-stat {
+    color: #64748b !important;
+}
+
+/* 3. Advanced Filter Accordion & Active Filter Chips */
+body.repository-page.repository-v2 .repository-active-filters a {
+    border-radius: 999px !important;
+    background: #eff6ff !important;
+    border: 1px solid rgba(37, 99, 235, 0.2) !important;
+    color: #1d4ed8 !important;
+}
+
+body.repository-page.repository-v2 .repository-active-filters a.repository-clear-filters {
+    background: #fef2f2 !important;
+    border-color: rgba(220, 38, 38, 0.22) !important;
+    color: #dc2626 !important;
+}
+
+body.repository-page.repository-v2 .repository-filter-details {
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    border-radius: 18px !important;
+    background: #ffffff !important;
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.07) !important;
+    overflow: hidden;
+}
+
+body.repository-page.repository-v2 .repository-filter-details > summary {
+    padding: 15px 20px !important;
+    color: #0f172a !important;
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+body.repository-page.repository-v2 .repository-filter-details > summary:hover {
+    background: #f8fafc;
+}
+
+body.repository-page.repository-v2 .advanced-filter-form {
+    padding: 20px !important;
+    gap: 16px;
+    background: #ffffff !important;
+}
+
+body.repository-page.repository-v2 .advanced-filter-form label span {
+    font-size: 0.77rem;
+    font-weight: 660;
+    color: #475569 !important;
+}
+
+body.repository-page.repository-v2 .advanced-filter-form input,
+body.repository-page.repository-v2 .advanced-filter-form select {
+    border-radius: 11px !important;
+    border: 1px solid rgba(15, 23, 42, 0.14) !important;
+    background: #f8fafc !important;
+    color: #0f172a !important;
+}
+
+body.repository-page.repository-v2 .advanced-filter-form input:focus,
+body.repository-page.repository-v2 .advanced-filter-form select:focus {
+    background: #ffffff !important;
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+    outline: none;
+}
+
+body.repository-page.repository-v2 .advanced-filter-actions button[type="submit"] {
+    border-radius: 999px !important;
+    padding: 10px 22px !important;
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+    color: #ffffff !important;
+    font-weight: 680;
+    border: 0 !important;
+    box-shadow: 0 6px 16px -4px rgba(29, 78, 216, 0.44);
+}
+
+body.repository-page.repository-v2 .advanced-filter-actions .button-secondary {
+    border-radius: 999px !important;
+    padding: 10px 18px !important;
+}
+
+/* 4. Category Quick-Filter Pills */
+body.repository-page.repository-v2 .category-scroller {
+    gap: 8px;
+}
+
+body.repository-page.repository-v2 .category-chip {
+    padding: 8px 16px !important;
+    border-radius: 999px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.11) !important;
+    color: #334155 !important;
+    font-size: 0.855rem !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+body.repository-page.repository-v2 .category-chip:hover {
+    border-color: rgba(37, 99, 235, 0.36) !important;
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    transform: translateY(-1px);
+}
+
+body.repository-page.repository-v2 .category-chip.active {
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 18px -6px rgba(29, 78, 216, 0.5) !important;
+}
+
+/* 5. Main Catalog Toolbar, Result Cards & Pagination */
+body.repository-page.repository-v2 .documents-toolbar {
+    padding: 12px 18px !important;
+    border-radius: 16px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.07) !important;
+    margin-bottom: 18px !important;
+}
+
+body.repository-page.repository-v2 .toolbar-context {
+    color: #475569 !important;
+    font-size: 0.86rem;
+    font-weight: 560;
+}
+
+body.repository-page.repository-v2 .sort-control label {
+    color: #64748b !important;
+    font-weight: 600;
+}
+
+body.repository-page.repository-v2 .sort-control select {
+    border-radius: 10px !important;
+    border: 1px solid rgba(15, 23, 42, 0.14) !important;
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    padding: 7px 12px !important;
+}
+
+body.repository-page.repository-v2 .sort-control .sort-submit {
+    border-radius: 999px !important;
+    padding: 7px 15px !important;
+    background: #0f172a !important;
+    color: #ffffff !important;
+    font-weight: 640;
+}
+
+body.repository-page.repository-v2 .assistant-document-results-list {
+    gap: 18px !important;
+}
+
+body.repository-page.repository-v2 .assistant-document-result-card {
+    padding: 18px !important;
+    border-radius: 18px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 220ms ease !important;
+}
+
+body.repository-page.repository-v2 .assistant-document-result-card:hover {
+    transform: translateY(-3px) !important;
+    border-color: rgba(37, 99, 235, 0.32) !important;
+    box-shadow: 0 18px 34px -16px rgba(37, 99, 235, 0.22), 0 4px 10px -4px rgba(15, 23, 42, 0.05) !important;
+}
+
+body.repository-page.repository-v2 .repository-card-cover {
+    border-radius: 11px !important;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+}
+
+body.repository-page.repository-v2 .assistant-document-title-link {
+    color: #0f172a !important;
+    font-weight: 740 !important;
+    letter-spacing: -0.015em;
+}
+
+body.repository-page.repository-v2 .assistant-document-title-link:hover {
+    color: #1d4ed8 !important;
+}
+
+body.repository-page.repository-v2 .repository-document-meta,
+body.repository-page.repository-v2 .assistant-document-date,
+body.repository-page.repository-v2 .assistant-document-stat {
+    color: #64748b !important;
+}
+
+body.repository-page.repository-v2 .assistant-document-stat-rating {
+    color: #d97706 !important;
+    font-weight: 680;
+}
+
+body.repository-page.repository-v2 .assistant-document-badge {
+    border-radius: 999px !important;
+    padding: 3px 10px !important;
+    background: #eff6ff !important;
+    border: 1px solid rgba(37, 99, 235, 0.14) !important;
+    color: #1d4ed8 !important;
+    font-size: 0.72rem !important;
+    font-weight: 660 !important;
+}
+
+body.repository-page.repository-v2 .assistant-document-action {
+    border-radius: 999px !important;
+    font-weight: 660 !important;
+    transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease !important;
+}
+
+body.repository-page.repository-v2 .assistant-document-action-primary {
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+    box-shadow: 0 6px 14px -5px rgba(29, 78, 216, 0.45) !important;
+}
+
+body.repository-page.repository-v2 .assistant-document-action-primary:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+}
+
+body.repository-page.repository-v2 .assistant-document-action-secondary {
+    background: #f8fafc !important;
+    border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    color: #334155 !important;
+}
+
+body.repository-page.repository-v2 .assistant-document-action-secondary:hover {
+    background: #eff6ff !important;
+    border-color: rgba(37, 99, 235, 0.34) !important;
+    color: #1d4ed8 !important;
+}
+
+/* Pagination */
+body.repository-page.repository-v2 .pagination {
+    margin-top: 28px;
+    gap: 12px;
+}
+
+body.repository-page.repository-v2 .pagination .page-control {
+    padding: 9px 18px !important;
+    border-radius: 999px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    color: #0f172a !important;
+    font-weight: 640;
+    box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.06);
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+body.repository-page.repository-v2 .pagination .page-control:hover {
+    background: #eff6ff !important;
+    border-color: rgba(37, 99, 235, 0.34) !important;
+    color: #1d4ed8 !important;
+    transform: translateY(-1px);
+}
+
+body.repository-page.repository-v2 .pagination .page-summary {
+    color: #64748b !important;
+    font-variant-numeric: tabular-nums;
+}

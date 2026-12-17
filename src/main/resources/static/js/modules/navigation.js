@@ -131,8 +131,98 @@ const setupAccountMenu = () => {
     });
 };
 
+const setupHeaderLinkPrefetch = () => {
+    const header = document.querySelector(".site-header");
+    if (!header || header.dataset.prefetchBound === "true") return;
+    header.dataset.prefetchBound = "true";
+
+    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (connection && (connection.saveData || /2g/.test(connection.effectiveType || ""))) {
+        return;
+    }
+
+    // Native Chrome/Edge Speculation Rules API (prefetch only, zero JS side effects)
+    if (typeof HTMLScriptElement !== "undefined"
+            && typeof HTMLScriptElement.supports === "function"
+            && HTMLScriptElement.supports("speculationrules")
+            && !document.querySelector('script[data-edurepo-speculation]')) {
+        const spec = document.createElement("script");
+        spec.type = "speculationrules";
+        spec.dataset.edurepoSpeculation = "true";
+        spec.textContent = JSON.stringify({
+            prefetch: [{
+                source: "document",
+                where: {
+                    and: [
+                        { selector_matches: ".site-header a[href]" },
+                        { not: { href_matches: "/logout*" } },
+                        { not: { href_matches: "/download/*" } },
+                        { not: { href_matches: "/view/*" } }
+                    ]
+                },
+                eagerness: "moderate"
+            }]
+        });
+        document.head.appendChild(spec);
+    }
+
+    // Fallback hover/pointerdown prefetch for browsers without Speculation Rules
+    const prefetched = new Set();
+    let hoverTimer = null;
+
+    const canPrefetch = (link) => {
+        if (!(link instanceof HTMLAnchorElement) || !link.href) return false;
+        if (link.target && link.target !== "_self") return false;
+        if (link.hasAttribute("download")) return false;
+        try {
+            const url = new URL(link.href, window.location.origin);
+            if (url.origin !== window.location.origin) return false;
+            if (url.pathname === window.location.pathname && url.search === window.location.search) return false;
+            if (url.pathname.startsWith("/logout") || url.pathname.startsWith("/download/") || url.pathname.startsWith("/view/")) {
+                return false;
+            }
+            return !prefetched.has(url.href) && prefetched.size < 12;
+        } catch {
+            return false;
+        }
+    };
+
+    const triggerPrefetch = (link) => {
+        if (!canPrefetch(link)) return;
+        const url = new URL(link.href, window.location.origin).href;
+        prefetched.add(url);
+        const hint = document.createElement("link");
+        hint.rel = "prefetch";
+        hint.as = "document";
+        hint.href = url;
+        document.head.appendChild(hint);
+    };
+
+    header.addEventListener("pointerenter", (event) => {
+        const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+        if (!link) return;
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => triggerPrefetch(link), 65);
+    }, true);
+
+    header.addEventListener("pointerleave", () => {
+        clearTimeout(hoverTimer);
+    }, true);
+
+    header.addEventListener("pointerdown", (event) => {
+        const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+        if (link) triggerPrefetch(link);
+    }, true);
+
+    header.addEventListener("focusin", (event) => {
+        const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+        if (link) triggerPrefetch(link);
+    });
+};
+
 export const initNavigation = () => {
     markActiveNavigation();
     setupMobileNavigation();
     setupAccountMenu();
+    setupHeaderLinkPrefetch();
 };

@@ -24,7 +24,7 @@
 
         <!-- Save / Bookmark Button (Authenticated users) -->
         <form sec:authorize="isAuthenticated()"
-              th:action="@{/bookmarks/{id}(id=${doc.id})}"
+              th:action="@{/library/bookmarks/{id}(id=${doc.id})}"
               method="post"
               class="h2-doc-save-form">
             <button type="submit"

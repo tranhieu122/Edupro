@@ -24,19 +24,21 @@ public class StaticResourceCacheConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        if (defaultCacheSeconds <= 0) {
-            return;
-        }
-        CacheControl vendorCache = CacheControl.maxAge(Duration.ofDays(7)).cachePublic();
-        CacheControl appAssetCache = CacheControl.maxAge(Duration.ofSeconds(defaultCacheSeconds))
-                .cachePublic()
-                .mustRevalidate();
+        CacheControl vendorCache = defaultCacheSeconds > 0
+                ? CacheControl.maxAge(Duration.ofDays(7)).cachePublic()
+                : CacheControl.maxAge(Duration.ofMinutes(10)).cachePublic();
+        CacheControl appAssetCache = defaultCacheSeconds > 0
+                ? CacheControl.maxAge(Duration.ofSeconds(defaultCacheSeconds)).cachePublic().mustRevalidate()
+                : CacheControl.maxAge(Duration.ofSeconds(300)).cachePublic();
 
         registry.addResourceHandler("/js/vendor/**")
                 .addResourceLocations("classpath:/static/js/vendor/")
                 .setCacheControl(vendorCache);
         registry.addResourceHandler("/images/**")
                 .addResourceLocations("classpath:/static/images/")
+                .setCacheControl(vendorCache);
+        registry.addResourceHandler("/fonts/**")
+                .addResourceLocations("classpath:/static/fonts/")
                 .setCacheControl(vendorCache);
         registry.addResourceHandler("/css/**", "/js/**")
                 .addResourceLocations("classpath:/static/css/", "classpath:/static/js/")

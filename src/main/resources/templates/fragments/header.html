@@ -3,9 +3,6 @@
 
 <body>
     <header class="site-header coursera-header" th:fragment="header">
-        <link rel="stylesheet" th:href="@{/css/components/assistant-answer.css(v='1.3')}">
-        <link rel="stylesheet" th:href="@{/css/components/assistant-response-design.css(v='11.0')}">
-        <link rel="stylesheet" th:href="@{/css/components/assistant-response-polish.css(v='2.9')}">
         <a class="skip-link" href="#main-content">Bỏ qua điều hướng</a>
 
         <div class="topbar coursera-topbar">
@@ -315,8 +312,42 @@
 
                 <div class="assistant-popover-status" data-assistant-widget-status role="status" aria-live="polite"></div>
 
-                <!-- Thân Popover: khoảng trống thuần túy khi chưa có tin nhắn -->
+                <!-- Thân Popover: trạng thái chào mừng & gợi ý nhanh khi chưa có tin nhắn -->
                 <div class="chatgpt-popover-body">
+                    <div class="widget-hero-empty" data-assistant-hero-view>
+                        <div class="widget-hero-emblem" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+                            </svg>
+                        </div>
+                        <h3 class="widget-hero-title" data-widget-greeting>Chào bạn, hôm nay bạn muốn học gì?</h3>
+                        <p class="widget-hero-subtitle">Hỏi đáp trích dẫn trực tiếp từ kho học liệu EduRepo hoặc lập lộ trình học cá nhân hóa.</p>
+                        <div class="widget-starter-list" data-assistant-suggestions role="group" aria-label="Gợi ý câu hỏi nhanh">
+                            <button type="button" class="widget-starter-btn" data-suggestion="Tìm giáo trình Java và Spring Boot nổi bật trong kho EduRepo">
+                                <span class="widget-starter-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                                </span>
+                                <span class="widget-starter-text">Tìm giáo trình Java &amp; Spring Boot</span>
+                                <span class="widget-starter-arrow" aria-hidden="true">→</span>
+                            </button>
+                            <button type="button" class="widget-starter-btn" data-suggestion="Lập lộ trình học AI Engineer 6 tháng cho người mới bắt đầu">
+                                <span class="widget-starter-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                                </span>
+                                <span class="widget-starter-text">Lập lộ trình học AI Engineer</span>
+                                <span class="widget-starter-arrow" aria-hidden="true">→</span>
+                            </button>
+                            <button type="button" class="widget-starter-btn" data-suggestion="So sánh sự khác nhau giữa Backend và Frontend Developer">
+                                <span class="widget-starter-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                                </span>
+                                <span class="widget-starter-text">Giải thích &amp; so sánh kiến thức</span>
+                                <span class="widget-starter-arrow" aria-hidden="true">→</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="chatgpt-chat-view" data-assistant-chat-view>
                         <div class="assistant-popover-messages" data-assistant-widget-messages aria-live="polite"
                             role="log" aria-label="Lịch sử tin nhắn"></div>

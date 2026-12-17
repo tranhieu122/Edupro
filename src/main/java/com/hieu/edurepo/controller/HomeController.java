@@ -239,8 +239,8 @@ public class HomeController {
         long totalDownloads = documentRepository.sumDownloadCount();
         long publishedCount = documentRepository.countByStatus(DocumentStatus.PUBLISHED);
 
-        List<FeaturedSlideDto> featuredSlides = featuredContentService.getFeaturedSlides();
-        model.addAttribute("featuredSlides", featuredSlides);
+        // home.html không render carousel featuredSlides — tránh truy vấn DB thừa trên mỗi lượt mở trang chủ
+        model.addAttribute("featuredSlides", List.of());
         model.addAttribute("featuredDocuments", popularDocuments.stream().limit(4).toList());
         model.addAttribute("newestDocuments", newestDocuments);
         model.addAttribute("popularDocuments", popularDocuments);

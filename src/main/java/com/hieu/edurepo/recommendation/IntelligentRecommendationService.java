@@ -26,6 +26,7 @@ import java.text.Normalizer;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -71,6 +72,28 @@ public class IntelligentRecommendationService {
     private MemoryConsolidationService memoryConsolidationService;
     @Autowired(required = false)
     private LocalEmbeddingService localEmbeddingService;
+
+    private static final int MAX_DOC_CACHE_ENTRIES = 2000;
+    private final Map<String, Set<String>> docTokenCache = new ConcurrentHashMap<>();
+    private final Map<String, float[]> docEmbeddingCache = new ConcurrentHashMap<>();
+
+    private Set<String> cachedTokens(Long docId, String docText) {
+        if (docText == null || docText.isBlank()) return Set.of();
+        String key = (docId != null ? docId : 0L) + ":" + docText.length() + ":" + docText.hashCode();
+        if (docTokenCache.size() > MAX_DOC_CACHE_ENTRIES) {
+            docTokenCache.clear();
+        }
+        return docTokenCache.computeIfAbsent(key, k -> tokenize(docText));
+    }
+
+    private float[] cachedEmbedding(Long docId, String docText) {
+        if (localEmbeddingService == null || docText == null || docText.isBlank()) return null;
+        String key = (docId != null ? docId : 0L) + ":" + docText.length() + ":" + docText.hashCode();
+        if (docEmbeddingCache.size() > MAX_DOC_CACHE_ENTRIES) {
+            docEmbeddingCache.clear();
+        }
+        return docEmbeddingCache.computeIfAbsent(key, k -> localEmbeddingService.embed(docText));
+    }
 
     public IntelligentRecommendationService(
             DocumentRepository documentRepository,
@@ -198,7 +221,7 @@ public class IntelligentRecommendationService {
 
             String docText = doc.getTitle() + " " + safe(doc.getKeywords())
                     + " " + safe(doc.getSummary()) + " " + (doc.getCategory() != null ? safe(doc.getCategory().getName()) : "");
-            Set<String> docTokens = tokenize(docText);
+            Set<String> docTokens = cachedTokens(doc.getId(), docText);
 
             // Compute each signal independently so explanations are 100% truthful
             double careerTrackScore = careerTrackTokens.isEmpty() ? 0.0
@@ -212,8 +235,11 @@ public class IntelligentRecommendationService {
             double goalScore = goalTokens.isEmpty() ? 0.0
                     : Math.min(0.24, tokenMatchScore(goalTokens, docTokens) * 0.9);
 
-            double localSemantic = (profileVec != null && localEmbeddingService != null)
-                    ? Math.max(0.0, localEmbeddingService.cosineSimilarity(profileVec, localEmbeddingService.embed(docText))) * 0.14
+            float[] docVec = (profileVec != null && localEmbeddingService != null)
+                    ? cachedEmbedding(doc.getId(), docText)
+                    : null;
+            double localSemantic = (profileVec != null && docVec != null && localEmbeddingService != null)
+                    ? Math.max(0.0, localEmbeddingService.cosineSimilarity(profileVec, docVec)) * 0.14
                     : 0.0;
 
             double categoryScore = 0.0;

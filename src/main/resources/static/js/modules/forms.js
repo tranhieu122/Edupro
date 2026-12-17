@@ -106,7 +106,7 @@ const setupSubmitState = () => {
     document.addEventListener("submit", event => {
         const form = event.target;
         if (event.defaultPrevented || !(form instanceof HTMLFormElement)
-            || form.method.toLowerCase() !== "post" || form.matches("[data-login-form]")) return;
+            || form.method.toLowerCase() !== "post" || form.matches("[data-login-form], .h2-doc-save-form")) return;
         if (pending.has(form)) {
             event.preventDefault();
             return;

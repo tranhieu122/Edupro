@@ -22,6 +22,7 @@
         initFeaturedCarousel();
         initDiscoveryShelves();
         initScrollReveal();
+        initQuickBookmarks();
     });
 
     function initStickyHeader() {
@@ -646,6 +647,79 @@
         }, { rootMargin: "0px 0px -40px 0px", threshold: 0.06 });
 
         targets.forEach((el) => observer.observe(el));
+    }
+
+    function initQuickBookmarks() {
+        document.addEventListener("submit", async (event) => {
+            const form = event.target.closest?.(".h2-doc-save-form");
+            if (!form) return;
+            const btn = form.querySelector(".h2-doc-save-btn");
+            if (!btn || btn.dataset.busy === "1") return;
+            event.preventDefault();
+            event.stopPropagation();
+            delete btn.dataset.submitting;
+            form.classList.remove("is-submitting");
+            form.removeAttribute("aria-busy");
+
+            const actionUrl = form.getAttribute("action");
+            if (!actionUrl) return;
+            const nextSaved = !btn.classList.contains("is-saved");
+            const matchingForms = Array.from(document.querySelectorAll(".h2-doc-save-form"))
+                .filter((f) => f.getAttribute("action") === actionUrl);
+
+            const applyState = (saved, animate) => {
+                matchingForms.forEach((f) => {
+                    const b = f.querySelector(".h2-doc-save-btn");
+                    if (!b) return;
+                    b.classList.toggle("is-saved", saved);
+                    b.setAttribute("aria-pressed", String(saved));
+                    b.setAttribute("aria-label", saved ? "Bỏ lưu tài liệu khỏi thư viện" : "Lưu tài liệu vào thư viện");
+                    b.title = saved ? "Đã lưu trong thư viện" : "Lưu tài liệu";
+                    if (animate) {
+                        b.classList.remove("is-popping");
+                        void b.offsetWidth;
+                        b.classList.add("is-popping");
+                    }
+                });
+            };
+
+            btn.dataset.busy = "1";
+            applyState(nextSaved, true);
+            try {
+                const resp = await fetch(actionUrl, {
+                    method: "POST",
+                    body: new FormData(form),
+                    credentials: "same-origin",
+                    headers: { "X-Requested-With": "XMLHttpRequest" }
+                });
+                if (!resp.ok) throw new Error("HTTP " + resp.status);
+                showBookmarkToast(nextSaved ? "Đã lưu tài liệu vào thư viện" : "Đã bỏ tài liệu khỏi thư viện", nextSaved);
+            } catch (_) {
+                applyState(!nextSaved, false);
+                showBookmarkToast("Chưa thể cập nhật thư viện. Vui lòng thử lại.", false, true);
+            } finally {
+                delete btn.dataset.busy;
+            }
+        }, true);
+    }
+
+    let bookmarkToastTimer = 0;
+    function showBookmarkToast(message, saved, isError = false) {
+        let toast = document.getElementById("h2-bookmark-toast");
+        if (!toast) {
+            toast = document.createElement("div");
+            toast.id = "h2-bookmark-toast";
+            toast.className = "h2-bookmark-toast";
+            toast.setAttribute("role", "status");
+            toast.setAttribute("aria-live", "polite");
+            document.body.appendChild(toast);
+        }
+        toast.textContent = message;
+        toast.classList.toggle("is-saved", Boolean(saved) && !isError);
+        toast.classList.toggle("is-error", Boolean(isError));
+        toast.classList.add("is-visible");
+        clearTimeout(bookmarkToastTimer);
+        bookmarkToastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2600);
     }
 
     function escapeHtml(str) {

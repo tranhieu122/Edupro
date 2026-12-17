@@ -322,39 +322,57 @@
             </a>
 
             <div class="download-actions">
-                <button class="button button-secondary share-button" type="button" data-share-link
-                        th:attr="data-share-title=${document.title}">
-                    <span aria-hidden="true">↗</span>
-                    Chia sẻ tài liệu
-                </button>
-                <button class="button button-secondary share-qr-button" type="button" data-qr-toggle
-                        aria-expanded="false"
-                        th:attr="data-qr-url=${canonicalUrl != null ? canonicalUrl : ''}">
-                    Mã QR chia sẻ
-                </button>
+                <div class="download-actions-row">
+                    <button class="button button-secondary share-button" type="button" data-share-link
+                            th:attr="data-share-title=${document.title}">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                        <span>Chia sẻ</span>
+                    </button>
+                    <button class="button button-secondary share-qr-button" type="button" data-qr-toggle
+                            aria-expanded="false"
+                            th:attr="data-qr-url=${canonicalUrl != null ? canonicalUrl : ''}">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/></svg>
+                        <span>Mã QR</span>
+                    </button>
+                </div>
                 <div class="share-qr-panel" data-qr-panel hidden>
                     <div class="share-qr-host" data-qr-host></div>
                     <p class="share-qr-caption">Quét mã để mở trang học liệu này trên điện thoại.</p>
                 </div>
-                <form sec:authorize="isAuthenticated()" th:action="@{/library/bookmarks/{id}(id=${document.id})}" method="post">
-                    <button class="button button-secondary library-action" type="submit" th:text="${bookmarked ? 'Bỏ khỏi thư viện' : 'Lưu vào thư viện'}">Lưu vào thư viện</button>
-                </form>
-                <form sec:authorize="hasRole('ADMIN')" th:action="@{/documents/{id}/archive(id=${document.id})}" method="post">
-                    <button class="button button-secondary" type="submit"
-                            data-confirm-message="Bạn có chắc muốn lưu trữ tài liệu này? Tài liệu sẽ không còn xuất hiện công khai.">
-                        Lưu trữ tài liệu
-                    </button>
-                </form>
-                <form sec:authorize="hasRole('ADMIN')" th:action="@{/documents/{id}/hide-for-review(id=${document.id})}" method="post">
-                    <button class="button button-secondary" type="submit"
-                            data-confirm-message="Ẩn tài liệu khỏi kho công khai và chuyển lại hàng kiểm duyệt?">
-                        Ẩn để xem xét
+                <form sec:authorize="isAuthenticated()" th:action="@{/library/bookmarks/{id}(id=${document.id})}" method="post" class="download-bookmark-form">
+                    <button class="button button-secondary library-action" type="submit" th:classappend="${bookmarked ? ' is-bookmarked' : ''}">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                        <span th:text="${bookmarked ? 'Đã lưu trong thư viện' : 'Lưu vào thư viện'}">Lưu vào thư viện</span>
                     </button>
                 </form>
             </div>
             <div class="collection-add-form" sec:authorize="isAuthenticated()" th:if="${!#lists.isEmpty(userCollections)}">
-                <strong>Thêm vào bộ sưu tập</strong>
-                <form th:each="item : ${userCollections}" th:action="@{/library/collections/{collectionId}/items/{documentId}(collectionId=${item.id},documentId=${document.id})}" method="post"><button class="button button-secondary" type="submit" th:text="${item.name}">Bộ sưu tập</button></form>
+                <strong class="collection-add-title">Thêm vào bộ sưu tập</strong>
+                <div class="collection-chips-wrap">
+                    <form th:each="item : ${userCollections}" th:action="@{/library/collections/{collectionId}/items/{documentId}(collectionId=${item.id},documentId=${document.id})}" method="post">
+                        <button class="collection-chip-btn" type="submit">
+                            <span class="collection-chip-plus" aria-hidden="true">+</span>
+                            <span th:text="${item.name}">Bộ sưu tập</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="download-admin-group" sec:authorize="hasRole('ADMIN')">
+                <span class="download-admin-label">Quản trị học liệu</span>
+                <div class="download-admin-row">
+                    <form th:action="@{/documents/{id}/archive(id=${document.id})}" method="post">
+                        <button class="download-admin-btn" type="submit"
+                                data-confirm-message="Bạn có chắc muốn lưu trữ tài liệu này? Tài liệu sẽ không còn xuất hiện công khai.">
+                            Lưu trữ
+                        </button>
+                    </form>
+                    <form th:action="@{/documents/{id}/hide-for-review(id=${document.id})}" method="post">
+                        <button class="download-admin-btn is-warn" type="submit"
+                                data-confirm-message="Ẩn tài liệu khỏi kho công khai và chuyển lại hàng kiểm duyệt?">
+                            Ẩn xem xét
+                        </button>
+                    </form>
+                </div>
             </div>
             <div class="download-features">
                 <span><i aria-hidden="true">✓</i> Không cần đăng nhập</span>

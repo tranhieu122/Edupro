@@ -179,6 +179,7 @@ public class ReviewServiceImpl implements ReviewService {
         if (current == DocumentStatus.UNDER_REVIEW) {
             return switch (action) {
                 case APPROVED -> DocumentStatus.APPROVED;
+                case PUBLISHED -> DocumentStatus.PUBLISHED;
                 case REJECTED -> DocumentStatus.REJECTED;
                 case REVISION_REQUESTED -> DocumentStatus.REVISION_REQUIRED;
                 default -> throw new InvalidStatusException("Thao tác duyệt không hợp lệ");

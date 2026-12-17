@@ -35,7 +35,7 @@ public class DocumentCoverController {
         if (document.getStatus() != DocumentStatus.PUBLISHED) {
             throw new ResourceNotFoundException("Tài liệu chưa được công bố");
         }
-        return response(document);
+        return response(document, true);
     }
 
     @GetMapping("/documents/{id}/cover")
@@ -47,7 +47,7 @@ public class DocumentCoverController {
         boolean owner = principal != null && document.getCreatedBy() != null
                 && principal.getId().equals(document.getCreatedBy().getId());
         if (!owner && !admin) throw new AccessDeniedException("Không có quyền xem ảnh bìa");
-        return response(document);
+        return response(document, false);
     }
 
     @GetMapping("/reviews/{id}/cover")
@@ -59,18 +59,25 @@ public class DocumentCoverController {
                 && document.getStatus() != DocumentStatus.APPROVED) {
             throw new ResourceNotFoundException("Tài liệu không nằm trong hàng chờ kiểm duyệt");
         }
-        return response(document);
+        return response(document, false);
     }
 
-    private ResponseEntity<?> response(Document document) {
+    private ResponseEntity<?> response(Document document, boolean publicCacheable) {
         String key = covers.chosenKey(document.getManualCoverKey(), document.getFilePath(), document.getFileType());
         if (key != null) {
             Resource image = covers.load(key);
-            return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
-                    .cacheControl(CacheControl.noStore())
+            CacheControl cacheControl = publicCacheable
+                    ? CacheControl.maxAge(java.time.Duration.ofHours(24)).cachePublic()
+                    : CacheControl.noStore();
+            ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
+                    .contentType(MediaType.IMAGE_JPEG)
+                    .cacheControl(cacheControl)
                     .header("X-Content-Type-Options", "nosniff")
-                    .header("X-Document-Cover-State", "ready")
-                    .body(image);
+                    .header("X-Document-Cover-State", "ready");
+            if (publicCacheable) {
+                builder.eTag(key);
+            }
+            return builder.body(image);
         }
         covers.enqueue(document.getFilePath(), document.getFileType());
         String state = covers.isPending(document.getFilePath(), document.getFileType()) ? "pending" : "unavailable";

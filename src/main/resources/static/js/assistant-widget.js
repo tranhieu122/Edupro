@@ -39,6 +39,15 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
     const newChatBtn = panel.querySelector('[data-assistant-new-chat]');
     const statusBanner = panel.querySelector('[data-assistant-widget-status]');
     const heroView = panel.querySelector('[data-assistant-hero-view]');
+    const widgetGreetingEl = panel.querySelector('[data-widget-greeting]');
+    if (widgetGreetingEl) {
+        const hour = new Date().getHours();
+        const greet = hour >= 5 && hour < 11 ? 'Chào buổi sáng!'
+            : hour >= 11 && hour < 14 ? 'Chào buổi trưa!'
+            : hour >= 14 && hour < 18 ? 'Chào buổi chiều!'
+            : 'Chào buổi tối!';
+        widgetGreetingEl.textContent = `${greet} Bạn muốn hỏi gì?`;
+    }
     const messagesContainer = panel.querySelector('[data-assistant-widget-messages]');
     const scrollBottomBtn = panel.querySelector('[data-assistant-scroll-bottom]');
     const suggestionsContainer = panel.querySelector('[data-assistant-suggestions]');
@@ -280,6 +289,8 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
         if (typeof disposeAllAssistantEditors === 'function') disposeAllAssistantEditors();
         messagesContainer?.replaceChildren();
         messageCount = 0;
+        if (heroView) heroView.hidden = false;
+        if (suggestionsContainer) suggestionsContainer.hidden = false;
         lastQuestion = '';
         lastClientMsgId = '';
         retryCount = 0;
