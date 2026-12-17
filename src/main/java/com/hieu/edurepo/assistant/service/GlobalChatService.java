@@ -2167,8 +2167,20 @@ public class GlobalChatService {
             } catch (Exception ignored) {}
         }
         String folded = QueryNormalizationService.fold(question);
+        String explicitTrack = detectExplicitCareerTrackLabel(folded);
+        if (explicitTrack != null && !explicitTrack.isBlank()) {
+            trackLabel = explicitTrack;
+        }
         var monthMatcher = java.util.regex.Pattern.compile("\\b([1-9]|[12]\\d|3[0-6])\\s*thang\\b").matcher(folded);
         Integer months = monthMatcher.find() ? Integer.parseInt(monthMatcher.group(1)) : null;
+        if (months == null) {
+            var yearCountMatcher = java.util.regex.Pattern.compile("\\b([1-3])\\s*nam\\b").matcher(folded);
+            if (yearCountMatcher.find()) {
+                months = Integer.parseInt(yearCountMatcher.group(1)) * 12;
+            } else if (folded.matches(".*\\bnam\\s*20[2-9]\\d\\b.*")) {
+                months = 12;
+            }
+        }
         boolean beginner = folded.matches(".*(nguoi moi|moi bat dau|mat goc|tu dau|chua biet|co ban).*");
         String cleanTaskCtx = (sessionTaskContext != null && !sessionTaskContext.isBlank()) ? sessionTaskContext : null;
         if (trackLabel.isBlank() && affiliation == null && months == null && !beginner && cleanTaskCtx == null) {
@@ -2180,6 +2192,36 @@ public class GlobalChatService {
                 months,
                 beginner,
                 cleanTaskCtx);
+    }
+
+    static String detectExplicitCareerTrackLabel(String foldedQuestion) {
+        if (foldedQuestion == null || foldedQuestion.isBlank()) return null;
+        if (foldedQuestion.matches(".*\\b(ai\\s*engineer|ky\\s*su\\s*ai|applied\\s*ai|llm\\s*engineer|ml\\s*engineer|machine\\s*learning\\s*engineer)\\b.*")) {
+            return "AI Engineer";
+        }
+        if (foldedQuestion.matches(".*\\b(data\\s*scientist|khoa\\s*hoc\\s*du\\s*lieu)\\b.*")) {
+            return "Data Scientist";
+        }
+        if (foldedQuestion.matches(".*\\b(data\\s*engineer|ky\\s*su\\s*du\\s*lieu)\\b.*")) {
+            return "Data Engineer";
+        }
+        if (foldedQuestion.matches(".*\\b(front[ -]?end(\\s+developer|\\s+engineer)?)\\b.*")
+                && !foldedQuestion.matches(".*\\bback[ -]?end\\b.*")) {
+            return "Frontend Developer";
+        }
+        if (foldedQuestion.matches(".*\\b(full[ -]?stack(\\s+developer|\\s+engineer)?)\\b.*")) {
+            return "Fullstack Developer";
+        }
+        if (foldedQuestion.matches(".*\\b(devops(\\s+engineer)?|sre|site\\s*reliability)\\b.*")) {
+            return "DevOps Engineer";
+        }
+        if (foldedQuestion.matches(".*\\b(cyber\\s*security|an\\s*toan\\s*thong\\s*tin|security\\s*engineer)\\b.*")) {
+            return "Cybersecurity Engineer";
+        }
+        if (foldedQuestion.matches(".*\\b(mobile\\s*(developer|engineer)|android\\s*developer|ios\\s*developer|flutter\\s*developer)\\b.*")) {
+            return "Mobile Developer";
+        }
+        return null;
     }
 
     static boolean isRichVisualRoadmapRequest(String text) {
@@ -2199,10 +2241,13 @@ public class GlobalChatService {
                 + "lich hoc|lich thang|lich tuan|de cuong|syllabus|curriculum|tu van.*hoc|hoc nhu the nao|hoc nhu nao|tro thanh|de thanh)\\b.*");
         if (!roadmapSignal) return false;
         boolean multiMonthOrDuration = q.matches(".*\\b([1-9]|[12]\\d|3[0-6])\\s*(thang|tuan|nam)\\b.*");
+        boolean targetYearOrCareer = q.matches(".*\\bnam\\s*20[2-9]\\d\\b.*")
+                || q.matches(".*\\b(len|lap|xay dung|tao|thiet ke|de xuat)\\s+(?:giup\\s+)?lo\\s+trinh\\b.*")
+                || q.matches(".*\\b(ai\\s*engineer|ky\\s*su\\s*ai|machine\\s*learning|data\\s*scientist|data\\s*engineer|back[ -]?end|front[ -]?end|full[ -]?stack|devops|mobile|cybersecurity|software\\s*engineer|developer)\\b.*");
         boolean weekOrStage = q.matches(".*\\b(tuan|thang|giai doan|phase|week|month)\\s*([1-9]\\d*|nay|dau|tiep theo)\\b.*");
         boolean courseOrCurriculum = q.matches(".*\\b(khoa hoc|giao trinh|sach|tai lieu|nguon hoc|course|book|resource)\\b.*");
         boolean beginnerOrSchedule = q.matches(".*\\b(nguoi moi|moi bat dau|mat goc|tu dau|chua biet|moi ngay|tieng/ngay|gio/ngay)\\b.*");
-        return multiMonthOrDuration || weekOrStage || courseOrCurriculum || beginnerOrSchedule;
+        return multiMonthOrDuration || targetYearOrCareer || weekOrStage || courseOrCurriculum || beginnerOrSchedule;
     }
 
     static boolean isWeeklyPlanRequest(String text, List<ConversationService.GlobalTurn> recentTurns) {

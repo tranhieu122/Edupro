@@ -44,6 +44,24 @@ class LearningResourceRankerTest {
         assertEquals(List.of(43L, 44L), ranked.stream().map(DocumentCardDto::id).sorted().toList());
     }
 
+    @Test
+    void aiEngineer2027RoadmapExcludesPhpAndKeepsMathAndPython() {
+        var php = card(357L, "PHP Programming eBook – RIPTutorial",
+                "Tài liệu giới thiệu lập trình PHP từ cơ bản đến nâng cao, cú pháp, biến, CLI và Composer.");
+        var mathMl = card(328L, "Giáo trình Toán học cho Học máy Mathematics for Machine Learning",
+                "Nền tảng toán học cốt lõi cho kỹ sư AI và Học máy: Đại số tuyến tính, Giải tích vector, Xác suất thống kê.");
+        var python = card(332L, "Khóa học Python Developer: Python for Everybody Exploring Data in Python 3",
+                "Khóa học Python Developer toàn diện: biến, hàm, tệp tin, cấu trúc dữ liệu, Web API và SQLite.");
+        var ranked = LearningResourceRanker.rank(List.of(php, mathMl, python),
+                "Dự kiến sẽ nâng cấp bản thân mình thành một AI Engineer và tôi sẽ có một công việc tốt vào năm 2027. Bạn có thể lên lộ trình cho tôi được không?",
+                List.of(), 10);
+        List<Long> ids = ranked.stream().map(DocumentCardDto::id).toList();
+        assertFalse(ids.contains(357L), "PHP eBook must be excluded for AI Engineer roadmap");
+        assertTrue(ids.contains(328L), "Mathematics for Machine Learning must be retained");
+        assertTrue(ids.contains(332L), "Python for Everybody must be retained");
+        assertEquals(328L, ids.get(0), "AI/ML math book should rank first");
+    }
+
     private static DocumentCardDto card(long id, String title, String summary) {
         return new DocumentCardDto(id, title, summary, "Lập trình", "Giảng viên", null,
                 0L, 0L, 0L, "2026-01-01", "/view/" + id, "/download/" + id);

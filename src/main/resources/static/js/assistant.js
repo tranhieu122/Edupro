@@ -284,7 +284,7 @@ function updateSendBtnState() {
     if (!sendBtn || !q) return;
 
     if (busy) {
-        sendBtn.classList.remove('mode-send');
+        sendBtn.classList.remove('mode-send', 'mode-voice-wave');
         sendBtn.classList.add('mode-stop');
         sendBtn.disabled = false;
         sendBtn.type = 'button';
@@ -294,9 +294,11 @@ function updateSendBtnState() {
     }
 
     sendBtn.classList.remove('mode-stop');
-    sendBtn.type = 'submit';
     const blocked = privateFileBlockReason();
     if (blocked) {
+        sendBtn.classList.remove('mode-voice-wave');
+        sendBtn.classList.add('mode-send');
+        sendBtn.type = 'submit';
         sendBtn.disabled = true;
         sendBtn.title = blocked;
         sendBtn.setAttribute('aria-label', sendBtn.title);
@@ -304,15 +306,19 @@ function updateSendBtnState() {
     }
     const hasText = q.value.trim().length > 0 || Boolean(pendingImageFile);
     if (hasText) {
+        sendBtn.classList.remove('mode-voice-wave');
         sendBtn.classList.add('mode-send');
+        sendBtn.type = 'submit';
         sendBtn.disabled = false;
         sendBtn.title = pendingImageFile ? 'Gửi ảnh để AI trả lời (Enter)' : 'Gửi câu hỏi (Enter)';
-        sendBtn.setAttribute('aria-label', busy ? 'Đang xử lý câu hỏi' : 'Gửi câu hỏi');
-    } else {
-        sendBtn.classList.add('mode-send');
-        sendBtn.disabled = true;
-        sendBtn.title = 'Nhập câu hỏi để gửi';
         sendBtn.setAttribute('aria-label', 'Gửi câu hỏi');
+    } else {
+        sendBtn.classList.remove('mode-send');
+        sendBtn.classList.add('mode-voice-wave');
+        sendBtn.type = 'button';
+        sendBtn.disabled = false;
+        sendBtn.title = 'Trò chuyện bằng giọng nói';
+        sendBtn.setAttribute('aria-label', 'Trò chuyện bằng giọng nói');
     }
 }
 
@@ -3197,6 +3203,12 @@ $('send-question')?.addEventListener('click', event => {
     if (busy) {
         event.preventDefault();
         stopActiveGeneration();
+        return;
+    }
+    const sendBtn = $('send-question');
+    if (sendBtn?.classList.contains('mode-voice-wave')) {
+        event.preventDefault();
+        document.querySelector('.edurepo-capsule-controls .assistant-voice-open')?.click();
     }
 });
 

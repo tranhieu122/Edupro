@@ -4407,181 +4407,162 @@ dialog.pm-modal *::after {
 }
 
 /* ==========================================================================
-   Composer 8.0 — Flagship 2-Tier Sculpted Card (Claude / ChatGPT 2026 Style)
+   Composer 8.1 — Ultra-Clean Single-Row Pill (ChatGPT Minimalist Style)
    ========================================================================== */
 .edurepo-assistant-layout .edurepo-capsule-input-box,
 .edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) .edurepo-capsule-input-box {
     display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 10px !important;
-    min-height: 92px !important;
-    padding: 14px 14px 10px 16px !important;
-    border-radius: 22px !important;
-    border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-height: 54px !important;
+    padding: 7px 8px 7px 10px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(15, 23, 42, 0.11) !important;
     background: #ffffff !important;
     box-shadow:
-        0 12px 32px -12px rgba(15, 23, 42, 0.09),
-        0 2px 8px -2px rgba(15, 23, 42, 0.04),
-        inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+        0 4px 20px -4px rgba(15, 23, 42, 0.07),
+        0 1px 4px rgba(15, 23, 42, 0.04) !important;
     transition: border-color 160ms ease, box-shadow 180ms ease, background-color 160ms ease !important;
     font-family: "Be Vietnam Pro", var(--er-rich-font-sans, system-ui), -apple-system, sans-serif;
 }
 
 .edurepo-assistant-layout .edurepo-capsule-input-box:hover {
-    border-color: rgba(15, 23, 42, 0.2) !important;
+    border-color: rgba(15, 23, 42, 0.18) !important;
 }
 
 .edurepo-assistant-layout .edurepo-capsule-input-box:focus-within,
 .edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) .edurepo-capsule-input-box:focus-within {
-    border-color: rgba(37, 99, 235, 0.46) !important;
+    border-color: rgba(37, 99, 235, 0.36) !important;
     box-shadow:
-        0 0 0 3.5px rgba(37, 99, 235, 0.09),
-        0 16px 40px -12px rgba(37, 99, 235, 0.14),
-        0 4px 12px -2px rgba(15, 23, 42, 0.05) !important;
+        0 0 0 3px rgba(37, 99, 235, 0.08),
+        0 8px 26px -6px rgba(15, 23, 42, 0.09) !important;
 }
 
 .edurepo-assistant-layout .edurepo-capsule-input-box textarea#question,
 .edurepo-assistant-layout .edurepo-capsule-input-box textarea#question:focus,
 .edurepo-assistant-layout .edurepo-capsule-input-box textarea#question:focus-visible {
-    width: 100% !important;
-    flex: 0 0 auto !important;
-    min-height: 28px !important;
-    max-height: 180px !important;
-    padding: 0 2px !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 24px !important;
+    max-height: 160px !important;
+    padding: 6px 4px !important;
     margin: 0 !important;
     font-family: inherit !important;
-    font-size: 0.95rem !important;
+    font-size: 0.96rem !important;
     font-weight: 400 !important;
-    line-height: 1.55 !important;
+    line-height: 1.45 !important;
     color: #0f172a !important;
     caret-color: #2563eb;
     background: transparent !important;
     border: 0 !important;
     outline: none !important;
     box-shadow: none !important;
+    resize: none !important;
 }
 
 .edurepo-assistant-layout .edurepo-capsule-input-box textarea#question::placeholder {
-    color: #94a3b8 !important;
+    color: #8b95a5 !important;
     opacity: 1 !important;
     font-weight: 400 !important;
-    font-size: 0.94rem !important;
+    font-size: 0.95rem !important;
 }
 
-/* Bottom Action Toolbar inside Composer */
-.edurepo-composer-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-top: 2px;
-}
-
-.edurepo-composer-bar-left {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-
-/* Clean Pill Attach Button (+ Đính kèm) */
+/* Minimal Ghost + Attach Icon Button (no border, no text pill) */
 .edurepo-assistant-layout .edurepo-plus-btn,
 .edurepo-assistant-layout #upload-file-btn {
-    width: auto !important;
-    min-width: 0 !important;
-    height: 32px !important;
-    min-height: 32px !important;
-    padding: 0 11px 0 9px !important;
-    gap: 5px !important;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    padding: 0 !important;
     border-radius: 999px !important;
-    border: 1px solid rgba(15, 23, 42, 0.09) !important;
-    background: #f8fafc !important;
-    color: #475569 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #0f172a !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    font-family: inherit;
-    font-size: 0.785rem !important;
-    font-weight: 500 !important;
+    flex-shrink: 0 !important;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease !important;
+    transition: background-color 140ms ease, color 140ms ease !important;
 }
 
 .edurepo-assistant-layout .edurepo-plus-btn svg,
 .edurepo-assistant-layout #upload-file-btn svg {
-    width: 14px !important;
-    height: 14px !important;
-    color: #64748b !important;
+    width: 20px !important;
+    height: 20px !important;
+    color: #0f172a !important;
     flex-shrink: 0;
 }
 
 .edurepo-assistant-layout .edurepo-plus-btn:hover,
 .edurepo-assistant-layout #upload-file-btn:hover {
     background: #f1f5f9 !important;
-    border-color: rgba(15, 23, 42, 0.18) !important;
     color: #0f172a !important;
 }
 
-.edurepo-assistant-layout .edurepo-plus-btn:hover svg,
-.edurepo-assistant-layout #upload-file-btn:hover svg {
-    color: #2563eb !important;
-}
-
-.edurepo-composer-shortcut-hint {
-    font-size: 0.72rem;
-    color: #94a3b8;
-    letter-spacing: 0.005em;
-    user-select: none;
-    white-space: nowrap;
-}
-
-@media (max-width: 640px) {
-    .edurepo-composer-shortcut-hint {
-        display: none;
-    }
-    .edurepo-plus-label {
-        display: none;
-    }
-    .edurepo-assistant-layout .edurepo-plus-btn,
-    .edurepo-assistant-layout #upload-file-btn {
-        width: 34px !important;
-        padding: 0 !important;
-    }
-}
-
-/* Right Controls: Voice Mic + Send / Stop */
+/* Right Controls: Clean Ghost Mic + Solid Royal-Blue Circle Action Button */
 .edurepo-assistant-layout .edurepo-capsule-controls {
     display: inline-flex !important;
     align-items: center !important;
-    gap: 6px !important;
+    gap: 4px !important;
+    flex-shrink: 0 !important;
 }
 
 .edurepo-assistant-layout .edurepo-capsule-controls .assistant-voice-open {
-    width: 34px !important;
-    height: 34px !important;
-    min-width: 34px !important;
-    min-height: 34px !important;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
     border-radius: 999px !important;
-    border: 1px solid rgba(15, 23, 42, 0.08) !important;
-    background: #f8fafc !important;
-    color: #475569 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #0f172a !important;
+    transition: background-color 140ms ease, color 140ms ease !important;
 }
 
 .edurepo-assistant-layout .edurepo-capsule-controls .assistant-voice-open:hover {
-    background: #eff6ff !important;
-    border-color: #bfdbfe !important;
+    background: #f1f5f9 !important;
     color: #1d4ed8 !important;
 }
 
 .edurepo-assistant-layout .edurepo-dynamic-circle-btn {
-    width: 34px !important;
-    height: 34px !important;
-    min-width: 34px !important;
-    min-height: 34px !important;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
     border-radius: 999px !important;
     border: 0 !important;
     box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease !important;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn .icon-voice-wave,
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn .icon-send,
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn .icon-stop {
+    display: none;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-voice-wave .icon-voice-wave,
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send .icon-send,
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-stop .icon-stop {
+    display: block;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-voice-wave {
+    background: #2563eb !important;
+    color: #ffffff !important;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-voice-wave:hover {
+    background: #1d4ed8 !important;
+    transform: scale(1.03) !important;
 }
 
 .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:disabled {
@@ -4596,15 +4577,15 @@ dialog.pm-modal *::after {
 }
 
 .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled) {
-    background: #0f172a !important;
+    background: #2563eb !important;
     color: #ffffff !important;
-    box-shadow: 0 4px 12px -3px rgba(15, 23, 42, 0.35) !important;
+    box-shadow: 0 4px 12px -3px rgba(37, 99, 235, 0.42) !important;
 }
 
 .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled):hover {
-    background: #1e293b !important;
-    transform: translateY(-1px) !important;
-    box-shadow: 0 6px 16px -3px rgba(15, 23, 42, 0.42) !important;
+    background: #1d4ed8 !important;
+    transform: scale(1.03) !important;
+    box-shadow: 0 6px 16px -3px rgba(37, 99, 235, 0.5) !important;
 }
 
 .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-stop {
@@ -4613,22 +4594,21 @@ dialog.pm-modal *::after {
     box-shadow: 0 4px 12px -3px rgba(239, 68, 68, 0.4) !important;
 }
 
-/* Dark Mode Composer 8.0 */
+/* Dark Mode Composer 8.1 */
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-input-box,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) .edurepo-capsule-input-box {
-    background: #171a23 !important;
-    border-color: rgba(255, 255, 255, 0.11) !important;
+    background: #1b1f2a !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
     box-shadow:
-        0 18px 44px -12px rgba(0, 0, 0, 0.48),
-        0 4px 12px rgba(0, 0, 0, 0.24),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+        0 12px 32px -10px rgba(0, 0, 0, 0.48),
+        0 2px 8px rgba(0, 0, 0, 0.24) !important;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-input-box:focus-within {
-    border-color: rgba(96, 165, 250, 0.48) !important;
+    border-color: rgba(96, 165, 250, 0.46) !important;
     box-shadow:
-        0 0 0 3.5px rgba(59, 130, 246, 0.14),
-        0 20px 46px -12px rgba(0, 0, 0, 0.55) !important;
+        0 0 0 3px rgba(59, 130, 246, 0.14),
+        0 14px 36px -10px rgba(0, 0, 0, 0.52) !important;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-input-box textarea#question {
@@ -4642,32 +4622,29 @@ dialog.pm-modal *::after {
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-plus-btn,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout #upload-file-btn,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-plus-btn svg,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout #upload-file-btn svg,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-controls .assistant-voice-open {
-    background: rgba(255, 255, 255, 0.05) !important;
-    border-color: rgba(255, 255, 255, 0.09) !important;
-    color: #cbd5e1 !important;
+    background: transparent !important;
+    color: #e2e8f0 !important;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-plus-btn:hover,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout #upload-file-btn:hover,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-controls .assistant-voice-open:hover {
-    background: rgba(255, 255, 255, 0.1) !important;
-    border-color: rgba(255, 255, 255, 0.16) !important;
+    background: rgba(255, 255, 255, 0.09) !important;
     color: #ffffff !important;
 }
 
-:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-composer-shortcut-hint {
-    color: #52525b;
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-voice-wave,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled) {
+    background: #3b82f6 !important;
+    color: #ffffff !important;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:disabled {
     background: #272b38 !important;
     color: #52525b !important;
-}
-
-:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled) {
-    background: #f4f4f5 !important;
-    color: #09090b !important;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled) .icon-send {

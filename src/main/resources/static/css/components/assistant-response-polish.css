@@ -4010,3 +4010,239 @@
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-table-streaming-hint::before {
     color: #f4f4f5;
 }
+
+/* ==========================================================================
+   23. Flagship Editorial Workspace 12.0 — Tactile Cards, Chapter Rhythm & Flow
+   ========================================================================== */
+
+/* User Message Bubble — Soft Sculpted Pill (ChatGPT / Linear Cadence) */
+.edurepo-assistant-page .assistant-message[data-role="USER"] .assistant-msg-body,
+.edurepo-assistant-page .assistant-msg.is-user .assistant-msg-body {
+    border-radius: 20px 20px 6px 20px !important;
+    padding: 11px 16px !important;
+    background: #f1f5f9 !important;
+    border: 1px solid rgba(15, 23, 42, 0.06) !important;
+    color: #0f172a !important;
+    font-size: 0.94rem !important;
+    line-height: 1.58 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+
+/* Assistant Reading Rhythm, Chapter Dividers & Inline Code */
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response {
+    font-size: 0.945rem;
+    line-height: 1.68;
+    color: #1e293b;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h2 {
+    margin: 28px 0 14px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 1.125rem;
+    font-weight: 740;
+    letter-spacing: -0.022em;
+    color: #0f172a;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h3 {
+    position: relative;
+    margin: 24px 0 10px;
+    padding: 4px 0 4px 12px;
+    border-left: 3px solid #2563eb;
+    font-size: 0.985rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: #0f172a;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :not(pre) > code {
+    padding: 0.12em 0.42em;
+    border-radius: 6px;
+    border: 1px solid rgba(37, 99, 235, 0.14);
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 0.855em;
+    font-weight: 560;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote {
+    margin: 14px 0;
+    padding: 11px 15px;
+    border-left: 3px solid #2563eb;
+    border-radius: 0 10px 10px 0;
+    background: #f8fafc;
+    color: #334155;
+}
+
+/* Tactile Sculpted Resource Cards */
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resources-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 14px 0 18px;
+    border-top: 0;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-item {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 14px;
+    padding: 13px 15px !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    border-radius: 14px !important;
+    background: #ffffff !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+    transition: border-color 160ms ease, box-shadow 180ms ease, transform 160ms ease, background-color 160ms ease !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-item:hover {
+    border-color: rgba(37, 99, 235, 0.28) !important;
+    background: #fbfdff !important;
+    box-shadow: 0 8px 22px -12px rgba(37, 99, 235, 0.22), 0 2px 6px rgba(15, 23, 42, 0.04) !important;
+    transform: translateY(-1px) !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-media {
+    width: 64px;
+    min-height: 64px;
+    border-radius: 11px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: #f8fafc;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-cover {
+    width: 64px;
+    max-height: 88px;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-fallback {
+    width: 64px;
+    height: 64px;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-badge {
+    border-radius: 999px;
+    padding: 2px 9px;
+    border: 1px solid rgba(37, 99, 235, 0.15);
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-link {
+    border-color: rgba(15, 23, 42, 0.14);
+    background: #f8fafc;
+    color: #0f172a;
+    padding: 5px 12px;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-link:hover {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+/* Elevated Roadmap, Time-Split, Week-Plan & Checklist Cards */
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-roadmap-card, .assistant-timesplit-card, .assistant-checklist-card, .assistant-weekplan-card, .assistant-kpi-strip) {
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    border-radius: 16px !important;
+    background: #ffffff !important;
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-checklist-card .assistant-checklist-item {
+    border-radius: 10px;
+    padding: 8px 10px;
+    transition: background-color 140ms ease;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-checklist-card .assistant-checklist-item:hover {
+    background: #f8fafc;
+}
+
+/* Follow-up Suggestions — Crisp Interactive Hover Accent */
+.assistant-followup-list .assistant-followup-chip:hover,
+.assistant-followup-list .assistant-followup-chip:focus-visible {
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+
+.assistant-followup-list .assistant-followup-chip:is(:hover, :focus-visible)::after {
+    color: #2563eb;
+    transform: translateX(4px);
+}
+
+/* Dark Mode Overrides for Editorial Workspace 12.0 */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-message[data-role="USER"] .assistant-msg-body,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-msg.is-user .assistant-msg-body {
+    background: #1e2433 !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+    color: #f8fafc !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response {
+    color: #e2e8f0;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h2 {
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h3 {
+    border-left-color: #60a5fa;
+    color: #f8fafc;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :not(pre) > code {
+    background: rgba(59, 130, 246, 0.15);
+    border-color: rgba(96, 165, 250, 0.24);
+    color: #93c5fd;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote {
+    background: rgba(30, 41, 59, 0.6);
+    border-left-color: #60a5fa;
+    color: #cbd5e1;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-item,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-roadmap-card, .assistant-timesplit-card, .assistant-checklist-card, .assistant-weekplan-card, .assistant-kpi-strip) {
+    background: #171a24 !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.45) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-item:hover {
+    border-color: rgba(96, 165, 250, 0.36) !important;
+    background: #1c202d !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-badge {
+    background: rgba(59, 130, 246, 0.16);
+    border-color: rgba(96, 165, 250, 0.28);
+    color: #93c5fd;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-link {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #f1f5f9;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-link:hover {
+    background: #3b82f6;
+    border-color: #3b82f6;
+    color: #ffffff;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:hover,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:focus-visible {
+    background: rgba(59, 130, 246, 0.14);
+    color: #f8fafc;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:is(:hover, :focus-visible)::after {
+    color: #60a5fa;
+}

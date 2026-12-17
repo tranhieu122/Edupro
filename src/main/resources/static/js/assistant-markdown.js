@@ -445,7 +445,13 @@ function cleanProseSegment(segment) {
 }
 
 function normalizeMarkdownForDisplay(rawText) {
-    const lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n');
+    let pre = String(rawText || '').replace(/\r\n?/g, '\n');
+    // Repair malformed inline/duplicate visual JSON fences (e.g. ```resources {"items":[...]} or ```resources ```resources {...})
+    pre = pre.replace(/(```+)(roadmap|resources|time-split|timesplit|kpi-strip|week-plan)[ \t]+\1\2\b/gi, '$1$2');
+    pre = pre.replace(/(```+)(roadmap|resources|time-split|timesplit|kpi-strip|week-plan)[ \t]+(\{[^\n]+\})(?:[ \t]*```+)?/gi,
+        (_, _ticks, lang, jsonPayload) => `\n\`\`\`${lang.toLowerCase()}\n${jsonPayload.trim()}\n\`\`\`\n`);
+    pre = pre.replace(/([^\n#])[ \t]+(#{2,4}[ \t]+(?:\d+\.|Tháng|Tuần|Giai đoạn|Dự án|Định hướng|Checklist|Phân bổ|Tổng quan|Khóa học))/g, '$1\n\n$2');
+    const lines = pre.split('\n');
     let inFence = false;
     let inMathBlock = false;
     const out = [];

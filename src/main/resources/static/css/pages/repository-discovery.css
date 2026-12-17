@@ -73,3 +73,661 @@
   .repository-load-error { align-items: flex-start; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { .repository-page .repository-shelf-card,.repository-page .repository-filter-details > summary span { transition: none; } }
+
+/* ==========================================================================
+   Kho Học Liệu Flagship 4.0 — Architectural Discovery, Pill Search & Cards
+   ========================================================================== */
+body.repository-page.repository-v2 {
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+body.repository-page.repository-v2 .page-container {
+    max-width: 1240px;
+    padding-left: clamp(18px, 3vw, 32px);
+    padding-right: clamp(18px, 3vw, 32px);
+    box-sizing: border-box;
+}
+
+/* 1. Atmospheric Repository Hero */
+body.repository-page.repository-v2 .repository-intro {
+    padding: clamp(2.4rem, 4.5vw, 3.6rem) clamp(18px, 3vw, 32px) 2.2rem;
+    background:
+        radial-gradient(ellipse 60% 60% at 15% 10%, rgba(37, 99, 235, 0.075), transparent 65%),
+        radial-gradient(ellipse 55% 55% at 88% 18%, rgba(14, 165, 233, 0.07), transparent 65%),
+        linear-gradient(180deg, #ffffff 0%, #f8faff 65%, #f8fafc 100%);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+body.repository-page.repository-v2 .repository-intro-inner {
+    max-width: 1176px;
+    margin: 0 auto;
+}
+
+body.repository-page.repository-v2 .repository-intro-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(37, 99, 235, 0.16);
+    box-shadow: 0 2px 10px -4px rgba(37, 99, 235, 0.15);
+    color: #1d4ed8;
+    font-size: 0.76rem;
+    font-weight: 720;
+    letter-spacing: 0.08em;
+}
+
+body.repository-page.repository-v2 .repository-intro h1 {
+    max-width: 780px;
+    margin: 14px 0 10px;
+    font-size: clamp(2.1rem, 3.8vw, 3.15rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.038em;
+    color: #0f172a !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-description {
+    max-width: 660px;
+    margin: 0;
+    font-size: 1.02rem;
+    line-height: 1.62;
+    color: #475569 !important;
+}
+
+/* Full-Pill Executive Search Bar */
+body.repository-page.repository-v2 .repository-intro-search {
+    max-width: 720px;
+    margin: 24px 0 0;
+    min-height: 58px;
+    padding: 6px 6px 6px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.13);
+    background: #ffffff;
+    box-shadow:
+        0 14px 32px -14px rgba(15, 23, 42, 0.14),
+        0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: border-color 160ms ease, box-shadow 180ms ease;
+}
+
+body.repository-page.repository-v2 .repository-intro-search:hover {
+    border-color: rgba(37, 99, 235, 0.34);
+}
+
+body.repository-page.repository-v2 .repository-intro-search:focus-within {
+    border-color: #2563eb;
+    box-shadow:
+        0 0 0 4px rgba(37, 99, 235, 0.11),
+        0 16px 36px -14px rgba(37, 99, 235, 0.2);
+}
+
+body.repository-page.repository-v2 .repository-intro-search-icon {
+    color: #64748b;
+}
+
+body.repository-page.repository-v2 .repository-intro-search:focus-within .repository-intro-search-icon {
+    color: #2563eb;
+}
+
+body.repository-page.repository-v2 .repository-intro-search input {
+    color: #0f172a;
+    font-size: 0.96rem;
+}
+
+body.repository-page.repository-v2 .repository-intro-search input::placeholder {
+    color: #64748b !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-search button {
+    border-radius: 999px;
+    padding: 0 22px;
+    min-height: 44px;
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    font-weight: 680;
+    box-shadow:
+        0 6px 16px -4px rgba(29, 78, 216, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+body.repository-page.repository-v2 .repository-intro-search button:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+    box-shadow: 0 10px 22px -6px rgba(29, 78, 216, 0.54);
+}
+
+/* Topic Suggestion Pills */
+body.repository-page.repository-v2 .repository-intro-topics {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+body.repository-page.repository-v2 .repository-intro-topics > span {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #64748b !important;
+}
+
+body.repository-page.repository-v2 .repository-intro-topics a {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    color: #334155 !important;
+    font-size: 0.8rem;
+    font-weight: 560;
+    text-decoration: none;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+body.repository-page.repository-v2 .repository-intro-topics a:hover {
+    border-color: rgba(37, 99, 235, 0.36);
+    background: #eff6ff;
+    color: #1d4ed8 !important;
+    transform: translateY(-1px);
+}
+
+/* Bottom Stats Bar inside Hero */
+body.repository-page.repository-v2 .repository-intro-bottom {
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(15, 23, 42, 0.07);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+body.repository-page.repository-v2 .repository-intro-stats {
+    gap: 10px;
+}
+
+body.repository-page.repository-v2 .repository-intro-stats span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    font-size: 0.82rem;
+    color: #475569 !important;
+    font-variant-numeric: tabular-nums;
+}
+
+body.repository-page.repository-v2 .repository-intro-stats strong {
+    color: #0f172a !important;
+    font-weight: 780;
+}
+
+body.repository-page.repository-v2 .repository-intro-bottom > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid rgba(37, 99, 235, 0.2);
+    color: #1d4ed8;
+    font-size: 0.84rem;
+    font-weight: 660;
+    text-decoration: none;
+    transition: background-color 150ms ease, transform 150ms ease;
+}
+
+body.repository-page.repository-v2 .repository-intro-bottom > a:hover {
+    background: #dbeafe;
+    transform: translateY(1px);
+}
+
+/* 2. Discovery Shelves (Tài liệu nổi bật & Mới cập nhật) */
+body.repository-page.repository-v2 .repository-shelf-heading .eyebrow,
+body.repository-page.repository-v2 .section-intro .eyebrow {
+    color: #2563eb;
+    font-size: 0.75rem;
+    font-weight: 720;
+    letter-spacing: 0.08em;
+}
+
+body.repository-page.repository-v2 .repository-shelf-heading h2,
+body.repository-page.repository-v2 .section-intro h2 {
+    color: #0f172a !important;
+    font-weight: 800;
+    letter-spacing: -0.028em;
+}
+
+body.repository-page.repository-v2 .section-intro p:not(.eyebrow) {
+    color: #475569 !important;
+}
+
+body.repository-page.repository-v2 .repository-shelf-heading > a {
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    color: #1d4ed8;
+    font-size: 0.84rem;
+    font-weight: 660;
+    box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.07);
+    transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+body.repository-page.repository-v2 .repository-shelf-heading > a:hover {
+    background: #eff6ff;
+    border-color: rgba(37, 99, 235, 0.34);
+    transform: translateY(-1px);
+}
+
+body.repository-page.repository-v2 .repository-shelf-grid {
+    gap: 18px;
+}
+
+body.repository-page.repository-v2 .repository-shelf-card {
+    padding: 15px;
+    border-radius: 18px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: #ffffff;
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 220ms ease;
+}
+
+body.repository-page.repository-v2 .repository-shelf-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(37, 99, 235, 0.3);
+    box-shadow: 0 18px 34px -16px rgba(37, 99, 235, 0.22), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+}
+
+body.repository-page.repository-v2 .repository-shelf-cover {
+    border-radius: 11px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 6px 14px -8px rgba(15, 23, 42, 0.22);
+}
+
+body.repository-page.repository-v2 .repository-shelf-cover img {
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.repository-page.repository-v2 .repository-shelf-card:hover .repository-shelf-cover img {
+    transform: scale(1.04);
+}
+
+body.repository-page.repository-v2 .repository-shelf-category {
+    align-self: flex-start;
+    padding: 2.5px 9px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 0.71rem;
+    font-weight: 680;
+}
+
+body.repository-page.repository-v2 .repository-shelf-copy h3 {
+    color: #0f172a !important;
+    font-weight: 740;
+    letter-spacing: -0.015em;
+}
+
+body.repository-page.repository-v2 .repository-shelf-copy h3 a:hover {
+    color: #1d4ed8 !important;
+    text-decoration: none;
+}
+
+body.repository-page.repository-v2 .repository-shelf-copy p,
+body.repository-page.repository-v2 .repository-shelf-stat {
+    color: #64748b !important;
+}
+
+/* 3. Active Filters & Advanced Filter Accordion */
+body.repository-page.repository-v2 .repository-active-filters a {
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid rgba(37, 99, 235, 0.2);
+    color: #1d4ed8;
+}
+
+body.repository-page.repository-v2 .repository-active-filters a.repository-clear-filters {
+    background: #fef2f2;
+    border-color: rgba(220, 38, 38, 0.22);
+    color: #dc2626;
+}
+
+body.repository-page.repository-v2 .repository-filter-details {
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.07);
+    overflow: hidden;
+}
+
+body.repository-page.repository-v2 .repository-filter-details > summary {
+    padding: 14px 20px;
+    color: #0f172a !important;
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+body.repository-page.repository-v2 .repository-filter-details > summary:hover {
+    background: #f8fafc;
+}
+
+body.repository-page.repository-v2 .advanced-filter-form {
+    padding: 20px;
+    gap: 16px;
+}
+
+body.repository-page.repository-v2 .advanced-filter-form label span {
+    font-size: 0.78rem;
+    font-weight: 660;
+    color: #475569 !important;
+}
+
+body.repository-page.repository-v2 .advanced-filter-form input,
+body.repository-page.repository-v2 .advanced-filter-form select {
+    border-radius: 11px;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    background: #f8fafc;
+    color: #0f172a;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+body.repository-page.repository-v2 .advanced-filter-form input:focus,
+body.repository-page.repository-v2 .advanced-filter-form select:focus {
+    background: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    outline: none;
+}
+
+body.repository-page.repository-v2 .advanced-filter-actions button[type="submit"] {
+    border-radius: 999px;
+    padding: 10px 22px;
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    font-weight: 680;
+    box-shadow: 0 6px 16px -4px rgba(29, 78, 216, 0.44);
+}
+
+body.repository-page.repository-v2 .advanced-filter-actions .button-secondary {
+    border-radius: 999px;
+    padding: 10px 18px;
+}
+
+/* 4. Workflow 3-Step Bento Strip */
+body.repository-page.repository-v2 .workflow-grid {
+    gap: 18px;
+}
+
+body.repository-page.repository-v2 .workflow-card {
+    padding: 24px;
+    border-radius: 20px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 4px 18px -8px rgba(15, 23, 42, 0.08);
+    transition: transform 200ms ease, box-shadow 200ms ease, border-color 180ms ease;
+}
+
+body.repository-page.repository-v2 .workflow-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(37, 99, 235, 0.24);
+    box-shadow: 0 16px 32px -16px rgba(37, 99, 235, 0.2);
+}
+
+body.repository-page.repository-v2 .workflow-card-accent {
+    background: linear-gradient(145deg, #ffffff 0%, #f0f7ff 100%);
+    border-color: rgba(37, 99, 235, 0.22);
+}
+
+body.repository-page.repository-v2 .workflow-index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #eff6ff;
+    border: 1px solid rgba(37, 99, 235, 0.18);
+    color: #1d4ed8;
+    font-size: 0.82rem;
+    font-weight: 800;
+    margin-bottom: 14px;
+}
+
+body.repository-page.repository-v2 .workflow-card h3 {
+    color: #0f172a !important;
+    font-weight: 760;
+    letter-spacing: -0.02em;
+}
+
+body.repository-page.repository-v2 .workflow-card p {
+    color: #475569 !important;
+    line-height: 1.6;
+}
+
+/* 5. Category Quick-Filter Pills */
+body.repository-page.repository-v2 .category-scroller {
+    gap: 8px;
+}
+
+body.repository-page.repository-v2 .category-chip {
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.11);
+    color: #334155 !important;
+    font-size: 0.855rem;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+body.repository-page.repository-v2 .category-chip:hover {
+    border-color: rgba(37, 99, 235, 0.36);
+    background: #eff6ff;
+    color: #1d4ed8 !important;
+    transform: translateY(-1px);
+}
+
+body.repository-page.repository-v2 .category-chip.active {
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    border-color: transparent;
+    color: #ffffff !important;
+    box-shadow: 0 8px 18px -6px rgba(29, 78, 216, 0.5);
+}
+
+/* 6. Main Catalog Toolbar, Result Cards & Pagination */
+body.repository-page.repository-v2 .documents-toolbar {
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.06);
+    margin-bottom: 18px;
+}
+
+body.repository-page.repository-v2 .toolbar-context {
+    color: #475569 !important;
+    font-size: 0.86rem;
+    font-weight: 560;
+}
+
+body.repository-page.repository-v2 .sort-control select {
+    border-radius: 10px;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    background: #f8fafc;
+    color: #0f172a;
+    padding: 7px 12px;
+}
+
+body.repository-page.repository-v2 .sort-control .sort-submit {
+    border-radius: 999px;
+    padding: 7px 14px;
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 640;
+}
+
+body.repository-page.repository-v2 .assistant-document-results-list {
+    gap: 18px;
+}
+
+body.repository-page.repository-v2 .assistant-document-result-card {
+    padding: 18px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 220ms ease;
+}
+
+body.repository-page.repository-v2 .assistant-document-result-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(37, 99, 235, 0.3);
+    box-shadow: 0 18px 34px -16px rgba(37, 99, 235, 0.22), 0 4px 10px -4px rgba(15, 23, 42, 0.05);
+}
+
+body.repository-page.repository-v2 .repository-card-cover {
+    border-radius: 11px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+}
+
+body.repository-page.repository-v2 .assistant-document-title-link {
+    color: #0f172a !important;
+    font-weight: 740;
+    letter-spacing: -0.015em;
+}
+
+body.repository-page.repository-v2 .assistant-document-title-link:hover {
+    color: #1d4ed8 !important;
+}
+
+body.repository-page.repository-v2 .repository-document-meta,
+body.repository-page.repository-v2 .assistant-document-date,
+body.repository-page.repository-v2 .assistant-document-stat {
+    color: #64748b !important;
+}
+
+body.repository-page.repository-v2 .assistant-document-stat-rating {
+    color: #d97706 !important;
+    font-weight: 680;
+}
+
+body.repository-page.repository-v2 .assistant-document-badge {
+    border-radius: 999px;
+    padding: 3px 10px;
+    background: #eff6ff;
+    border: 1px solid rgba(37, 99, 235, 0.14);
+    color: #1d4ed8;
+    font-size: 0.72rem;
+    font-weight: 660;
+}
+
+body.repository-page.repository-v2 .assistant-document-action {
+    border-radius: 999px;
+    font-weight: 660;
+    transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+body.repository-page.repository-v2 .assistant-document-action-primary {
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    border-color: transparent;
+    box-shadow: 0 6px 14px -5px rgba(29, 78, 216, 0.45);
+}
+
+body.repository-page.repository-v2 .assistant-document-action-primary:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+}
+
+body.repository-page.repository-v2 .assistant-document-action-secondary {
+    background: #f8fafc;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    color: #334155;
+}
+
+body.repository-page.repository-v2 .assistant-document-action-secondary:hover {
+    background: #eff6ff;
+    border-color: rgba(37, 99, 235, 0.34);
+    color: #1d4ed8;
+}
+
+/* Pagination */
+body.repository-page.repository-v2 .pagination {
+    margin-top: 28px;
+    gap: 12px;
+}
+
+body.repository-page.repository-v2 .pagination .page-control {
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    color: #0f172a;
+    font-weight: 640;
+    box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.06);
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+body.repository-page.repository-v2 .pagination .page-control:hover {
+    background: #eff6ff;
+    border-color: rgba(37, 99, 235, 0.34);
+    color: #1d4ed8;
+    transform: translateY(-1px);
+}
+
+body.repository-page.repository-v2 .pagination .page-summary {
+    color: #64748b !important;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 7. Bottom Repository CTA Banner (Harmonized Deep Navy Architectural Card) */
+body.repository-page.repository-v2 .home-cta {
+    margin-top: 44px;
+    margin-bottom: 56px;
+    padding: clamp(28px, 3.6vw, 40px) clamp(26px, 4vw, 44px);
+    border-radius: 24px;
+    background:
+        radial-gradient(ellipse 55% 90% at 88% 15%, rgba(56, 189, 248, 0.22), transparent 65%),
+        radial-gradient(ellipse 45% 80% at 10% 95%, rgba(37, 99, 235, 0.28), transparent 65%),
+        linear-gradient(125deg, #0f172a 0%, #172554 58%, #1e3a8a 100%);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    box-shadow: 0 22px 46px -20px rgba(15, 23, 42, 0.45);
+}
+
+body.repository-page.repository-v2 .home-cta .eyebrow {
+    color: #93c5fd !important;
+}
+
+body.repository-page.repository-v2 .home-cta h2 {
+    color: #ffffff !important;
+    letter-spacing: -0.025em;
+}
+
+body.repository-page.repository-v2 .home-cta p:not(.eyebrow) {
+    color: #cbd5e1 !important;
+}
+
+body.repository-page.repository-v2 .home-cta .button-light {
+    border-radius: 999px;
+    padding: 12px 24px;
+    background: #ffffff;
+    color: #0f172a;
+    font-weight: 700;
+    box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.3);
+}
+
+body.repository-page.repository-v2 .home-cta .button-light:hover {
+    background: #f1f5f9;
+    color: #1d4ed8;
+    transform: translateY(-1px);
+}

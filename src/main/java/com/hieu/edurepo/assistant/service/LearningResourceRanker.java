@@ -19,24 +19,35 @@ final class LearningResourceRanker {
     static List<DocumentCardDto> rank(List<DocumentCardDto> candidates, String question,
                                       List<String> topics, int limit) {
         if (candidates == null || candidates.isEmpty()) return List.of();
+        String normalizedQuestion = normalize(question);
         Set<String> goalTerms = terms(question);
-        boolean beginner = normalize(question).matches(".*(?:chua biet|moi bat dau|nguoi moi|nhap mon|co ban).*"),
-                advanced = normalize(question).matches(".*(?:nang cao|chuyen sau|da co kinh nghiem).*"),
-                current = normalize(question).matches(".*(?:moi nhat|hien nay|cap nhat|phien ban moi).*" );
+        boolean aiDomainAsk = normalizedQuestion.matches(".*\\b(ai\\s*engineer|ky\\s*su\\s*ai|artificial\\s*intelligence|tri\\s*tue\\s*nhan\\s*tao|machine\\s*learning|deep\\s*learning|hoc\\s*may|hoc\\s*sau|llm|rag|ai\\s*agent|data\\s*science|nlp|computer\\s*vision)\\b.*")
+                && !normalizedQuestion.matches(".*\\b(php|wordpress|laravel|ke\\s*toan)\\b.*");
+        boolean beginner = normalizedQuestion.matches(".*(?:chua biet|moi bat dau|nguoi moi|nhap mon|co ban).*"),
+                advanced = normalizedQuestion.matches(".*(?:nang cao|chuyen sau|da co kinh nghiem).*"),
+                current = normalizedQuestion.matches(".*(?:moi nhat|hien nay|cap nhat|phien ban moi).*" );
         List<Scored> scored = new ArrayList<>();
         for (int i = 0; i < candidates.size(); i++) {
             DocumentCardDto doc = candidates.get(i);
             if (doc == null || doc.id() == null || doc.viewUrl() == null
                     || !doc.viewUrl().matches("/(?:view|repository)/[1-9][0-9]*")) continue;
+            String coreText = normalize(String.join(" ", safe(doc.title()), safe(doc.summary()),
+                    safe(doc.description())));
             String text = normalize(String.join(" ", safe(doc.title()), safe(doc.summary()),
                     safe(doc.description()), safe(doc.categoryName()), safe(doc.departmentName())));
             // Broad programming requests must match the subject itself. Generic metadata
             // such as "học", "cơ sở" or a shared department is not evidence of relevance.
-            if (normalize(question).matches(".*(?:lap trinh|programming).*")
-                    && !normalize(String.join(" ", safe(doc.title()), safe(doc.summary()),
-                            safe(doc.description()))).matches(".*(?:lap trinh|programming|python|java|javascript|typescript|c[+][+]|c#|thuat toan|algorithm|cau truc du lieu|data structure|computer science|khoa hoc may tinh|co so du lieu|database|sql|quick sort|sort).*")) continue;
+            if (normalizedQuestion.matches(".*(?:lap trinh|programming).*")
+                    && !coreText.matches(".*(?:lap trinh|programming|python|java|javascript|typescript|c[+][+]|c#|thuat toan|algorithm|cau truc du lieu|data structure|computer science|khoa hoc may tinh|co so du lieu|database|sql|quick sort|sort).*")) continue;
+            boolean aiRelevant = false;
+            if (aiDomainAsk) {
+                aiRelevant = coreText.matches(".*\\b(ai|artificial\\s*intelligence|tri\\s*tue\\s*nhan\\s*tao|machine\\s*learning|deep\\s*learning|hoc\\s*may|hoc\\s*sau|python|toan\\s*hoc|mathematics|xac\\s*suat|thong\\s*ke|linear\\s*algebra|dai\\s*so|thuat\\s*toan|algorithm|data\\s*science|nlp|neural|llm|rag|sql|database|co\\s*so\\s*du\\s*lieu|docker|fastapi|pytorch|tensorflow)\\b.*");
+                boolean offTopicWebLang = coreText.matches(".*\\b(php|composer|wordpress|laravel|ke\\s*toan|accounting)\\b.*");
+                if (!aiRelevant || offTopicWebLang) continue;
+            }
             double relevance = overlap(goalTerms, terms(text));
             int earliestTopic = topics == null ? -1 : firstMatchingTopic(topics, text);
+            if (aiRelevant) relevance = Math.max(relevance, .45);
             if (!goalTerms.isEmpty() && relevance == 0 && earliestTopic < 0) continue;
             if (earliestTopic >= 0) relevance = Math.max(relevance, .55);
             double level = levelFit(doc, text, beginner, advanced);
@@ -91,11 +102,27 @@ final class LearningResourceRanker {
         return (double) shared / expected.size();
     }
 
+    private static final Set<String> SHORT_TECH_TERMS = Set.of(
+            "ai", "ml", "dl", "cv", "js", "ts", "go", "db", "os", "ui", "ux", "qa", "it"
+    );
+
+    private static final Set<String> STOPWORDS = Set.of(
+            "toi", "cho", "cac", "nhung", "trong", "theo", "muon", "hoc", "tai", "lieu", "ve", "cua",
+            "ban", "than", "minh", "mot", "cong", "viec", "tot", "vao", "nam", "the", "len", "trinh",
+            "duoc", "khong", "kien", "nang", "cap", "thanh", "hay", "giup", "nhu", "nao", "voi",
+            "nay", "nhieu", "hon", "rat", "khi", "dang", "phai", "can", "nguoi", "hoach", "muc",
+            "tieu", "den", "sau", "truoc", "moi", "ngay", "tuan", "thang", "tap", "lam", "xem"
+    );
+
     private static Set<String> terms(String value) {
         Set<String> result = new HashSet<>();
-        for (String token : normalize(value).split("[^a-z0-9]+"))
-            if (token.length() >= 3 && !token.matches("(?:toi|cho|cac|nhung|trong|theo|muon|hoc|tai|lieu|ve|cua)"))
+        for (String token : normalize(value).split("[^a-z0-9]+")) {
+            if (SHORT_TECH_TERMS.contains(token)) {
                 result.add(token);
+            } else if (token.length() >= 3 && !STOPWORDS.contains(token)) {
+                result.add(token);
+            }
+        }
         return result;
     }
 

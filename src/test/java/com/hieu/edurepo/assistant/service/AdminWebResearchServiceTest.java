@@ -500,6 +500,46 @@ class AdminWebResearchServiceTest {
         assertTrue(AdminWebResearchService.isRoadmapQuestion("Lịch tháng này thì ntn"));
         assertTrue(GlobalChatService.isRichVisualRoadmapRequest("Lộ trình tháng 1 thì như nào"));
         assertTrue(AdminWebResearchService.isRoadmapQuestion("Lộ trình 7 tháng từ người mới bắt đầu"));
+        String ai2027 = "Dự kiến sẽ nâng cấp bản thân mình thành một AI Engineer và tôi sẽ có một công việc tốt vào năm 2027. Bạn có thể lên lộ trình cho tôi được không?";
+        assertTrue(GlobalChatService.isRichVisualRoadmapRequest(ai2027));
+        assertTrue(AdminWebResearchService.isRoadmapQuestion(ai2027));
+        assertEquals("AI Engineer", GlobalChatService.detectExplicitCareerTrackLabel(QueryNormalizationService.fold(ai2027)));
+    }
+
+    @Test
+    void detectsTruncatedGreetingStubFromStreamingSynthesis() {
+        assertTrue(AdminWebResearchService.isTruncatedOrIncompleteSynthesis("Chào bạn,", true));
+        assertTrue(AdminWebResearchService.isTruncatedOrIncompleteSynthesis("Chào bạn,", false));
+        assertTrue(AdminWebResearchService.isTruncatedOrIncompleteSynthesis("", true));
+        String fullRoadmap = "Chào bạn, dưới đây là lộ trình 12 tháng để trở thành AI Engineer vào năm 2027 với nền tảng vững chắc và dự án thực chiến.\n\n"
+                + "## 1. Tổng quan lộ trình 12 tháng\n"
+                + "```roadmap\n{\"title\":\"AI Engineer 2027\",\"steps\":[{\"period\":\"Tháng 1–3\",\"title\":\"Python & Toán cho ML\",\"subtitle\":\"NumPy, Pandas, Đại số tuyến tính\",\"color\":\"blue\"}]}\n```\n\n"
+                + "## 2. Khóa học và giáo trình theo từng tháng\nNội dung chi tiết các khóa học và dự án thực hành cuối mỗi giai đoạn.";
+        assertFalse(AdminWebResearchService.isTruncatedOrIncompleteSynthesis(fullRoadmap, true));
+    }
+
+    @Test
+    void repairsMalformedInlineAndDuplicateVisualJsonFences() {
+        String broken = """
+                ### Tháng 3: Giao thức Web & HTTP
+                Nội dung tháng 3.
+                ```resources {"items":[{"title":"Overview of HTTP","provider":"MDN","url":"https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview","badge":"Tài liệu"}]}
+                **Kết quả cuối tháng:** Hoàn thiện API spec.
+
+                ### Tháng 8: Deep Learning & PyTorch
+                ```resources {"items":[{"title":"PyTorch Tutorials","provider":"PyTorch","url":"https://docs.pytorch.org/tutorials/","badge":"Khóa học"}]}
+
+                ### Tháng 11: AI Agent
+                ```resources ```resources {"items":[{"title":"Nhập môn AI","provider":"PTIT","url":"/view/92","badge":"EduRepo"}]}
+                **Kết quả cuối tháng:** Hoàn thiện dự án. ## 3. Phân bổ thời gian học mỗi ngày
+                Nhịp học 2 giờ mỗi ngày. ```time-split {"total":"2 giờ/ngày","segments":[{"label":"Code","minutes":60,"duration":"60 phút","color":"blue"}]}
+                """;
+        String clean = AdminWebResearchService.citeOnlyKnownSources(broken, java.util.List.of(), java.util.List.of());
+        assertFalse(clean.contains("```resources {"), "Inline resources JSON must be moved to its own line:\n" + clean);
+        assertFalse(clean.contains("```resources ```resources"), "Duplicate fence markers must be collapsed:\n" + clean);
+        assertTrue(clean.contains("https://docs.pytorch.org/tutorials/"), "docs.pytorch.org must be trusted:\n" + clean);
+        assertTrue(clean.contains("\n## 3. Phân bổ thời gian học mỗi ngày"), "Inline section heading must be detached:\n" + clean);
+        assertTrue(clean.contains("```time-split\n{\"total\":\"2 giờ/ngày\""), "Inline time-split must be properly fenced:\n" + clean);
     }
 
     private static String extractFence(String markdown, String lang) {
