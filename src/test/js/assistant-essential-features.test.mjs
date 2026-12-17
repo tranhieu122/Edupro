@@ -252,3 +252,65 @@ test('renderStructuredBlocks renders agent_trace accordion and interactive pract
         globalThis.document = origDoc;
     }
 });
+
+test('renderStructuredBlocks renders Tier 3 study_guide card with interactive checklist progress', async () => {
+    assert.ok(ALLOWED_STRUCTURED_TYPES.has('study_guide'));
+    const origDoc = globalThis.document;
+    class GuideMockEl extends MockEl {
+        constructor(tag, text = '') {
+            super(tag, text);
+            this.style = {};
+            this.classList = {
+                add: (...cls) => { this.className = `${this.className} ${cls.join(' ')}`.trim(); },
+                remove: (...cls) => {
+                    const rm = new Set(cls);
+                    this.className = this.className.split(/\s+/).filter(c => c && !rm.has(c)).join(' ');
+                }
+            };
+        }
+    }
+    globalThis.document = {
+        createElement: tag => new GuideMockEl(tag),
+        createElementNS: (_ns, tag) => new GuideMockEl(tag),
+        createTextNode: text => new GuideMockEl('#text', text)
+    };
+    try {
+        const container = renderStructuredBlocks([
+            {
+                type: 'study_guide',
+                title: 'Đề cương ôn tập: Java Backend',
+                payload: {
+                    topic: 'Java Backend',
+                    mode: 'exam_guide',
+                    sourceCount: 2,
+                    sources: [
+                        { order: 1, refTag: 'D1', documentId: 401, title: 'Think Java', url: '/view/401', stageLabel: 'Nền tảng / Nhập môn', excerpt: 'Biến, vòng lặp, OOP.' },
+                        { order: 2, refTag: 'D2', documentId: 402, title: 'Spring Security', url: 'javascript:alert(1)', stageLabel: 'Chuyên sâu / Tham khảo', excerpt: 'JWT & RBAC.' }
+                    ],
+                    checklist: [
+                        'Nắm trọng tâm [D1] Think Java',
+                        'Ôn lại kiến thức [D2] Spring Security'
+                    ]
+                }
+            }
+        ], {});
+
+        assert.ok(container);
+        const all = flatten(container);
+        assert.ok(all.some(e => e.className.includes('mentor-study-guide-card')));
+        // Safe internal link rendered as <a>, unsafe javascript: URL downgraded to <strong>
+        assert.ok(all.some(e => e.tag === 'a' && e.href === '/view/401'));
+        assert.ok(!all.some(e => e.tag === 'a' && String(e.href || '').includes('javascript:')));
+
+        const checkboxes = all.filter(e => e.tag === 'input' && e.type === 'checkbox');
+        assert.equal(checkboxes.length, 2);
+        checkboxes[0].checked = true;
+        checkboxes[0].events.change();
+
+        const statusLine = all.find(e => e.className === 'mentor-card-meta' && e.textContent.includes('Tiến độ ôn tập'));
+        assert.ok(statusLine);
+        assert.ok(statusLine.textContent.includes('1/2 mục (50%)'));
+    } finally {
+        globalThis.document = origDoc;
+    }
+});

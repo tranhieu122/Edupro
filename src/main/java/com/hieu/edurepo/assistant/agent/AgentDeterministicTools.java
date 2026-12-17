@@ -59,6 +59,8 @@ public class AgentDeterministicTools {
     public static final String TOOL_UPDATE_LEARNING_PLAN = "update_learning_plan";
     public static final String TOOL_CREATE_STUDY_SCHEDULE = "create_study_schedule";
     public static final String TOOL_GENERATE_PRACTICE_QUIZ = "generate_practice_quiz";
+    public static final String TOOL_SYNTHESIZE_DOCUMENTS = "synthesize_documents";
+    public static final String TOOL_REVIEW_LEARNING_PROGRESS = "review_learning_progress";
     public static final String TOOL_SEARCH_INTERNET = AgentPermissionGuard.TOOL_SEARCH_INTERNET;
     public static final String TOOL_EXPORT_REPORT = "export_report_contract";
 
@@ -78,6 +80,7 @@ public class AgentDeterministicTools {
             @Autowired(required = false) AssistantStore assistantStore,
             @Autowired(required = false) DocumentRetrievalService retrievalService,
             @Autowired(required = false) LearningProfileService learningProfileService,
+            @Autowired(required = false) com.hieu.edurepo.assistant.mentor.LearningRoadmapService roadmapService,
             @Autowired(required = false) com.hieu.edurepo.assistant.mentor.SkillGapAnalysisService skillGapService,
             @Autowired(required = false) com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryService,
             ObjectProvider<LibraryService> libraryServiceProvider,
@@ -92,7 +95,7 @@ public class AgentDeterministicTools {
                 : libraryServiceProvider::getIfAvailable;
         return createDefaultHandlers(
                 catalogSearchService, documentRepository, reviewRepository, userRepository,
-                assistantStore, retrievalService, learningProfileService, skillGapService, memoryService,
+                assistantStore, retrievalService, learningProfileService, roadmapService, skillGapService, memoryService,
                 lazyLibrary, webResearchService,
                 calculationEngine, confirmationGate, permissionGuard, objectMapper, Clock.system(VIETNAM_ZONE)
         );
@@ -163,7 +166,7 @@ public class AgentDeterministicTools {
     ) {
         return createDefaultHandlers(
                 catalogSearchService, documentRepository, reviewRepository, userRepository,
-                assistantStore, retrievalService, learningProfileService, null, null,
+                assistantStore, retrievalService, learningProfileService, null, null, null,
                 libraryServiceSupplier, webResearchService,
                 calculationEngine, confirmationGate, permissionGuard, objectMapper, clock
         );
@@ -177,6 +180,7 @@ public class AgentDeterministicTools {
             AssistantStore assistantStore,
             DocumentRetrievalService retrievalService,
             LearningProfileService learningProfileService,
+            com.hieu.edurepo.assistant.mentor.LearningRoadmapService roadmapService,
             com.hieu.edurepo.assistant.mentor.SkillGapAnalysisService skillGapService,
             com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryService,
             Supplier<LibraryService> libraryServiceSupplier,
@@ -196,10 +200,12 @@ public class AgentDeterministicTools {
         list.add(buildRetrieveChunksHandler(retrievalService, permissionGuard, assistantStore));
         list.add(buildDocumentStatisticsHandler(assistantStore, documentRepository, effectiveClock));
         list.add(buildCompareDocumentsHandler(documentRepository, reviewRepository));
+        list.add(buildSynthesizeDocumentsHandler(documentRepository, reviewRepository));
         list.add(buildCalculateExpressionHandler(calculationEngine));
         list.add(buildChartDataHandler(mapper));
         list.add(buildDiagramTemplateHandler());
         list.add(buildLearningProfileHandler(learningProfileService, skillGapService));
+        list.add(buildReviewLearningProgressHandler(learningProfileService, roadmapService, skillGapService, memoryService));
         list.add(buildRecommendDocumentsHandler(catalogSearchService, learningProfileService));
         list.add(buildGeneratePracticeQuizHandler());
         list.add(buildSubmitDocumentPreviewHandler(confirmationGate));
@@ -2020,6 +2026,437 @@ public class AgentDeterministicTools {
             slots.add(dayNames[Math.min(dayIdx, 6)] + " (" + durLabel + "): " + sessionFocus[i % sessionFocus.length]);
         }
         return slots;
+    }
+
+    private static AgentToolHandler buildSynthesizeDocumentsHandler(
+            DocumentRepository documentRepository,
+            DocumentReviewRepository reviewRepository) {
+        ToolMetadata meta = new ToolMetadata(
+                TOOL_SYNTHESIZE_DOCUMENTS,
+                "Synthesize Multi-Document Study Guide",
+                "Tổng hợp đa tài liệu & lập đề cương ôn tập",
+                "Tổng hợp nội dung, điểm chung, điểm khác biệt, thứ tự đọc khuyến nghị và checklist ôn tập từ 2–4 tài liệu PUBLISHED trong EduRepo.",
+                "STUDY_SYNTHESIS",
+                schema(Map.of(
+                        "topic", Map.of("type", "string", "maxLength", 140),
+                        "mode", Map.of("type", "string", "enum", List.of("exam_guide", "synthesis", "key_concepts")),
+                        "documentIds", Map.of("type", "array", "maxItems", 6, "items", Map.of("type", "integer", "minimum", 1)),
+                        "searchStepId", Map.of("type", "string", "maxLength", 60),
+                        "retrieveStepId", Map.of("type", "string", "maxLength", 60)
+                ), List.of()),
+                Map.of("type", "object"),
+                Set.of("DOC_READ_PUBLIC"),
+                ALL_AUTHENTICATED,
+                ToolRiskLevel.LOW_RISK,
+                true, false, 5_000L, 0, CachePolicy.NONE, true, "LOW", true, "1.0"
+        );
+        return new AgentToolHandler() {
+            @Override public ToolMetadata metadata() { return meta; }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            public ToolResult execute(Map<String, Object> args, ToolExecutionContext ctx) {
+                long t0 = System.nanoTime();
+                String topic = stringArg(args, "topic", "Học liệu EduRepo");
+                String mode = stringArg(args, "mode", "synthesis");
+                String searchStepId = stringArg(args, "searchStepId", null);
+                String retrieveStepId = stringArg(args, "retrieveStepId", null);
+
+                Map<Long, Map<String, Object>> byId = new LinkedHashMap<>();
+                if (searchStepId != null && ctx.priorStepResults() != null && ctx.priorStepResults().containsKey(searchStepId)) {
+                    ToolResult prior = ctx.priorStepResults().get(searchStepId);
+                    if (prior != null && prior.isSuccess() && prior.data().get("documents") instanceof List<?> rawDocs) {
+                        for (Object o : rawDocs) {
+                            if (o instanceof Map<?, ?> rawMap) {
+                                Map<String, Object> m = (Map<String, Object>) rawMap;
+                                if (m.get("id") instanceof Number n) {
+                                    byId.putIfAbsent(n.longValue(), m);
+                                }
+                            }
+                        }
+                    }
+                }
+                if (byId.isEmpty() && args.get("documentIds") instanceof List<?> idList && documentRepository != null) {
+                    try {
+                        for (Object idObj : idList) {
+                            if (!(idObj instanceof Number n)) continue;
+                            Document d = documentRepository.findById(n.longValue()).orElse(null);
+                            if (d == null || d.getStatus() != DocumentStatus.PUBLISHED) continue;
+                            double rating = reviewRepository != null ? reviewRepository.averageVisibleRating(d.getId()) : 0.0;
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            row.put("id", d.getId());
+                            row.put("title", d.getTitle());
+                            row.put("summary", d.getSummary() != null ? d.getSummary() : Objects.toString(d.getDescription(), ""));
+                            row.put("category", d.getCategory() != null ? d.getCategory().getName() : "");
+                            row.put("department", d.getDepartment() != null ? d.getDepartment().getName() : "");
+                            row.put("author", d.getAuthorName() != null ? d.getAuthorName() : "");
+                            row.put("downloadCount", d.getDownloadCount());
+                            row.put("viewCount", d.getViewCount());
+                            row.put("averageRating", Math.round(rating * 10.0) / 10.0);
+                            row.put("viewUrl", "/view/" + d.getId());
+                            byId.putIfAbsent(d.getId(), row);
+                        }
+                    } catch (Exception ex) {
+                        return ToolResult.error(TOOL_SYNTHESIZE_DOCUMENTS, ToolStatus.ERROR, "DATABASE_UNAVAILABLE",
+                                "Không thể truy vấn tài liệu để tổng hợp lúc này.", elapsedMs(t0));
+                    }
+                }
+                if (byId.isEmpty()) {
+                    return ToolResult.error(TOOL_SYNTHESIZE_DOCUMENTS, ToolStatus.ERROR, "NO_DOCUMENTS_TO_SYNTHESIZE",
+                            "Chưa tìm thấy tài liệu đã công bố nào trong EduRepo để tổng hợp cho chủ đề \"" + topic + "\".",
+                            elapsedMs(t0));
+                }
+
+                // Collect retrieved chunks grouped by documentId if available
+                Map<Long, List<String>> chunkMap = new LinkedHashMap<>();
+                if (retrieveStepId != null && ctx.priorStepResults() != null && ctx.priorStepResults().containsKey(retrieveStepId)) {
+                    ToolResult ret = ctx.priorStepResults().get(retrieveStepId);
+                    if (ret != null && ret.isSuccess() && ret.data().get("chunks") instanceof List<?> chunks) {
+                        for (Object c : chunks) {
+                            if (c instanceof Map<?, ?> cm) {
+                                Object docIdObj = cm.get("documentId");
+                                Object rawSnip = cm.get("snippet") != null ? cm.get("snippet") : cm.get("text");
+                                String snippet = rawSnip != null ? String.valueOf(rawSnip).strip() : "";
+                                if (docIdObj instanceof Number n && !snippet.isBlank()) {
+                                    chunkMap.computeIfAbsent(n.longValue(), k -> new ArrayList<>())
+                                            .add(shortenLabel(snippet.replaceAll("\\s+", " "), 190));
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Order documents from foundation -> intermediate -> advanced
+                List<Map<String, Object>> ordered = byId.values().stream()
+                        .limit(4)
+                        .sorted(Comparator.comparingInt(AgentDeterministicTools::readingOrderRank))
+                        .toList();
+
+                List<Map<String, Object>> sources = new ArrayList<>();
+                List<String> sharedThemes = new ArrayList<>();
+                List<String> checklist = new ArrayList<>();
+                List<Long> docIds = new ArrayList<>();
+
+                int idx = 1;
+                for (Map<String, Object> d : ordered) {
+                    long docId = d.get("id") instanceof Number n ? n.longValue() : 0L;
+                    docIds.add(docId);
+                    String title = String.valueOf(d.getOrDefault("title", "Tài liệu #" + docId)).strip();
+                    String url = String.valueOf(d.getOrDefault("viewUrl", "/view/" + docId));
+                    String summary = String.valueOf(d.getOrDefault("summary", "")).strip();
+                    List<String> docChunks = chunkMap.getOrDefault(docId, List.of());
+                    String excerpt = !docChunks.isEmpty()
+                            ? docChunks.getFirst()
+                            : (!summary.isBlank() ? shortenLabel(summary.replaceAll("\\s+", " "), 180)
+                            : "Tài liệu học thuật trong kho EduRepo về " + topic + ".");
+
+                    int rank = readingOrderRank(d);
+                    String stageLabel = rank == 0 ? "Nền tảng / Nhập môn"
+                            : rank == 1 ? "Thực hành & Cốt lõi"
+                            : "Chuyên sâu / Tham khảo";
+
+                    Map<String, Object> src = new LinkedHashMap<>();
+                    src.put("order", idx);
+                    src.put("refTag", "D" + idx);
+                    src.put("documentId", docId);
+                    src.put("title", title);
+                    src.put("url", url);
+                    src.put("stageLabel", stageLabel);
+                    src.put("excerpt", excerpt);
+                    src.put("downloads", d.getOrDefault("downloadCount", 0));
+                    src.put("rating", d.getOrDefault("averageRating", 0.0));
+                    sources.add(src);
+
+                    checklist.add("Nắm trọng tâm [D" + idx + "] " + shortenLabel(title, 54) + " (" + stageLabel + ")");
+                    idx++;
+                }
+
+                sharedThemes.add("Chuỗi kiến thức liền mạch về **" + topic + "** được đối chiếu trực tiếp từ "
+                        + sources.size() + " tài liệu đã xác minh trong EduRepo.");
+                if (sources.size() >= 2) {
+                    sharedThemes.add("Khuyến nghị bắt đầu từ [D1] để nắm nền tảng, sau đó mở rộng sang [D2]"
+                            + (sources.size() > 2 ? "–[D" + sources.size() + "]" : "") + " để đào sâu và làm bài tập.");
+                }
+                checklist.add("Tự tóm tắt lại bằng ngôn từ của mình và làm 1 bài kiểm tra nhanh để chốt kiến thức.");
+
+                String modeTitle = "exam_guide".equals(mode)
+                        ? "Đề cương ôn tập: " + topic
+                        : "key_concepts".equals(mode)
+                        ? "Trọng tâm kiến thức: " + topic
+                        : "Tổng hợp đa tài liệu: " + topic;
+
+                StringBuilder md = new StringBuilder();
+                md.append("### ").append(modeTitle).append("\n\n");
+                md.append("Tổng hợp và sắp xếp thứ tự đọc tối ưu từ **").append(sources.size())
+                        .append(" tài liệu thực tế** trong kho EduRepo:\n\n");
+                md.append("| Thứ tự | Tài liệu | Vai trò | Trọng tâm trích xuất |\n");
+                md.append("| :---: | :--- | :--- | :--- |\n");
+                for (Map<String, Object> s : sources) {
+                    md.append("| **").append(s.get("refTag")).append("** | [")
+                            .append(escapeMdCell(String.valueOf(s.get("title")))).append("](").append(s.get("url")).append(") | ")
+                            .append(escapeMdCell(String.valueOf(s.get("stageLabel")))).append(" | ")
+                            .append(escapeMdCell(String.valueOf(s.get("excerpt")))).append(" |\n");
+                }
+                md.append("\n**Mục tiêu ôn tập gợi ý:**\n");
+                for (String item : checklist) {
+                    md.append("- ").append(item).append("\n");
+                }
+
+                Map<String, Object> blockPayload = new LinkedHashMap<>();
+                blockPayload.put("topic", topic);
+                blockPayload.put("mode", mode);
+                blockPayload.put("sourceCount", sources.size());
+                blockPayload.put("sources", sources);
+                blockPayload.put("sharedThemes", sharedThemes);
+                blockPayload.put("checklist", checklist);
+                blockPayload.put("documentIds", docIds);
+
+                MentorDtos.StructuredBlock guideBlock = new MentorDtos.StructuredBlock(
+                        "study_guide", modeTitle, blockPayload);
+
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("topic", topic);
+                out.put("mode", mode);
+                out.put("sourceCount", sources.size());
+                out.put("documents", ordered);
+                out.put("markdown", md.toString().strip());
+                out.put("studyGuideBlock", guideBlock);
+                return ToolResult.success(TOOL_SYNTHESIZE_DOCUMENTS, out, "DATABASE",
+                        "edurepo:multi-doc-synthesis", elapsedMs(t0), false);
+            }
+        };
+    }
+
+    private static int readingOrderRank(Map<String, Object> doc) {
+        String text = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(
+                String.valueOf(doc.getOrDefault("title", "")) + " " + String.valueOf(doc.getOrDefault("summary", "")));
+        if (text.matches(".*\\b(nhap mon|co ban|nguoi moi|beginner|fundamentals|introduction|think java|for everybody|tu duy lap trinh)\\b.*")
+                && !text.matches(".*\\b(nang cao|advanced|microservices|security|enterprise|reference)\\b.*")) {
+            return 0;
+        }
+        if (text.matches(".*\\b(nang cao|chuyen sau|advanced|microservices|security|architecture|enterprise|reference|performance)\\b.*")) {
+            return 2;
+        }
+        return 1;
+    }
+
+    private static AgentToolHandler buildReviewLearningProgressHandler(
+            LearningProfileService learningProfileService,
+            com.hieu.edurepo.assistant.mentor.LearningRoadmapService roadmapService,
+            com.hieu.edurepo.assistant.mentor.SkillGapAnalysisService skillGapService,
+            com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryService) {
+        ToolMetadata meta = new ToolMetadata(
+                TOOL_REVIEW_LEARNING_PROGRESS,
+                "Review Personal Learning Progress & Skill Gaps",
+                "Đánh giá tiến độ học tập & lỗ hổng kỹ năng cá nhân",
+                "Đọc tiến độ lộ trình đang học, điểm đánh giá kỹ năng và lịch học tuần của chính người dùng đang đăng nhập để đề xuất bước học tiếp theo.",
+                "LEARNING_MENTOR",
+                schema(Map.of(
+                        "focusTopic", Map.of("type", "string", "maxLength", 120),
+                        "includeGaps", Map.of("type", "boolean")
+                ), List.of()),
+                Map.of("type", "object"),
+                Set.of("PROFILE_READ_SELF"),
+                ALL_AUTHENTICATED,
+                ToolRiskLevel.LOW_RISK,
+                true, false, 4_000L, 0, CachePolicy.NONE, true, "LOW", true, "1.0"
+        );
+        return new AgentToolHandler() {
+            @Override public ToolMetadata metadata() { return meta; }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            public ToolResult execute(Map<String, Object> args, ToolExecutionContext ctx) {
+                long t0 = System.nanoTime();
+                long userId = ctx.actorId();
+                boolean includeGaps = !Boolean.FALSE.equals(args.get("includeGaps"));
+                String requestedFocus = stringArg(args, "focusTopic", null);
+
+                String careerGoal = "";
+                String focusTopic = requestedFocus != null ? requestedFocus : "";
+                int hoursPerWeek = 6;
+                boolean hasProfile = false;
+                if (learningProfileService != null) {
+                    try {
+                        UserLearningProfileEntity prof = learningProfileService.getOrCreateProfile(userId);
+                        if (prof != null) {
+                            careerGoal = prof.getCareerGoal() != null ? prof.getCareerGoal().strip() : "";
+                            if (focusTopic.isBlank() && prof.getCurrentFocusTopic() != null) {
+                                focusTopic = prof.getCurrentFocusTopic().strip();
+                            }
+                            if (prof.getHoursPerWeek() > 0) {
+                                hoursPerWeek = prof.getHoursPerWeek();
+                            }
+                            hasProfile = !careerGoal.isBlank() || !focusTopic.isBlank()
+                                    || (prof.getMajor() != null && !prof.getMajor().isBlank());
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                Map<String, Object> activeRoadmap = null;
+                int roadmapPercent = 0;
+                String roadmapTitle = null;
+                String nextTaskTitle = null;
+                if (roadmapService != null) {
+                    try {
+                        activeRoadmap = roadmapService.getActiveRoadmapDetail(userId).orElse(null);
+                        if (activeRoadmap != null) {
+                            roadmapTitle = String.valueOf(activeRoadmap.getOrDefault("title", "Lộ trình đang học"));
+                            if (activeRoadmap.get("progressPercent") instanceof Number n) {
+                                roadmapPercent = Math.max(0, Math.min(100, n.intValue()));
+                            }
+                            if (activeRoadmap.get("phases") instanceof List<?> phases) {
+                                outer:
+                                for (Object pObj : phases) {
+                                    if (pObj instanceof Map<?, ?> pm && pm.get("tasks") instanceof List<?> tasks) {
+                                        for (Object tObj : tasks) {
+                                            if (tObj instanceof Map<?, ?> tm) {
+                                                Object stObj = tm.get("status");
+                                                String st = stObj != null ? String.valueOf(stObj) : "NOT_STARTED";
+                                                if (!"COMPLETED".equalsIgnoreCase(st) && !"QUIZ_PASSED".equalsIgnoreCase(st)) {
+                                                    Object titleObj = tm.get("title");
+                                                    nextTaskTitle = titleObj != null ? String.valueOf(titleObj).strip() : "";
+                                                    break outer;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                List<Map<String, Object>> skillRows = new ArrayList<>();
+                List<Map<String, Object>> weakSkills = new ArrayList<>();
+                if (skillGapService != null) {
+                    try {
+                        var skills = skillGapService.listSkills(userId);
+                        for (var sk : skills) {
+                            int score = sk.getLastScore() != null ? (int) Math.round(sk.getLastScore()) : 0;
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            row.put("skillName", sk.getSkillName());
+                            row.put("level", sk.getLevel());
+                            row.put("scorePercent", score);
+                            row.put("evidenceSource", sk.getEvidenceSource());
+                            skillRows.add(row);
+                            if (includeGaps && score < 70) {
+                                weakSkills.add(row);
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                String savedSchedule = null;
+                if (memoryService != null) {
+                    try {
+                        for (var mem : memoryService.listActiveUserMemories(userId)) {
+                            if ("weekly_study_schedule".equals(mem.getMemoryKey()) && mem.getContent() != null) {
+                                savedSchedule = mem.getContent().strip();
+                                break;
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                String effectiveTopic = !focusTopic.isBlank() ? focusTopic
+                        : (!careerGoal.isBlank() ? careerGoal : "Java Backend");
+
+                StringBuilder md = new StringBuilder();
+                md.append("### Báo cáo tiến độ học tập cá nhân\n\n");
+                if (roadmapTitle != null) {
+                    md.append("- **Lộ trình đang theo dõi:** ").append(roadmapTitle)
+                            .append(" (**").append(roadmapPercent).append("%** hoàn thành)\n");
+                    if (nextTaskTitle != null && !nextTaskTitle.isBlank()) {
+                        md.append("- **Bài tiếp theo cần hoàn thành:** ").append(nextTaskTitle).append("\n");
+                    }
+                } else {
+                    md.append("- **Lộ trình đang theo dõi:** Chưa lưu lộ trình hoạt động nào.\n");
+                }
+                if (hasProfile) {
+                    if (!careerGoal.isBlank()) md.append("- **Mục tiêu:** ").append(careerGoal).append("\n");
+                    md.append("- **Quỹ thời gian:** ~").append(hoursPerWeek).append(" giờ/tuần\n");
+                }
+                if (savedSchedule != null) {
+                    md.append("- **Lịch học tuần đã lưu:** ").append(shortenLabel(savedSchedule, 180)).append("\n");
+                }
+                if (!weakSkills.isEmpty()) {
+                    md.append("\n**Lỗ hổng kỹ năng cần ưu tiên củng cố (< 70%):**\n");
+                    for (Map<String, Object> w : weakSkills) {
+                        md.append("- **").append(w.get("skillName")).append("** — ")
+                                .append(w.get("scorePercent")).append("% (").append(w.get("level")).append(")\n");
+                    }
+                } else if (!skillRows.isEmpty()) {
+                    md.append("\nCác kỹ năng đã kiểm tra đều đạt mức ổn định (>= 70%). Bạn có thể tiếp tục sang chủ đề nâng cao hơn hoặc làm thêm bài tập thực hành.\n");
+                } else {
+                    md.append("\n> Bạn chưa có kết quả kiểm tra kỹ năng nào được ghi nhận. Hãy làm một bài kiểm tra nhanh 3 câu để hệ thống đo chính xác điểm mạnh/yếu của bạn.\n");
+                }
+
+                List<MentorDtos.StructuredBlock> blocks = new ArrayList<>();
+                if (activeRoadmap != null) {
+                    blocks.add(new MentorDtos.StructuredBlock("progress", roadmapTitle, Map.of(
+                            "roadmapTitle", roadmapTitle,
+                            "progressPercent", roadmapPercent,
+                            "hoursPerWeek", hoursPerWeek,
+                            "estimatedWeeks", activeRoadmap.getOrDefault("estimatedWeeks", 0)
+                    )));
+                }
+                if (!skillRows.isEmpty()) {
+                    blocks.add(new MentorDtos.StructuredBlock("skill_chart", "Biểu đồ năng lực từ bài kiểm tra",
+                            Map.of("skills", skillRows,
+                                    "note", "Dữ liệu thực tế từ các lần đánh giá kỹ năng của bạn trên EduRepo.")));
+                }
+
+                List<Map<String, Object>> actions = new ArrayList<>();
+                if (!weakSkills.isEmpty()) {
+                    String weakest = String.valueOf(weakSkills.getFirst().get("skillName"));
+                    actions.add(Map.of(
+                            "label", "Ôn & làm Quiz củng cố " + weakest,
+                            "actionType", "SEND_PROMPT",
+                            "prompt", "Tạo bài kiểm tra 3 câu về " + weakest + " dựa trên tài liệu trong kho"
+                    ));
+                } else {
+                    actions.add(Map.of(
+                            "label", "Làm bài kiểm tra năng lực " + effectiveTopic,
+                            "actionType", "SEND_PROMPT",
+                            "prompt", "Tạo bài kiểm tra 3 câu về " + effectiveTopic + " dựa trên tài liệu trong kho"
+                    ));
+                }
+                if (nextTaskTitle != null && !nextTaskTitle.isBlank()) {
+                    actions.add(Map.of(
+                            "label", "Tổng hợp tài liệu cho: " + shortenLabel(nextTaskTitle, 32),
+                            "actionType", "SEND_PROMPT",
+                            "prompt", "Tổng hợp tài liệu và lập đề cương ôn tập về " + nextTaskTitle
+                    ));
+                } else {
+                    actions.add(Map.of(
+                            "label", "Lập đề cương ôn tập " + effectiveTopic,
+                            "actionType", "SEND_PROMPT",
+                            "prompt", "Tổng hợp tài liệu và lập đề cương ôn tập về " + effectiveTopic
+                    ));
+                }
+                if (savedSchedule == null) {
+                    actions.add(Map.of(
+                            "label", "Tạo lịch học tuần này",
+                            "actionType", "SEND_PROMPT",
+                            "prompt", "Tạo lịch học tuần này cho mục tiêu " + effectiveTopic + " " + hoursPerWeek + " giờ/tuần"
+                    ));
+                }
+                blocks.add(new MentorDtos.StructuredBlock("suggested_actions", "Hành động tiếp theo đề xuất",
+                        Map.of("actions", actions)));
+
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("hasActiveRoadmap", activeRoadmap != null);
+                out.put("roadmapPercent", roadmapPercent);
+                out.put("skillCount", skillRows.size());
+                out.put("weakSkillCount", weakSkills.size());
+                out.put("hasSavedSchedule", savedSchedule != null);
+                out.put("markdown", md.toString().strip());
+                out.put("structuredBlocks", blocks);
+                return ToolResult.success(TOOL_REVIEW_LEARNING_PROGRESS, out, "DATABASE",
+                        "mysql:learning_progress", elapsedMs(t0), false);
+            }
+        };
     }
 
     private static AgentToolHandler buildSearchInternetHandler(AdminWebResearchService webResearchService) {

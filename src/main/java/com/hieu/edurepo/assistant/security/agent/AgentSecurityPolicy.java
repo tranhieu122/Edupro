@@ -81,6 +81,14 @@ public class AgentSecurityPolicy {
                 ToolPermissionLevel.READ_ONLY,
                 Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.RAG_AGENT, AgentIdentity.TOOL_AGENT),
                 ALL_AUTHENTICATED, RiskLevel.LOW, "Tạo bài trắc nghiệm chỉ đọc từ các tài liệu PUBLISHED đã xác minh.");
+        register(map, AgentDeterministicTools.TOOL_SYNTHESIZE_DOCUMENTS, "Tổng hợp đa tài liệu & lập đề cương ôn tập",
+                ToolPermissionLevel.READ_ONLY,
+                Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.RAG_AGENT, AgentIdentity.TOOL_AGENT),
+                ALL_AUTHENTICATED, RiskLevel.LOW, "Tổng hợp và đối chiếu nội dung từ các tài liệu PUBLISHED đã xác minh.");
+        register(map, AgentDeterministicTools.TOOL_REVIEW_LEARNING_PROGRESS, "Đánh giá tiến độ học tập & lỗ hổng kỹ năng",
+                ToolPermissionLevel.READ_ONLY,
+                Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT),
+                ALL_AUTHENTICATED, RiskLevel.LOW, "Chỉ đọc tiến độ lộ trình, điểm kỹ năng và lịch học của chính người dùng đang đăng nhập.");
         register(map, AgentDeterministicTools.TOOL_EXPORT_REPORT, "Xuất dữ liệu báo cáo (CSV/JSON)",
                 ToolPermissionLevel.READ_ONLY,
                 Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT, AgentIdentity.NIGHT_AGENT),

@@ -39085,6 +39085,90 @@ dialog.er-source-dialog::backdrop,
     color: #d4d4d8;
 }
 
+/* Tier 3: Multi-Document Study Guide Card */
+.mentor-guide-sources {
+    list-style: none;
+    margin: 0.55rem 0 0.75rem;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.mentor-guide-source-item {
+    padding: 0.65rem 0.75rem;
+    border-radius: 10px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: rgba(248, 250, 252, 0.78);
+}
+
+.mentor-guide-source-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.mentor-guide-ref {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: rgba(37, 99, 235, 0.12);
+    color: #1d4ed8;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.mentor-guide-stage {
+    margin-left: auto;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.06);
+    color: #475569;
+}
+
+.mentor-guide-excerpt {
+    margin: 0.35rem 0 0;
+    font-size: 0.83rem;
+    line-height: 1.48;
+    color: #475569;
+}
+
+.mentor-guide-checklist-wrap {
+    margin-top: 0.5rem;
+    padding-top: 0.6rem;
+    border-top: 1px dashed rgba(15, 23, 42, 0.12);
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-guide-source-item {
+    background: #181b25;
+    border-color: #282c38;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-guide-ref {
+    background: rgba(96, 165, 250, 0.18);
+    color: #93c5fd;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-guide-stage {
+    background: #232734;
+    color: #cbd5e1;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-guide-excerpt {
+    color: #a1a1aa;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-guide-checklist-wrap {
+    border-top-color: #2b3040;
+}
+
 
 
 /* ./pages/home-v2.css */

@@ -949,4 +949,91 @@ class AgentDecisionLoopAndMemoryTest {
             orchestrator.shutdown();
         }
     }
+
+    @Test
+    void multiDocumentSynthesisWorkflowProducesOrderedStudyGuideAndActions() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        var catalog = mock(CatalogSearchService.class);
+        var advancedDoc = new DocumentCardDto(402L, "Spring Security & Microservices Architecture",
+                "Kiến trúc bảo mật và microservices nâng cao cho hệ thống doanh nghiệp.", "CNTT", "HTTT",
+                4.8, 12L, 300L, 120L, "2026-01-01", "/view/402", "");
+        var beginnerDoc = new DocumentCardDto(401L, "Think Java – Nhập môn lập trình Java cơ bản",
+                "Giáo trình nhập môn tư duy lập trình, biến, vòng lặp và hướng đối tượng Java.", "CNTT", "KHMT",
+                4.9, 25L, 500L, 210L, "2026-01-01", "/view/401", "");
+        when(catalog.search(any(DocumentSearchRequest.class), anyString(), any()))
+                .thenReturn(new DocumentSearchResponse(true, "Java", "SEARCH", "DATABASE", List.of(advancedDoc, beginnerDoc), 2));
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                catalog, null, null, null, null, null, null, null,
+                new LocalCalculationEngine(), gate, guard, mapper, null);
+        var registry = new AgentToolRegistry(guard, handlers);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), registry, guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+
+        try {
+            AgentOutcome out = orchestrator.execute(
+                    12L, Set.of(RoleName.USER), false, "sid-syn", "req-syn1", null,
+                    "Tổng hợp tài liệu và lập đề cương ôn thi về Java",
+                    null, List.of(), StreamListener.noop());
+            assertTrue(out.finalState() == AgentState.COMPLETED || out.finalState() == AgentState.PARTIALLY_COMPLETED);
+            assertEquals("MULTI_DOC_SYNTHESIS_WORKFLOW", out.intent());
+            assertTrue(out.answerMarkdown().contains("/view/401"));
+            assertTrue(out.answerMarkdown().contains("/view/402"));
+            assertTrue(out.answerMarkdown().indexOf("/view/401") < out.answerMarkdown().indexOf("/view/402"),
+                    "Beginner foundation document must be ordered before advanced document");
+
+            var guideBlock = out.structuredBlocks().stream()
+                    .filter(b -> "study_guide".equals(b.type()))
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals("exam_guide", guideBlock.payload().get("mode"));
+            assertEquals(2, guideBlock.payload().get("sourceCount"));
+            assertTrue(out.structuredBlocks().stream().anyMatch(b -> "suggested_actions".equals(b.type())));
+        } finally {
+            orchestrator.shutdown();
+        }
+    }
+
+    @Test
+    void learningProgressReviewWorkflowReportsProfileAndSuggestedActions() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        var profiles = mock(LearningProfileService.class);
+        var cur = new UserLearningProfileEntity(15L);
+        cur.setCareerGoal("Java Backend Developer");
+        cur.setCurrentFocusTopic("Spring Boot");
+        cur.setHoursPerWeek(8);
+        when(profiles.getOrCreateProfile(15L)).thenReturn(cur);
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                null, null, null, null, null, null, profiles, null,
+                new LocalCalculationEngine(), gate, guard, mapper, null);
+        var registry = new AgentToolRegistry(guard, handlers);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), registry, guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+
+        try {
+            AgentOutcome out = orchestrator.execute(
+                    15L, Set.of(RoleName.USER), false, "sid-prog", "req-prog1", null,
+                    "Xem tiến độ học tập của tôi và tôi đang yếu phần nào",
+                    null, List.of(), StreamListener.noop());
+            assertTrue(out.finalState() == AgentState.COMPLETED || out.finalState() == AgentState.PARTIALLY_COMPLETED);
+            assertEquals("LEARNING_PROGRESS_REVIEW", out.intent());
+            assertTrue(out.answerMarkdown().contains("Java Backend Developer"));
+            assertTrue(out.answerMarkdown().contains("8 giờ/tuần"));
+            assertTrue(out.structuredBlocks().stream().anyMatch(b -> "suggested_actions".equals(b.type())));
+            verify(profiles, times(1)).getOrCreateProfile(15L);
+        } finally {
+            orchestrator.shutdown();
+        }
+    }
 }

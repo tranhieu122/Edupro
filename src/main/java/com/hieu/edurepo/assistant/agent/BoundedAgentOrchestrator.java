@@ -824,6 +824,47 @@ public class BoundedAgentOrchestrator {
                     sb.append("Chưa thể tạo bài kiểm tra từ học liệu EduRepo lúc này.");
                 }
             }
+            case "MULTI_DOC_SYNTHESIS_WORKFLOW" -> {
+                primarySource = "STUDY_SYNTHESIS_AGENT";
+                ToolResult synRes = results.get("step_synthesize");
+                if (synRes != null && synRes.isSuccess()) {
+                    sb.append(String.valueOf(synRes.data().getOrDefault("markdown", "")));
+                    if (synRes.data().get("studyGuideBlock") instanceof com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock block) {
+                        structuredBlocks.add(block);
+                    }
+                    String synTopic = String.valueOf(synRes.data().getOrDefault("topic", "chủ đề trên"));
+                    List<Map<String, Object>> synActions = List.of(
+                            Map.of("label", "Tạo bài kiểm tra 3 câu từ đề cương này",
+                                    "actionType", "SEND_PROMPT",
+                                    "prompt", "Tạo bài kiểm tra 3 câu về " + synTopic + " dựa trên tài liệu trong kho"),
+                            Map.of("label", "Lưu các tài liệu này vào Thư viện",
+                                    "actionType", "SEND_PROMPT",
+                                    "prompt", "Lưu các tài liệu ở trên vào danh sách yêu thích của tôi")
+                    );
+                    structuredBlocks.add(new com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock(
+                            "suggested_actions", "Bước tiếp theo từ đề cương", Map.of("actions", synActions)));
+                } else {
+                    String err = synRes != null && synRes.data() != null
+                            ? String.valueOf(synRes.data().getOrDefault("message", "")) : "";
+                    sb.append(!err.isBlank() ? err : "Chưa tìm thấy đủ tài liệu đã công bố trong EduRepo để tổng hợp đề cương lúc này.");
+                }
+            }
+            case "LEARNING_PROGRESS_REVIEW" -> {
+                primarySource = "LEARNING_AGENT";
+                ToolResult progRes = results.get("step_progress");
+                if (progRes != null && progRes.isSuccess()) {
+                    sb.append(String.valueOf(progRes.data().getOrDefault("markdown", "")));
+                    if (progRes.data().get("structuredBlocks") instanceof List<?> blkList) {
+                        for (Object b : blkList) {
+                            if (b instanceof com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock block) {
+                                structuredBlocks.add(block);
+                            }
+                        }
+                    }
+                } else {
+                    sb.append("Chưa thể đọc báo cáo tiến độ học tập lúc này.");
+                }
+            }
             case "PERSONALIZED_LEARNING_NEXT_STEP" -> {
                 primarySource = "LEARNING_AGENT";
                 ToolResult prof = results.get("step_profile");

@@ -165,6 +165,16 @@ public class AgentTaskPlanner {
             return buildPracticeQuizPlan(taskId, original, folded, maxTools);
         }
 
+        // 7c. Multi-Document Synthesis & Exam Study Guide workflow (Tier 3)
+        if (properties.isMultiToolExecutionEnabled() && isMultiDocSynthesisRequest(folded)) {
+            return buildMultiDocSynthesisPlan(taskId, original, folded, priorSessionDocuments, maxTools);
+        }
+
+        // 7d. Personal Learning Progress & Skill Gap Review (Tier 3)
+        if (isLearningProgressReviewRequest(folded)) {
+            return buildLearningProgressReviewPlan(taskId, original, maxTools);
+        }
+
         // 8. Personal Learning Profile + Proactive Daily Study Brief + Recommended Next Documents (Scenario 4)
         if (isLearningProfileRecommendationRequest(folded)) {
             return buildLearningProfilePlan(taskId, original, folded, maxTools);
@@ -591,6 +601,78 @@ public class AgentTaskPlanner {
                 "Search EduRepo docs, retrieve chunks, and build grounded interactive quiz"));
     }
 
+    private PlanningOutcome buildMultiDocSynthesisPlan(String taskId, String original, String folded,
+                                                       List<DocumentCardDto> prior, int maxTools) {
+        String mode = (folded.contains("de cuong") || folded.contains("on thi") || folded.contains("exam"))
+                ? "exam_guide"
+                : (folded.contains("trong tam") || folded.contains("khai niem") || folded.contains("key concept"))
+                ? "key_concepts"
+                : "synthesis";
+        String topic = extractSynthesisTopic(original);
+        boolean refersPrior = folded.contains("o tren") || folded.contains("vua tim")
+                || folded.contains("vua roi") || folded.contains("cac tai lieu nay")
+                || folded.contains("cac tai lieu do");
+        List<Long> explicitIds = extractReferencedDocumentIds(original, refersPrior ? prior : List.of());
+
+        if (!explicitIds.isEmpty() && (refersPrior || topic.isBlank())) {
+            String effectiveTopic = topic.isBlank() ? "Học liệu đã chọn" : topic;
+            Map<String, Object> synArgs = new LinkedHashMap<>();
+            synArgs.put("topic", truncate(effectiveTopic, 120));
+            synArgs.put("mode", mode);
+            synArgs.put("documentIds", explicitIds.stream().limit(4).toList());
+            TaskStep synStep = new TaskStep("step_synthesize", AgentDeterministicTools.TOOL_SYNTHESIZE_DOCUMENTS,
+                    synArgs, List.of(), 5_000L, false);
+            return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_3_SINGLE_TOOL,
+                    List.of(synStep), maxTools, 0, "MULTI_DOC_SYNTHESIS_WORKFLOW",
+                    "Synthesize explicitly referenced or prior session EduRepo documents"));
+        }
+
+        if (topic.isBlank()) topic = "Java";
+        Map<String, Object> searchArgs = new LinkedHashMap<>();
+        searchArgs.put("keyword", truncate(topic, 120));
+        searchArgs.put("sortBy", "relevance");
+        searchArgs.put("level", "any");
+        searchArgs.put("limit", 4);
+
+        TaskStep searchStep = new TaskStep("step_search", AgentDeterministicTools.TOOL_SEARCH_DOCUMENTS,
+                searchArgs, List.of(), 4_000L, false);
+        TaskStep retrieveStep = new TaskStep("step_retrieve", AgentDeterministicTools.TOOL_RETRIEVE_DOCUMENT_CHUNKS,
+                Map.of("query", truncate(topic, 140), "maxChunks", 6),
+                List.of("step_search"), 5_000L, true);
+        TaskStep synStep = new TaskStep("step_synthesize", AgentDeterministicTools.TOOL_SYNTHESIZE_DOCUMENTS,
+                Map.of("topic", truncate(topic, 120), "mode", mode,
+                        "searchStepId", "step_search", "retrieveStepId", "step_retrieve"),
+                List.of("step_search", "step_retrieve"), 5_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_5_BOUNDED_AGENTIC,
+                List.of(searchStep, retrieveStep, synStep), maxTools, 0, "MULTI_DOC_SYNTHESIS_WORKFLOW",
+                "Search multiple EduRepo documents, retrieve chunks, and build a grounded study guide"));
+    }
+
+    private PlanningOutcome buildLearningProgressReviewPlan(String taskId, String original, int maxTools) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("includeGaps", true);
+        String focus = extractTopicAfterKeywords(original);
+        if (!focus.isBlank()) {
+            args.put("focusTopic", truncate(focus, 120));
+        }
+        TaskStep step = new TaskStep("step_progress", AgentDeterministicTools.TOOL_REVIEW_LEARNING_PROGRESS,
+                args, List.of(), 4_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_3_SINGLE_TOOL,
+                List.of(step), maxTools, 0, "LEARNING_PROGRESS_REVIEW",
+                "Inspect user's active roadmap progress, quiz skill gaps, and weekly schedule"));
+    }
+
+    private static String extractSynthesisTopic(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String s = raw.strip()
+                .replaceAll("(?iu)^(?:hãy|hay|giúp tôi|giup toi|cho tôi|cho toi)?\\s*(?:tổng\\s*hợp|tong\\s*hop|tóm\\s*tắt|tom\\s*tat|lập|lap|tạo|tao|xây\\s*dựng|xay\\s*dung)?\\s*(?:đề\\s*cương\\s*(?:ôn\\s*(?:tập|thi))?|de\\s*cuong\\s*(?:on\\s*(?:tap|thi))?|nhiều\\s*tài\\s*liệu|nhieu\\s*tai\\s*lieu|đa\\s*tài\\s*liệu|da\\s*tai\\s*lieu|các\\s*tài\\s*liệu|cac\\s*tai\\s*lieu|tài\\s*liệu|tai\\s*lieu|học\\s*liệu|hoc\\s*lieu|study\\s*guide|exam\\s*guide)?\\s*(?:và\\s*lập\\s*đề\\s*cương\\s*(?:ôn\\s*(?:tập|thi))?)?\\s*(?:về|ve|cho|môn|mon|chủ\\s*đề|chu\\s*de)?\\s*", "")
+                .replaceAll("(?iu)\\s+(?:từ|tu|trong|ở|o)\\s+(?:kho(?:\\s+học\\s+liệu|\\s+tài\\s+liệu)?|EduRepo|nhiều\\s+tài\\s+liệu|các\\s+tài\\s+liệu).*$", "")
+                .replaceAll("(?iu)\\b(?:ở\\s+trên|vừa\\s+tìm|vừa\\s+rồi|này|đó)\\b", "")
+                .replaceAll("[.,;?!]+$", "")
+                .strip();
+        return s.length() > 80 ? s.substring(0, 80).strip() : s;
+    }
+
     private static String extractQuizTopic(String raw) {
         if (raw == null || raw.isBlank()) return "";
         String s = raw.strip()
@@ -857,6 +939,17 @@ public class AgentTaskPlanner {
         if (folded == null || folded.isBlank()) return false;
         if (folded.contains("lo trinh") || folded.contains("bo suu tap") || folded.contains("yeu thich")) return false;
         return folded.matches(".*\\b(tao\\s+(?:bai\\s+)?(?:kiem\\s+tra|trac\\s+nghiem|quiz)|bai\\s+(?:kiem\\s+tra|trac\\s+nghiem)|kiem\\s+tra\\s+kien\\s+thuc|lam\\s+(?:bai\\s+)?quiz|quiz\\s+(?:nhanh|on\\s+tap|thuc\\s+hanh)|test\\s+nhanh)\\b.*");
+    }
+
+    private static boolean isMultiDocSynthesisRequest(String folded) {
+        if (folded == null || folded.isBlank()) return false;
+        if (studyMonths(folded) > 0) return false;
+        return folded.matches(".*\\b(tong\\s+hop\\s+(?:cac\\s+|nhieu\\s+|da\\s+)?(?:tai\\s+lieu|hoc\\s+lieu|giao\\s+trinh)|lap\\s+de\\s+cuong|tao\\s+de\\s+cuong|de\\s+cuong\\s+on\\s+(?:tap|thi)|tom\\s+tat\\s+(?:nhieu|cac|da)\\s+(?:tai\\s+lieu|hoc\\s+lieu)|study\\s+guide|exam\\s+guide)\\b.*");
+    }
+
+    private static boolean isLearningProgressReviewRequest(String folded) {
+        if (folded == null || folded.isBlank()) return false;
+        return folded.matches(".*\\b(xem\\s+tien\\s+do\\s+hoc|tien\\s+do\\s+hoc\\s+tap|bao\\s+cao\\s+(?:tien\\s+do|hoc\\s+tap)|danh\\s+gia\\s+tien\\s+do|lo\\s+hong\\s+ky\\s+nang|toi\\s+dang\\s+yeu\\s+(?:phan|ky\\s+nang|mon)\\s+nao|diem\\s+manh\\s+diem\\s+yeu|toi\\s+(?:da\\s+)?hoc\\s+den\\s+dau|progress\\s+report)\\b.*");
     }
 
     private static boolean isLearningProfileRecommendationRequest(String folded) {

@@ -11,7 +11,7 @@ export const ALLOWED_STRUCTURED_TYPES = new Set([
     "text", "table", "learning_roadmap", "learning_timeline",
     "career_comparison", "skill_assessment", "skill_chart",
     "resource_list", "learning_task", "tutor_lesson_card", "quiz", "checklist",
-    "progress", "suggested_actions", "memory_confirmation", "agent_trace"
+    "progress", "suggested_actions", "memory_confirmation", "agent_trace", "study_guide"
 ]);
 
 export function validateStructuredBlock(block) {
@@ -299,6 +299,86 @@ function renderAgentTraceCard(title, payload) {
     return details;
 }
 
+function renderStudyGuideCard(title, payload) {
+    const card = el("section", "mentor-card mentor-study-guide-card");
+    const head = el("div", "mentor-card-head");
+    head.append(el("h4", "mentor-card-title", title || `Đề cương tổng hợp: ${payload.topic || "EduRepo"}`));
+    const sources = Array.isArray(payload.sources) ? payload.sources : [];
+    const badgeLabel = payload.mode === "exam_guide"
+        ? `Đề cương · ${sources.length} nguồn`
+        : `${sources.length} tài liệu tổng hợp`;
+    head.append(el("span", "mentor-badge", badgeLabel));
+    card.append(head);
+
+    if (sources.length) {
+        const orderWrap = el("ol", "mentor-guide-sources");
+        sources.forEach((src) => {
+            if (!src) return;
+            const li = el("li", "mentor-guide-source-item");
+            const topRow = el("div", "mentor-guide-source-top");
+            topRow.append(el("span", "mentor-guide-ref", src.refTag || `D${src.order || 1}`));
+            if (isSafeInternalUrl(src.url)) {
+                const a = el("a", "mentor-resource-link", src.title || `Tài liệu #${src.documentId}`);
+                a.href = src.url;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                topRow.append(a);
+            } else {
+                topRow.append(el("strong", "mentor-resource-link", src.title || "Tài liệu EduRepo"));
+            }
+            if (src.stageLabel) {
+                topRow.append(el("span", "mentor-guide-stage", src.stageLabel));
+            }
+            li.append(topRow);
+            if (src.excerpt) {
+                li.append(el("p", "mentor-guide-excerpt", src.excerpt));
+            }
+            orderWrap.append(li);
+        });
+        card.append(orderWrap);
+    }
+
+    const checklist = Array.isArray(payload.checklist) ? payload.checklist : [];
+    if (checklist.length) {
+        const checkWrap = el("div", "mentor-guide-checklist-wrap");
+        let doneCount = 0;
+        const statusLine = el("p", "mentor-card-meta", `Tiến độ ôn tập: 0/${checklist.length} mục (0%)`);
+        const track = el("div", "mentor-progress-track");
+        const fill = el("div", "mentor-progress-fill");
+        fill.style.width = "0%";
+        track.append(fill);
+
+        const ul = el("ul", "mentor-tutor-checklist");
+        checklist.forEach((itemText) => {
+            if (!itemText) return;
+            const li = el("li", "mentor-tutor-item");
+            const label = document.createElement("label");
+            label.className = "mentor-tutor-check-label";
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.addEventListener("change", () => {
+                if (cb.checked) {
+                    doneCount = Math.min(checklist.length, doneCount + 1);
+                    li.classList.add("is-done");
+                } else {
+                    doneCount = Math.max(0, doneCount - 1);
+                    li.classList.remove("is-done");
+                }
+                const pct = Math.round((doneCount * 100) / checklist.length);
+                fill.style.width = `${pct}%`;
+                statusLine.textContent = `Tiến độ ôn tập: ${doneCount}/${checklist.length} mục (${pct}%)`;
+            });
+            label.append(cb, el("span", "", String(itemText)));
+            li.append(label);
+            ul.append(li);
+        });
+        checkWrap.append(ul, track, statusLine);
+        card.append(checkWrap);
+    }
+
+    return card;
+}
+
 function renderQuizCard(title, payload, handlers) {
     const card = el("section", "mentor-card mentor-quiz-card");
     const head = el("div", "mentor-card-head");
@@ -548,6 +628,9 @@ export function renderStructuredBlocks(blocks, handlers = {}) {
                 node = c;
                 break;
             }
+            case "study_guide":
+                node = renderStudyGuideCard(block.title, payload);
+                break;
             case "text":
             default: {
                 const c = el("section", "mentor-card");
