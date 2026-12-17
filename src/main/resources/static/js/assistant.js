@@ -6,7 +6,7 @@ import { Toast } from './modules/toast.js?v=1.1';
 import { mountAssistantVoice } from './assistant-voice.js?v=22.1';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.3';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
-import { renderStructuredBlocks } from './assistant-mentor.js?v=10.0';
+import { renderStructuredBlocks } from './assistant-mentor.js?v=10.1';
 import { insertResourceCard } from './assistant-resource-layout.js?v=11.0';
 import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './assistant-roadmap-cards.js?v=12.8';
 import { classifyResponseLayout, deduplicateSources, polishNaturalOpeningText, sanitizeSafeImageUrl, sanitizeSafeUrl } from './assistant-adaptive-layout.js?v=11.0';
@@ -2382,8 +2382,8 @@ function renderMessage(message, fragment) {
                     const form = $('question-form');
                     if (form && typeof form.requestSubmit === 'function') {
                         form.requestSubmit();
-                    } else if ($('send')) {
-                        $('send').click();
+                    } else if ($('send-question')) {
+                        $('send-question').click();
                     }
                 }
             },
@@ -2434,7 +2434,9 @@ function renderMessage(message, fragment) {
     }
 
     if (message.role === 'ASSISTANT' && typeof message.content === 'string') {
-        if (message.agentTrace?.length) article.append(buildAgentTraceDetails(message.agentTrace));
+        const hasStructuredTrace = Array.isArray(message.structuredBlocks)
+            && message.structuredBlocks.some(b => b && b.type === 'agent_trace');
+        if (!hasStructuredTrace && message.agentTrace?.length) article.append(buildAgentTraceDetails(message.agentTrace));
         const confirmSpec = extractAgentConfirmationActions(message.content);
         if (confirmSpec && !message.confirmationResolved) {
             const confirmBar = renderAgentConfirmationBar(document, confirmSpec, (promptText) => {
@@ -2444,8 +2446,8 @@ function renderMessage(message, fragment) {
                     const form = $('question-form');
                     if (form && typeof form.requestSubmit === 'function') {
                         form.requestSubmit();
-                    } else if ($('send')) {
-                        $('send').click();
+                    } else if ($('send-question')) {
+                        $('send-question').click();
                     }
                 }
             });
@@ -3245,6 +3247,41 @@ document.addEventListener('click', () => {
     closeOpenActionMenu?.();
 });
 
+const DRAFT_STORAGE_PREFIX = 'edurepo_assistant_draft:';
+let draftSaveTimer = null;
+
+function draftKey() {
+    return DRAFT_STORAGE_PREFIX + (typeof activeSessionId === 'string' && activeSessionId ? activeSessionId : 'new');
+}
+
+function saveComposerDraft(val) {
+    try {
+        const clean = String(val || '');
+        if (!clean.trim()) {
+            localStorage.removeItem(draftKey());
+        } else {
+            localStorage.setItem(draftKey(), clean.slice(0, 2000));
+        }
+    } catch (_) { /* ignore storage quota/privacy errors */ }
+}
+
+function clearComposerDraft() {
+    if (draftSaveTimer) { clearTimeout(draftSaveTimer); draftSaveTimer = null; }
+    try { localStorage.removeItem(draftKey()); } catch (_) {}
+}
+
+function restoreComposerDraft() {
+    const q = $('question');
+    if (!q || q.value.trim()) return;
+    try {
+        const saved = localStorage.getItem(draftKey());
+        if (saved && saved.trim()) {
+            q.value = saved;
+            q.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    } catch (_) {}
+}
+
 $('question-form')?.addEventListener('submit', event => {
     event.preventDefault();
     if (busy) {
@@ -3256,7 +3293,10 @@ $('question-form')?.addEventListener('submit', event => {
         return;
     }
     const q = $('question').value.trim();
-    if (q || pendingImageFile) send(q).catch(showError);
+    if (q || pendingImageFile) {
+        clearComposerDraft();
+        send(q).catch(showError);
+    }
 });
 if (typeof mountAssistantVoice === 'function') {
     voiceMode = mountAssistantVoice({
@@ -3304,6 +3344,17 @@ $('question')?.addEventListener('input', () => {
         box.classList?.toggle?.('is-multiline', newHeight > 34);
     }
     updateSendBtnState();
+    if (draftSaveTimer) clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(() => saveComposerDraft(q.value), 180);
+});
+
+restoreComposerDraft();
+
+document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key || '').toLowerCase() === 'o') {
+        event.preventDefault();
+        $('new-session')?.click();
+    }
 });
 
 // Nút New chat (+ Cuộc trò chuyện mới)

@@ -523,7 +523,8 @@ public class BoundedAgentOrchestrator {
                 totalExecuted,
                 0,
                 totalMs,
-                null
+                null,
+                agg.structuredBlocks()
         );
         cacheIfIdempotent(idemKey, finalOutcome);
         return finalOutcome;
@@ -559,7 +560,7 @@ public class BoundedAgentOrchestrator {
         }
         // Compare before coercion, filtering unpublished IDs or removing duplicates.
         if (Set.of(AgentDeterministicTools.TOOL_BOOKMARK_DOCUMENTS, AgentDeterministicTools.TOOL_UPDATE_LEARNING_PLAN,
-                AgentDeterministicTools.TOOL_CREATE_COLLECTION).contains(toolId)) {
+                AgentDeterministicTools.TOOL_CREATE_COLLECTION, AgentDeterministicTools.TOOL_CREATE_STUDY_SCHEDULE).contains(toolId)) {
             var check = confirmationGate.verify(token, actorId, toolId, submittedArgs, false);
             if (!check.valid()) return ToolResult.error(toolId, ToolStatus.DENIED, check.errorCode(), check.messageVi(), elapsedMs(t0));
             submittedArgs = check.record().frozenArgs();
@@ -642,7 +643,8 @@ public class BoundedAgentOrchestrator {
                 && (AgentDeterministicTools.TOOL_SUBMIT_DOCUMENT_PREVIEW.equals(toolId)
                     || AgentDeterministicTools.TOOL_CREATE_COLLECTION.equals(toolId)
                     || AgentDeterministicTools.TOOL_BOOKMARK_DOCUMENTS.equals(toolId)
-                    || AgentDeterministicTools.TOOL_UPDATE_LEARNING_PLAN.equals(toolId));
+                    || AgentDeterministicTools.TOOL_UPDATE_LEARNING_PLAN.equals(toolId)
+                    || AgentDeterministicTools.TOOL_CREATE_STUDY_SCHEDULE.equals(toolId));
         if (securityAgent != null && !userSelfConfirmedWrite) {
             var toolSec = securityAgent.validateToolCall(
                     requestId,
@@ -741,12 +743,22 @@ public class BoundedAgentOrchestrator {
         return lastResult;
     }
 
-    private record AggregationOutput(String markdown, String source, List<DocumentCardDto> cards) {}
+    private record AggregationOutput(
+            String markdown,
+            String source,
+            List<DocumentCardDto> cards,
+            List<com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock> structuredBlocks
+    ) {
+        AggregationOutput(String markdown, String source, List<DocumentCardDto> cards) {
+            this(markdown, source, cards, List.of());
+        }
+    }
 
     @SuppressWarnings("unchecked")
     private AggregationOutput aggregateResults(TaskPlan plan, Map<String, ToolResult> results, boolean partial) {
         StringBuilder sb = new StringBuilder();
         List<DocumentCardDto> cards = new ArrayList<>();
+        List<com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock> structuredBlocks = new ArrayList<>();
         String primarySource = "AGENT_TOOLS";
 
         // Collect real DocumentCardDtos from search or recommend steps
@@ -800,25 +812,55 @@ public class BoundedAgentOrchestrator {
                     }
                 }
             }
+            case "PRACTICE_QUIZ_WORKFLOW" -> {
+                primarySource = "LEARNING_AGENT";
+                ToolResult quizRes = results.get("step_quiz");
+                if (quizRes != null && quizRes.isSuccess()) {
+                    sb.append(String.valueOf(quizRes.data().getOrDefault("markdown", "")));
+                    if (quizRes.data().get("quizBlock") instanceof com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock block) {
+                        structuredBlocks.add(block);
+                    }
+                } else {
+                    sb.append("Chưa thể tạo bài kiểm tra từ học liệu EduRepo lúc này.");
+                }
+            }
             case "PERSONALIZED_LEARNING_NEXT_STEP" -> {
                 primarySource = "LEARNING_AGENT";
                 ToolResult prof = results.get("step_profile");
                 ToolResult rec = results.get("step_recommend");
-                sb.append("### Đề xuất học liệu dựa trên hồ sơ học tập của bạn\n\n");
+                String activeTopic = "Java";
+                sb.append("### Gợi ý học tập hôm nay dựa trên hồ sơ của bạn\n\n");
                 if (prof != null && prof.isSuccess()) {
                     Map<String, Object> p = prof.data();
                     boolean configured = Boolean.TRUE.equals(p.get("hasConfiguredProfile"));
+                    String cg = String.valueOf(p.getOrDefault("careerGoal", "")).strip();
+                    String ft = String.valueOf(p.getOrDefault("currentFocusTopic", "")).strip();
+                    if (!ft.isBlank()) activeTopic = ft;
+                    else if (!cg.isBlank()) activeTopic = cg;
                     if (configured) {
                         if (!String.valueOf(p.getOrDefault("major", "")).isBlank()) {
                             sb.append("- **Ngành học:** ").append(p.get("major")).append("\n");
                         }
-                        if (!String.valueOf(p.getOrDefault("careerGoal", "")).isBlank()) {
-                            sb.append("- **Mục tiêu nghề nghiệp:** ").append(p.get("careerGoal")).append("\n");
+                        if (!cg.isBlank()) {
+                            sb.append("- **Mục tiêu nghề nghiệp:** ").append(cg).append("\n");
                         }
-                        if (!String.valueOf(p.getOrDefault("currentFocusTopic", "")).isBlank()) {
-                            sb.append("- **Chủ đề đang tập trung:** ").append(p.get("currentFocusTopic")).append("\n");
+                        if (!ft.isBlank()) {
+                            sb.append("- **Chủ đề đang tập trung:** ").append(ft).append("\n");
                         }
-                        sb.append("- **Quỹ thời gian:** ~").append(p.getOrDefault("hoursPerWeek", 6)).append(" giờ/tuần\n\n");
+                        sb.append("- **Quỹ thời gian:** ~").append(p.getOrDefault("hoursPerWeek", 6)).append(" giờ/tuần\n");
+                        if (p.get("weakSkills") instanceof List<?> weakList && !weakList.isEmpty()) {
+                            sb.append("\n**Kỹ năng nên ưu tiên ôn tập (từ kết quả kiểm tra gần nhất):**\n");
+                            for (Object w : weakList) {
+                                if (w instanceof Map<?, ?> rawWm) {
+                                    Map<String, Object> wm = (Map<String, Object>) rawWm;
+                                    String skName = String.valueOf(wm.getOrDefault("skillName", ""));
+                                    sb.append("- **").append(skName).append("** — điểm gần nhất: ")
+                                            .append(wm.getOrDefault("masteryScore", 0)).append("%\n");
+                                    if (!skName.isBlank()) activeTopic = skName;
+                                }
+                            }
+                        }
+                        sb.append("\n");
                     } else {
                         sb.append("> Hồ sơ học tập cá nhân của bạn chưa thiết lập ngành/mục tiêu cụ thể. "
                                 + "Dưới đây là các học liệu nổi bật thực tế trong EduRepo để bạn bắt đầu:\n\n");
@@ -837,6 +879,16 @@ public class BoundedAgentOrchestrator {
                 } else {
                     sb.append("Hiện chưa tìm thấy tài liệu đã công bố khớp trực tiếp với chủ đề trong hồ sơ của bạn.");
                 }
+                List<Map<String, Object>> quickActions = List.of(
+                        Map.of("label", "Làm bài kiểm tra 3 câu về " + activeTopic,
+                                "actionType", "SEND_PROMPT",
+                                "prompt", "Tạo bài kiểm tra 3 câu về " + activeTopic + " dựa trên tài liệu trong kho"),
+                        Map.of("label", "Tạo lịch học tuần này",
+                                "actionType", "SEND_PROMPT",
+                                "prompt", "Tạo lịch học tuần này cho mục tiêu " + activeTopic + " 10 giờ/tuần")
+                );
+                structuredBlocks.add(new com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock(
+                        "suggested_actions", "Bước tiếp theo đề xuất", Map.of("actions", quickActions)));
             }
             default -> {
                 primarySource = "MULTI_TOOL_AGENT";
@@ -873,7 +925,7 @@ public class BoundedAgentOrchestrator {
         if (partial) {
             sb.append("\n> *Lưu ý: Một bước phụ trợ không hoàn tất nên kết quả chỉ hiển thị các phần đã kiểm chứng thành công.*");
         }
-        return new AggregationOutput(sb.toString().strip(), primarySource, cards);
+        return new AggregationOutput(sb.toString().strip(), primarySource, cards, structuredBlocks);
     }
 
     private AgentOutcome tryHandleInlineConfirmationCommand(
@@ -997,6 +1049,24 @@ public class BoundedAgentOrchestrator {
             sb.append("- **Chế độ an toàn:** Chỉ cập nhật hồ sơ cá nhân của chính bạn sau khi xác nhận.\n")
                     .append("- **Mã xác nhận (hiệu lực 5 phút):** `").append(token).append("`\n\n")
                     .append("Gửi **`Xác nhận ").append(token).append("`** để lưu thay đổi, **`Hủy ").append(token)
+                    .append("`** để bỏ qua, hoặc xác nhận qua API `/api/assistant/agent/confirm`.");
+            return sb.toString();
+        }
+
+        if (AgentDeterministicTools.TOOL_CREATE_STUDY_SCHEDULE.equals(toolId)) {
+            sb.append("- **Mục tiêu:** ").append(preview.getOrDefault("careerGoal", "")).append("\n")
+                    .append("- **Quỹ thời gian:** **").append(preview.getOrDefault("hoursPerWeek", 10))
+                    .append(" giờ/tuần** (").append(preview.getOrDefault("daysPerWeek", 5)).append(" buổi)\n");
+            if (payload.get("scheduleSlots") instanceof List<?> slots && !slots.isEmpty()) {
+                sb.append("\n**Lịch học dự kiến:**\n");
+                for (Object slot : slots) {
+                    sb.append("- ").append(slot).append("\n");
+                }
+                sb.append("\n");
+            }
+            sb.append("- **Chế độ an toàn:** Chỉ lưu vào hồ sơ & bộ nhớ học tập cá nhân sau khi bạn xác nhận một lần.\n")
+                    .append("- **Mã xác nhận (hiệu lực 5 phút):** `").append(token).append("`\n\n")
+                    .append("Gửi **`Xác nhận ").append(token).append("`** để lưu lịch học, **`Hủy ").append(token)
                     .append("`** để bỏ qua, hoặc xác nhận qua API `/api/assistant/agent/confirm`.");
             return sb.toString();
         }

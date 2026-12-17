@@ -614,6 +614,10 @@ public class DynamicStudyPlanner {
 
         void read(ToolResult result, String query) {
             int before = evidence.size();
+            int perCallCap = months >= 6 ? 2 : 3;
+            String foldedQuery = QueryNormalizationService.fold(query != null ? query : "");
+            boolean introJavaQuery = foldedQuery.contains("java")
+                    && !foldedQuery.matches(".*\\b(spring|security|batch|microservices|enterprise)\\b.*");
             if (result.data().get("chunks") instanceof List<?> rows) {
                 for (Object row : rows) {
                     if (!(row instanceof Map<?, ?> m) || !(m.get("documentId") instanceof Number id)
@@ -623,33 +627,76 @@ public class DynamicStudyPlanner {
                     String excerpt = plain((String) m.get("content"), 440);
                     String text = title + " " + excerpt;
                     if (isMismatchedLanguageDocument(effectiveGoal, title)) continue;
+                    if (introJavaQuery && QueryNormalizationService.fold(title)
+                            .matches(".*\\b(spring\\s*security|spring\\s*batch|nist\\s*sp|microservices)\\b.*")) continue;
                     if (excerpt.length() < 35 || !(relevant(effectiveGoal, text) || prerequisite(effectiveGoal, query, text))) continue;
                     if (evidence.size() >= 6 || evidence.containsKey(source.document())) continue;
                     actions.verify(source);
                     evidence.putIfAbsent(source.document(), new Evidence(source, title, excerpt, (Integer) m.get("page")));
-                    if (evidence.size() - before >= 3) break;
+                    if (evidence.size() - before >= perCallCap) break;
                 }
             }
             if (evidence.size() == before) {
                 context.put("feedback", (webSearchAuthorized && (onlineRequested || evidence.size() < 2))
                         ? "No new matching internal evidence. Change query or use search_internet to supplement online."
                         : "No new matching evidence. Change query.");
-            } else if (webSearchAuthorized && (onlineRequested && webEvidence.isEmpty())) {
-                context.put("feedback", "Internal sources found. Now call search_internet to supplement with verified online sources as requested by the user.");
-            } else if (webSearchAuthorized && evidence.size() < 2) {
-                context.put("feedback", "Internal coverage is still limited (< 2 sources). Search another topic or supplement via search_internet, then finish.");
             } else {
-                context.put("feedback", "Check coverage then finish.");
+                String nextPillar = nextMissingInternalPillar();
+                int toolsLeft = Math.min(8, config.getAgentMaxToolCalls()) - trace.size();
+                int reserveForWeb = (webSearchAuthorized && onlineRequested && webEvidence.isEmpty()) ? 1 : 0;
+                if (nextPillar != null && toolsLeft >= 2 + reserveForWeb) {
+                    context.put("feedback", "Internal sources found. Next required pillar missing from EduRepo evidence: call search_and_read with keyword \"" + nextPillar + "\".");
+                } else if (webSearchAuthorized && onlineRequested && webEvidence.isEmpty() && toolsLeft >= 1) {
+                    context.put("feedback", "Core internal sources found. Now call search_internet with query \"" + buildOnlineQueryHint() + "\" to supplement with verified official online docs as requested.");
+                } else if (webSearchAuthorized && evidence.size() < 2 && toolsLeft >= 1) {
+                    context.put("feedback", "Internal coverage is still limited (< 2 sources). Search another topic or supplement via search_internet, then finish.");
+                } else {
+                    context.put("feedback", "Required sources collected. Call finish now ordering phases: Java/OOP -> SQL & HTTP/REST -> Spring Boot -> Testing & Docker deployment.");
+                }
             }
+        }
+
+        private String nextMissingInternalPillar() {
+            if (months < 6) return null;
+            String fg = QueryNormalizationService.fold(effectiveGoal);
+            if (!fg.matches(".*\\bjava back ?end\\b.*")) return null;
+            String joined = QueryNormalizationService.fold(evidence.values().stream()
+                    .map(e -> e.title + " " + e.excerpt)
+                    .collect(java.util.stream.Collectors.joining(" ")));
+            if (!joined.matches(".*\\b(java|oop|huong doi tuong)\\b.*") && !seen.contains(TOOL_SEARCH_DOCUMENTS + ":java")) {
+                return "Java";
+            }
+            if (!joined.matches(".*\\b(sql|mysql|postgresql|jdbc|co so du lieu)\\b.*") && !seen.contains(TOOL_SEARCH_DOCUMENTS + ":sql")) {
+                return "SQL";
+            }
+            if (!joined.contains("spring boot") && !seen.contains(TOOL_SEARCH_DOCUMENTS + ":spring boot")) {
+                return "Spring Boot";
+            }
+            return null;
+        }
+
+        private String buildOnlineQueryHint() {
+            String fg = QueryNormalizationService.fold(effectiveGoal);
+            if (fg.matches(".*\\bjava back ?end\\b.*")) {
+                return "Java Backend HTTP REST Spring Boot JUnit Docker official documentation";
+            }
+            return trim(effectiveGoal, 90);
         }
 
         void readWebSources(ToolResult result, String query) {
             int before = webEvidence.size();
+            boolean practicalDevRoadmap = QueryNormalizationService.fold(effectiveGoal)
+                    .matches(".*\\b(java|back ?end|spring|python|developer|lap trinh|nguoi moi)\\b.*");
             if (result.data().get("sources") instanceof List<?> rows) {
                 for (Object row : rows) {
                     if (!(row instanceof Map<?, ?> m)) continue;
                     String url = asString(m.get("url")).strip();
                     if (!url.startsWith("https://") || url.length() > 300 || webEvidence.containsKey(url)) continue;
+                    String lowerUrl = url.toLowerCase(Locale.ROOT);
+                    if (practicalDevRoadmap && (lowerUrl.contains("doi.org/") || lowerUrl.contains("openalex.org/")
+                            || lowerUrl.contains("researchgate.net") || lowerUrl.contains("academia.edu"))) {
+                        continue;
+                    }
                     String title = plain(asString(m.get("title")), 120);
                     String rawExcerpt = asString(m.get("excerpt"));
                     // A combined answer or the search query is not evidence for an individual URL.
@@ -666,9 +713,15 @@ public class DynamicStudyPlanner {
                     if (webEvidence.size() >= 6) break;
                 }
             }
-            context.put("feedback", webEvidence.size() == before
-                    ? "No matching verified online sources found. Adjust query or finish with internal sources."
-                    : "Verified online sources added. Review coverage and finish.");
+            String nextPillar = nextMissingInternalPillar();
+            int toolsLeft = Math.min(8, config.getAgentMaxToolCalls()) - trace.size();
+            if (webEvidence.size() == before) {
+                context.put("feedback", "No matching verified online sources found. Adjust query or finish with internal sources.");
+            } else if (nextPillar != null && toolsLeft >= 2) {
+                context.put("feedback", "Verified online sources added. Next required internal pillar missing: call search_and_read with keyword \"" + nextPillar + "\".");
+            } else {
+                context.put("feedback", "Verified online sources added. Call finish now ordering phases: Java/OOP -> SQL & HTTP/REST -> Spring Boot -> Testing & Docker deployment.");
+            }
         }
 
         AgentOutcome finish(List<Lesson> lessons) {

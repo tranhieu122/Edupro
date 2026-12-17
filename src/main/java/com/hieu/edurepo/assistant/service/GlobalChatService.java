@@ -460,7 +460,9 @@ public class GlobalChatService {
                     "session_goal_change", true, 1.0, ChatScope.GLOBAL.name()));
         }
         boolean studyTurn = agentOrchestrator != null && agentOrchestrator.routesStudy(owner, original, request.documentId());
-        boolean weeklyPlanTurn = isWeeklyPlanRequest(original, recentTurns);
+        boolean scheduleWriteTurn = com.hieu.edurepo.assistant.agent.AgentTaskPlanner
+                .isCreateStudyScheduleRequest(QueryNormalizationService.fold(original));
+        boolean weeklyPlanTurn = !scheduleWriteTurn && isWeeklyPlanRequest(original, recentTurns);
         if (!studyTurn && weeklyPlanTurn && webResearch != null && webResearch.availableInternalTo(owner)) {
             return handleWeeklyStudyPlan(owner, request, original, recentTurns, sessionTaskContext, listener);
         }
@@ -542,6 +544,32 @@ public class GlobalChatService {
                 boolean success = agentOutcome.finalState() != com.hieu.edurepo.assistant.agent.AgentModels.AgentState.FAILED
                         && agentOutcome.finalState() != com.hieu.edurepo.assistant.agent.AgentModels.AgentState.TIMED_OUT
                         && agentOutcome.finalState() != com.hieu.edurepo.assistant.agent.AgentModels.AgentState.CANCELLED;
+                List<com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock> blocks = new ArrayList<>();
+                if (agentOutcome.trace() != null && !agentOutcome.trace().isEmpty()) {
+                    List<Map<String, Object>> traceRows = agentOutcome.trace().stream().map(st -> {
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("stepId", st.stepId());
+                        row.put("toolId", st.toolId());
+                        row.put("labelVi", st.labelVi());
+                        row.put("status", st.status());
+                        row.put("durationMs", st.durationMs());
+                        row.put("resultCount", st.resultCount());
+                        row.put("source", st.source());
+                        return row;
+                    }).toList();
+                    Map<String, Object> tracePayload = new LinkedHashMap<>();
+                    tracePayload.put("mode", agentOutcome.mode().name());
+                    tracePayload.put("finalState", agentOutcome.finalState().name());
+                    tracePayload.put("toolCallsExecuted", agentOutcome.toolCallsExecuted());
+                    tracePayload.put("modelCallsExecuted", agentOutcome.modelCallsExecuted());
+                    tracePayload.put("totalDurationMs", agentOutcome.totalDurationMs());
+                    tracePayload.put("steps", traceRows);
+                    blocks.add(new com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock(
+                            "agent_trace", "Quá trình xử lý của AI Agent", tracePayload));
+                }
+                if (agentOutcome.structuredBlocks() != null && !agentOutcome.structuredBlocks().isEmpty()) {
+                    blocks.addAll(agentOutcome.structuredBlocks());
+                }
                 GlobalAnswer agentAnswer = new GlobalAnswer(
                         agentOutcome.answerMarkdown(),
                         ansStatus,
@@ -559,7 +587,7 @@ public class GlobalChatService {
                         true,
                         agentOutcome.finalState() == com.hieu.edurepo.assistant.agent.AgentModels.AgentState.COMPLETED ? 0.98 : 0.85,
                         ChatScope.GLOBAL.name()
-                );
+                ).withStructuredBlocks(blocks);
                 GlobalAnswer persisted = persistDirect(owner, request, agentAnswer);
                 agentOrchestrator.bindStudy(owner, agentOutcome,
                         persisted.sessionId() != null ? persisted.sessionId() : request.sessionId());

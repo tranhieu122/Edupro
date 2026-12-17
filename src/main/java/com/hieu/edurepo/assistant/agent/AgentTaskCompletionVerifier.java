@@ -210,9 +210,11 @@ public class AgentTaskCompletionVerifier {
             int javaIdx = firstStepIndexMatching(verifiedSteps, ".*\\b(oop|huong doi tuong|java core|java co ban|nhap mon java|lap trinh java)\\b.*");
             int sqlIdx = firstStepIndexMatching(verifiedSteps, ".*\\b(sql|mysql|postgresql|jdbc|csdl|co so du lieu)\\b.*");
             int springIdx = firstStepIndexMatching(verifiedSteps, ".*\\bspring\\s*boot\\b.*");
+            int testDeployFirstIdx = firstStepIndexMatching(verifiedSteps, ".*\\b(kiem thu|junit|test|testing|tests|trien khai|deploy|docker|deployment)\\b.*");
             int testDeployLastIdx = lastStepIndexMatching(verifiedSteps, ".*\\b(kiem thu|junit|test|testing|tests|trien khai|deploy|docker|deployment|du an)\\b.*");
             if (javaIdx > 0 || (javaIdx >= 0 && springIdx >= 0 && javaIdx > springIdx)
                     || (sqlIdx >= 0 && springIdx >= 0 && sqlIdx > springIdx)
+                    || (springIdx >= 0 && testDeployFirstIdx >= 0 && testDeployFirstIdx < springIdx)
                     || (springIdx >= 0 && testDeployLastIdx >= 0 && springIdx > testDeployLastIdx)) {
                 missing.add("INVALID_LEARNING_ORDER");
             }

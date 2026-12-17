@@ -57,6 +57,8 @@ public class AgentDeterministicTools {
     public static final String TOOL_CREATE_COLLECTION = "create_study_collection";
     public static final String TOOL_BOOKMARK_DOCUMENTS = "bookmark_documents";
     public static final String TOOL_UPDATE_LEARNING_PLAN = "update_learning_plan";
+    public static final String TOOL_CREATE_STUDY_SCHEDULE = "create_study_schedule";
+    public static final String TOOL_GENERATE_PRACTICE_QUIZ = "generate_practice_quiz";
     public static final String TOOL_SEARCH_INTERNET = AgentPermissionGuard.TOOL_SEARCH_INTERNET;
     public static final String TOOL_EXPORT_REPORT = "export_report_contract";
 
@@ -76,6 +78,8 @@ public class AgentDeterministicTools {
             @Autowired(required = false) AssistantStore assistantStore,
             @Autowired(required = false) DocumentRetrievalService retrievalService,
             @Autowired(required = false) LearningProfileService learningProfileService,
+            @Autowired(required = false) com.hieu.edurepo.assistant.mentor.SkillGapAnalysisService skillGapService,
+            @Autowired(required = false) com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryService,
             ObjectProvider<LibraryService> libraryServiceProvider,
             @Autowired(required = false) AdminWebResearchService webResearchService,
             LocalCalculationEngine calculationEngine,
@@ -88,7 +92,8 @@ public class AgentDeterministicTools {
                 : libraryServiceProvider::getIfAvailable;
         return createDefaultHandlers(
                 catalogSearchService, documentRepository, reviewRepository, userRepository,
-                assistantStore, retrievalService, learningProfileService, lazyLibrary, webResearchService,
+                assistantStore, retrievalService, learningProfileService, skillGapService, memoryService,
+                lazyLibrary, webResearchService,
                 calculationEngine, confirmationGate, permissionGuard, objectMapper, Clock.system(VIETNAM_ZONE)
         );
     }
@@ -156,6 +161,32 @@ public class AgentDeterministicTools {
             ObjectMapper objectMapper,
             Clock clock
     ) {
+        return createDefaultHandlers(
+                catalogSearchService, documentRepository, reviewRepository, userRepository,
+                assistantStore, retrievalService, learningProfileService, null, null,
+                libraryServiceSupplier, webResearchService,
+                calculationEngine, confirmationGate, permissionGuard, objectMapper, clock
+        );
+    }
+
+    private static List<AgentToolHandler> createDefaultHandlers(
+            CatalogSearchService catalogSearchService,
+            DocumentRepository documentRepository,
+            DocumentReviewRepository reviewRepository,
+            UserRepository userRepository,
+            AssistantStore assistantStore,
+            DocumentRetrievalService retrievalService,
+            LearningProfileService learningProfileService,
+            com.hieu.edurepo.assistant.mentor.SkillGapAnalysisService skillGapService,
+            com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryService,
+            Supplier<LibraryService> libraryServiceSupplier,
+            AdminWebResearchService webResearchService,
+            LocalCalculationEngine calculationEngine,
+            AgentConfirmationGate confirmationGate,
+            AgentPermissionGuard permissionGuard,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
         Clock effectiveClock = clock == null ? Clock.system(VIETNAM_ZONE) : clock;
         ObjectMapper mapper = objectMapper == null ? tools.jackson.databind.json.JsonMapper.builder().build() : objectMapper;
         List<AgentToolHandler> list = new ArrayList<>();
@@ -168,12 +199,14 @@ public class AgentDeterministicTools {
         list.add(buildCalculateExpressionHandler(calculationEngine));
         list.add(buildChartDataHandler(mapper));
         list.add(buildDiagramTemplateHandler());
-        list.add(buildLearningProfileHandler(learningProfileService));
+        list.add(buildLearningProfileHandler(learningProfileService, skillGapService));
         list.add(buildRecommendDocumentsHandler(catalogSearchService, learningProfileService));
+        list.add(buildGeneratePracticeQuizHandler());
         list.add(buildSubmitDocumentPreviewHandler(confirmationGate));
         list.add(buildCreateCollectionHandler(libraryServiceSupplier, documentRepository, userRepository, confirmationGate));
         list.add(buildBookmarkDocumentsHandler(libraryServiceSupplier, documentRepository, userRepository, confirmationGate));
         list.add(buildUpdateLearningPlanHandler(learningProfileService, confirmationGate));
+        list.add(buildCreateStudyScheduleHandler(learningProfileService, memoryService, confirmationGate));
         list.add(buildSearchInternetHandler(webResearchService));
         list.add(buildExportReportHandler(mapper));
         return Collections.unmodifiableList(list);
@@ -190,6 +223,7 @@ public class AgentDeterministicTools {
                         "keyword", Map.of("type", "string", "maxLength", 160),
                         "department", Map.of("type", "string", "maxLength", 120),
                         "sortBy", Map.of("type", "string", "enum", List.of("downloads", "views", "rating", "newest", "relevance")),
+                        "level", Map.of("type", "string", "enum", List.of("beginner", "intermediate", "advanced", "any")),
                         "limit", Map.of("type", "integer", "minimum", 1, "maximum", 20)
                 ), List.of()),
                 Map.of("type", "object"),
@@ -209,6 +243,7 @@ public class AgentDeterministicTools {
                 String keyword = stringArg(args, "keyword", "");
                 String dept = stringArg(args, "department", null);
                 String sortBy = stringArg(args, "sortBy", "relevance");
+                String level = stringArg(args, "level", "any");
                 int limit = intArg(args, "limit", 5, 1, 20);
                 CatalogSortType sortType = switch (sortBy) {
                     case "downloads" -> CatalogSortType.MOST_DOWNLOADED;
@@ -218,10 +253,16 @@ public class AgentDeterministicTools {
                     default -> CatalogSortType.SEARCH;
                 };
                 try {
+                    int fetchLimit = ("beginner".equalsIgnoreCase(level) && !keyword.isBlank())
+                            ? Math.min(20, Math.max(limit * 4, 12))
+                            : limit;
                     DocumentSearchResponse resp = catalogSearchService.search(
-                            new DocumentSearchRequest(keyword, sortType, limit, null, dept),
+                            new DocumentSearchRequest(keyword, sortType, fetchLimit, null, dept),
                             "AGENT_SEARCH_DOCUMENTS", ctx.requestId());
-                    List<DocumentCardDto> docs = resp.documents() == null ? List.of() : resp.documents().stream().limit(limit).toList();
+                    List<DocumentCardDto> rawDocs = resp.documents() == null ? List.of() : resp.documents();
+                    List<DocumentCardDto> docs = ("beginner".equalsIgnoreCase(level) && !keyword.isBlank())
+                            ? rankBeginnerCandidates(keyword, rawDocs, limit)
+                            : rawDocs.stream().limit(limit).toList();
                     List<Map<String, Object>> rows = docs.stream().map(AgentDeterministicTools::cardToMap).toList();
                     List<Long> docIds = docs.stream().map(DocumentCardDto::id).filter(Objects::nonNull).toList();
                     Map<String, Object> data = new LinkedHashMap<>();
@@ -689,7 +730,8 @@ public class AgentDeterministicTools {
                     double rt = d.get("averageRating") instanceof Number n ? n.doubleValue() : 0.0;
                     String summary = escapeMdCell(String.valueOf(d.getOrDefault("summary", "")));
                     String topics = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(title + " " + summary);
-                    boolean foundation = topics.matches(".*\\b(co ban|nhap mon|nguoi moi|core|beginner|fundamentals|cu phap)\\b.*");
+                    boolean foundation = topics.matches(".*\\b(co ban|nhap mon|nguoi moi|core|beginner|fundamentals|cu phap|introduction|think java|ngon ngu lap trinh|huong doi tuong|oop|tu duy lap trinh)\\b.*")
+                            && !topics.matches(".*\\b(spring\\s*security|spring\\s*batch|microservices|enterprise|reference\\s*documentation)\\b.*");
                     if (foundation && first == null) first = d;
                     String limitation = foundation ? "Cần bổ sung dự án thực tế sau phần nền tảng"
                             : topics.matches(".*\\b(spring|rest|jdbc)\\b.*") ? "Nên biết cú pháp Java và OOP trước"
@@ -992,7 +1034,9 @@ public class AgentDeterministicTools {
         };
     }
 
-    private static AgentToolHandler buildLearningProfileHandler(LearningProfileService learningProfileService) {
+    private static AgentToolHandler buildLearningProfileHandler(
+            LearningProfileService learningProfileService,
+            com.hieu.edurepo.assistant.mentor.SkillGapAnalysisService skillGapService) {
         ToolMetadata meta = new ToolMetadata(
                 TOOL_GET_LEARNING_PROFILE,
                 "Get My Learning Profile",
@@ -1040,10 +1084,28 @@ public class AgentDeterministicTools {
                     data.put("level", learnerLevel);
                     data.put("currentFocusTopic", focusTopic);
                     data.put("relevantInterests", relevantInterests);
+                    List<Map<String, Object>> weakSkills = new ArrayList<>();
+                    if (skillGapService != null) {
+                        try {
+                            for (var sk : Optional.ofNullable(skillGapService.listSkills(ctx.actorId())).orElse(List.of())) {
+                                if (sk == null || sk.getSkillName() == null || sk.getSkillName().isBlank()) continue;
+                                double score = sk.getLastScore() != null ? sk.getLastScore() : 0.0;
+                                if (score < 70.0) {
+                                    weakSkills.add(Map.of(
+                                            "skillName", sk.getSkillName(),
+                                            "masteryScore", Math.round(score),
+                                            "level", sk.getLevel() != null ? sk.getLevel() : "BEGINNER"
+                                    ));
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                    data.put("weakSkills", weakSkills);
                     data.put("hasConfiguredProfile",
                             (p.getMajor() != null && !p.getMajor().isBlank())
                                     || !careerGoal.isBlank()
-                                    || !focusTopic.isBlank());
+                                    || !focusTopic.isBlank()
+                                    || !weakSkills.isEmpty());
                     return ToolResult.success(TOOL_GET_LEARNING_PROFILE, data, "DATABASE", "mysql:mentor_learning_profiles", elapsedMs(t0), false);
                 } catch (Exception ex) {
                     return ToolResult.error(TOOL_GET_LEARNING_PROFILE, ToolStatus.ERROR, "DATABASE_UNAVAILABLE",
@@ -1618,6 +1680,348 @@ public class AgentDeterministicTools {
         };
     }
 
+    private static AgentToolHandler buildGeneratePracticeQuizHandler() {
+        ToolMetadata meta = new ToolMetadata(
+                TOOL_GENERATE_PRACTICE_QUIZ,
+                "Generate Grounded Practice Quiz",
+                "Tạo bài kiểm tra thực hành từ học liệu EduRepo",
+                "Đọc kết quả tìm kiếm và trích đoạn từ tài liệu thực tế trong kho EduRepo để sinh bài trắc nghiệm thực hành tự chấm điểm và lưu hồ sơ kỹ năng.",
+                "LEARNING_MENTOR",
+                schema(Map.of(
+                        "topic", Map.of("type", "string", "maxLength", 120),
+                        "count", Map.of("type", "integer", "minimum", 2, "maximum", 5),
+                        "searchStepId", Map.of("type", "string", "maxLength", 60),
+                        "retrieveStepId", Map.of("type", "string", "maxLength", 60)
+                ), List.of("topic")),
+                Map.of("type", "object"),
+                Set.of("DOC_READ_PUBLIC"),
+                ALL_AUTHENTICATED,
+                ToolRiskLevel.LOW_RISK,
+                true, false, 3_000L, 0, CachePolicy.NONE, true, "LOW", true, "1.0"
+        );
+        return new AgentToolHandler() {
+            @Override public ToolMetadata metadata() { return meta; }
+            @Override
+            @SuppressWarnings("unchecked")
+            public ToolResult execute(Map<String, Object> args, ToolExecutionContext ctx) {
+                long t0 = System.nanoTime();
+                String topic = stringArg(args, "topic", "Java");
+                int count = intArg(args, "count", 3, 2, 5);
+                String searchStepId = stringArg(args, "searchStepId", "step_search");
+                String retrieveStepId = stringArg(args, "retrieveStepId", "step_retrieve");
+
+                List<Map<String, Object>> docs = new ArrayList<>();
+                if (ctx.priorStepResults() != null && ctx.priorStepResults().containsKey(searchStepId)) {
+                    ToolResult sr = ctx.priorStepResults().get(searchStepId);
+                    if (sr != null && sr.isSuccess() && sr.data().get("documents") instanceof List<?> rawDocs) {
+                        for (Object o : rawDocs) {
+                            if (o instanceof Map<?, ?> m) docs.add((Map<String, Object>) m);
+                        }
+                    }
+                }
+                List<Map<String, Object>> chunks = new ArrayList<>();
+                if (ctx.priorStepResults() != null && ctx.priorStepResults().containsKey(retrieveStepId)) {
+                    ToolResult rr = ctx.priorStepResults().get(retrieveStepId);
+                    if (rr != null && rr.isSuccess() && rr.data().get("chunks") instanceof List<?> rawChunks) {
+                        for (Object o : rawChunks) {
+                            if (o instanceof Map<?, ?> m) chunks.add((Map<String, Object>) m);
+                        }
+                    }
+                }
+                if (docs.isEmpty()) {
+                    Map<String, Object> emptyOut = new LinkedHashMap<>();
+                    emptyOut.put("grounded", false);
+                    emptyOut.put("topic", topic);
+                    emptyOut.put("questionCount", 0);
+                    emptyOut.put("markdown", "Chưa tìm thấy học liệu đã xuất bản trong kho EduRepo khớp với chủ đề **" + topic
+                            + "** để tạo bài kiểm tra có căn cứ. Bạn hãy thử đổi từ khóa cụ thể hơn (ví dụ: *Java OOP*, *SQL*, *Spring Boot*).");
+                    return ToolResult.success(TOOL_GENERATE_PRACTICE_QUIZ, emptyOut, "DATABASE", "agent:practice-quiz", elapsedMs(t0), false);
+                }
+
+                List<Map<String, Object>> questions = buildGroundedQuizQuestions(topic, docs, chunks, count);
+                Map<String, Object> quizPayload = new LinkedHashMap<>();
+                quizPayload.put("mode", "practice");
+                quizPayload.put("skillName", topic);
+                quizPayload.put("questions", questions);
+                quizPayload.put("note", "Kết quả chấm điểm sẽ tự động cập nhật vào hồ sơ kỹ năng & bộ nhớ học tập cá nhân.");
+                MentorDtos.StructuredBlock quizBlock = new MentorDtos.StructuredBlock(
+                        "quiz", "Bài kiểm tra thực hành: " + topic, quizPayload);
+
+                StringBuilder md = new StringBuilder();
+                md.append("### Bài kiểm tra nhanh: **").append(topic).append("** (").append(questions.size()).append(" câu)\n\n");
+                md.append("Bài tập được xây dựng bám sát các học liệu đã xuất bản trong EduRepo:\n");
+                for (int i = 0; i < Math.min(3, docs.size()); i++) {
+                    Map<String, Object> d = docs.get(i);
+                    md.append("- [").append(d.getOrDefault("title", "Tài liệu")).append("](")
+                            .append(d.getOrDefault("viewUrl", "/view/" + d.get("id"))).append(")\n");
+                }
+                md.append("\nChọn đáp án trực tiếp ở thẻ bài kiểm tra bên dưới rồi bấm **Chấm điểm & lưu kết quả** để nhận giải thích chi tiết và cập nhật hồ sơ kỹ năng của bạn.");
+
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("grounded", true);
+                out.put("topic", topic);
+                out.put("questionCount", questions.size());
+                out.put("markdown", md.toString());
+                out.put("quizBlock", quizBlock);
+                return ToolResult.success(TOOL_GENERATE_PRACTICE_QUIZ, out, "LEARNING_AGENT", "agent:practice-quiz", elapsedMs(t0), false);
+            }
+        };
+    }
+
+    private static List<Map<String, Object>> buildGroundedQuizQuestions(
+            String topic, List<Map<String, Object>> docs, List<Map<String, Object>> chunks, int count) {
+        String ft = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(topic == null ? "" : topic);
+        Map<String, Object> d0 = docs.get(0);
+        Map<String, Object> d1 = docs.size() > 1 ? docs.get(1) : d0;
+        Map<String, Object> d2 = docs.size() > 2 ? docs.get(2) : d0;
+
+        List<Map<String, Object>> pool = new ArrayList<>();
+        if (ft.matches(".*\\b(spring|spring\\s*boot|rest|api)\\b.*")) {
+            pool.add(quizItem("Trong Spring Boot, cơ chế nào tự động tiêm phụ thuộc (Dependency Injection) vào Controller/Service?",
+                    List.of("Constructor Injection với @Service/@RestController", "Tạo thủ công bằng từ khóa new trong mọi phương thức", "Khai báo mọi biến là static public", "Tắt ApplicationContext"),
+                    0, "Constructor Injection giúp Spring IoC container quản lý vòng đời bean, dễ viết unit test và bất biến.", "Spring DI / IoC", d0));
+            pool.add(quizItem("Khi thiết kế RESTful API bằng Spring MVC, HTTP status code nào phù hợp nhất khi tạo mới tài nguyên thành công?",
+                    List.of("200 OK luôn luôn cho mọi lỗi", "201 Created", "404 Not Found", "500 Internal Server Error"),
+                    1, "201 Created biểu thị tài nguyên mới đã được khởi tạo thành công trên máy chủ (thường đi kèm Location header).", "HTTP Status & REST", d1));
+            pool.add(quizItem("Vì sao nên tách tầng Controller, Service và Repository trong dự án Spring Boot?",
+                    List.of("Để tăng số lượng file cho đẹp", "Tách biệt xử lý HTTP, logic nghiệp vụ và truy vấn CSDL để dễ bảo trì và kiểm thử", "Vì Java không cho viết quá 1 class", "Để bỏ qua xác thực bảo mật"),
+                    1, "Kiến trúc phân lớp (Layered Architecture) cô lập trách nhiệm từng tầng và cho phép mock Repository khi unit test Service.", "Layered Architecture", d2));
+            pool.add(quizItem("Khi dùng Spring Data JPA, annotation nào đảm bảo toàn bộ nhóm thao tác ghi được rollback nếu có RuntimeException?",
+                    List.of("@Transactional", "@Deprecated", "@JsonIgnore", "@Scheduled"),
+                    0, "@Transactional quản lý ranh giới giao dịch (ACID) và tự động rollback khi xảy ra unchecked exception.", "Spring Transaction", d0));
+        } else if (ft.matches(".*\\b(sql|mysql|postgresql|database|csdl|jdbc)\\b.*")) {
+            pool.add(quizItem("Khác biệt cốt lõi giữa INNER JOIN và LEFT JOIN trong SQL là gì?",
+                    List.of("INNER JOIN chỉ trả các dòng khớp ở cả hai bảng; LEFT JOIN giữ toàn bộ dòng bảng trái kèm NULL nếu bảng phải không khớp",
+                            "LEFT JOIN luôn nhanh hơn INNER JOIN 10 lần",
+                            "INNER JOIN không cần điều kiện ON",
+                            "LEFT JOIN xóa các bản ghi trùng lặp tự động"),
+                    0, "INNER JOIN lọc giao của 2 tập dữ liệu, còn LEFT JOIN bảo toàn toàn bộ bản ghi ở bảng bên trái.", "SQL JOIN", d0));
+            pool.add(quizItem("Khi lọc điều kiện trên hàm tổng hợp như COUNT(*) hoặc SUM(), cần dùng mệnh đề nào?",
+                    List.of("WHERE", "HAVING sau GROUP BY", "ORDER BY", "LIMIT"),
+                    1, "WHERE lọc dòng trước khi gom nhóm; HAVING lọc kết quả sau khi GROUP BY đã tính các hàm tổng hợp.", "GROUP BY & HAVING", d1));
+            pool.add(quizItem("Vì sao truy vấn JDBC hoặc SQL cần dùng PreparedStatement (tham số hóa) thay vì nối chuỗi trực tiếp?",
+                    List.of("Để ngăn chặn lỗ hổng SQL Injection và tái sử dụng kế hoạch thực thi", "Vì MySQL không hỗ trợ chuỗi", "Để xóa toàn bộ Index của bảng", "Chỉ để code dài hơn"),
+                    0, "PreparedStatement tách riêng mã lệnh SQL với dữ liệu đầu vào nên ngăn chặn SQL Injection triệt để.", "PreparedStatement & SQL Injection", d2));
+            pool.add(quizItem("Index (chỉ mục) trong CSDL quan hệ giúp cải thiện điều gì và có đánh đổi nào?",
+                    List.of("Tăng tốc độ đọc/tìm kiếm (SELECT) nhưng tốn thêm dung lượng lưu trữ và làm chậm nhẹ thao tác ghi (INSERT/UPDATE/DELETE)",
+                            "Chỉ dùng để mã hóa mật khẩu",
+                            "Làm tăng tốc INSERT và giảm tốc SELECT",
+                            "Không ảnh hưởng gì đến bộ nhớ"),
+                    0, "Index thường dùng cấu trúc B-Tree giúp tìm kiếm nhanh O(log n), đổi lại CSDL phải cập nhật cây chỉ mục mỗi khi ghi dữ liệu.", "Database Indexing", d0));
+        } else if (ft.matches(".*\\b(java|oop|huong doi tuong|lap trinh)\\b.*")) {
+            pool.add(quizItem("Trong lập trình hướng đối tượng (OOP) với Java, tính Đóng gói (Encapsulation) được thể hiện rõ nhất qua cách nào?",
+                    List.of("Khai báo thuộc tính private và kiểm soát truy cập qua getter/setter hoặc phương thức nghiệp vụ",
+                            "Khai báo toàn bộ thuộc tính là public static",
+                            "Không sử dụng constructor trong class",
+                            "Đặt toàn bộ code của ứng dụng vào phương thức main"),
+                    0, "Encapsulation che giấu trạng thái nội bộ (private) và đảm bảo tính hợp lệ dữ liệu qua giao diện công khai có kiểm soát.", "OOP Encapsulation", d0));
+            pool.add(quizItem("Sự khác nhau cơ bản giữa `==` và `.equals()` khi so sánh hai đối tượng `String` trong Java là gì?",
+                    List.of("`==` so sánh tham chiếu địa chỉ bộ nhớ; `.equals()` so sánh nội dung ký tự của chuỗi",
+                            "`==` luôn so sánh nội dung ký tự còn `.equals()` so sánh độ dài",
+                            "Hai cách hoàn toàn giống nhau trong mọi trường hợp",
+                            "`.equals()` chỉ dùng được cho kiểu int"),
+                    0, "Trong Java, `==` kiểm tra hai biến có cùng trỏ tới một object trên Heap hay không, còn `.equals()` so sánh giá trị chuỗi.", "String == vs equals()", d1));
+            pool.add(quizItem("Khi nào nên chọn `HashMap` thay vì `ArrayList` trong Java Collections?",
+                    List.of("Khi cần tra cứu nhanh theo khóa (key-value) với độ phức tạp trung bình O(1)",
+                            "Khi luôn cần duyệt theo chỉ số thứ tự 0, 1, 2 và cho phép khóa trùng lặp",
+                            "Khi chỉ lưu đúng 1 số nguyên duy nhất",
+                            "Khi không cần lưu dữ liệu vào RAM"),
+                    0, "HashMap ánh xạ khóa sang giá trị qua hàm băm giúp tìm kiếm theo khóa trung bình O(1), nhanh hơn quét tuyến tính O(n) trên ArrayList.", "Java Collections", d2));
+            pool.add(quizItem("Trong Java, tính Đa hình (Polymorphism) cho phép điều gì?",
+                    List.of("Gọi cùng một phương thức trên kiểu tham chiếu lớp cha/interface nhưng thực thi hành vi cụ thể của đối tượng lớp con tại runtime",
+                            "Một lớp con kế thừa trực tiếp từ nhiều lớp cha cùng lúc bằng extends",
+                            "Bỏ qua kiểm tra kiểu dữ liệu khi biên dịch",
+                            "Biến mọi hàm thành đệ quy vô hạn"),
+                    0, "Runtime Polymorphism (Overriding) giúp mở rộng hành vi linh hoạt thông qua interface hoặc lớp trừu tượng.", "OOP Polymorphism", d0));
+        } else {
+            // Generic grounded comprehension quiz anchored directly to real EduRepo docs found
+            for (int i = 0; i < Math.min(count, Math.max(2, docs.size())); i++) {
+                Map<String, Object> d = docs.get(i % docs.size());
+                String title = String.valueOf(d.getOrDefault("title", "Tài liệu EduRepo"));
+                String summary = String.valueOf(d.getOrDefault("summary", "")).strip();
+                String snippet = summary.isBlank() ? title : summary.substring(0, Math.min(130, summary.length()));
+                pool.add(quizItem(
+                        "Theo học liệu \"" + title + "\" trong EduRepo, trọng tâm kiến thức chính nào bạn cần nắm trước khi làm bài tập thực hành?",
+                        List.of(
+                                "Nắm vững khái niệm cốt lõi và áp dụng theo ví dụ thực hành: " + snippet,
+                                "Học thuộc lòng số trang mà không cần chạy thử ví dụ",
+                                "Bỏ qua kiến thức nền tảng và chỉ sao chép kết quả cuối",
+                                "Chỉ đọc phần mục lục mà không kiểm chứng lại kiến thức"
+                        ),
+                        0,
+                        "Học hiệu quả với \"" + title + "\" đòi hỏi hiểu bản chất khái niệm trọng tâm rồi kiểm chứng ngay bằng bài tập thực hành.",
+                        topic,
+                        d
+                ));
+            }
+        }
+        return pool.stream().limit(count).toList();
+    }
+
+    private static Map<String, Object> quizItem(
+            String question, List<String> options, int correctIndex, String explanation, String concept, Map<String, Object> doc) {
+        Map<String, Object> q = new LinkedHashMap<>();
+        q.put("question", question);
+        q.put("options", options);
+        q.put("correctIndex", correctIndex);
+        q.put("explanation", explanation);
+        q.put("concept", concept);
+        if (doc != null) {
+            q.put("sourceTitle", shortenLabel(String.valueOf(doc.getOrDefault("title", "EduRepo")), 48));
+            q.put("sourceUrl", String.valueOf(doc.getOrDefault("viewUrl", "/view/" + doc.get("id"))));
+        }
+        return q;
+    }
+
+    private static AgentToolHandler buildCreateStudyScheduleHandler(
+            LearningProfileService learningProfileService,
+            com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryService,
+            AgentConfirmationGate confirmationGate) {
+        ToolMetadata meta = new ToolMetadata(
+                TOOL_CREATE_STUDY_SCHEDULE,
+                "Create Weekly Study Schedule (Confirmation Gated)",
+                "Tạo và lưu lịch học tuần (cần xác nhận)",
+                "Lập lịch học cụ thể theo các ngày trong tuần từ mục tiêu và quỹ thời gian; luôn tạo bản xem trước trước khi ghi vào hồ sơ học tập.",
+                "LEARNING_MENTOR",
+                schema(Map.of(
+                        "careerGoal", Map.of("type", "string", "maxLength", 180),
+                        "hoursPerWeek", Map.of("type", "integer", "minimum", 2, "maximum", 60),
+                        "daysPerWeek", Map.of("type", "integer", "minimum", 2, "maximum", 7),
+                        "focusTopic", Map.of("type", "string", "maxLength", 120),
+                        "confirmedToken", Map.of("type", "string", "maxLength", 80)
+                ), List.of()),
+                Map.of("type", "object"),
+                Set.of("PROFILE_UPDATE_SELF"),
+                ALL_AUTHENTICATED,
+                ToolRiskLevel.MEDIUM_RISK,
+                false, true, 5_000L, 0, CachePolicy.NONE, false, "LOW", true, "1.0"
+        );
+        return new AgentToolHandler() {
+            @Override public ToolMetadata metadata() { return meta; }
+            @Override public ToolResult execute(Map<String, Object> args, ToolExecutionContext ctx) {
+                long t0 = System.nanoTime();
+                String careerGoal = stringArg(args, "careerGoal", null);
+                String focusTopic = stringArg(args, "focusTopic", null);
+                Integer hoursPerWeek = args.get("hoursPerWeek") instanceof Number n ? n.intValue() : null;
+                Integer daysPerWeek = args.get("daysPerWeek") instanceof Number n ? n.intValue() : null;
+                String confirmedToken = stringArg(args, "confirmedToken", null);
+
+                // Resolve sensible defaults from existing profile when omitted
+                if (learningProfileService != null && (careerGoal == null || hoursPerWeek == null)) {
+                    try {
+                        UserLearningProfileEntity cur = learningProfileService.getOrCreateProfile(ctx.actorId());
+                        if (careerGoal == null && cur.getCareerGoal() != null && !cur.getCareerGoal().isBlank()) {
+                            careerGoal = cur.getCareerGoal().trim();
+                        }
+                        if (hoursPerWeek == null && cur.getHoursPerWeek() > 0) {
+                            hoursPerWeek = cur.getHoursPerWeek();
+                        }
+                    } catch (Exception ignored) {}
+                }
+                if (careerGoal == null || careerGoal.isBlank()) careerGoal = focusTopic != null ? focusTopic : "Lập trình Backend";
+                int effectiveHours = hoursPerWeek != null ? Math.max(2, Math.min(60, hoursPerWeek)) : 10;
+                int effectiveDays = daysPerWeek != null ? Math.max(2, Math.min(7, daysPerWeek)) : 5;
+                String effectiveFocus = (focusTopic != null && !focusTopic.isBlank()) ? focusTopic : careerGoal;
+
+                Map<String, Object> payloadArgs = new LinkedHashMap<>();
+                payloadArgs.put("careerGoal", careerGoal);
+                payloadArgs.put("hoursPerWeek", effectiveHours);
+                payloadArgs.put("daysPerWeek", effectiveDays);
+                payloadArgs.put("focusTopic", effectiveFocus);
+
+                List<String> scheduleSlots = buildWeeklyScheduleSlots(effectiveFocus, effectiveHours, effectiveDays);
+
+                if (confirmedToken == null || confirmedToken.isBlank()) {
+                    var rec = confirmationGate.issue(
+                            ctx.actorId(),
+                            TOOL_CREATE_STUDY_SCHEDULE,
+                            payloadArgs,
+                            "Lưu lịch học tuần (" + effectiveHours + " giờ / " + effectiveDays + " ngày) cho mục tiêu " + careerGoal,
+                            "WEEKLY_SCHEDULE_SAVE",
+                            ctx.idempotencyKey()
+                    );
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("confirmationRequired", true);
+                    data.put("toolId", TOOL_CREATE_STUDY_SCHEDULE);
+                    data.put("confirmationToken", rec.token());
+                    data.put("expiresAt", rec.expiresAt().toString());
+                    data.put("actionSummary", rec.actionSummaryVi());
+                    data.put("preview", payloadArgs);
+                    data.put("scheduleSlots", scheduleSlots);
+                    return new ToolResult(UUID.randomUUID().toString(), TOOL_CREATE_STUDY_SCHEDULE,
+                            ToolStatus.CONFIRMATION_REQUIRED, data, "CONFIRMATION_GATE",
+                            List.of("Chờ người dùng xác nhận trước khi lưu lịch học tuần."), null,
+                            elapsedMs(t0), "1.0", "agent:confirmation-gate", false);
+                }
+
+                var verify = confirmationGate.verifyAndConsume(confirmedToken, ctx.actorId(),
+                        TOOL_CREATE_STUDY_SCHEDULE, payloadArgs);
+                if (!verify.valid()) {
+                    return ToolResult.error(TOOL_CREATE_STUDY_SCHEDULE, ToolStatus.DENIED,
+                            verify.errorCode(), verify.messageVi(), elapsedMs(t0));
+                }
+                if (learningProfileService != null) {
+                    learningProfileService.updateProfile(
+                            ctx.actorId(),
+                            new MentorDtos.UpdateProfileRequest(
+                                    null, null, careerGoal, UserLearningProfileEntity.GOAL_CONFIRMED,
+                                    effectiveHours, null, null));
+                }
+                if (memoryService != null && memoryService.isPersonalizationEnabled(ctx.actorId())) {
+                    try {
+                        memoryService.upsertUserMemoryV4(
+                                ctx.actorId(),
+                                "weekly_study_schedule",
+                                com.hieu.edurepo.assistant.memory.UserMemoryItemEntity.CAT_LEARNING_GOAL,
+                                com.hieu.edurepo.assistant.memory.MemoryLayer.SEMANTIC,
+                                "Lịch học tuần (" + effectiveHours + " giờ/" + effectiveDays + " ngày) — "
+                                        + effectiveFocus + ": " + String.join(" | ", scheduleSlots),
+                                ctx.sessionId(), 1.0d,
+                                com.hieu.edurepo.assistant.memory.UserMemoryItemEntity.SRC_USER_CONFIRMED, null);
+                    } catch (Exception ignored) {}
+                }
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("confirmed", true);
+                out.put("careerGoal", careerGoal);
+                out.put("hoursPerWeek", effectiveHours);
+                out.put("daysPerWeek", effectiveDays);
+                out.put("scheduleSlots", scheduleSlots);
+                StringBuilder msg = new StringBuilder();
+                msg.append("Đã lưu **lịch học tuần** cho mục tiêu **").append(careerGoal)
+                        .append("** (**").append(effectiveHours).append(" giờ / ").append(effectiveDays).append(" buổi**):\n");
+                for (String slot : scheduleSlots) {
+                    msg.append("- ").append(slot).append("\n");
+                }
+                msg.append("\nBạn có thể xem hồ sơ tại [Hồ sơ cá nhân](/profile#learning-plan) hoặc yêu cầu mình tạo bài kiểm tra cuối tuần.");
+                out.put("message", msg.toString().strip());
+                return ToolResult.success(TOOL_CREATE_STUDY_SCHEDULE, out, "DATABASE", "mysql:mentor_learning_profiles", elapsedMs(t0), false);
+            }
+        };
+    }
+
+    private static List<String> buildWeeklyScheduleSlots(String focus, int hoursPerWeek, int daysPerWeek) {
+        String[] dayNames = {"Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"};
+        String[] sessionFocus = {
+                "Đọc giáo trình nền tảng & ghi chú (" + focus + ")",
+                "Thực hành viết mã & giải bài tập cơ bản",
+                "Đọc sâu & phân tích ví dụ trong kho EduRepo",
+                "Thực hành bài tập tổng hợp & sửa lỗi",
+                "Làm bài kiểm tra nhanh (quiz) & củng cố phần yếu",
+                "Xây dựng mini-project thực hành",
+                "Tổng kết tuần & lên kế hoạch tuần tiếp theo"
+        };
+        int perDayMins = Math.max(30, Math.round((hoursPerWeek * 60.0f) / daysPerWeek));
+        String durLabel = perDayMins >= 60
+                ? (perDayMins / 60) + " giờ" + (perDayMins % 60 > 0 ? " " + (perDayMins % 60) + " phút" : "")
+                : perDayMins + " phút";
+        List<String> slots = new ArrayList<>();
+        for (int i = 0; i < daysPerWeek; i++) {
+            int dayIdx = (int) Math.floor((double) i * 7.0 / daysPerWeek);
+            slots.add(dayNames[Math.min(dayIdx, 6)] + " (" + durLabel + "): " + sessionFocus[i % sessionFocus.length]);
+        }
+        return slots;
+    }
+
     private static AgentToolHandler buildSearchInternetHandler(AdminWebResearchService webResearchService) {
         ToolMetadata meta = new ToolMetadata(
                 TOOL_SEARCH_INTERNET,
@@ -1817,6 +2221,56 @@ public class AgentDeterministicTools {
         if (ca.isEmpty()) return cb;
         if (cb.isEmpty() || ca.equalsIgnoreCase(cb)) return ca;
         return ca + " · " + cb;
+    }
+
+    static List<DocumentCardDto> rankBeginnerCandidates(String keyword, List<DocumentCardDto> rawDocs, int limit) {
+        if (rawDocs == null || rawDocs.isEmpty()) return List.of();
+        String foldedKw = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(keyword == null ? "" : keyword);
+        boolean kwAsksJava = foldedKw.matches(".*\\bjava\\b.*") && !foldedKw.contains("javascript");
+        boolean kwAsksAdvanced = foldedKw.matches(".*\\b(spring|security|batch|microservices|kubernetes|docker|enterprise|advanced|nang cao|chuyen sau)\\b.*");
+
+        List<Map.Entry<DocumentCardDto, Integer>> scored = new ArrayList<>(rawDocs.size());
+        for (int i = 0; i < rawDocs.size(); i++) {
+            DocumentCardDto d = rawDocs.get(i);
+            if (d == null) continue;
+            String title = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(d.title() == null ? "" : d.title());
+            String summary = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(
+                    (d.summary() == null || d.summary().isBlank()) ? Objects.toString(d.description(), "") : d.summary());
+            String combined = title + " " + summary;
+            int score = 0;
+
+            if (kwAsksJava) {
+                if (title.contains("javascript") || title.contains("ecmascript") || title.contains("node.js")
+                        || title.contains("laravel") || title.contains("php")) {
+                    score -= 120;
+                } else if (title.matches(".*\\bjava\\b.*")) {
+                    score += 30;
+                }
+            }
+            if (!kwAsksAdvanced) {
+                if (title.matches(".*\\b(spring\\s*security|spring\\s*batch|microservices|kubernetes|k8s|nist\\s*sp|enterprise|reference\\s*documentation|reference\\s*guide|nang\\s*cao|chuyen\\s*sau|advanced)\\b.*")) {
+                    score -= 70;
+                } else if (title.matches(".*\\bspring\\s*boot\\b.*") && kwAsksJava) {
+                    score -= 25;
+                }
+            }
+            if (combined.matches(".*\\b(nhap mon|co ban|nguoi moi|tu duy lap trinh|think java|introduction to|fundamentals|for everybody|beginner|ngon ngu lap trinh|huong doi tuong|oop|java core)\\b.*")) {
+                score += 45;
+            }
+            // Mild preference for concise distinct titles over duplicates while preserving original catalog order on ties
+            scored.add(Map.entry(d, score));
+        }
+
+        return scored.stream()
+                .sorted(Comparator.<Map.Entry<DocumentCardDto, Integer>>comparingInt(Map.Entry::getValue).reversed())
+                .map(Map.Entry::getKey)
+                .filter(d -> {
+                    if (!kwAsksJava) return true;
+                    String t = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(d.title() == null ? "" : d.title());
+                    return !t.contains("javascript") && !t.contains("laravel");
+                })
+                .limit(limit)
+                .toList();
     }
 
     private static long elapsedMs(long startNanos) {

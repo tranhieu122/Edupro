@@ -304,18 +304,31 @@ export function initAdminAiCache() {
         setMem("invAudit", fmtNum(mem.invalidationAuditCount));
     };
 
+    const safeFetchJson = async (url) => {
+        try {
+            const res = await fetch(url, { credentials: "same-origin" });
+            if (!res.ok) return null;
+            const ct = res.headers.get("Content-Type") || "";
+            if (!ct.toLowerCase().includes("json")) return null;
+            return await res.json();
+        } catch (_) {
+            return null;
+        }
+    };
+
     const loadAnalytics = async () => {
         const params = new URLSearchParams({ period: currentPeriod });
         if (currentPeriod === "CUSTOM") {
             if (fromInput?.value) params.set("from", fromInput.value);
             if (toInput?.value) params.set("to", toInput.value);
         }
-        const res = await fetch(`/api/admin/ai-cache/analytics?${params}`, { credentials: "same-origin" });
-        if (!res.ok) return;
-        renderAnalytics(await res.json());
+        const data = await safeFetchJson(`/api/admin/ai-cache/analytics?${params}`);
+        if (!data) return;
+        renderAnalytics(data);
     };
 
     const loadEntries = async () => {
+        if (!tbody) return;
         const params = new URLSearchParams({
             page: String(currentPage),
             size: "15",
@@ -323,9 +336,8 @@ export function initAdminAiCache() {
             status: statusFilter?.value || "",
             accessScope: scopeFilter?.value || ""
         });
-        const res = await fetch(`/api/admin/ai-cache/entries?${params}`, { credentials: "same-origin" });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await safeFetchJson(`/api/admin/ai-cache/entries?${params}`);
+        if (!data) return;
         const items = data.items || [];
         tbody.textContent = "";
         if (!items.length) {
@@ -425,14 +437,17 @@ export function initAdminAiCache() {
     };
 
     const openDetailModal = async (id) => {
-        const res = await fetch(`/api/admin/ai-cache/entries/${encodeURIComponent(id)}`, { credentials: "same-origin" });
-        if (!res.ok) return;
-        const d = await res.json();
+        const d = await safeFetchJson(`/api/admin/ai-cache/entries/${encodeURIComponent(id)}`);
+        if (!d) return;
         activeEntryId = d.id;
-        root.querySelector("[data-aic-modal-question]").value = d.originalQuestion || "";
-        root.querySelector("[data-aic-modal-answer]").value = d.answerMarkdown || "";
-        root.querySelector("[data-aic-modal-approve]").checked = !!d.adminApproved;
-        root.querySelector("[data-aic-modal-extend]").value = "0";
+        const qInput = root.querySelector("[data-aic-modal-question]");
+        const aInput = root.querySelector("[data-aic-modal-answer]");
+        const appInput = root.querySelector("[data-aic-modal-approve]");
+        const extInput = root.querySelector("[data-aic-modal-extend]");
+        if (qInput) qInput.value = d.originalQuestion || "";
+        if (aInput) aInput.value = d.answerMarkdown || "";
+        if (appInput) appInput.checked = !!d.adminApproved;
+        if (extInput) extInput.value = "0";
         const metaHost = root.querySelector("[data-aic-modal-meta]");
         if (metaHost) {
             metaHost.textContent = "";
@@ -640,9 +655,8 @@ export function initAdminAiCache() {
 
     const loadMemory3Config = async () => {
         if (!mem3Form) return;
-        const res = await fetch("/api/admin/ai-cache/memory-config", { credentials: "same-origin" });
-        if (!res.ok) return;
-        const cfg = await res.json();
+        const cfg = await safeFetchJson("/api/admin/ai-cache/memory-config");
+        if (!cfg) return;
         if (cfg.semanticWeight != null) mem3Form.semanticWeight.value = cfg.semanticWeight;
         if (cfg.keywordWeight != null) mem3Form.keywordWeight.value = cfg.keywordWeight;
         if (cfg.contextWeight != null) mem3Form.contextWeight.value = cfg.contextWeight;
@@ -665,9 +679,8 @@ export function initAdminAiCache() {
             status: knowStatus?.value || "",
             size: "12"
         });
-        const res = await fetch(`/api/admin/ai-cache/knowledge?${params}`, { credentials: "same-origin" });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await safeFetchJson(`/api/admin/ai-cache/knowledge?${params}`);
+        if (!data) return;
         const items = data.items || [];
         knowBody.textContent = "";
         if (!items.length) {
@@ -734,9 +747,8 @@ export function initAdminAiCache() {
 
     const loadInvalidations = async () => {
         if (!invBody) return;
-        const res = await fetch("/api/admin/ai-cache/invalidations", { credentials: "same-origin" });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await safeFetchJson("/api/admin/ai-cache/invalidations");
+        if (!data) return;
         const items = data.items || [];
         invBody.textContent = "";
         if (!items.length) {

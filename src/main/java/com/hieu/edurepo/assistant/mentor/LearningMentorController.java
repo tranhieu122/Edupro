@@ -29,6 +29,8 @@ public class LearningMentorController {
     private KnowledgeGapDetectionService knowledgeGapService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private LearningDurationPlanner durationPlanner;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryConsolidationService;
 
     public LearningMentorController(
             LearningProfileService profileService,
@@ -129,6 +131,23 @@ public class LearningMentorController {
         var updated = skillGapService.recordAssessmentResult(userId, req.skillName(), req.scorePercent(), false, req.sessionId());
         if (req.taskId() != null) {
             roadmapService.updateTaskProgress(userId, req.taskId(), new UpdateTaskRequest(null, req.scorePercent(), null));
+        }
+        if (memoryConsolidationService != null && memoryConsolidationService.isPersonalizationEnabled(userId)) {
+            try {
+                long rounded = Math.round(req.scorePercent());
+                String key = "quiz_skill:" + req.skillName().trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+                String summary = rounded < 70
+                        ? "Cần ôn thêm kỹ năng " + req.skillName().trim() + " (điểm kiểm tra gần nhất: " + rounded + "%)."
+                        : rounded >= 80
+                        ? "Nắm khá vững kỹ năng " + req.skillName().trim() + " (điểm kiểm tra gần nhất: " + rounded + "%)."
+                        : "Đang rèn luyện kỹ năng " + req.skillName().trim() + " (điểm kiểm tra gần nhất: " + rounded + "%).";
+                memoryConsolidationService.upsertUserMemoryV4(
+                        userId, key,
+                        com.hieu.edurepo.assistant.memory.UserMemoryItemEntity.CAT_SKILL_LEVEL,
+                        com.hieu.edurepo.assistant.memory.MemoryLayer.SEMANTIC,
+                        summary, req.sessionId(), 0.95d,
+                        com.hieu.edurepo.assistant.memory.UserMemoryItemEntity.SRC_USER_CONFIRMED, null);
+            } catch (Exception ignored) {}
         }
         return ResponseEntity.ok(Map.of("ok", true, "skill", updated));
     }

@@ -798,4 +798,155 @@ class AgentDecisionLoopAndMemoryTest {
         assertTrue(report.missingChecks().contains("SOURCE_TOPIC_MISMATCH"),
                 "Eloquent JavaScript attached to SQL/Spring Boot step must fail SOURCE_TOPIC_MISMATCH: " + report.missingChecks());
     }
+
+    @Test
+    void verifierRejectsTestingPlacedBeforeSpringBootInJavaBackendRoadmap() {
+        var verifier = new AgentTaskCompletionVerifier();
+        var javaDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(330L, "idx330"),
+                "Introduction to Programming Using Java (9th Ed.)",
+                "Java syntax, variables, loops, OOP classes and objects for beginners.", 1);
+        var sqlDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(335L, "idx335"),
+                "SQL Notes for Professionals",
+                "SQL SELECT, JOIN, indexes, transactions, and JDBC.", 1);
+        var junitWeb = new DynamicStudyPlanner.WebEvidence("Overview :: JUnit User Guide",
+                "https://docs.junit.org/6.1.3/overview.html",
+                "Official JUnit guide for writing automated Java unit tests.");
+        var springWeb = new DynamicStudyPlanner.WebEvidence("Spring Boot :: Spring Boot",
+                "https://docs.spring.io/spring-boot/index.html",
+                "Official Spring Boot documentation for RESTful APIs and deployment.");
+
+        var req = new AgentTaskCompletionVerifier.VerificationRequest(
+                "Tìm giáo trình Java Backend cho người mới, bổ sung nguồn online và lập lộ trình 7 tháng.",
+                "Java Backend cho người mới",
+                7, false, false, true, 12,
+                Map.of(330L, javaDoc, 335L, sqlDoc),
+                Map.of(junitWeb.url(), junitWeb, springWeb.url(), springWeb),
+                List.of(
+                        new DynamicStudyPlanner.Lesson(330L, null, "Học Java cơ bản và lập trình hướng đối tượng OOP", "Viết ứng dụng console Java", 2, null),
+                        new DynamicStudyPlanner.Lesson(335L, null, "Học SQL và thiết kế cơ sở dữ liệu quan hệ", "Viết 15 truy vấn JOIN", 4, null),
+                        new DynamicStudyPlanner.Lesson(0L, junitWeb.url(), "Viết kiểm thử tự động JUnit cho ứng dụng Java", "Viết 10 unit test với JUnit", 5, null),
+                        new DynamicStudyPlanner.Lesson(0L, springWeb.url(), "Xây dựng HTTP REST API bằng Spring Boot và triển khai Docker", "Tạo REST API CRUD bằng Spring Boot", 7, null)
+                )
+        );
+        var report = verifier.verify(req, s -> s, s -> s, s -> s, src -> {});
+        assertFalse(report.passed());
+        assertTrue(report.missingChecks().contains("INVALID_LEARNING_ORDER"),
+                "Testing placed before Spring Boot must fail INVALID_LEARNING_ORDER: " + report.missingChecks());
+    }
+
+    @Test
+    void beginnerComparisonRankerDemotesAdvancedSecurityAndJavaScriptBooks() {
+        var planner = new AgentTaskPlanner(new AgentPermissionGuard(), new AssistantProperties());
+        var planned = planner.plan(
+                "Chọn 3 tài liệu Java trong kho EduRepo, so sánh bằng bảng, nêu ưu nhược điểm và đề xuất tài liệu học trước.",
+                false, null, List.of());
+        assertNotNull(planned.plan());
+        var searchStep = planned.plan().steps().getFirst();
+        assertEquals("Java", searchStep.input().get("keyword"));
+        assertEquals("beginner", searchStep.input().get("level"));
+
+        List<DocumentCardDto> catalog = List.of(
+                new DocumentCardDto(16L, "Tài liệu hướng dẫn và tham khảo chính thức Spring Security (Spring Security Reference)", "Tài liệu chính thức về framework bảo mật Spring Security", "", "", 4.9, 10L, 100L, 50L, "", "/view/16", ""),
+                new DocumentCardDto(18L, "Eloquent JavaScript 3rd Edition", "A modern introduction to JavaScript programming", "", "", 4.8, 12L, 120L, 60L, "", "/view/18", ""),
+                new DocumentCardDto(331L, "Giáo trình Tư duy Lập trình Java (Think Java 2nd Edition)", "Giáo trình nhập môn phát triển phần mềm bằng Java theo hướng tư duy thuật toán và OOP", "", "", 4.9, 15L, 200L, 90L, "", "/view/331", ""),
+                new DocumentCardDto(330L, "Khóa học Java Developer Toàn diện: Introduction to Programming Using Java (9th Ed.)", "Giáo trình nền tảng Java cơ bản cho người mới", "", "", 4.8, 11L, 180L, 80L, "", "/view/330", ""),
+                new DocumentCardDto(164L, "Giáo trình Ngôn ngữ lập trình Java", "Giáo trình ngôn ngữ lập trình Java và lập trình hướng đối tượng", "", "", 4.7, 9L, 150L, 70L, "", "/view/164", "")
+        );
+        List<DocumentCardDto> ranked = AgentDeterministicTools.rankBeginnerCandidates("Java", catalog, 3);
+        assertEquals(3, ranked.size());
+        List<Long> ids = ranked.stream().map(DocumentCardDto::id).toList();
+        assertFalse(ids.contains(16L), "Spring Security Reference must be demoted below introductory Java books: " + ids);
+        assertFalse(ids.contains(18L), "Eloquent JavaScript must be excluded for Java queries: " + ids);
+        assertTrue(ids.containsAll(List.of(331L, 330L, 164L)), "Expected 3 intro Java textbooks, got: " + ids);
+    }
+
+    @Test
+    void practiceQuizWorkflowGroundsQuestionsInCatalogDocsAndEmitsQuizBlock() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        var catalog = mock(CatalogSearchService.class);
+        var card1 = new DocumentCardDto(331L, "Think Java 2nd Edition", "Giáo trình Java và OOP nhập môn", "", "", 4.9, 15L, 200L, 90L, "", "/view/331", "");
+        var card2 = new DocumentCardDto(330L, "Introduction to Programming Using Java", "Java cơ bản cho người mới", "", "", 4.8, 12L, 180L, 80L, "", "/view/330", "");
+        when(catalog.search(any(DocumentSearchRequest.class), anyString(), any()))
+                .thenReturn(new DocumentSearchResponse(true, "Java OOP", "SEARCH", "DATABASE", List.of(card1, card2), 2));
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                catalog, null, null, null, null, null, null, null,
+                new LocalCalculationEngine(), gate, guard, mapper, null);
+        var registry = new AgentToolRegistry(guard, handlers);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), registry, guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+
+        try {
+            AgentOutcome out = orchestrator.execute(
+                    5L, Set.of(RoleName.USER), false, "sid-quiz", "req-q1", null,
+                    "Tạo bài kiểm tra 3 câu về Java OOP dựa trên tài liệu trong kho",
+                    null, List.of(), StreamListener.noop());
+            assertTrue(out.handled());
+            assertEquals("PRACTICE_QUIZ_WORKFLOW", out.intent());
+            assertTrue(out.answerMarkdown().contains("/view/331"));
+            assertEquals(1, out.structuredBlocks().size());
+            var block = out.structuredBlocks().getFirst();
+            assertEquals("quiz", block.type());
+            assertEquals("practice", block.payload().get("mode"));
+            assertTrue(block.payload().get("questions") instanceof List<?> qs && qs.size() == 3);
+        } finally {
+            orchestrator.shutdown();
+        }
+    }
+
+    @Test
+    void confirmationGatedCreateStudyScheduleProtectsPreviewAndConfirmFlow() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        var profiles = mock(LearningProfileService.class);
+        var cur = new UserLearningProfileEntity(8L);
+        cur.setCareerGoal("Java Backend");
+        cur.setHoursPerWeek(6);
+        when(profiles.getOrCreateProfile(8L)).thenReturn(cur);
+        when(profiles.updateProfile(eq(8L), any())).thenReturn(cur);
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                null, null, null, null, null, null, profiles, null,
+                new LocalCalculationEngine(), gate, guard, mapper, null);
+        var registry = new AgentToolRegistry(guard, handlers);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), registry, guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+
+        try {
+            AgentOutcome preview = orchestrator.execute(
+                    8L, Set.of(RoleName.USER), false, "sid-sched", "req-s1", null,
+                    "Tạo lịch học tuần này cho mục tiêu \"Java Backend\" 10 giờ/tuần 5 ngày",
+                    null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.WAITING_FOR_CONFIRMATION, preview.finalState());
+            String token = String.valueOf(preview.confirmationRequest().get("confirmationToken"));
+            assertTrue(preview.answerMarkdown().contains("Lịch học dự kiến"));
+            verify(profiles, never()).updateProfile(anyLong(), any());
+
+            // Cross-user denied
+            AgentOutcome cross = orchestrator.execute(
+                    99L, Set.of(RoleName.USER), false, "sid-sched", "req-s2", null,
+                    "Xác nhận " + token, null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.BLOCKED, cross.finalState());
+            verify(profiles, never()).updateProfile(anyLong(), any());
+
+            // Owner confirms -> updates profile once
+            AgentOutcome ok = orchestrator.execute(
+                    8L, Set.of(RoleName.USER), false, "sid-sched", "req-s3", null,
+                    "Xác nhận " + token, null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.COMPLETED, ok.finalState());
+            assertTrue(ok.answerMarkdown().contains("Đã lưu **lịch học tuần**"));
+            verify(profiles, times(1)).updateProfile(eq(8L), any());
+        } finally {
+            orchestrator.shutdown();
+        }
+    }
 }

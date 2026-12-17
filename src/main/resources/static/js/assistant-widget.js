@@ -181,13 +181,23 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
         statusBanner.dataset.show = String(Boolean(text));
     }
 
+    function safeSessionGet(key) {
+        try { return sessionStorage.getItem(key); } catch (_) { return null; }
+    }
+    function safeSessionSet(key, val) {
+        try { sessionStorage.setItem(key, val); } catch (_) { /* ignore private-mode/quota errors */ }
+    }
+    function safeSessionRemove(key) {
+        try { sessionStorage.removeItem(key); } catch (_) { /* ignore storage errors */ }
+    }
+
     // ----------------------------------------------------------------------
     // 5. Open & Close Popover
     // ----------------------------------------------------------------------
     async function restoreWidgetSessionIfNeeded() {
         if (restoredWidgetSession || messageCount > 0) return;
         restoredWidgetSession = true;
-        const storedSessionId = sessionStorage.getItem('edurepo_widget_session_id');
+        const storedSessionId = safeSessionGet('edurepo_widget_session_id');
         if (!storedSessionId) return;
         try {
             const page = await api(`/api/assistant/sessions/${encodeURIComponent(storedSessionId)}/messages`, 'GET', null, 15000);
@@ -201,7 +211,7 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                     appendUserMessage(msg.content || '');
                     priorQuestion = msg.content || '';
                 } else {
-                    appendAssistantMessage(msg.content || '', msg.sources || [],
+                    appendAssistantMessage(msg.content || '', msg.sources || [], msg.documents || [],
                         '', msg.scope || 'GLOBAL', null, msg.id || null, msg.feedback || null,
                         msg.status || 'COMPLETED', priorQuestion);
                 }
@@ -209,7 +219,7 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
             }
         } catch (error) {
             if (error?.status === 404 || error?.status === 403) {
-                sessionStorage.removeItem('edurepo_widget_session_id');
+                safeSessionRemove('edurepo_widget_session_id');
             }
         }
     }
@@ -263,7 +273,7 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
         }
         activeChatController?.abort('user-stop');
         voiceMode?.close?.();
-        sessionStorage.removeItem('edurepo_widget_session_id');
+        safeSessionRemove('edurepo_widget_session_id');
         if (typeof closeActiveRichModal === 'function') closeActiveRichModal();
         if (typeof disposeAllAssistantCharts === 'function') disposeAllAssistantCharts(messagesContainer);
         if (typeof disposeAllAssistantDiagrams === 'function') disposeAllAssistantDiagrams(messagesContainer);
@@ -506,7 +516,7 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
         smartScrollToBottom();
 
         try {
-            const storedSessionId = sessionStorage.getItem('edurepo_widget_session_id') || null;
+            const storedSessionId = safeSessionGet('edurepo_widget_session_id') || null;
             let answerData;
             if (imageFile) {
                 const formData = new FormData();
@@ -540,14 +550,14 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                     sessionId => api('/api/assistant/chat', 'POST',
                         { question, clientMessageId: lastClientMsgId, sessionId }, 155000, true),
                     storedSessionId,
-                    () => sessionStorage.removeItem('edurepo_widget_session_id')
+                    () => safeSessionRemove('edurepo_widget_session_id')
                 );
             }
 
             typingEl.remove();
 
             if (answerData && answerData.sessionId) {
-                sessionStorage.setItem('edurepo_widget_session_id', answerData.sessionId);
+                safeSessionSet('edurepo_widget_session_id', answerData.sessionId);
             }
 
             if (answerData && answerData.answer) {
@@ -988,7 +998,7 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
     function appendWidgetFeedbackAndVersions(bar, messageId, feedback) {
         if (bar.dataset.persistedActions) return;
         bar.dataset.persistedActions = messageId;
-        const sessionId = sessionStorage.getItem('edurepo_widget_session_id');
+        const sessionId = safeSessionGet('edurepo_widget_session_id');
         if (!sessionId) return;
 
         for (const [rating, label] of [['HELPFUL', 'Hữu ích'], ['UNHELPFUL', 'Chưa hữu ích']]) {
@@ -1054,7 +1064,7 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                     keyword: nextQuery.keyword,
                     page: nextQuery.nextPage,
                     size: nextQuery.size,
-                    sessionId: sessionStorage.getItem('edurepo_widget_session_id') || null
+                    sessionId: safeSessionGet('edurepo_widget_session_id') || null
                 };
                 const nextData = await api(endpoint, 'POST', payload, 30000);
                 if (nextData && nextData.answer) {

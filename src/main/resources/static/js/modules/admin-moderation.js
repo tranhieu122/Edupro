@@ -344,10 +344,21 @@ export function initAdminModeration() {
     });
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
+    const safeFetchJson = async (url) => {
+        try {
+            const res = await fetch(url, { credentials: "same-origin" });
+            if (!res.ok) return null;
+            const ct = res.headers.get("Content-Type") || "";
+            if (!ct.toLowerCase().includes("json")) return null;
+            return await res.json();
+        } catch (_) {
+            return null;
+        }
+    };
+
     const loadAnalytics = async () => {
-        const res = await fetch(`/api/admin/moderation/analytics?period=${period}`, { credentials: "same-origin" });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await safeFetchJson(`/api/admin/moderation/analytics?period=${encodeURIComponent(period)}`);
+        if (!data) return;
         lastAnalyticsData = data;
         const k = data.kpis || {};
         Object.entries(k).forEach(([key, val]) => {
@@ -361,9 +372,8 @@ export function initAdminModeration() {
 
     const loadReviews = async () => {
         const status = root.querySelector("[data-mod-review-filter]")?.value || "";
-        const res = await fetch(`/api/admin/moderation/reviews?status=${encodeURIComponent(status)}`, { credentials: "same-origin" });
-        if (!res.ok) return;
-        const rows = await res.json();
+        const rows = await safeFetchJson(`/api/admin/moderation/reviews?status=${encodeURIComponent(status)}`);
+        if (!Array.isArray(rows)) return;
         const tbody = root.querySelector("[data-mod-reviews-body]");
         if (!tbody) return;
         clearChildren(tbody);
@@ -420,9 +430,8 @@ export function initAdminModeration() {
     };
 
     const loadDictionaries = async () => {
-        const res = await fetch("/api/admin/moderation/keywords", { credentials: "same-origin" });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await safeFetchJson("/api/admin/moderation/keywords");
+        if (!data) return;
         const tbody = root.querySelector("[data-mod-kw-body]");
         if (tbody) {
             clearChildren(tbody);
@@ -441,9 +450,8 @@ export function initAdminModeration() {
     };
 
     const loadRestrictions = async () => {
-        const res = await fetch("/api/admin/moderation/restrictions", { credentials: "same-origin" });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await safeFetchJson("/api/admin/moderation/restrictions");
+        if (!data) return;
         const tbody = root.querySelector("[data-mod-restrictions-body]");
         if (tbody) {
             const list = data.restrictions || [];

@@ -38863,6 +38863,196 @@ dialog.er-source-dialog::backdrop,
     color: #ffffff;
 }
 
+/* ==========================================================================
+   AI AGENT TRACE ACCORDION & PRACTICE QUIZ FEEDBACK (Tier 2)
+   ========================================================================== */
+.mentor-agent-trace {
+    margin: 0.45rem 0 0.75rem;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    border-radius: 12px;
+    background: #f8fafc;
+    overflow: hidden;
+    font-size: 0.84rem;
+}
+
+.mentor-agent-trace-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.55rem 0.85rem;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    color: #0f172a;
+    font-weight: 500;
+}
+
+.mentor-agent-trace-summary::-webkit-details-marker {
+    display: none;
+}
+
+.mentor-agent-trace-summary::after {
+    content: "▾";
+    margin-left: auto;
+    color: #64748b;
+    font-size: 0.78rem;
+    transition: transform 0.16s ease;
+}
+
+.mentor-agent-trace[open] .mentor-agent-trace-summary::after {
+    transform: rotate(180deg);
+}
+
+.mentor-trace-dot,
+.mentor-trace-step-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: #10b981;
+}
+
+.mentor-agent-trace.is-warn .mentor-trace-dot,
+.mentor-agent-trace-step.is-warn .mentor-trace-step-dot {
+    background: #f59e0b;
+}
+
+.mentor-agent-trace.is-error .mentor-trace-dot,
+.mentor-agent-trace-step.is-error .mentor-trace-step-dot {
+    background: #ef4444;
+}
+
+.mentor-trace-title {
+    font-weight: 600;
+}
+
+.mentor-trace-meta {
+    color: #64748b;
+    font-size: 0.78rem;
+    font-weight: 400;
+}
+
+.mentor-agent-trace-list {
+    margin: 0;
+    padding: 0.4rem 0.9rem 0.7rem;
+    list-style: none;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+}
+
+.mentor-agent-trace-step {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: #334155;
+}
+
+.mentor-trace-step-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem;
+}
+
+.mentor-trace-step-label {
+    font-weight: 500;
+    color: #0f172a;
+}
+
+.mentor-trace-step-meta {
+    font-size: 0.76rem;
+    color: #64748b;
+}
+
+.mentor-quiz-prompt-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-bottom: 0.35rem;
+}
+
+.mentor-quiz-source-link {
+    font-size: 0.75rem;
+    color: #2563eb;
+    text-decoration: none;
+    background: rgba(37, 99, 235, 0.08);
+    padding: 0.14rem 0.5rem;
+    border-radius: 999px;
+}
+
+.mentor-quiz-source-link:hover {
+    text-decoration: underline;
+}
+
+.mentor-quiz-option.is-correct {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.5);
+    color: #065f46;
+    font-weight: 600;
+}
+
+.mentor-quiz-option.is-wrong {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #991b1b;
+}
+
+.mentor-quiz-explain {
+    margin: 0.4rem 0 0;
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    background: rgba(15, 23, 42, 0.04);
+    color: #334155;
+}
+
+.mentor-quiz-explain.is-correct {
+    border-left: 3px solid #10b981;
+}
+
+.mentor-quiz-explain.is-wrong {
+    border-left: 3px solid #ef4444;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-agent-trace {
+    background: #161820;
+    border-color: #282c38;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-agent-trace-summary,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-trace-step-label {
+    color: #f4f4f5;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-agent-trace-list {
+    border-top-color: #262a36;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-trace-meta,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-trace-step-meta {
+    color: #a1a1aa;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-quiz-option.is-correct {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-quiz-option.is-wrong {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-quiz-explain {
+    background: #1b1e28;
+    color: #d4d4d8;
+}
+
 
 
 /* ./pages/home-v2.css */

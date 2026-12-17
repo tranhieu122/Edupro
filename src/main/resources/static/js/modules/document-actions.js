@@ -3,7 +3,7 @@
  * Thao tác bật/tắt yêu thích (Bookmark), sao chép liên kết chia sẻ, và hiển thị hộp thoại báo cáo vi phạm.
  */
 
-import { Toast, showToast } from "./core.js?v=3.7";
+import { Toast, showToast } from "./core.js";
 import { formatCitation, renderQrSvg } from "./citation-share.js";
 
 const copyText = async (value) => {

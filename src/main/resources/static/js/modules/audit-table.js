@@ -1,4 +1,4 @@
-import { disposeAuditChart, renderAuditChart } from './audit-chart.js?v=3.0';
+import { disposeAuditChart, renderAuditChart } from './audit-chart.js';
 import {disposeDashboardCharts, renderDashboardCharts} from './audit-dashboard-charts.js?v=3.0';
 
 export function initAuditTable() {

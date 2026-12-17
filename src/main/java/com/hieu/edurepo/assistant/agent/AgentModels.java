@@ -207,11 +207,33 @@ public final class AgentModels {
             int toolCallsExecuted,
             int modelCallsExecuted,
             long totalDurationMs,
-            Map<String, Object> confirmationRequest
+            Map<String, Object> confirmationRequest,
+            List<com.hieu.edurepo.assistant.mentor.MentorDtos.StructuredBlock> structuredBlocks
     ) {
+        public AgentOutcome(
+                boolean handled,
+                String taskId,
+                ExecutionMode mode,
+                AgentState finalState,
+                String answerMarkdown,
+                String code,
+                String intent,
+                String source,
+                List<com.hieu.edurepo.assistant.dto.DocumentCardDto> documents,
+                List<AgentTraceStep> trace,
+                int toolCallsExecuted,
+                int modelCallsExecuted,
+                long totalDurationMs,
+                Map<String, Object> confirmationRequest
+        ) {
+            this(handled, taskId, mode, finalState, answerMarkdown, code, intent, source,
+                    documents, trace, toolCallsExecuted, modelCallsExecuted, totalDurationMs,
+                    confirmationRequest, List.of());
+        }
+
         public static AgentOutcome notHandled(ExecutionMode mode) {
             return new AgentOutcome(false, null, mode, AgentState.READY, null, null, null, null,
-                    List.of(), List.of(), 0, 0, 0L, null);
+                    List.of(), List.of(), 0, 0, 0L, null, List.of());
         }
     }
 }

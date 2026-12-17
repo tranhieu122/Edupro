@@ -11,7 +11,7 @@ export const ALLOWED_STRUCTURED_TYPES = new Set([
     "text", "table", "learning_roadmap", "learning_timeline",
     "career_comparison", "skill_assessment", "skill_chart",
     "resource_list", "learning_task", "tutor_lesson_card", "quiz", "checklist",
-    "progress", "suggested_actions", "memory_confirmation"
+    "progress", "suggested_actions", "memory_confirmation", "agent_trace"
 ]);
 
 export function validateStructuredBlock(block) {
@@ -237,53 +237,189 @@ function renderCareerComparison(title, payload) {
     return card;
 }
 
+function renderAgentTraceCard(title, payload) {
+    const steps = Array.isArray(payload.steps) ? payload.steps : [];
+    if (!steps.length) return null;
+    const details = document.createElement("details");
+    details.className = "mentor-agent-trace";
+
+    const finalState = String(payload.finalState || "COMPLETED");
+    const stateCls = finalState === "WAITING_FOR_CONFIRMATION" || finalState === "PARTIALLY_COMPLETED" || finalState === "CANCELLED"
+        ? "is-warn"
+        : (finalState === "FAILED" || finalState === "BLOCKED" || finalState === "TIMED_OUT")
+            ? "is-error"
+            : "is-done";
+    details.classList.add(stateCls);
+
+    const summary = document.createElement("summary");
+    summary.className = "mentor-agent-trace-summary";
+    const dot = el("span", "mentor-trace-dot");
+    dot.setAttribute("aria-hidden", "true");
+    const ms = Number(payload.totalDurationMs) || 0;
+    const timeLabel = ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+    const stateLabel = finalState === "WAITING_FOR_CONFIRMATION"
+        ? "Chờ xác nhận"
+        : finalState === "BLOCKED"
+            ? "Đã chặn theo quyền"
+            : finalState === "PARTIALLY_COMPLETED"
+                ? "Hoàn tất một phần"
+                : "Hoàn tất";
+    summary.append(
+        dot,
+        el("span", "mentor-trace-title", title || "Quá trình xử lý của AI Agent"),
+        el("span", "mentor-trace-meta", `${steps.length} bước · ${timeLabel} · ${stateLabel}`)
+    );
+    details.append(summary);
+
+    const list = el("ol", "mentor-agent-trace-list");
+    steps.forEach((st) => {
+        if (!st) return;
+        const stStatus = String(st.status || "SUCCESS").toUpperCase();
+        const itemCls = (stStatus === "SUCCESS" || stStatus === "PARTIAL")
+            ? "is-done"
+            : (stStatus === "WAITING_CONFIRMATION" || stStatus === "SKIPPED")
+                ? "is-warn"
+                : "is-error";
+        const li = el("li", `mentor-agent-trace-step ${itemCls}`);
+        const sDot = el("span", "mentor-trace-step-dot");
+        sDot.setAttribute("aria-hidden", "true");
+        const main = el("div", "mentor-trace-step-main");
+        main.append(el("span", "mentor-trace-step-label", st.labelVi || st.toolId || "Bước xử lý"));
+        const chips = [];
+        if (typeof st.resultCount === "number" && st.resultCount > 0) chips.push(`${st.resultCount} kết quả`);
+        if (st.source) chips.push(String(st.source));
+        if (typeof st.durationMs === "number") chips.push(`${st.durationMs}ms`);
+        if (chips.length) {
+            main.append(el("span", "mentor-trace-step-meta", chips.join(" · ")));
+        }
+        li.append(sDot, main);
+        list.append(li);
+    });
+    details.append(list);
+    return details;
+}
+
 function renderQuizCard(title, payload, handlers) {
     const card = el("section", "mentor-card mentor-quiz-card");
-    card.append(el("h4", "mentor-card-title", title || "Bài kiểm tra nhanh"));
-    const questions = payload.questions || [];
+    const head = el("div", "mentor-card-head");
+    head.append(el("h4", "mentor-card-title", title || "Bài kiểm tra nhanh"));
+    const questions = Array.isArray(payload.questions) ? payload.questions : [];
+    const isPractice = payload.mode === "practice"
+        || questions.some((q) => q && typeof q.correctIndex === "number");
+    if (isPractice && questions.length) {
+        head.append(el("span", "mentor-badge", `${questions.length} câu thực hành`));
+    }
+    card.append(head);
+
     const answers = new Map();
+    const questionEls = [];
+    const quizUid = `${payload.skillName || "s"}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
     questions.forEach((q, idx) => {
         const qBox = el("div", "mentor-quiz-question");
-        qBox.append(el("p", "mentor-quiz-prompt", `${idx + 1}. ${q.question}`));
+        const promptRow = el("div", "mentor-quiz-prompt-row");
+        promptRow.append(el("p", "mentor-quiz-prompt", `${idx + 1}. ${q.question}`));
+        if (q.sourceTitle && isSafeInternalUrl(q.sourceUrl)) {
+            const srcLink = el("a", "mentor-quiz-source-link", q.sourceTitle);
+            srcLink.href = q.sourceUrl;
+            srcLink.target = "_blank";
+            srcLink.rel = "noopener noreferrer";
+            promptRow.append(srcLink);
+        }
+        qBox.append(promptRow);
+
         const opts = el("div", "mentor-quiz-options");
+        const optNodes = [];
         (q.options || []).forEach((optText, oIdx) => {
             const label = el("label", "mentor-quiz-option");
             const radio = document.createElement("input");
             radio.type = "radio";
-            radio.name = `mentor-q-${payload.skillName || "s"}-${idx}-${Date.now()}`;
+            radio.name = `mentor-q-${quizUid}-${idx}`;
             radio.addEventListener("change", () => {
-                const weight = Array.isArray(q.weights) ? Number(q.weights[oIdx] ?? 50) : 50;
-                answers.set(idx, weight);
+                if (isPractice) {
+                    answers.set(idx, oIdx);
+                } else {
+                    const weight = Array.isArray(q.weights) ? Number(q.weights[oIdx] ?? 50) : 50;
+                    answers.set(idx, weight);
+                }
             });
             label.append(radio, el("span", "", optText));
             opts.append(label);
+            optNodes.push({ label, radio });
         });
         qBox.append(opts);
+        const explainEl = el("p", "mentor-quiz-explain", "");
+        explainEl.hidden = true;
+        qBox.append(explainEl);
         card.append(qBox);
+        questionEls.push({ q, optNodes, explainEl });
     });
 
-    const submitBtn = el("button", "mentor-action-btn", "Nộp đánh giá trình độ");
+    const actionRow = el("div", "mentor-actions-row");
+    const submitBtn = el("button", "mentor-action-btn", isPractice ? "Chấm điểm & lưu kết quả" : "Nộp đánh giá trình độ");
     submitBtn.type = "button";
+    actionRow.append(submitBtn);
     const resultEl = el("p", "mentor-quiz-result", "");
     resultEl.hidden = true;
+
     submitBtn.addEventListener("click", async () => {
         if (!questions.length || answers.size < questions.length) {
             resultEl.textContent = "Vui lòng chọn câu trả lời cho tất cả câu hỏi.";
             resultEl.hidden = false;
             return;
         }
+        submitBtn.disabled = true;
+        if (isPractice) {
+            let correctCount = 0;
+            const missedTopics = [];
+            questionEls.forEach(({ q, optNodes, explainEl }, idx) => {
+                const chosen = answers.get(idx);
+                const expected = Number(q.correctIndex);
+                const isRight = chosen === expected;
+                if (isRight) {
+                    correctCount++;
+                } else {
+                    missedTopics.push(q.concept || q.question);
+                }
+                optNodes.forEach(({ label, radio }, oIdx) => {
+                    radio.disabled = true;
+                    if (oIdx === expected) label.classList.add("is-correct");
+                    else if (oIdx === chosen && !isRight) label.classList.add("is-wrong");
+                });
+                const prefix = isRight ? "✓ Chính xác. " : "✕ Chưa chính xác. ";
+                explainEl.textContent = prefix + (q.explanation || "");
+                explainEl.classList.add(isRight ? "is-correct" : "is-wrong");
+                explainEl.hidden = false;
+            });
+            const pct = Math.round((correctCount * 100) / questions.length);
+            const ok = await handlers.onSubmitQuiz?.(payload.skillName || "Chuyên môn", pct);
+            resultEl.textContent = ok
+                ? `Kết quả: ${correctCount}/${questions.length} (${pct}%) — Đã lưu vào hồ sơ kỹ năng & bộ nhớ cá nhân.`
+                : `Kết quả: ${correctCount}/${questions.length} (${pct}%).`;
+            resultEl.hidden = false;
+            if (missedTopics.length && handlers.onSendPrompt) {
+                const reviewBtn = el("button", "mentor-action-btn is-secondary", "Ôn lại phần vừa làm sai");
+                reviewBtn.type = "button";
+                reviewBtn.addEventListener("click", () => {
+                    handlers.onSendPrompt(
+                        `Giải thích lại ngắn gọn kèm ví dụ cho các câu tôi làm sai về ${payload.skillName || "chủ đề trên"}: ${missedTopics.slice(0, 2).join("; ")}`
+                    );
+                });
+                actionRow.append(reviewBtn);
+            }
+            return;
+        }
+
         let sum = 0;
         answers.forEach((v) => { sum += v; });
         const avg = Math.round(sum / answers.size);
-        submitBtn.disabled = true;
         const ok = await handlers.onSubmitQuiz?.(payload.skillName || "Chuyên môn", avg);
         resultEl.textContent = ok
             ? `Đã ghi nhận đánh giá (${avg}/100) vào hồ sơ kỹ năng của bạn.`
             : `Điểm tự đánh giá của bạn: ${avg}/100.`;
         resultEl.hidden = false;
     });
-    card.append(submitBtn, resultEl);
+    card.append(actionRow, resultEl);
     if (payload.note) card.append(el("small", "mentor-disclaimer", payload.note));
     return card;
 }
@@ -315,6 +451,9 @@ export function renderStructuredBlocks(blocks, handlers = {}) {
             case "career_comparison":
             case "table":
                 node = renderCareerComparison(block.title, payload);
+                break;
+            case "agent_trace":
+                node = renderAgentTraceCard(block.title, payload);
                 break;
             case "quiz":
                 node = renderQuizCard(block.title, payload, handlers);

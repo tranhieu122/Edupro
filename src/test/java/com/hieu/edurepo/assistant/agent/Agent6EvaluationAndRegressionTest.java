@@ -128,7 +128,7 @@ class Agent6EvaluationAndRegressionTest {
 
     @Test
     void toolRegistryEnforcesAllowlistForbiddenBlockAndRoleFilteredDiscovery() {
-        assertEquals(16, registry.size(), "All 16 bounded Agent 6.0 tools should be registered");
+        assertEquals(18, registry.size(), "All 18 bounded Agent 6.0 tools should be registered");
 
         // Forbidden tools can NEVER be registered
         for (String forbiddenId : List.of("approve_document", "publish_document", "execute_sql", "run_shell", "delete_document")) {

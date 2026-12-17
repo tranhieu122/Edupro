@@ -77,6 +77,10 @@ public class AgentSecurityPolicy {
                 ToolPermissionLevel.READ_ONLY,
                 Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.RAG_AGENT, AgentIdentity.TOOL_AGENT),
                 ALL_AUTHENTICATED, RiskLevel.LOW, "Đề xuất tài liệu PUBLISHED phù hợp.");
+        register(map, AgentDeterministicTools.TOOL_GENERATE_PRACTICE_QUIZ, "Tạo bài kiểm tra thực hành từ học liệu EduRepo",
+                ToolPermissionLevel.READ_ONLY,
+                Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.RAG_AGENT, AgentIdentity.TOOL_AGENT),
+                ALL_AUTHENTICATED, RiskLevel.LOW, "Tạo bài trắc nghiệm chỉ đọc từ các tài liệu PUBLISHED đã xác minh.");
         register(map, AgentDeterministicTools.TOOL_EXPORT_REPORT, "Xuất dữ liệu báo cáo (CSV/JSON)",
                 ToolPermissionLevel.READ_ONLY,
                 Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT, AgentIdentity.NIGHT_AGENT),
@@ -153,6 +157,10 @@ public class AgentSecurityPolicy {
                 ToolPermissionLevel.REQUIRES_APPROVAL,
                 Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT),
                 ALL_AUTHENTICATED, RiskLevel.MEDIUM, "Bắt buộc người dùng xác nhận bản xem trước trước khi cập nhật hồ sơ học tập cá nhân.");
+        register(map, AgentDeterministicTools.TOOL_CREATE_STUDY_SCHEDULE, "Tạo & lưu lịch học tuần cá nhân (Cần xác nhận)",
+                ToolPermissionLevel.REQUIRES_APPROVAL,
+                Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT),
+                ALL_AUTHENTICATED, RiskLevel.MEDIUM, "Bắt buộc người dùng xác nhận bản xem trước trước khi lưu lịch học tuần.");
         register(map, AgentDeterministicTools.TOOL_SUBMIT_DOCUMENT_PREVIEW, "Tạo bản nháp nộp học liệu (Cần xác nhận)",
                 ToolPermissionLevel.REQUIRES_APPROVAL,
                 Set.of(AgentIdentity.CHAT_AGENT, AgentIdentity.TOOL_AGENT),

@@ -3,14 +3,23 @@
  * Tự động đăng ký các module tương tác, khởi tạo tooltip, modal popup và kết nối sự kiện giao diện.
  */
 
-import { initCoreUi, ready, setupCardReveal } from "./modules/core.js?v=3.7";
+import { initCoreUi, ready, setupCardReveal } from "./modules/core.js";
 import { initForms } from "./modules/forms.js?v=3.6";
 import { initNavigation, markActiveNavigation } from "./modules/navigation.js?v=3.5";
 import { initSidebarPjax } from "./modules/sidebar-pjax.js?v=1.0";
 
 const loadFeature = (selector, modulePath, initializer) => {
     if (!document.querySelector(selector)) return Promise.resolve();
-    return import(modulePath).then((module) => module[initializer]());
+    return import(modulePath)
+        .then((module) => {
+            if (typeof module?.[initializer] === "function") {
+                return module[initializer]();
+            }
+            return undefined;
+        })
+        .catch((err) => {
+            console.warn(`[EduRepo] Không thể tải module ${modulePath}:`, err?.message || err);
+        });
 };
 
 const initPageFeatures = () => {
@@ -64,8 +73,10 @@ ready(() => {
     document.addEventListener("load", event => {
         const image = event.target;
         if (!(image instanceof HTMLImageElement) || !image.classList.contains("document-cover-image")
-                || !new URL(image.src).pathname.endsWith("/cover")
-                || image.dataset.coverCheck === "done") return;
+                || !image.src || image.dataset.coverCheck === "done") return;
+        let pathname = "";
+        try { pathname = new URL(image.src, window.location.origin).pathname; } catch { return; }
+        if (!pathname.endsWith("/cover")) return;
         image.dataset.coverCheck = "done";
         const coverUrl = image.src;
         const check = async attempt => {

@@ -156,8 +156,16 @@ public class AgentTaskPlanner {
         if (isUpdateLearningPlanRequest(original, folded)) {
             return buildUpdateLearningPlanPlan(taskId, original, folded, maxTools);
         }
+        if (isCreateStudyScheduleRequest(folded)) {
+            return buildCreateStudySchedulePlan(taskId, original, folded, maxTools);
+        }
 
-        // 8. Personal Learning Profile + Recommended Next Documents (Scenario 4)
+        // 7b. Grounded Practice Quiz workflow (search -> retrieve -> generate interactive quiz)
+        if (properties.isMultiToolExecutionEnabled() && isPracticeQuizRequest(folded)) {
+            return buildPracticeQuizPlan(taskId, original, folded, maxTools);
+        }
+
+        // 8. Personal Learning Profile + Proactive Daily Study Brief + Recommended Next Documents (Scenario 4)
         if (isLearningProfileRecommendationRequest(folded)) {
             return buildLearningProfilePlan(taskId, original, folded, maxTools);
         }
@@ -190,7 +198,8 @@ public class AgentTaskPlanner {
         String q = QueryNormalizationService.fold(question);
         if (isExplicitInternetSearchRequest(q) || isSubmissionDraftRequest(q)
                 || isCreateCollectionRequest(question, q) || isBookmarkRequest(q)
-                || isUpdateLearningPlanRequest(question, q)) {
+                || isUpdateLearningPlanRequest(question, q)
+                || isCreateStudyScheduleRequest(q) || isPracticeQuizRequest(q)) {
             return false;
         }
         if (StudyActions.command(question)) return true;
@@ -522,6 +531,77 @@ public class AgentTaskPlanner {
                 "Confirmation-gated learning profile and plan update"));
     }
 
+    private PlanningOutcome buildCreateStudySchedulePlan(String taskId, String original, String folded, int maxTools) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        Matcher hm = Pattern.compile("\\b([1-5]?\\d)\\s*(?:gio|h)\\s*(?:/|moi\\s*)?tuan\\b").matcher(folded);
+        if (hm.find()) {
+            try {
+                int hours = Integer.parseInt(hm.group(1));
+                if (hours >= 2 && hours <= 60) args.put("hoursPerWeek", hours);
+            } catch (NumberFormatException ignored) {}
+        }
+        Matcher dm = Pattern.compile("\\b([2-7])\\s*(?:ngay|buoi)\\b").matcher(folded);
+        if (dm.find()) {
+            try {
+                args.put("daysPerWeek", Integer.parseInt(dm.group(1)));
+            } catch (NumberFormatException ignored) {}
+        }
+        String goal = extractUpdatedCareerGoal(original);
+        if (goal.isBlank()) {
+            String topic = extractTopicAfterKeywords(original);
+            if (!topic.isBlank()) goal = topic;
+        }
+        if (!goal.isBlank()) {
+            args.put("careerGoal", truncate(goal, 180));
+            args.put("focusTopic", truncate(goal, 120));
+        }
+        TaskStep step = new TaskStep("step_schedule", AgentDeterministicTools.TOOL_CREATE_STUDY_SCHEDULE,
+                args, List.of(), 4_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_3_SINGLE_TOOL,
+                List.of(step), maxTools, 0, "CREATE_STUDY_SCHEDULE_PREVIEW",
+                "Confirmation-gated weekly study schedule builder"));
+    }
+
+    private PlanningOutcome buildPracticeQuizPlan(String taskId, String original, String folded, int maxTools) {
+        int count = 3;
+        Matcher cm = Pattern.compile("\\b([2-5])\\s*(?:cau(?:\\s*hoi)?|questions?)\\b").matcher(folded);
+        if (cm.find()) {
+            try { count = Integer.parseInt(cm.group(1)); } catch (NumberFormatException ignored) {}
+        }
+        String topic = extractQuizTopic(original);
+        if (topic.isBlank()) topic = "Java";
+
+        Map<String, Object> searchArgs = new LinkedHashMap<>();
+        searchArgs.put("keyword", truncate(topic, 120));
+        searchArgs.put("sortBy", "relevance");
+        searchArgs.put("level", "beginner");
+        searchArgs.put("limit", 3);
+
+        TaskStep searchStep = new TaskStep("step_search", AgentDeterministicTools.TOOL_SEARCH_DOCUMENTS,
+                searchArgs, List.of(), 4_000L, false);
+        TaskStep retrieveStep = new TaskStep("step_retrieve", AgentDeterministicTools.TOOL_RETRIEVE_DOCUMENT_CHUNKS,
+                Map.of("query", truncate(topic, 140), "maxChunks", 4),
+                List.of("step_search"), 5_000L, true);
+        TaskStep quizStep = new TaskStep("step_quiz", AgentDeterministicTools.TOOL_GENERATE_PRACTICE_QUIZ,
+                Map.of("topic", truncate(topic, 120), "count", count,
+                        "searchStepId", "step_search", "retrieveStepId", "step_retrieve"),
+                List.of("step_search", "step_retrieve"), 3_000L, false);
+        return PlanningOutcome.planned(new TaskPlan(taskId, ExecutionMode.MODE_5_BOUNDED_AGENTIC,
+                List.of(searchStep, retrieveStep, quizStep), maxTools, 0, "PRACTICE_QUIZ_WORKFLOW",
+                "Search EduRepo docs, retrieve chunks, and build grounded interactive quiz"));
+    }
+
+    private static String extractQuizTopic(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String s = raw.strip()
+                .replaceAll("(?iu)^(?:hãy|hay|giúp tôi|giup toi|cho tôi|cho toi)?\\s*(?:tạo|tao|làm|lam|sinh|cho)?\\s*(?:một|mot)?\\s*(?:bài\\s*kiểm\\s*tra|bai\\s*kiem\\s*tra|bài\\s*trắc\\s*nghiệm|bai\\s*trac\\s*nghiem|quiz|kiểm\\s*tra\\s*kiến\\s*thức|kiem\\s*tra\\s*kien\\s*thuc|test\\s*nhanh)\\s*(?:nhanh|thực\\s*hành|thuc\\s*hanh|ôn\\s*tập|on\\s*tap)?\\s*(?:\\d+\\s*câu(?:\\s*hỏi)?)?\\s*(?:về|ve|chủ\\s*đề|chu\\s*de|môn|mon)?\\s*", "")
+                .replaceAll("(?iu)\\s+(?:dựa\\s+trên|dua\\s+tren|từ|tu|trong|ở|o)\\s+(?:tài\\s*liệu|tai\\s*lieu|học\\s*liệu|hoc\\s*lieu|kho|EduRepo).*$", "")
+                .replaceAll("(?iu)\\s+của\\s+tôi\\b.*$", "")
+                .replaceAll("[.,;?!]+$", "")
+                .strip();
+        return s.length() > 80 ? s.substring(0, 80).strip() : s;
+    }
+
     private static String extractCollectionName(String original) {
         Matcher qm = QUOTED_TITLE.matcher(original);
         if (qm.find()) {
@@ -617,10 +697,16 @@ public class AgentTaskPlanner {
         }
 
         String keyword = extractCatalogTopic(original);
+        boolean wantsStudyAdvice = folded.matches(".*(uu nhuoc|uu diem|nhuoc diem|hoc truoc|doc truoc|diem manh).*");
+        boolean wantsBeginner = wantsStudyAdvice
+                || folded.matches(".*\\b(nguoi moi|moi bat dau|co ban|nhap mon|tu dau|beginner)\\b.*");
         Map<String, Object> searchArgs = new LinkedHashMap<>();
         if (!keyword.isBlank()) searchArgs.put("keyword", truncate(keyword, 140));
         searchArgs.put("sortBy", sortBy);
         searchArgs.put("limit", limit);
+        if (wantsBeginner && "relevance".equals(sortBy)) {
+            searchArgs.put("level", "beginner");
+        }
 
         List<TaskStep> steps = new ArrayList<>();
         steps.add(new TaskStep("step_search", AgentDeterministicTools.TOOL_SEARCH_DOCUMENTS,
@@ -635,7 +721,7 @@ public class AgentTaskPlanner {
         if (wantsCompare) {
             steps.add(new TaskStep("step_compare", AgentDeterministicTools.TOOL_COMPARE_DOCUMENTS,
                     Map.of("sourceStepId", "step_search", "columns", selectComparisonColumns(folded),
-                            "studyAdvice", folded.matches(".*(uu nhuoc|uu diem|nhuoc diem|hoc truoc|doc truoc|diem manh).*")),
+                            "studyAdvice", wantsStudyAdvice),
                     List.of("step_search"), 3_000L, false));
         }
         if (wantsChart) {
@@ -760,12 +846,26 @@ public class AgentTaskPlanner {
                 || folded.contains("ho so hoc tap") || folded.matches(".*\\b\\d+\\s*(?:gio|h)\\s*(?:/|moi\\s*)?tuan\\b.*");
     }
 
+    public static boolean isCreateStudyScheduleRequest(String folded) {
+        if (folded == null || folded.isBlank()) return false;
+        if (studyMonths(folded) > 0) return false;
+        boolean asksSchedule = folded.matches(".*\\b(tao|luu|lap)\\s+lich\\s+hoc(?:\\s+tuan|\\s+hang\\s+tuan|\\s+tuan\\s+nay)\\b.*");
+        return asksSchedule && !folded.contains("tai lieu") && !folded.contains("giao trinh");
+    }
+
+    private static boolean isPracticeQuizRequest(String folded) {
+        if (folded == null || folded.isBlank()) return false;
+        if (folded.contains("lo trinh") || folded.contains("bo suu tap") || folded.contains("yeu thich")) return false;
+        return folded.matches(".*\\b(tao\\s+(?:bai\\s+)?(?:kiem\\s+tra|trac\\s+nghiem|quiz)|bai\\s+(?:kiem\\s+tra|trac\\s+nghiem)|kiem\\s+tra\\s+kien\\s+thuc|lam\\s+(?:bai\\s+)?quiz|quiz\\s+(?:nhanh|on\\s+tap|thuc\\s+hanh)|test\\s+nhanh)\\b.*");
+    }
+
     private static boolean isLearningProfileRecommendationRequest(String folded) {
         boolean mentionsProfile = folded.contains("ho so hoc tap") || folded.contains("learning profile")
                 || folded.contains("lo trinh cua toi");
         boolean asksNext = folded.contains("nen hoc") || folded.contains("tiep theo")
                 || folded.contains("de xuat") || folded.contains("goi y") || folded.contains("xem ho so");
-        return mentionsProfile && asksNext;
+        boolean proactiveDaily = folded.matches(".*\\b(hom nay(?:\\s+toi|\\s+minh)?\\s+(?:nen\\s+)?hoc\\s+gi|hom nay\\s+on\\s+(?:tap\\s+)?gi|tiep\\s+tuc\\s+hoc\\s+hom\\s+nay|goi\\s+y\\s+hoc\\s+hom\\s+nay|nen\\s+on\\s+tap\\s+gi)\\b.*");
+        return (mentionsProfile && asksNext) || proactiveDaily;
     }
 
     private static boolean isFollowUpChartOrCompare(String folded) {
@@ -851,6 +951,7 @@ public class AgentTaskPlanner {
         String s = raw.strip()
                 .replaceAll("(?iu)^(?:hãy|hay|giúp tôi|giup toi|cho tôi|cho toi)?\\s*(?:tìm|tim|chọn|chon|liệt kê|liet ke|top|xem)?\\s*(?:top\\s+)?\\d{0,2}\\s*(?:tài liệu|tai lieu|học liệu|hoc lieu|giáo trình|giao trinh)?\\s*(?:về|ve|chủ đề|chu de)?\\s*", "")
                 .replaceAll("(?iu)(?:,\\s*|\\s+(?:và|va|rồi|roi|kèm|kem)\\s+|\\s+)(?:có lượt tải|co luot tai|được tải|duoc tai|có đánh giá|co danh gia|được đánh giá|duoc danh gia|có lượt xem|co luot xem|cao nhất|cao nhat|nhiều nhất|nhieu nhat|mới nhất|moi nhat|so sánh|so sanh|vẽ biểu đồ|ve bieu do|biểu đồ|bieu do|xuất csv|xuat csv|xuất json|xuat json).*$", "")
+                .replaceAll("(?iu)\\s+(?:trong|ở|o|trên|tren|tại|tai)\\s+(?:kho(?:\\s+học\\s+liệu|\\s+tài\\s+liệu)?\\s*)?(?:EduRepo|hệ\\s+thống|he\\s+thong)\\b.*$", "")
                 .replaceAll("[.,;?!]+$", "")
                 .strip();
         if (s.length() > 80) s = s.substring(0, 80).strip();

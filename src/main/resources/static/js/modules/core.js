@@ -36,6 +36,127 @@ export const safeStorage = {
         } catch (error) {
             // Device preferences are optional when browser storage is unavailable.
         }
+    },
+
+    remove(key) {
+        try {
+            window.localStorage.removeItem(key);
+        } catch (error) {
+            // Ignore storage removal errors in restricted environments.
+        }
+    }
+};
+
+export const safeSessionStorage = {
+    get(key) {
+        try {
+            return window.sessionStorage.getItem(key);
+        } catch (error) {
+            return null;
+        }
+    },
+
+    set(key, value) {
+        try {
+            window.sessionStorage.setItem(key, value);
+        } catch (error) {
+            // Ignore private-mode / quota errors.
+        }
+    },
+
+    remove(key) {
+        try {
+            window.sessionStorage.removeItem(key);
+        } catch (error) {
+            // Ignore storage errors.
+        }
+    }
+};
+
+export const getCsrfHeaders = () => {
+    if (typeof document === "undefined") return {};
+    const token = document.querySelector('meta[name="_csrf"]')?.getAttribute("content");
+    const header = document.querySelector('meta[name="_csrf_header"]')?.getAttribute("content") || "X-CSRF-TOKEN";
+    return token ? { [header]: token } : {};
+};
+
+/**
+ * Bounded, CSRF-aware JSON fetch helper for EduRepo frontend modules.
+ * Guards against timeouts, network errors, and HTML login-redirect responses.
+ */
+export const fetchJsonSafe = async (url, options = {}) => {
+    const {
+        method = "GET",
+        headers = {},
+        body = undefined,
+        timeoutMs = 15000,
+        credentials = "same-origin",
+        signal: externalSignal = null
+    } = options;
+
+    const upperMethod = String(method || "GET").toUpperCase();
+    const mergedHeaders = { Accept: "application/json", ...headers };
+    if (upperMethod !== "GET" && upperMethod !== "HEAD" && upperMethod !== "OPTIONS") {
+        Object.assign(mergedHeaders, getCsrfHeaders());
+    }
+    let finalBody = body;
+    if (body !== undefined && body !== null && typeof body === "object"
+            && !(body instanceof FormData) && !(body instanceof URLSearchParams) && !(body instanceof Blob)) {
+        if (!mergedHeaders["Content-Type"]) mergedHeaders["Content-Type"] = "application/json";
+        finalBody = JSON.stringify(body);
+    }
+
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const onExternalAbort = () => controller?.abort(externalSignal?.reason);
+    if (externalSignal && controller) {
+        if (externalSignal.aborted) controller.abort(externalSignal.reason);
+        else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+    const timer = controller && timeoutMs > 0
+        ? setTimeout(() => controller.abort("timeout"), timeoutMs)
+        : null;
+
+    try {
+        const res = await fetch(url, {
+            method: upperMethod,
+            headers: mergedHeaders,
+            body: finalBody,
+            credentials,
+            signal: controller ? controller.signal : externalSignal || undefined
+        });
+        const ct = (res.headers?.get?.("Content-Type") || "").toLowerCase();
+        let data = null;
+        if (ct.includes("json")) {
+            try {
+                data = await res.json();
+            } catch (_) {
+                data = null;
+            }
+        }
+        if (!res.ok) {
+            const err = new Error((data && (data.detail || data.message)) || `Yêu cầu thất bại (${res.status}).`);
+            err.status = res.status;
+            err.code = data?.code || "HTTP_ERROR";
+            err.data = data;
+            throw err;
+        }
+        if (!ct.includes("json")) {
+            const err = new Error("Phiên đăng nhập có thể đã hết hạn hoặc máy chủ trả định dạng không hợp lệ.");
+            err.status = res.status;
+            err.code = "NON_JSON_RESPONSE";
+            throw err;
+        }
+        return data;
+    } catch (err) {
+        if (err && (err.name === "AbortError" || err === "timeout" || controller?.signal?.reason === "timeout")) {
+            const timeoutErr = new Error("Hết thời gian chờ phản hồi từ máy chủ.");
+            timeoutErr.code = "TIMEOUT";
+            throw timeoutErr;
+        }
+        throw err;
+    } finally {
+        if (timer) clearTimeout(timer);
+        if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
     }
 };
 
@@ -479,9 +600,32 @@ export const setupCardReveal = () => {
     cards.forEach((card) => observer.observe(card));
 };
 
+let networkStatusBound = false;
+
+const setupNetworkStatusWatcher = () => {
+    if (networkStatusBound || typeof window === "undefined") return;
+    networkStatusBound = true;
+    window.addEventListener("offline", () => {
+        Toast.warning("Mất kết nối mạng", "Một số thao tác sẽ tạm gián đoạn cho đến khi có mạng trở lại.", {
+            dedupeKey: "edurepo-network-status",
+            duration: 6000
+        });
+    });
+    window.addEventListener("online", () => {
+        Toast.success("Đã khôi phục kết nối", "Bạn có thể tiếp tục sử dụng EduRepo bình thường.", {
+            dedupeKey: "edurepo-network-status",
+            duration: 3000
+        });
+    });
+};
+
 export const initCoreUi = () => {
     window.EduRepo = window.EduRepo || {};
     window.EduRepo.Toast = Toast;
+    window.EduRepo.fetchJsonSafe = fetchJsonSafe;
+    window.EduRepo.getCsrfHeaders = getCsrfHeaders;
+    window.EduRepo.safeStorage = safeStorage;
+    window.EduRepo.safeSessionStorage = safeSessionStorage;
     setCurrentYear();
     ensureMainTarget();
     enhanceFileTypes();
@@ -493,4 +637,5 @@ export const initCoreUi = () => {
     enhanceStaticAccessibility();
     consumeFlashToasts();
     setupDownloadToasts();
+    setupNetworkStatusWatcher();
 };

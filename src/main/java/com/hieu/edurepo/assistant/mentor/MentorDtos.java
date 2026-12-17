@@ -15,7 +15,7 @@ public final class MentorDtos {
             "text", "table", "learning_roadmap", "learning_timeline",
             "career_comparison", "skill_assessment", "skill_chart",
             "resource_list", "learning_task", "quiz", "checklist",
-            "progress", "suggested_actions", "memory_confirmation"
+            "progress", "suggested_actions", "memory_confirmation", "agent_trace"
     );
 
     public record StructuredBlock(

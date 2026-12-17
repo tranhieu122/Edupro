@@ -107,4 +107,30 @@ class PersonalFactMemoryTest {
         assertTrue(service.answerPersonalRecall(42,question).orElseThrow().contains("chưa tìm thấy"));
         assertTrue(service.answerPersonalRecall(42,"Java có tính đa hình không?").isEmpty());
     }
+
+    @Test void recallsEditedAndDeletedTagWithHienTaiLaGiPhrasing() {
+        var settings = mock(UserMemorySettingsRepository.class);
+        var items = mock(UserMemoryItemRepository.class);
+        var service = new MemoryConsolidationService(settings, items, mock(MemorySummaryRepository.class),
+                mock(AiMemoryIndexRepository.class), new QuestionNormalizer(), mock(HybridMemoryRetrievalEngine.class));
+        when(settings.findById(42L)).thenReturn(Optional.of(new UserMemorySettingsEntity(42L)));
+
+        var edited = new UserMemoryItemEntity();
+        edited.setUserId(42L);
+        edited.setCategory(UserMemoryItemEntity.CAT_INTEREST_TOPIC);
+        edited.setMemoryKey("explicit:qa");
+        edited.setContent("QA_VERIFY_MEM2C: ôn Spring Security 6 giờ cuối tuần");
+        when(items.findByUserIdAndStatusOrderByUpdatedAtDesc(42L, UserMemoryItemEntity.STATUS_ACTIVE))
+                .thenReturn(List.of(edited));
+
+        String q = "Nhãn QA_VERIFY_MEM2C của tôi hiện tại là gì?";
+        String afterEdit = service.answerPersonalRecall(42, q).orElseThrow();
+        assertTrue(afterEdit.contains("Spring Security 6 giờ cuối tuần"), "Expected edited fact, got: " + afterEdit);
+
+        when(items.findByUserIdAndStatusOrderByUpdatedAtDesc(42L, UserMemoryItemEntity.STATUS_ACTIVE))
+                .thenReturn(List.of());
+        String afterDelete = service.answerPersonalRecall(42, q).orElseThrow();
+        assertTrue(afterDelete.contains("chưa tìm thấy"), "Expected not-found after delete, got: " + afterDelete);
+        assertFalse(afterDelete.contains("Spring Security"));
+    }
 }

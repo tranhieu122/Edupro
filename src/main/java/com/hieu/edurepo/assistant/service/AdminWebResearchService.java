@@ -968,13 +968,26 @@ public class AdminWebResearchService {
                 fetchOpenAlexWorks("https://api.openalex.org/works?search=" + encoded
                         + "&per-page=5&select=id,title,doi,primary_location,publication_year", perSourceTimeout));
 
-        List<PublicSearchHit> hits = new ArrayList<>();
-        for (var fut : List.of(officialDocs, viWiki, enWiki, openAlex)) {
-            try {
-                hits.addAll(fut.get(perSourceTimeout + 2L, TimeUnit.SECONDS));
-            } catch (Exception ignored) {
-                // Best-effort across multiple independent official public APIs
+        List<PublicSearchHit> officialHits = List.of();
+        try {
+            officialHits = officialDocs.get(perSourceTimeout + 2L, TimeUnit.SECONDS);
+        } catch (Exception ignored) {}
+
+        List<PublicSearchHit> hits = new ArrayList<>(officialHits);
+        if (officialHits.size() < 3) {
+            for (var fut : List.of(viWiki, enWiki, openAlex)) {
+                try {
+                    hits.addAll(fut.get(perSourceTimeout + 2L, TimeUnit.SECONDS));
+                } catch (Exception ignored) {
+                    // Best-effort across multiple independent official public APIs
+                }
             }
+        } else {
+            // Live-verified official developer docs already provide authoritative coverage;
+            // avoid diluting them with noisy academic DOI stubs.
+            viWiki.cancel(true);
+            enWiki.cancel(true);
+            openAlex.cancel(true);
         }
         telemetry.webSearchCalls.incrementAndGet();
 
@@ -1013,11 +1026,11 @@ public class AdminWebResearchService {
 
     private static final List<OfficialDocCandidate> OFFICIAL_DEVELOPER_DOCS = List.of(
             new OfficialDocCandidate("https://dev.java/learn/", Pattern.compile("\\b(java|oop|jdk|jvm|back[ -]?end)\\b"), "COURSE"),
-            new OfficialDocCandidate("https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview", Pattern.compile("\\b(http|https|rest|restful|api|web|back[ -]?end)\\b"), "DOCUMENTATION"),
-            new OfficialDocCandidate("https://spring.io/guides", Pattern.compile("\\b(spring|spring\\s*boot|java\\s*back[ -]?end|rest|back[ -]?end)\\b"), "DOCUMENTATION"),
-            new OfficialDocCandidate("https://junit.org/junit5/docs/current/user-guide/", Pattern.compile("\\b(junit|kiem thu|test|testing|java\\s*back[ -]?end|spring)\\b"), "DOCUMENTATION"),
-            new OfficialDocCandidate("https://docs.docker.com/get-started/", Pattern.compile("\\b(docker|container|deploy|deployment|trien khai|devops|back[ -]?end)\\b"), "DOCUMENTATION"),
             new OfficialDocCandidate("https://www.postgresql.org/docs/current/tutorial.html", Pattern.compile("\\b(sql|postgresql|postgres|database|csdl|jdbc|back[ -]?end)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview", Pattern.compile("\\b(http|https|rest|restful|api|web|back[ -]?end)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://docs.spring.io/spring-boot/index.html", Pattern.compile("\\b(spring|spring\\s*boot|java\\s*back[ -]?end|rest|back[ -]?end)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://junit.org/junit5/docs/current/user-guide/", Pattern.compile("\\b(junit|kiem thu|test|testing|java\\s*back[ -]?end|spring)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://docs.docker.com/learn/", Pattern.compile("\\b(docker|container|deploy|deployment|trien khai|devops|back[ -]?end)\\b"), "DOCUMENTATION"),
             new OfficialDocCandidate("https://roadmap.sh/backend", Pattern.compile("\\b(roadmap\\.sh|roadmap|lo trinh.*back[ -]?end|java\\s*back[ -]?end)\\b"), "DOCUMENTATION"),
             new OfficialDocCandidate("https://docs.python.org/3/tutorial/", Pattern.compile("\\b(python|data\\s*science)\\b"), "DOCUMENTATION")
     );
@@ -1032,7 +1045,7 @@ public class AdminWebResearchService {
                 .replaceAll("\\p{M}+", "").replace('đ', 'd');
         List<OfficialDocCandidate> matched = OFFICIAL_DEVELOPER_DOCS.stream()
                 .filter(c -> c.topicPattern().matcher(folded).find())
-                .limit(5)
+                .limit(6)
                 .toList();
         if (matched.isEmpty()) return List.of();
 

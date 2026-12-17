@@ -354,8 +354,9 @@ public class MemoryConsolidationService {
         if (overview) return active.stream().limit(limit).toList();
         Set<String> queryTokens = Arrays.stream(foldedQuery.split(" "))
                 .filter(t -> t.length() >= 2)
-                .filter(t -> !Set.of("toi","minh","ban","cua","la","gi","co","khong","nho","hay","rang",
-                        "ve","cho","da","con","nhac","lai","ghi","luu","duoc","nao","voi").contains(t))
+                .filter(t -> !Set.of("toi","minh","em","ban","cua","la","gi","co","khong","nho","hay","rang",
+                        "ve","cho","da","con","nhac","lai","ghi","luu","duoc","nao","voi",
+                        "hien","tai","bay","gio","dang","moi","nhat","nhan","ma","tag","the").contains(t))
                 .collect(Collectors.toSet());
         if (queryTokens.isEmpty()) return List.of();
 
@@ -664,7 +665,9 @@ public class MemoryConsolidationService {
     public Optional<String> answerPersonalRecall(long owner, String question) {
         String folded = normalizer.stripDiacritics(normalizer.normalize(question));
         boolean personal = folded.matches(".*\\b(toi|minh|em)\\b.*") || factText(question).matches("ban (?:con |da )?nho gi");
-        boolean recall = personal && folded.matches(".*(ban co nho|ban con nho|ban da nho|ban nho gi|nhac lai.*cua toi|toi da noi.*voi ban|toi da luu.*bo nho|da ghi nho|nho gi ve toi|nhac lai.*cua minh|(?:ma|nhan|so thich|ky nang|muc tieu).*cua toi la gi).*");
+        boolean recall = personal && folded.matches(
+                ".*(ban co nho|ban con nho|ban da nho|ban nho gi|nhac lai.*cua (?:toi|minh|em)|toi da noi.*voi ban|toi da luu.*bo nho|da ghi nho|nho gi ve (?:toi|minh|em)|(?:ma|nhan|tag|ghi chu|so thich|ky nang|muc tieu|lich hoc|thong tin).*cua (?:toi|minh|em)(?:\\s+(?:hien tai|bay gio|hien gio|moi nhat|dang))?\\s*(?:la gi|nhu the nao)).*"
+        );
         if (owner <= 0 || !recall) return Optional.empty();
         if (!isPersonalizationEnabled(owner) || !isConversationHistoryEnabled(owner))
             return Optional.of("Hiện tính năng ghi nhớ cá nhân đang tắt nên mình chưa tra lại được. Bạn có thể bật lại trong mục **Bộ nhớ cá nhân** nếu cần nhé.");

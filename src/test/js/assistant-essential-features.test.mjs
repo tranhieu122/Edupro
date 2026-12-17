@@ -8,6 +8,7 @@ import {
     stripMarkdownToPlainText
 } from '../../main/resources/static/js/assistant-export.js';
 import { renderMarkdown } from '../../main/resources/static/js/assistant-markdown.js';
+import { renderStructuredBlocks, ALLOWED_STRUCTURED_TYPES } from '../../main/resources/static/js/assistant-mentor.js';
 
 class MockEl {
     constructor(tag, text = '') {
@@ -155,4 +156,99 @@ test('mermaid fenced code block preserves raw diagram source with language-merma
     const code = all.find(e => e.tag === 'code');
     assert.equal(code.className, 'language-mermaid');
     assert.ok(code.textContent.includes('flowchart TD'));
+});
+
+test('renderStructuredBlocks renders agent_trace accordion and interactive practice quiz safely', async () => {
+    assert.ok(ALLOWED_STRUCTURED_TYPES.has('agent_trace'));
+    const origDoc = globalThis.document;
+    class MentorMockEl extends MockEl {
+        constructor(tag, text = '') {
+            super(tag, text);
+            this.classList = {
+                add: (...cls) => {
+                    this.className = `${this.className} ${cls.join(' ')}`.trim();
+                }
+            };
+        }
+    }
+    globalThis.document = {
+        createElement: tag => new MentorMockEl(tag),
+        createElementNS: (_ns, tag) => new MentorMockEl(tag),
+        createTextNode: text => new MentorMockEl('#text', text)
+    };
+    try {
+        let submittedSkill = null;
+        let submittedScore = null;
+        const container = renderStructuredBlocks([
+            {
+                type: 'agent_trace',
+                title: 'Quá trình xử lý của AI Agent',
+                payload: {
+                    finalState: 'COMPLETED',
+                    totalDurationMs: 1450,
+                    steps: [
+                        { stepId: 'step_search', toolId: 'search_documents', labelVi: 'Tìm tài liệu Java', status: 'SUCCESS', durationMs: 80, resultCount: 3, source: 'DATABASE' },
+                        { stepId: 'step_quiz', toolId: 'generate_practice_quiz', labelVi: 'Tạo bài kiểm tra', status: 'SUCCESS', durationMs: 12, resultCount: 2, source: 'LEARNING_AGENT' }
+                    ]
+                }
+            },
+            {
+                type: 'quiz',
+                title: 'Bài kiểm tra thực hành: Java OOP',
+                payload: {
+                    mode: 'practice',
+                    skillName: 'Java OOP',
+                    questions: [
+                        {
+                            question: 'Đóng gói (Encapsulation) dùng từ khóa nào cho thuộc tính?',
+                            options: ['private', 'public static'],
+                            correctIndex: 0,
+                            explanation: 'Thuộc tính private kết hợp getter/setter bảo vệ dữ liệu.',
+                            concept: 'Encapsulation',
+                            sourceTitle: 'Think Java',
+                            sourceUrl: '/view/331'
+                        },
+                        {
+                            question: 'So sánh nội dung String dùng gì?',
+                            options: ['==', '.equals()'],
+                            correctIndex: 1,
+                            explanation: '.equals() so sánh nội dung ký tự của chuỗi.',
+                            concept: 'String equals',
+                            sourceTitle: 'Intro Java',
+                            sourceUrl: '/view/330'
+                        }
+                    ]
+                }
+            }
+        ], {
+            onSubmitQuiz: async (skill, score) => {
+                submittedSkill = skill;
+                submittedScore = score;
+                return true;
+            },
+            onSendPrompt: () => {}
+        });
+
+        assert.ok(container);
+        const all = flatten(container);
+        assert.ok(all.some(e => e.tag === 'details' && e.className.includes('mentor-agent-trace')));
+        assert.ok(all.some(e => e.className === 'mentor-trace-step-label' && e.textContent === 'Tìm tài liệu Java'));
+
+        // Select right answer for Q1 (index 0) and wrong answer for Q2 (index 0 instead of 1) -> 50%
+        const radios = all.filter(e => e.tag === 'input' && e.type === 'radio');
+        assert.equal(radios.length, 4);
+        radios[0].events.change();
+        radios[2].events.change();
+
+        const submitBtn = all.find(e => e.tag === 'button' && e.textContent.includes('Chấm điểm'));
+        assert.ok(submitBtn);
+        await submitBtn.events.click();
+        assert.equal(submittedSkill, 'Java OOP');
+        assert.equal(submittedScore, 50);
+
+        const afterAll = flatten(container);
+        assert.ok(afterAll.some(e => e.tag === 'button' && e.textContent.includes('Ôn lại phần vừa làm sai')));
+    } finally {
+        globalThis.document = origDoc;
+    }
 });
