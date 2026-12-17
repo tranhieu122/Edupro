@@ -13,7 +13,7 @@ import {
 import {
     createVoiceVisualizer,
     playVoiceCue
-} from './assistant-voice-visualizer.js?v=2.1';
+} from './assistant-voice-visualizer.js?v=3.0';
 
 export {
     VOICE_STATES,

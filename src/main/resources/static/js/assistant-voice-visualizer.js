@@ -425,19 +425,19 @@ export function createVoiceVisualizer({ orbCanvas = null, waveCanvas = null, onL
             ctx.restore();
         }
 
-        // Core modern fluid mesh gradient
-        const shiftX = reduced ? -r * 0.2 : Math.cos(phaseAngle * 0.6) * r * 0.22;
-        const shiftY = reduced ? -r * 0.2 : Math.sin(phaseAngle * 0.5) * r * 0.22;
+        // Core deep-glass liquid-aurora sphere (Voice 3.0)
+        const shiftX = reduced ? -r * 0.16 : Math.cos(phaseAngle * 0.65) * r * 0.24;
+        const shiftY = reduced ? -r * 0.16 : Math.sin(phaseAngle * 0.52) * r * 0.24;
         const sphereGrad = ctx.createRadialGradient(
-            cx + shiftX - r * 0.24,
-            cy + shiftY - r * 0.24,
-            r * 0.12,
-            cx + r * 0.08,
-            cy + r * 0.12,
-            r * 1.08
+            cx + shiftX - r * 0.22,
+            cy + shiftY - r * 0.22,
+            r * 0.08,
+            cx + r * 0.06,
+            cy + r * 0.1,
+            r * 1.12
         );
         sphereGrad.addColorStop(0, palette.core[2]);
-        sphereGrad.addColorStop(0.54, palette.core[1]);
+        sphereGrad.addColorStop(0.52, palette.core[1]);
         sphereGrad.addColorStop(1, palette.core[0]);
 
         ctx.fillStyle = sphereGrad;
@@ -445,42 +445,72 @@ export function createVoiceVisualizer({ orbCanvas = null, waveCanvas = null, onL
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
 
-        // Soft internal luminous wave + subtle rim sheen (replaces plastic marble glare)
+        // Multi-layer fluid aurora mesh ribbons clipped inside the orb
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.clip();
 
-        const innerAura = ctx.createRadialGradient(
-            cx - shiftX * 0.65 + r * 0.22,
-            cy - shiftY * 0.65 + r * 0.26,
-            r * 0.04,
-            cx,
-            cy,
-            r * 0.96
-        );
-        innerAura.addColorStop(0, 'rgba(255, 255, 255, 0.26)');
-        innerAura.addColorStop(0.55, 'rgba(255, 255, 255, 0.05)');
-        innerAura.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = innerAura;
-        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        const blobAmp = r * (0.28 + level * 0.14);
+        const blobs = [
+            {
+                x: cx + Math.cos(phaseAngle * 0.9) * blobAmp,
+                y: cy + Math.sin(phaseAngle * 0.75) * blobAmp - r * 0.12,
+                rad: r * 0.82,
+                color: palette.core[2],
+                alpha: 0.55
+            },
+            {
+                x: cx - Math.cos(phaseAngle * 0.7 + 1.4) * blobAmp * 0.9,
+                y: cy + Math.sin(phaseAngle * 0.85 + 0.8) * blobAmp + r * 0.18,
+                rad: r * 0.76,
+                color: '#ffffff',
+                alpha: 0.24 + level * 0.16
+            },
+            {
+                x: cx + Math.sin(phaseAngle * 0.55 + 2.6) * blobAmp * 0.85,
+                y: cy - Math.cos(phaseAngle * 0.65 + 2.1) * blobAmp * 0.85,
+                rad: r * 0.72,
+                color: palette.core[0],
+                alpha: 0.42
+            }
+        ];
 
-        const topSheen = ctx.createLinearGradient(cx, cy - r, cx, cy + r * 0.15);
-        topSheen.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
-        topSheen.addColorStop(0.45, 'rgba(255, 255, 255, 0.06)');
+        for (const b of blobs) {
+            const g = ctx.createRadialGradient(b.x, b.y, r * 0.03, b.x, b.y, b.rad);
+            g.addColorStop(0, b.color);
+            g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.globalAlpha = b.alpha;
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.rad, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Soft top optical glass crescent + bottom bounce light
+        const topSheen = ctx.createLinearGradient(cx, cy - r, cx, cy + r * 0.05);
+        topSheen.addColorStop(0, 'rgba(255, 255, 255, 0.46)');
+        topSheen.addColorStop(0.42, 'rgba(255, 255, 255, 0.1)');
         topSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
         ctx.fillStyle = topSheen;
         ctx.beginPath();
-        ctx.ellipse(cx, cy - r * 0.42, r * 0.72, r * 0.42, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy - r * 0.44, r * 0.7, r * 0.36, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        const bottomRim = ctx.createRadialGradient(cx, cy + r * 0.85, r * 0.05, cx, cy + r * 0.7, r * 0.72);
+        bottomRim.addColorStop(0, 'rgba(255, 255, 255, 0.26)');
+        bottomRim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = bottomRim;
+        ctx.fillRect(cx - r, cy, r * 2, r);
         ctx.restore();
 
-        // Crisp subtle rim border for sharp finish on both light & dark surfaces
+        // Crisp luminous rim finish
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(cx, cy, r - 0.7, 0, Math.PI * 2);
+        ctx.arc(cx, cy, r - 0.8, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
     }
@@ -523,18 +553,23 @@ export function createVoiceVisualizer({ orbCanvas = null, waveCanvas = null, onL
             return;
         }
 
+        const barGrad = ctx.createLinearGradient(0, 0, 0, height);
+        barGrad.addColorStop(0, palette.core[2]);
+        barGrad.addColorStop(0.5, palette.core[1]);
+        barGrad.addColorStop(1, palette.core[0]);
+
         const center = (BAR_COUNT - 1) / 2;
         for (let i = 0; i < BAR_COUNT; i++) {
             const x = padX + i * step + (step - barWidth) / 2;
             const rawVal = displayBars[i];
-            const edgeFade = 0.42 + 0.58 * Math.cos((Math.abs(i - center) / Math.max(1, center)) * Math.PI * 0.45);
+            const edgeFade = 0.46 + 0.54 * Math.cos((Math.abs(i - center) / Math.max(1, center)) * Math.PI * 0.45);
             const h = hasRealSpectrum
-                ? Math.max(3.5, Math.min(maxBarHeight, 3.5 + rawVal * (maxBarHeight - 3.5) * edgeFade))
-                : 3.5;
+                ? Math.max(5, Math.min(maxBarHeight, 5 + rawVal * (maxBarHeight - 5) * edgeFade))
+                : 4.5;
             const y = midY - h / 2;
             const radius = barWidth / 2;
-            ctx.fillStyle = palette.bar;
-            ctx.globalAlpha = hasRealSpectrum ? (0.3 + Math.min(0.68, rawVal * 0.85)) * edgeFade : 0.24 * edgeFade;
+            ctx.fillStyle = barGrad;
+            ctx.globalAlpha = hasRealSpectrum ? (0.42 + Math.min(0.56, rawVal * 0.85)) * edgeFade : 0.36 * edgeFade;
             ctx.beginPath();
             if (typeof ctx.roundRect === 'function') {
                 ctx.roundRect(x, y, barWidth, h, radius);

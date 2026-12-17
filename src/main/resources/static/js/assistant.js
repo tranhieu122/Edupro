@@ -3,7 +3,7 @@
 import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, prepareStreamingMarkdown, renderDocumentCards, renderMarkdown, renderMermaidDiagrams, updateStreamingMarkdown } from './assistant-markdown.js?v=12.7';
 import { CHAT_SCOPES, isDocumentScope, numericDocumentId, requiresDocumentSession, resolveChatScope, scopeDescription } from './assistant-scope.js';
 import { Toast } from './modules/toast.js?v=1.1';
-import { mountAssistantVoice } from './assistant-voice.js?v=22.2';
+import { mountAssistantVoice } from './assistant-voice.js?v=22.3';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.3';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
 import { renderStructuredBlocks } from './assistant-mentor.js?v=10.1';
