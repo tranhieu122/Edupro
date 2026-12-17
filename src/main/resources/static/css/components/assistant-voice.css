@@ -1304,18 +1304,9 @@
     letter-spacing: -0.02em;
 }
 
-.edurepo-voice-provider-chip {
-    font-size: 0.7rem;
-    font-weight: 500;
-    opacity: 0.85;
-}
-
+.edurepo-voice-provider-chip,
 .edurepo-voice-mic-live-badge {
-    padding: 4px 10px;
-    border: 1px solid rgba(16, 185, 129, 0.2);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.005em;
+    display: none !important;
 }
 
 .edurepo-voice-header-btn,

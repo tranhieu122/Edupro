@@ -44,6 +44,7 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
     private final UserRepository users;
     private final MeterRegistry metrics;
     private final VoiceTelemetry telemetry;
+    private final VoiceTranscriptPostProcessor postProcessor;
     private final Semaphore slots;
     private final ExecutorService workers;
     private final ConcurrentHashMap<Long, VoiceSession> sessionsByUser = new ConcurrentHashMap<>();
@@ -52,6 +53,14 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
     public VoiceWebSocketHandler(VoiceProperties properties, VoskModelManager models,
             WhisperLocalService whisper, ObjectMapper json, UserRepository users,
             MeterRegistry metrics, VoiceTelemetry telemetry) {
+        this(properties, models, whisper, json, users, metrics, telemetry, new VoiceTranscriptPostProcessor());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public VoiceWebSocketHandler(VoiceProperties properties, VoskModelManager models,
+            WhisperLocalService whisper, ObjectMapper json, UserRepository users,
+            MeterRegistry metrics, VoiceTelemetry telemetry,
+            VoiceTranscriptPostProcessor postProcessor) {
         this.properties = properties;
         this.models = models;
         this.whisper = whisper;
@@ -59,6 +68,7 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         this.users = users;
         this.metrics = metrics;
         this.telemetry = telemetry;
+        this.postProcessor = postProcessor != null ? postProcessor : new VoiceTranscriptPostProcessor();
         this.slots = new Semaphore(properties.getMaxConcurrentSessions());
         this.workers = Executors.newFixedThreadPool(properties.getMaxConcurrentSessions(), task -> {
             Thread thread = new Thread(task, "edurepo-voice-recognition");
@@ -109,6 +119,10 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         try { command = json.readTree(message.getPayload()); }
         catch (Exception exception) { sendError(context, "INVALID_COMMAND"); return; }
         String type = command.path("type").asString("");
+        if ("PING".equals(type)) {
+            send(context, "PONG", null, Map.of("ts", System.currentTimeMillis()));
+            return;
+        }
         String recognitionId = command.path("recognitionId").asString("");
         if (!validId(recognitionId)) { sendError(context, "INVALID_RECOGNITION_ID"); return; }
         switch (type) {
@@ -166,7 +180,7 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         context.stopRequested.set(false);
         context.startedNanos = System.nanoTime();
         context.lastFrameNanos = context.startedNanos;
-        telemetry.start();
+        telemetry.start(chosenProvider);
         active.incrementAndGet();
         try {
             if ("WHISPER_LOCAL".equals(chosenProvider)) {
@@ -197,13 +211,15 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         String id = context.recognitionId;
         int maxAudioBytes = properties.getMaxRecordingSeconds() * properties.getSampleRate() * 2;
         java.io.ByteArrayOutputStream pcmBuffer = new java.io.ByteArrayOutputStream(Math.min(maxAudioBytes, 160_000));
+        VoiceAudioProcessor.AdaptiveVad vad = new VoiceAudioProcessor.AdaptiveVad(properties.getSilenceTimeoutMs());
         long processedBytes = 0;
+        boolean autoEndpointed = false;
         try {
             if (!whisper.available()) {
                 sendError(context, "WHISPER_UNAVAILABLE");
                 return;
             }
-            send(context, "RECOGNITION_STARTED", id, Map.of("provider", "WHISPER_LOCAL"));
+            send(context, "RECOGNITION_STARTED", id, Map.of("provider", "WHISPER_LOCAL", "vadEnabled", true));
             boolean shouldTranscribe = false;
             while (context.recording.get()) {
                 if (!validSession(context)) {
@@ -242,15 +258,38 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
                     pcmBuffer.write(frame, 0, toWrite);
                     processedBytes += toWrite;
                 }
+                if (vad.acceptFrame(frame, properties.getSampleRate())) {
+                    autoEndpointed = true;
+                    shouldTranscribe = true;
+                    telemetry.autoEndpoint();
+                    break;
+                }
                 if (context.stopRequested.get() && context.frames.isEmpty()) {
                     shouldTranscribe = true;
                     break;
                 }
             }
             if (shouldTranscribe) {
-                String text = whisper.transcribePcm16(pcmBuffer.toByteArray(), properties.getSampleRate(), context.language);
-                send(context, "FINAL_TRANSCRIPT", id, Map.of("text", text));
-                send(context, "RECOGNITION_STOPPED", id, Map.of());
+                byte[] rawAudio = pcmBuffer.toByteArray();
+                String usedProvider = "WHISPER_LOCAL";
+                String text;
+                try {
+                    text = whisper.transcribePcm16(rawAudio, properties.getSampleRate(), context.language);
+                } catch (Exception whisperErr) {
+                    if (models.available() && rawAudio.length >= 320) {
+                        telemetry.failover();
+                        usedProvider = "VOSK_LOCAL";
+                        text = transcribeBufferWithVosk(rawAudio);
+                    } else {
+                        throw whisperErr;
+                    }
+                }
+                String normalized = postProcessor.normalize(text);
+                send(context, "FINAL_TRANSCRIPT", id, Map.of(
+                        "text", normalized,
+                        "provider", usedProvider,
+                        "autoEndpointed", autoEndpointed));
+                send(context, "RECOGNITION_STOPPED", id, Map.of("autoEndpointed", autoEndpointed));
                 metrics.counter("edurepo.voice.recognitions", "result", "completed").increment();
                 telemetry.complete(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - context.startedNanos),
                         processedBytes / (properties.getSampleRate() * 2.0));
@@ -265,14 +304,32 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         }
     }
 
+    private String transcribeBufferWithVosk(byte[] pcm16) throws IOException {
+        StringBuilder out = new StringBuilder();
+        try (Recognizer recognizer = models.newRecognizer()) {
+            byte[] boosted = VoiceAudioProcessor.normalizePcm16Gain(pcm16);
+            int chunk = 4096;
+            for (int off = 0; off < boosted.length; off += chunk) {
+                int len = Math.min(chunk, boosted.length - off);
+                byte[] slice = java.util.Arrays.copyOfRange(boosted, off, off + len);
+                if (recognizer.acceptWaveForm(slice, slice.length)) {
+                    append(out, text(recognizer.getResult(), "text"));
+                }
+            }
+            append(out, text(recognizer.getFinalResult(), "text"));
+        }
+        return out.toString().trim();
+    }
+
     private void recognize(VoiceSession context) {
         String id = context.recognitionId;
         StringBuilder transcript = new StringBuilder();
         String lastPartialSent = "";
+        VoiceAudioProcessor.AdaptiveVad vad = new VoiceAudioProcessor.AdaptiveVad(properties.getSilenceTimeoutMs());
         long processedBytes = 0;
         long lastPartial = 0;
         try (Recognizer recognizer = models.newRecognizer()) {
-            send(context, "RECOGNITION_STARTED", id, Map.of("provider", "VOSK_LOCAL"));
+            send(context, "RECOGNITION_STARTED", id, Map.of("provider", "VOSK_LOCAL", "vadEnabled", true));
             while (context.recording.get()) {
                 if (!validSession(context)) {
                     sendError(context, "SESSION_EXPIRED");
@@ -288,7 +345,7 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
                 if (frame == null) {
                     if (context.stopRequested.get()) {
                         append(transcript, text(recognizer.getFinalResult(), "text"));
-                        send(context, "FINAL_TRANSCRIPT", id, Map.of("text", transcript.toString().trim()));
+                        send(context, "FINAL_TRANSCRIPT", id, Map.of("text", postProcessor.normalize(transcript.toString().trim())));
                         send(context, "RECOGNITION_STOPPED", id, Map.of());
                         metrics.counter("edurepo.voice.recognitions", "result", "completed").increment();
                         telemetry.complete(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - context.startedNanos),
@@ -307,7 +364,7 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
                 }
                 if (frame == STOP) {
                     append(transcript, text(recognizer.getFinalResult(), "text"));
-                    send(context, "FINAL_TRANSCRIPT", id, Map.of("text", transcript.toString().trim()));
+                    send(context, "FINAL_TRANSCRIPT", id, Map.of("text", postProcessor.normalize(transcript.toString().trim())));
                     send(context, "RECOGNITION_STOPPED", id, Map.of());
                     metrics.counter("edurepo.voice.recognitions", "result", "completed").increment();
                     telemetry.complete(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - context.startedNanos),
@@ -331,10 +388,16 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
                     }
                     lastPartial = System.nanoTime();
                 }
-                if (context.stopRequested.get() && context.frames.isEmpty()) {
+                boolean vadEnd = vad.acceptFrame(frame, properties.getSampleRate());
+                if (vadEnd) {
+                    telemetry.autoEndpoint();
+                }
+                if (vadEnd || (context.stopRequested.get() && context.frames.isEmpty())) {
                     append(transcript, text(recognizer.getFinalResult(), "text"));
-                    send(context, "FINAL_TRANSCRIPT", id, Map.of("text", transcript.toString().trim()));
-                    send(context, "RECOGNITION_STOPPED", id, Map.of());
+                    send(context, "FINAL_TRANSCRIPT", id, Map.of(
+                            "text", postProcessor.normalize(transcript.toString().trim()),
+                            "autoEndpointed", vadEnd));
+                    send(context, "RECOGNITION_STOPPED", id, Map.of("autoEndpointed", vadEnd));
                     metrics.counter("edurepo.voice.recognitions", "result", "completed").increment();
                     telemetry.complete(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - context.startedNanos),
                             processedBytes / (properties.getSampleRate() * 2.0));

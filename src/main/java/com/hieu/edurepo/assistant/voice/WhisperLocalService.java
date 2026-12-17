@@ -35,12 +35,22 @@ public class WhisperLocalService {
     private final VoiceProperties properties;
     private final ObjectMapper json;
     private final HttpClient http;
+    private final VoiceTranscriptPostProcessor postProcessor;
     private Process serverProcess;
     private long serverStartMillis;
+    private volatile int consecutiveFailures;
+    private volatile long circuitOpenUntilNanos;
 
     public WhisperLocalService(VoiceProperties properties, ObjectMapper json) {
+        this(properties, json, new VoiceTranscriptPostProcessor());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public WhisperLocalService(VoiceProperties properties, ObjectMapper json,
+                               VoiceTranscriptPostProcessor postProcessor) {
         this.properties = properties;
         this.json = json;
+        this.postProcessor = postProcessor != null ? postProcessor : new VoiceTranscriptPostProcessor();
         this.http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3))
                 .build();
@@ -86,6 +96,26 @@ public class WhisperLocalService {
         return serverStartMillis;
     }
 
+    public boolean isServerWarm() {
+        return serverProcess != null && serverProcess.isAlive() && !isCircuitOpen();
+    }
+
+    public boolean isCircuitOpen() {
+        return circuitOpenUntilNanos > 0L && System.nanoTime() < circuitOpenUntilNanos;
+    }
+
+    private void recordServerSuccess() {
+        consecutiveFailures = 0;
+        circuitOpenUntilNanos = 0L;
+    }
+
+    private void recordServerFailure() {
+        int fails = ++consecutiveFailures;
+        if (fails >= 3) {
+            circuitOpenUntilNanos = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+        }
+    }
+
     @EventListener(ApplicationReadyEvent.class)
     public void warmUpServerAsync() {
         if (!available() || !Files.isRegularFile(binaryPath())) return;
@@ -105,22 +135,26 @@ public class WhisperLocalService {
         if (pcm16Mono == null || pcm16Mono.length < 320) return "";
         byte[] trimmed = trimSilence(pcm16Mono, sampleRate);
         if (trimmed.length < 320) return "";
-        byte[] wav = wrapPcm16AsWav(trimmed, sampleRate);
+        byte[] normalized = VoiceAudioProcessor.normalizePcm16Gain(trimmed);
+        byte[] wav = wrapPcm16AsWav(normalized, sampleRate);
         String lang = normalizeLang(languageTag);
 
-        if (Files.isRegularFile(binaryPath())) {
+        if (Files.isRegularFile(binaryPath()) && !isCircuitOpen()) {
             try {
                 ensureServerRunning();
-                return transcribeViaServer(wav, lang);
+                String result = postProcessor.normalize(transcribeViaServer(wav, lang));
+                recordServerSuccess();
+                return result;
             } catch (Exception serverFailure) {
+                recordServerFailure();
                 if (Files.isRegularFile(cliPath())) {
-                    return transcribeViaCli(wav, lang);
+                    return postProcessor.normalize(transcribeViaCli(wav, lang));
                 }
                 if (serverFailure instanceof IOException ioe) throw ioe;
                 throw new IOException("Whisper server transcription failed", serverFailure);
             }
         }
-        return transcribeViaCli(wav, lang);
+        return postProcessor.normalize(transcribeViaCli(wav, lang));
     }
 
     private synchronized void ensureServerRunning() throws IOException {

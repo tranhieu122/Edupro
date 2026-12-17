@@ -365,7 +365,7 @@ export function mountAssistantVoice({
     if (!document.querySelector('link[data-assistant-voice-style]')) {
         const sheet = document.createElement('link');
         sheet.rel = 'stylesheet';
-        sheet.href = '/css/components/assistant-voice.css?v=22.0';
+        sheet.href = '/css/components/assistant-voice.css?v=22.1';
         sheet.dataset.assistantVoiceStyle = '';
         document.head.append(sheet);
     }

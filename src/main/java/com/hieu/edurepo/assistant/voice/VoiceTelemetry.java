@@ -21,6 +21,9 @@ public class VoiceTelemetry {
     private LocalDate date;
     private long completed;
     private long voskStarts;
+    private long whisperStarts;
+    private long autoEndpointed;
+    private long failovers;
     private long failed;
     private long fallback;
     private long rejected;
@@ -42,7 +45,7 @@ public class VoiceTelemetry {
         LocalDate now = LocalDate.now(clock.withZone(zone));
         if (date.equals(now)) return;
         date = now;
-        completed = voskStarts = failed = fallback = rejected = disconnected = 0;
+        completed = voskStarts = whisperStarts = autoEndpointed = failovers = failed = fallback = rejected = disconnected = 0;
         audioSeconds = 0;
         java.util.Arrays.fill(hourly, 0);
         latencies.clear();
@@ -50,9 +53,32 @@ public class VoiceTelemetry {
     }
 
     public synchronized void start() {
+        start("VOSK_LOCAL");
+    }
+
+    public synchronized void start(String provider) {
         rollover();
-        voskStarts++;
-        registry.counter("edurepo.voice.started", "provider", "vosk_local").increment();
+        String tag;
+        if ("WHISPER_LOCAL".equalsIgnoreCase(provider)) {
+            whisperStarts++;
+            tag = "whisper_local";
+        } else {
+            voskStarts++;
+            tag = "vosk_local";
+        }
+        registry.counter("edurepo.voice.started", "provider", tag).increment();
+    }
+
+    public synchronized void autoEndpoint() {
+        rollover();
+        autoEndpointed++;
+        registry.counter("edurepo.voice.auto_endpoint").increment();
+    }
+
+    public synchronized void failover() {
+        rollover();
+        failovers++;
+        registry.counter("edurepo.voice.failover").increment();
     }
 
     public synchronized void complete(long millis, double seconds) {
@@ -101,6 +127,9 @@ public class VoiceTelemetry {
                 Map.entry("date", date.toString()),
                 Map.entry("completed", completed),
                 Map.entry("voskStarts", voskStarts),
+                Map.entry("whisperStarts", whisperStarts),
+                Map.entry("autoEndpointed", autoEndpointed),
+                Map.entry("failovers", failovers),
                 Map.entry("failed", failed),
                 Map.entry("fallback", fallback),
                 Map.entry("rejected", rejected),
@@ -108,7 +137,8 @@ public class VoiceTelemetry {
                 Map.entry("audioSeconds", Math.round(audioSeconds)),
                 Map.entry("completionRate", total == 0 ? 0 : Math.round(completed * 100.0 / total)),
                 Map.entry("errorRate", total == 0 ? 0 : Math.round(failed * 100.0 / total)),
-                Map.entry("fallbackRate", voskStarts + fallback == 0 ? 0 : Math.round(fallback * 100.0 / (voskStarts + fallback))),
+                Map.entry("fallbackRate", (voskStarts + whisperStarts + fallback) == 0 ? 0
+                        : Math.round(fallback * 100.0 / (voskStarts + whisperStarts + fallback))),
                 Map.entry("trend", trend),
                 Map.entry("latencyBuckets", latencyBuckets),
                 Map.entry("errorGroups", new java.util.LinkedHashMap<>(errors)),
