@@ -422,21 +422,220 @@ body.edurepo-assistant-page {
 }
 
 /* ==========================================================================
-   3. Pure Blank Empty Canvas (Zero Text When Empty / New Conversation)
+   3. Flagship Centered Empty Canvas (Greeting + Composer Centered Together)
    ========================================================================== */
-.edurepo-assistant-layout .edurepo-welcome-block {
-    flex: 1 1 auto;
-    min-height: 0;
-    max-width: none;
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    display: block;
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) {
+    position: relative;
+    justify-content: center !important;
+    align-items: center;
+    padding-bottom: clamp(52px, 10vh, 118px);
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden]))::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 44%;
+    width: min(680px, 88vw);
+    height: 300px;
+    transform: translate(-50%, -50%);
+    border-radius: 999px;
+    background: radial-gradient(ellipse at center, rgba(37, 99, 235, 0.075) 0%, rgba(14, 165, 233, 0.03) 44%, transparent 72%);
+    filter: blur(26px);
     pointer-events: none;
+    z-index: 0;
+}
+
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block[data-period="morning"]:not([hidden]))::before,
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block[data-period="noon"]:not([hidden]))::before {
+    background: radial-gradient(ellipse at center, rgba(245, 158, 11, 0.085) 0%, rgba(56, 189, 248, 0.035) 45%, transparent 72%);
+}
+
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block[data-period="afternoon"]:not([hidden]))::before {
+    background: radial-gradient(ellipse at center, rgba(249, 115, 22, 0.08) 0%, rgba(59, 130, 246, 0.03) 45%, transparent 72%);
+}
+
+/* Collapse messages container completely while welcome is visible (handles Thymeleaf whitespace) */
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) > .edurepo-messages-container {
+    display: none !important;
+}
+
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) > .edurepo-composer-wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: min(100%, 700px) !important;
+    width: 100%;
+    padding: 0 clamp(16px, 2.5vw, 24px);
+    background: transparent !important;
+}
+
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) .edurepo-capsule-input-box {
+    min-height: 58px !important;
+    padding: 10px 12px 10px 15px !important;
+    border-radius: 28px !important;
+    border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    box-shadow:
+        0 18px 42px -12px rgba(15, 23, 42, 0.09),
+        0 4px 12px -2px rgba(15, 23, 42, 0.045),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) .edurepo-capsule-input-box:focus-within {
+    border-color: rgba(37, 99, 235, 0.42) !important;
+    box-shadow:
+        0 0 0 4px rgba(37, 99, 235, 0.09),
+        0 20px 46px -12px rgba(37, 99, 235, 0.14),
+        0 4px 12px -2px rgba(15, 23, 42, 0.05) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden]))::before {
+    background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.14) 0%, rgba(14, 165, 233, 0.045) 45%, transparent 72%);
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) .edurepo-capsule-input-box {
+    background: rgba(24, 27, 36, 0.94) !important;
+    border-color: rgba(255, 255, 255, 0.11) !important;
+    box-shadow:
+        0 22px 48px -12px rgba(0, 0, 0, 0.5),
+        0 4px 14px rgba(0, 0, 0, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+.edurepo-assistant-layout .edurepo-welcome-block {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    min-height: 0;
+    max-width: min(100%, 700px) !important;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 24px 30px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    pointer-events: none;
+    user-select: none;
 }
 
 .edurepo-assistant-layout .edurepo-welcome-block[hidden] {
     display: none !important;
+}
+
+.edurepo-welcome-copy {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    max-width: 620px;
+    font-family: "Be Vietnam Pro", var(--er-rich-font-sans, system-ui), -apple-system, sans-serif;
+}
+
+.edurepo-welcome-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 13px 5px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
+    backdrop-filter: blur(8px);
+    animation: er-welcome-fade 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.edurepo-welcome-period-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #2563eb;
+    line-height: 1;
+}
+
+.edurepo-welcome-block[data-period="morning"] .edurepo-welcome-period-icon,
+.edurepo-welcome-block[data-period="noon"] .edurepo-welcome-period-icon {
+    color: #d97706;
+}
+
+.edurepo-welcome-block[data-period="afternoon"] .edurepo-welcome-period-icon {
+    color: #ea580c;
+}
+
+.edurepo-welcome-block[data-period="night"] .edurepo-welcome-period-icon {
+    color: #0284c7;
+}
+
+.edurepo-welcome-greeting {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 500;
+    letter-spacing: 0.005em;
+    color: #334155;
+}
+
+.edurepo-welcome-prompt {
+    margin: 0;
+    font-size: clamp(1.9rem, 3.1vw, 2.55rem);
+    font-weight: 600;
+    letter-spacing: -0.034em;
+    line-height: 1.2;
+    color: #09090b;
+    text-wrap: balance;
+    animation: er-welcome-fade 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+}
+
+.edurepo-welcome-sub {
+    margin: -2px 0 0;
+    max-width: 44ch;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    line-height: 1.55;
+    color: #64748b;
+    text-wrap: balance;
+    animation: er-welcome-fade 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-welcome-eyebrow {
+    background: rgba(24, 27, 36, 0.78);
+    border-color: rgba(255, 255, 255, 0.09);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-welcome-greeting {
+    color: #cbd5e1;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-welcome-prompt {
+    color: #fafafa;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-welcome-sub {
+    color: #94a3b8;
+}
+
+@keyframes er-welcome-fade {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .edurepo-welcome-eyebrow,
+    .edurepo-welcome-prompt,
+    .edurepo-welcome-sub {
+        animation: none;
+    }
 }
 
 /* ==========================================================================
@@ -3028,4 +3227,1450 @@ dialog.er-source-dialog::backdrop,
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .mentor-guide-checklist-wrap {
     border-top-color: #2b3040;
+}
+
+/* ==========================================================================
+   Sidebar 7.0 — Clean Linear / ChatGPT Executive Polish (Zero Purple Slop)
+   ========================================================================== */
+.assistant-layout.edurepo-assistant-layout {
+    grid-template-columns: 264px minmax(0, 1fr);
+}
+
+.assistant-history.edurepo-sidebar {
+    background: #f8f9fb !important;
+    border-right: 1px solid rgba(15, 23, 42, 0.07) !important;
+    padding: 12px 10px 10px !important;
+    font-family: "Be Vietnam Pro", var(--er-rich-font-sans, system-ui), -apple-system, sans-serif;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-sidebar-heading-row {
+    padding: 2px 8px 8px;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-sidebar-heading-row strong {
+    font-size: 0.7rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #94a3b8 !important;
+}
+
+/* Clean Elevated New Chat Action (replaces heavy black block) */
+.assistant-history.edurepo-sidebar .edurepo-new-chat-wrap {
+    margin: 0 0 6px !important;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn {
+    width: 100%;
+    min-height: 36px !important;
+    height: 36px;
+    padding: 0 11px !important;
+    justify-content: flex-start !important;
+    gap: 8px;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid rgba(15, 23, 42, 0.1) !important;
+    border-radius: 10px !important;
+    font-size: 0.825rem !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.01em;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn svg {
+    width: 15px;
+    height: 15px;
+    color: #2563eb !important;
+    flex-shrink: 0;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn:hover {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: rgba(37, 99, 235, 0.34) !important;
+    transform: none !important;
+    box-shadow: 0 3px 10px -4px rgba(15, 23, 42, 0.1) !important;
+}
+
+/* Monochrome Ghost Nav Item for Personal Memory (overrides legacy purple !important) */
+.assistant-history.edurepo-sidebar .edurepo-memory-trigger-wrap {
+    margin: 0 0 8px !important;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-memory-trigger-btn {
+    margin-top: 0 !important;
+    width: 100%;
+    min-height: 34px !important;
+    height: 34px;
+    padding: 0 11px !important;
+    justify-content: flex-start !important;
+    gap: 8px;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: 9px !important;
+    color: #475569 !important;
+    font-size: 0.82rem !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    transition: background-color 130ms ease, color 130ms ease !important;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-memory-trigger-btn svg {
+    width: 15px;
+    height: 15px;
+    color: #64748b !important;
+    flex-shrink: 0;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-memory-trigger-btn:hover {
+    background: rgba(15, 23, 42, 0.05) !important;
+    border-color: transparent !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-memory-trigger-btn:hover svg {
+    color: #0f172a !important;
+}
+
+/* Subtle Inset Sidebar Search */
+.assistant-history.edurepo-sidebar .edurepo-history-search-wrap {
+    margin: 0 0 8px !important;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.assistant-history.edurepo-sidebar .edurepo-history-search-wrap .search-icon {
+    left: 10px;
+    width: 13.5px;
+    height: 13.5px;
+    color: #94a3b8 !important;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-history-search-wrap input {
+    min-height: 33px !important;
+    height: 33px !important;
+    padding: 0 10px 0 30px !important;
+    border-radius: 9px !important;
+    border: 1px solid transparent !important;
+    background: rgba(15, 23, 42, 0.045) !important;
+    color: #0f172a !important;
+    font-size: 0.79rem !important;
+    font-weight: 400;
+    box-shadow: none !important;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-history-search-wrap input::placeholder {
+    color: #94a3b8 !important;
+    font-weight: 400;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-history-search-wrap input:hover {
+    background: rgba(15, 23, 42, 0.065) !important;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-history-search-wrap input:focus {
+    background: #ffffff !important;
+    border-color: rgba(37, 99, 235, 0.38) !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.09) !important;
+}
+
+/* Quiet Time Group Labels (replaces loud black uppercase) */
+.assistant-history.edurepo-sidebar .edurepo-session-group-label {
+    padding: 12px 9px 4px !important;
+    font-size: 0.68rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.055em !important;
+    color: #94a3b8 !important;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-session-group-label:first-child {
+    padding-top: 2px !important;
+}
+
+/* Clean Full-Width Scannable Conversation Rows */
+.edurepo-assistant-layout .edurepo-session-list {
+    padding-right: 2px;
+}
+
+.edurepo-assistant-layout .edurepo-session-list::-webkit-scrollbar {
+    width: 4px !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.22) !important;
+    border-radius: 999px !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.4) !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item {
+    min-height: 34px !important;
+    height: 34px !important;
+    padding: 0 9px !important;
+    margin-bottom: 1px !important;
+    border-radius: 8px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item:hover {
+    background: rgba(15, 23, 42, 0.048) !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item.is-active,
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item[aria-current="true"] {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.045) !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .session-item-title {
+    width: 100% !important;
+    font-size: 0.8125rem !important;
+    font-weight: 450 !important;
+    line-height: 32px !important;
+    color: #334155 !important;
+    letter-spacing: -0.005em;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item:hover .session-item-title,
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item:focus-within .session-item-title,
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item[aria-current="true"] .session-item-title {
+    width: calc(100% - 26px) !important;
+    color: #0f172a !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item[aria-current="true"] .session-item-title {
+    font-weight: 600 !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .session-item-actions {
+    top: 3px !important;
+    right: 4px !important;
+    width: 26px !important;
+    height: 26px !important;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .session-item-more {
+    width: 26px !important;
+    min-width: 26px !important;
+    max-width: 26px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    border-radius: 6px !important;
+}
+
+/* Understated Compact Load-More Button (replaces giant blue link) */
+.assistant-history.edurepo-sidebar .edurepo-more-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 7px 10px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    background: transparent !important;
+    color: #64748b !important;
+    font-family: inherit;
+    font-size: 0.78rem !important;
+    font-weight: 500 !important;
+    text-decoration: none !important;
+    transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-more-btn:hover {
+    background: rgba(15, 23, 42, 0.045) !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+    color: #0f172a !important;
+    text-decoration: none !important;
+}
+
+/* Dark Mode Sidebar 7.0 */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar {
+    background: #111318 !important;
+    border-right-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-new-chat-btn {
+    background: #1a1d26 !important;
+    color: #f4f4f5 !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    box-shadow: none !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-new-chat-btn svg {
+    color: #60a5fa !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-new-chat-btn:hover {
+    background: #202430 !important;
+    border-color: rgba(96, 165, 250, 0.35) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-memory-trigger-btn {
+    color: #a1a1aa !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-memory-trigger-btn svg {
+    color: #71717a !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-memory-trigger-btn:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #f4f4f5 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-history-search-wrap {
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-history-search-wrap input {
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: #f4f4f5 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-history-search-wrap input:focus {
+    background: #181b24 !important;
+    border-color: rgba(96, 165, 250, 0.4) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-session-list .session-item-title {
+    color: #cbd5e1 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-session-list .edurepo-session-item:hover {
+    background: rgba(255, 255, 255, 0.05) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-session-list .edurepo-session-item.is-active,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-session-list .edurepo-session-item[aria-current="true"] {
+    background: #1b1f2a !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-session-list .edurepo-session-item:hover .session-item-title,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-session-list .edurepo-session-item[aria-current="true"] .session-item-title {
+    color: #fafafa !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-more-btn {
+    border-color: rgba(255, 255, 255, 0.09) !important;
+    color: #a1a1aa !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-more-btn:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #fafafa !important;
+}
+
+/* ==========================================================================
+   Sidebar 7.1 — Flagship Micro-UX (Badge, Fade-Mask, Active Rail, Footer)
+   ========================================================================== */
+.assistant-history.edurepo-sidebar {
+    display: flex !important;
+    flex-direction: column;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn {
+    padding: 0 9px 0 8px !important;
+    gap: 9px;
+}
+
+.edurepo-new-chat-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(37, 99, 235, 0.1);
+    color: #2563eb;
+    flex-shrink: 0;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn:hover .edurepo-new-chat-badge {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-new-chat-btn:hover .edurepo-new-chat-badge svg {
+    color: #ffffff !important;
+}
+
+.edurepo-new-chat-label {
+    flex: 1 1 auto;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.edurepo-kbd-hint {
+    font-family: inherit;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #94a3b8;
+    background: rgba(15, 23, 42, 0.045);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 5px;
+    padding: 1px 5px;
+    line-height: 1.35;
+    flex-shrink: 0;
+}
+
+.edurepo-memory-trigger-label {
+    flex: 1 1 auto;
+    text-align: left;
+}
+
+.edurepo-nav-chevron {
+    color: #94a3b8 !important;
+    opacity: 0.65;
+    flex-shrink: 0;
+    transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-memory-trigger-btn:hover .edurepo-nav-chevron {
+    transform: translateX(2px);
+    opacity: 1;
+}
+
+/* Clear button inside sidebar search */
+.assistant-history.edurepo-sidebar .edurepo-history-search-wrap {
+    position: relative;
+}
+
+.assistant-history.edurepo-sidebar .edurepo-history-search-wrap input {
+    padding-right: 28px !important;
+}
+
+.edurepo-search-clear-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(calc(-50% - 5px));
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.08);
+    color: #475569;
+    font-size: 0.65rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.edurepo-search-clear-btn:hover {
+    background: rgba(15, 23, 42, 0.16);
+    color: #0f172a;
+}
+
+.edurepo-search-clear-btn[hidden] {
+    display: none !important;
+}
+
+/* Sticky translucent date headers */
+.assistant-history.edurepo-sidebar .edurepo-session-group-label {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: rgba(248, 249, 251, 0.92);
+    backdrop-filter: blur(8px);
+}
+
+/* Smooth fade-mask on conversation titles (ChatGPT/Claude detail) + Active left rail */
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item {
+    position: relative;
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item[aria-current="true"]::before,
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item.is-active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 2.5px;
+    border-radius: 999px;
+    background: #2563eb;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item.is-pinned .session-item-icon {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    color: #2563eb;
+    flex-shrink: 0;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item.is-pinned .session-item-icon svg {
+    width: 12.5px;
+    height: 12.5px;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .session-item-content {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.edurepo-assistant-layout .edurepo-session-list .session-item-title {
+    text-overflow: clip !important;
+    -webkit-mask-image: linear-gradient(90deg, #000 84%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 84%, transparent 100%);
+}
+
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item:hover .session-item-title,
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item:focus-within .session-item-title,
+.edurepo-assistant-layout .edurepo-session-list .edurepo-session-item[aria-current="true"] .session-item-title {
+    width: 100% !important;
+    -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent 94%);
+    mask-image: linear-gradient(90deg, #000 72%, transparent 94%);
+}
+
+/* Polished Context Dropdown */
+.session-item-menu {
+    border-radius: 10px !important;
+    padding: 4px !important;
+    border: 1px solid rgba(15, 23, 42, 0.1) !important;
+    box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+}
+
+.session-item-menu button {
+    border-radius: 7px !important;
+    font-size: 0.8rem !important;
+    padding: 6px 10px !important;
+}
+
+/* Grounded Sidebar Footer Account Strip */
+.edurepo-sidebar-footer {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.edurepo-sidebar-user-link {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 8px;
+    border-radius: 9px;
+    text-decoration: none;
+    color: inherit;
+    transition: background-color 140ms ease;
+}
+
+.edurepo-sidebar-user-link:hover {
+    background: rgba(15, 23, 42, 0.05);
+}
+
+.edurepo-sidebar-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.edurepo-sidebar-user-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+.edurepo-sidebar-user-name {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.edurepo-sidebar-user-sub {
+    font-size: 0.7rem;
+    color: #64748b;
+}
+
+/* Dark Mode Sidebar 7.1 */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-new-chat-badge {
+    background: rgba(96, 165, 250, 0.16);
+    color: #60a5fa;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-kbd-hint {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.09);
+    color: #71717a;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-history.edurepo-sidebar .edurepo-session-group-label {
+    background: rgba(17, 19, 24, 0.92);
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-search-clear-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: #cbd5e1;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-sidebar-footer {
+    border-top-color: rgba(255, 255, 255, 0.07);
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-sidebar-user-link:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-sidebar-user-name {
+    color: #f4f4f5;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-sidebar-user-sub {
+    color: #a1a1aa;
+}
+
+/* ==========================================================================
+   Personal Memory 5.0 — Tabbed Executive Settings Modal (Zero Clutter)
+   ========================================================================== */
+dialog.pm-modal {
+    width: min(740px, calc(100vw - 28px)) !important;
+    max-width: 740px !important;
+    border-radius: 20px !important;
+    border: 1px solid rgba(15, 23, 42, 0.1) !important;
+    box-shadow: 0 28px 70px -18px rgba(15, 23, 42, 0.28), 0 6px 20px -6px rgba(15, 23, 42, 0.08) !important;
+    font-family: "Be Vietnam Pro", var(--er-rich-font-sans, system-ui), -apple-system, sans-serif;
+    box-sizing: border-box !important;
+}
+
+dialog.pm-modal *,
+dialog.pm-modal *::before,
+dialog.pm-modal *::after {
+    box-sizing: border-box;
+}
+
+.pm-header {
+    padding: 18px 22px 15px !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07) !important;
+}
+
+.pm-header-icon {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 11px !important;
+    background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%) !important;
+    border-color: rgba(37, 99, 235, 0.16) !important;
+    color: #2563eb !important;
+}
+
+.pm-stats-bar {
+    padding: 9px 22px !important;
+    background: #f8fafc !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+}
+
+.pm-stats-dot {
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+}
+
+/* Segmented Tabs inside Modal */
+.pm-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 22px;
+    background: #ffffff;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+    flex-shrink: 0;
+}
+
+.pm-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #64748b;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.pm-tab:hover {
+    background: rgba(15, 23, 42, 0.045);
+    color: #0f172a;
+}
+
+.pm-tab.is-active {
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.pm-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.07);
+    color: #475569;
+    font-size: 0.69rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.pm-tab.is-active .pm-tab-badge {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.pm-tab-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.pm-tab-panel[hidden] {
+    display: none !important;
+}
+
+.pm-body {
+    padding: 18px 22px 22px !important;
+    background: #fcfcfd;
+}
+
+.pm-body::-webkit-scrollbar {
+    width: 5px;
+}
+
+.pm-body::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.25);
+    border-radius: 999px;
+}
+
+.pm-body::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+/* Color-Coded Memory Cards with Subtle Left Accent */
+.pm-item-card,
+.pm-summary-card {
+    position: relative;
+    border: 1px solid rgba(15, 23, 42, 0.085) !important;
+    border-radius: 13px !important;
+    background: #ffffff !important;
+    padding: 13px 15px 13px 17px !important;
+    gap: 8px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease !important;
+}
+
+.pm-item-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 12px;
+    bottom: 12px;
+    width: 3px;
+    border-radius: 0 4px 4px 0;
+    background: #cbd5e1;
+    opacity: 0.7;
+    transition: opacity 140ms ease;
+}
+
+.pm-item-card.is-tone-goal::before { background: #2563eb; }
+.pm-item-card.is-tone-skill::before { background: #059669; }
+.pm-item-card.is-tone-pref::before { background: #d97706; }
+
+.pm-item-card:hover,
+.pm-summary-card:hover {
+    border-color: rgba(15, 23, 42, 0.16) !important;
+    box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.1);
+}
+
+.pm-item-card:hover::before {
+    opacity: 1;
+}
+
+.pm-cat-pill.is-tone-goal {
+    background: #eff6ff !important;
+    border-color: #bfdbfe !important;
+    color: #1d4ed8 !important;
+}
+
+.pm-cat-pill.is-tone-skill {
+    background: #ecfdf5 !important;
+    border-color: #a7f3d0 !important;
+    color: #047857 !important;
+}
+
+.pm-cat-pill.is-tone-pref {
+    background: #fffbeb !important;
+    border-color: #fde68a !important;
+    color: #b45309 !important;
+}
+
+.pm-cat-pill.is-tone-other {
+    background: #f1f5f9 !important;
+    border-color: #e2e8f0 !important;
+    color: #475569 !important;
+}
+
+/* Crisp Compact Action Pill Buttons (fixes oversized raw text Sửa / Xóa) */
+.pm-item-actions {
+    gap: 5px !important;
+}
+
+.pm-item-btn {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px;
+    min-height: 26px !important;
+    height: 26px !important;
+    padding: 0 9px !important;
+    border-radius: 7px !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    background: #f8fafc !important;
+    color: #475569 !important;
+    font-size: 11.75px !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+}
+
+.pm-item-btn:hover:not(:disabled) {
+    background: #eff6ff !important;
+    border-color: #bfdbfe !important;
+    color: #1d4ed8 !important;
+}
+
+.pm-item-btn.is-danger:hover:not(:disabled) {
+    background: #fef2f2 !important;
+    border-color: #fecaca !important;
+    color: #dc2626 !important;
+}
+
+.pm-item-text,
+.pm-summary-text {
+    font-size: 0.855rem !important;
+    line-height: 1.56 !important;
+    color: #1e293b !important;
+}
+
+/* Single-Row Balanced Modal Footer (no clipping, no giant pink wrap) */
+.pm-footer {
+    padding: 12px 22px !important;
+    gap: 14px !important;
+    flex-wrap: nowrap !important;
+    background: #ffffff !important;
+    border-top: 1px solid rgba(15, 23, 42, 0.07) !important;
+}
+
+.pm-footer-note {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 11.75px !important;
+    line-height: 1.45;
+    color: #64748b !important;
+}
+
+.pm-footer .pm-btn--danger {
+    flex-shrink: 0;
+    min-height: 32px !important;
+    padding: 0 12px !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    .pm-footer {
+        flex-wrap: wrap !important;
+    }
+}
+
+/* Dark Mode Personal Memory 5.0 */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) dialog.pm-modal {
+    border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-header-icon {
+    background: rgba(59, 130, 246, 0.14) !important;
+    border-color: rgba(59, 130, 246, 0.28) !important;
+    color: #60a5fa !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-stats-bar {
+    background: #141720 !important;
+    border-bottom-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-tabs {
+    background: #11131a;
+    border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-tab {
+    color: #a1a1aa;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-tab:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f4f4f5;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-tab.is-active {
+    background: #f4f4f5;
+    color: #09090b;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-tab.is-active .pm-tab-badge {
+    background: rgba(9, 9, 11, 0.12);
+    color: #09090b;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-body {
+    background: #0f1117;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-item-card,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-summary-card {
+    background: #161923 !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-item-text,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-summary-text {
+    color: #e4e4e7 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-item-btn {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+    color: #cbd5e1 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-footer {
+    background: #11131a !important;
+    border-top-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+/* ==========================================================================
+   Personal Memory 5.1 + Chat Chrome 7.1 — Tactile Controls & Cohesive Polish
+   ========================================================================== */
+.pm-add-card {
+    border: 1px solid rgba(15, 23, 42, 0.11) !important;
+    border-radius: 14px !important;
+    background: #ffffff !important;
+    padding: 12px 14px 10px !important;
+    box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.06);
+}
+
+.pm-add-card:focus-within {
+    border-color: rgba(37, 99, 235, 0.45) !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.09), 0 4px 14px -6px rgba(37, 99, 235, 0.14) !important;
+}
+
+.pm-textarea {
+    font-size: 0.855rem !important;
+    line-height: 1.55 !important;
+    color: #0f172a !important;
+}
+
+.pm-muted-meta.is-warn {
+    color: #d97706 !important;
+    font-weight: 600;
+}
+
+.pm-select {
+    height: 31px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(15, 23, 42, 0.11) !important;
+    background: #f8fafc !important;
+    color: #1e293b !important;
+    font-size: 0.785rem !important;
+    font-weight: 500 !important;
+    padding: 0 26px 0 10px !important;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.pm-select:hover,
+.pm-select:focus {
+    background: #ffffff !important;
+    border-color: rgba(37, 99, 235, 0.42) !important;
+}
+
+.pm-btn {
+    border-radius: 9px !important;
+    min-height: 32px !important;
+    padding: 0 13px !important;
+    font-size: 0.8rem !important;
+    transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease, box-shadow 140ms ease !important;
+}
+
+.pm-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.pm-btn--primary {
+    background: #0f172a !important;
+    border-color: #0f172a !important;
+    box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.25);
+}
+
+.pm-btn--primary:hover:not(:disabled) {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+}
+
+.pm-search-box {
+    height: 32px !important;
+    border-radius: 9px !important;
+    border: 1px solid transparent !important;
+    background: rgba(15, 23, 42, 0.045) !important;
+    padding: 0 10px !important;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.pm-search-box:focus-within {
+    background: #ffffff !important;
+    border-color: rgba(37, 99, 235, 0.42) !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.09);
+}
+
+.pm-filter-pill {
+    min-height: 28px !important;
+    padding: 0 11px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    background: #ffffff !important;
+    color: #475569 !important;
+    font-size: 0.78rem !important;
+    font-weight: 500 !important;
+}
+
+.pm-filter-pill.is-active {
+    background: #eff6ff !important;
+    border-color: #bfdbfe !important;
+    color: #1d4ed8 !important;
+    font-weight: 600 !important;
+}
+
+/* Tactile iOS/Linear Settings Switches */
+.pm-switch-group {
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.pm-switch-row {
+    padding: 14px 16px !important;
+}
+
+.pm-switch-control input[type="checkbox"]:checked + .pm-switch-track {
+    background: #2563eb !important;
+}
+
+/* Summary Card Accent */
+.pm-summary-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 12px;
+    bottom: 12px;
+    width: 3px;
+    border-radius: 0 4px 4px 0;
+    background: #0284c7;
+    opacity: 0.75;
+}
+
+/* Chat Topbar & Floating Scroll-Bottom Button Polish */
+.edurepo-chat-topbar-title {
+    font-weight: 650 !important;
+    letter-spacing: -0.02em;
+}
+
+.edurepo-scroll-bottom-btn {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    color: #0f172a !important;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease, background-color 150ms ease !important;
+}
+
+.edurepo-scroll-bottom-btn:hover {
+    transform: translateY(-2px);
+    background: #ffffff !important;
+    box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.22) !important;
+}
+
+.edurepo-capsule-btn:active,
+.edurepo-dynamic-circle-btn:active {
+    transform: scale(0.94);
+}
+
+/* Dark Mode Polish 5.1 / 7.1 */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-add-card {
+    background: #161923 !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-textarea {
+    color: #f4f4f5 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-select {
+    background: #1c202c !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #e4e4e7 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-search-box {
+    background: rgba(255, 255, 255, 0.06) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-filter-pill {
+    background: #161923 !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+    color: #a1a1aa !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-filter-pill.is-active {
+    background: rgba(59, 130, 246, 0.18) !important;
+    border-color: rgba(96, 165, 250, 0.35) !important;
+    color: #93c5fd !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-switch-group {
+    background: #161923 !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-switch-row:hover {
+    background: rgba(255, 255, 255, 0.03) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-switch-copy strong {
+    color: #f4f4f5 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .pm-switch-copy small {
+    color: #a1a1aa !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-scroll-bottom-btn {
+    background: rgba(24, 27, 36, 0.92) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #f4f4f5 !important;
+}
+
+/* ==========================================================================
+   Composer 8.0 — Flagship 2-Tier Sculpted Card (Claude / ChatGPT 2026 Style)
+   ========================================================================== */
+.edurepo-assistant-layout .edurepo-capsule-input-box,
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) .edurepo-capsule-input-box {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    min-height: 92px !important;
+    padding: 14px 14px 10px 16px !important;
+    border-radius: 22px !important;
+    border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    background: #ffffff !important;
+    box-shadow:
+        0 12px 32px -12px rgba(15, 23, 42, 0.09),
+        0 2px 8px -2px rgba(15, 23, 42, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    transition: border-color 160ms ease, box-shadow 180ms ease, background-color 160ms ease !important;
+    font-family: "Be Vietnam Pro", var(--er-rich-font-sans, system-ui), -apple-system, sans-serif;
+}
+
+.edurepo-assistant-layout .edurepo-capsule-input-box:hover {
+    border-color: rgba(15, 23, 42, 0.2) !important;
+}
+
+.edurepo-assistant-layout .edurepo-capsule-input-box:focus-within,
+.edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) .edurepo-capsule-input-box:focus-within {
+    border-color: rgba(37, 99, 235, 0.46) !important;
+    box-shadow:
+        0 0 0 3.5px rgba(37, 99, 235, 0.09),
+        0 16px 40px -12px rgba(37, 99, 235, 0.14),
+        0 4px 12px -2px rgba(15, 23, 42, 0.05) !important;
+}
+
+.edurepo-assistant-layout .edurepo-capsule-input-box textarea#question,
+.edurepo-assistant-layout .edurepo-capsule-input-box textarea#question:focus,
+.edurepo-assistant-layout .edurepo-capsule-input-box textarea#question:focus-visible {
+    width: 100% !important;
+    flex: 0 0 auto !important;
+    min-height: 28px !important;
+    max-height: 180px !important;
+    padding: 0 2px !important;
+    margin: 0 !important;
+    font-family: inherit !important;
+    font-size: 0.95rem !important;
+    font-weight: 400 !important;
+    line-height: 1.55 !important;
+    color: #0f172a !important;
+    caret-color: #2563eb;
+    background: transparent !important;
+    border: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.edurepo-assistant-layout .edurepo-capsule-input-box textarea#question::placeholder {
+    color: #94a3b8 !important;
+    opacity: 1 !important;
+    font-weight: 400 !important;
+    font-size: 0.94rem !important;
+}
+
+/* Bottom Action Toolbar inside Composer */
+.edurepo-composer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 2px;
+}
+
+.edurepo-composer-bar-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* Clean Pill Attach Button (+ Đính kèm) */
+.edurepo-assistant-layout .edurepo-plus-btn,
+.edurepo-assistant-layout #upload-file-btn {
+    width: auto !important;
+    min-width: 0 !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 11px 0 9px !important;
+    gap: 5px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    background: #f8fafc !important;
+    color: #475569 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-family: inherit;
+    font-size: 0.785rem !important;
+    font-weight: 500 !important;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease !important;
+}
+
+.edurepo-assistant-layout .edurepo-plus-btn svg,
+.edurepo-assistant-layout #upload-file-btn svg {
+    width: 14px !important;
+    height: 14px !important;
+    color: #64748b !important;
+    flex-shrink: 0;
+}
+
+.edurepo-assistant-layout .edurepo-plus-btn:hover,
+.edurepo-assistant-layout #upload-file-btn:hover {
+    background: #f1f5f9 !important;
+    border-color: rgba(15, 23, 42, 0.18) !important;
+    color: #0f172a !important;
+}
+
+.edurepo-assistant-layout .edurepo-plus-btn:hover svg,
+.edurepo-assistant-layout #upload-file-btn:hover svg {
+    color: #2563eb !important;
+}
+
+.edurepo-composer-shortcut-hint {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    letter-spacing: 0.005em;
+    user-select: none;
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .edurepo-composer-shortcut-hint {
+        display: none;
+    }
+    .edurepo-plus-label {
+        display: none;
+    }
+    .edurepo-assistant-layout .edurepo-plus-btn,
+    .edurepo-assistant-layout #upload-file-btn {
+        width: 34px !important;
+        padding: 0 !important;
+    }
+}
+
+/* Right Controls: Voice Mic + Send / Stop */
+.edurepo-assistant-layout .edurepo-capsule-controls {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+}
+
+.edurepo-assistant-layout .edurepo-capsule-controls .assistant-voice-open {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    background: #f8fafc !important;
+    color: #475569 !important;
+}
+
+.edurepo-assistant-layout .edurepo-capsule-controls .assistant-voice-open:hover {
+    background: #eff6ff !important;
+    border-color: #bfdbfe !important;
+    color: #1d4ed8 !important;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    border-radius: 999px !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:disabled {
+    background: #e2e8f0 !important;
+    color: #94a3b8 !important;
+    opacity: 0.85 !important;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:disabled .icon-send {
+    color: #94a3b8 !important;
+    stroke: #94a3b8 !important;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled) {
+    background: #0f172a !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px -3px rgba(15, 23, 42, 0.35) !important;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled):hover {
+    background: #1e293b !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 6px 16px -3px rgba(15, 23, 42, 0.42) !important;
+}
+
+.edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-stop {
+    background: #ef4444 !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px -3px rgba(239, 68, 68, 0.4) !important;
+}
+
+/* Dark Mode Composer 8.0 */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-input-box,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-chat-column:has(> .edurepo-welcome-block:not([hidden])) .edurepo-capsule-input-box {
+    background: #171a23 !important;
+    border-color: rgba(255, 255, 255, 0.11) !important;
+    box-shadow:
+        0 18px 44px -12px rgba(0, 0, 0, 0.48),
+        0 4px 12px rgba(0, 0, 0, 0.24),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-input-box:focus-within {
+    border-color: rgba(96, 165, 250, 0.48) !important;
+    box-shadow:
+        0 0 0 3.5px rgba(59, 130, 246, 0.14),
+        0 20px 46px -12px rgba(0, 0, 0, 0.55) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-input-box textarea#question {
+    color: #f4f4f5 !important;
+    caret-color: #60a5fa;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-input-box textarea#question::placeholder {
+    color: #71717a !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-plus-btn,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout #upload-file-btn,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-controls .assistant-voice-open {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+    color: #cbd5e1 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-plus-btn:hover,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout #upload-file-btn:hover,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-capsule-controls .assistant-voice-open:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    color: #ffffff !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-composer-shortcut-hint {
+    color: #52525b;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:disabled {
+    background: #272b38 !important;
+    color: #52525b !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled) {
+    background: #f4f4f5 !important;
+    color: #09090b !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-layout .edurepo-dynamic-circle-btn.mode-send:not(:disabled) .icon-send {
+    color: #09090b !important;
+    stroke: #09090b !important;
 }

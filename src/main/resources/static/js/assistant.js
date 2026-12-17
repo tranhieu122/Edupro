@@ -868,6 +868,7 @@ async function selectSession(id, expectedDocumentId = null, duringSend = false) 
     if ($('welcome')) {
         $('welcome').hidden = hasMessages;
         if (!hasMessages) {
+            updateWelcomeGreeting();
             setDocumentPickerVisibility(false);
         }
     }
@@ -3381,7 +3382,10 @@ $('new-session')?.addEventListener('click', () => {
     stopSpeechIfActive();
     updateLiveProcessStatus('');
     syncConversationToolbar();
-    if ($('welcome')) $('welcome').hidden = false;
+    if ($('welcome')) {
+        $('welcome').hidden = false;
+        updateWelcomeGreeting();
+    }
     if ($('selected-doc-panel')) $('selected-doc-panel').hidden = true;
     if ($('document-search')) $('document-search').value = '';
     showAllDocs = false;
@@ -3421,7 +3425,10 @@ $('clear-scope-btn')?.addEventListener('click', () => {
     stopSpeechIfActive();
     updateLiveProcessStatus('');
     syncConversationToolbar();
-    if ($('welcome')) $('welcome').hidden = false;
+    if ($('welcome')) {
+        $('welcome').hidden = false;
+        updateWelcomeGreeting();
+    }
     if ($('selected-doc-panel')) $('selected-doc-panel').hidden = true;
     if ($('document-search')) $('document-search').value = '';
     showAllDocs = false;
@@ -4052,9 +4059,24 @@ $('older-messages')?.addEventListener('click', () => loadMessages(false).catch(s
 $('history-search')?.addEventListener('input', () => {
     // Invalidate the previous query immediately, including the debounce interval.
     sessionListRequest++;
+    if ($('clear-history-search')) {
+        $('clear-history-search').hidden = !($('history-search')?.value || '').trim();
+    }
     if ($('more-sessions')) $('more-sessions').hidden = true;
     clearTimeout(historyTimer);
     historyTimer = setTimeout(() => loadSessions().catch(showError), 250);
+});
+
+$('clear-history-search')?.addEventListener('click', () => {
+    const input = $('history-search');
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+    if ($('clear-history-search')) $('clear-history-search').hidden = true;
+    sessionListRequest++;
+    clearTimeout(historyTimer);
+    loadSessions().catch(showError);
 });
 
 async function init() {
@@ -4328,6 +4350,54 @@ function initPersonalMemoryModal() {
     const toggleHist = $('mem-toggle-history');
     const filterInput = $('mem-filter-input');
     const categoryFilters = $('mem-category-filters');
+    const pmTabs = $('pm-tabs');
+    const tabItemsCount = $('mem-tab-items-count');
+    const tabSummariesCount = $('mem-tab-summaries-count');
+
+    pmTabs?.addEventListener('click', (event) => {
+        const tabBtn = event.target?.closest?.('[data-pm-tab]');
+        if (!tabBtn) return;
+        const target = tabBtn.dataset.pmTab;
+        pmTabs.querySelectorAll('[data-pm-tab]').forEach((btn) => {
+            const active = btn.dataset.pmTab === target;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', String(active));
+        });
+        modal.querySelectorAll('[data-pm-panel]').forEach((panel) => {
+            panel.hidden = panel.dataset.pmPanel !== target;
+        });
+        const bodyEl = modal.querySelector('.pm-body');
+        if (bodyEl) bodyEl.scrollTop = 0;
+    });
+
+    const resolveCategoryTone = (raw) => {
+        const key = String(raw || '').trim().toUpperCase();
+        if (key === 'LEARNING_GOAL' || key === 'CAREER_GOAL') return 'goal';
+        if (key === 'SKILL_LEVEL') return 'skill';
+        if (key === 'PREFERENCE' || key === 'STUDY_STYLE') return 'pref';
+        return 'other';
+    };
+
+    const createActionIcon = (kind) => {
+        if (typeof document.createElementNS !== 'function') return null;
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '13');
+        svg.setAttribute('height', '13');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', kind === 'edit'
+            ? 'M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z'
+            : 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6');
+        svg.append(path);
+        return svg;
+    };
     const deleteTopicInput = $('mem-delete-topic-input');
     const deleteTopicBtn = $('mem-delete-topic-btn');
 
@@ -4364,8 +4434,17 @@ function initPersonalMemoryModal() {
 
     const updateCharCount = () => {
         if (!charCount || !newInput) return;
-        charCount.textContent = `${(newInput.value || '').length}/1000`;
+        const len = (newInput.value || '').length;
+        charCount.textContent = `${len}/1000`;
+        charCount.classList?.toggle?.('is-warn', len >= 850);
     };
+
+    newInput?.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && addBtn && !addBtn.disabled) {
+            event.preventDefault();
+            addBtn.click();
+        }
+    });
 
     const renderItems = () => {
         if (!itemsList) return;
@@ -4395,8 +4474,9 @@ function initPersonalMemoryModal() {
         }
 
         for (const item of filtered) {
+            const tone = resolveCategoryTone(item.category);
             const card = document.createElement('article');
-            card.className = 'pm-item-card';
+            card.className = `pm-item-card is-tone-${tone}`;
 
             const top = document.createElement('div');
             top.className = 'pm-item-top';
@@ -4405,7 +4485,7 @@ function initPersonalMemoryModal() {
             meta.className = 'pm-item-meta';
 
             const catPill = document.createElement('span');
-            catPill.className = 'pm-cat-pill';
+            catPill.className = `pm-cat-pill is-tone-${tone}`;
             catPill.textContent = formatCategoryLabel(item.category);
             meta.append(catPill);
 
@@ -4428,12 +4508,20 @@ function initPersonalMemoryModal() {
             const editBtn = document.createElement('button');
             editBtn.type = 'button';
             editBtn.className = 'pm-item-btn';
-            editBtn.textContent = 'Sửa';
+            const editIcon = createActionIcon('edit');
+            const editLbl = document.createElement('span');
+            editLbl.textContent = 'Sửa';
+            if (editIcon) editBtn.append(editIcon);
+            editBtn.append(editLbl);
 
             const delBtn = document.createElement('button');
             delBtn.type = 'button';
             delBtn.className = 'pm-item-btn is-danger';
-            delBtn.textContent = 'Xóa';
+            const delIcon = createActionIcon('delete');
+            const delLbl = document.createElement('span');
+            delLbl.textContent = 'Xóa';
+            if (delIcon) delBtn.append(delIcon);
+            delBtn.append(delLbl);
 
             actions.append(editBtn, delBtn);
             top.append(meta, actions);
@@ -4520,6 +4608,8 @@ function initPersonalMemoryModal() {
             if (statsNote) {
                 statsNote.textContent = `${data.indexedConversationsCount || 0} lượt hỏi đáp · ${cachedItems.length} mục ghi nhớ · ${sums.length} chủ đề tóm tắt`;
             }
+            if (tabItemsCount) tabItemsCount.textContent = String(cachedItems.length);
+            if (tabSummariesCount) tabSummariesCount.textContent = String(sums.length);
             renderItems();
 
             if (summariesCount) summariesCount.textContent = String(sums.length);
@@ -4695,10 +4785,107 @@ function initPersonalMemoryModal() {
     });
 }
 
+function resolveTimeOfDayGreeting(now = new Date(), fullName = '') {
+    const hour = now instanceof Date ? now.getHours() : new Date().getHours();
+    let periodGreeting;
+    let promptLine;
+    let subLine;
+    let periodKey;
+    if (hour >= 5 && hour < 11) {
+        periodKey = 'morning';
+        periodGreeting = 'Chào buổi sáng';
+        promptLine = 'Sáng nay bạn muốn hỏi gì?';
+        subLine = 'Tra cứu học liệu, tóm tắt giáo trình và lập lộ trình học.';
+    } else if (hour >= 11 && hour < 14) {
+        periodKey = 'noon';
+        periodGreeting = 'Chào buổi trưa';
+        promptLine = 'Trưa nay bạn muốn tìm hiểu điều gì?';
+        subLine = 'Tìm nhanh tài liệu, giải thích khái niệm và luyện câu hỏi.';
+    } else if (hour >= 14 && hour < 18) {
+        periodKey = 'afternoon';
+        periodGreeting = 'Chào buổi chiều';
+        promptLine = 'Chiều nay bạn cần hỗ trợ gì?';
+        subLine = 'Hỏi đáp giáo trình, tổng hợp tài liệu và ôn tập hiệu quả.';
+    } else if (hour >= 18 && hour < 22) {
+        periodKey = 'evening';
+        periodGreeting = 'Chào buổi tối';
+        promptLine = 'Tối nay bạn muốn hỏi gì?';
+        subLine = 'Tra cứu tài liệu, tổng hợp kiến thức hoặc hỏi đáp trực tiếp.';
+    } else {
+        periodKey = 'night';
+        periodGreeting = 'Chào buổi đêm';
+        promptLine = 'Đêm muộn rồi, bạn muốn hỏi gì?';
+        subLine = 'Hỏi nhanh về học liệu, kiến thức chuyên ngành hoặc bài tập.';
+    }
+    const cleanName = String(fullName || '').trim();
+    const shortName = cleanName ? cleanName.split(/\s+/).pop() : '';
+    const greeting = shortName ? `${periodGreeting}, ${shortName}` : periodGreeting;
+    return { periodKey, greeting, prompt: promptLine, sub: subLine };
+}
+
+function buildWelcomePeriodIcon(periodKey) {
+    if (typeof document.createElementNS !== 'function') return null;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '15');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.9');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const add = (tag, attrs) => {
+        const node = document.createElementNS(NS, tag);
+        Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+        svg.append(node);
+    };
+    if (periodKey === 'morning') {
+        add('path', { d: 'M12 3v3M4.93 10.93l2.12 2.12M19.07 10.93l-2.12 2.12M2 18h20M7 18a5 5 0 0 1 10 0' });
+    } else if (periodKey === 'noon') {
+        add('circle', { cx: 12, cy: 12, r: 4 });
+        add('path', { d: 'M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77' });
+    } else if (periodKey === 'afternoon') {
+        add('path', { d: 'M12 10V4M4.93 11.93l2.12 2.12M19.07 11.93l-2.12 2.12M2 19h20M7 19a5 5 0 0 1 10 0' });
+    } else {
+        add('path', { d: 'M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.5 6.5 0 0 0 11 11Z' });
+    }
+    return svg;
+}
+
+function updateWelcomeGreeting() {
+    const welcomeEl = $('welcome');
+    const greetingEl = $('welcome-greeting');
+    const promptEl = $('welcome-prompt');
+    const subEl = $('welcome-sub');
+    const iconEl = $('welcome-icon');
+    if (!welcomeEl || !greetingEl || !promptEl) return;
+    const { periodKey, greeting, prompt, sub } = resolveTimeOfDayGreeting(new Date(), welcomeEl.dataset?.userName || '');
+    welcomeEl.dataset.period = periodKey;
+    greetingEl.textContent = greeting;
+    promptEl.textContent = prompt;
+    if (subEl) subEl.textContent = sub;
+    if (iconEl) {
+        const iconNode = buildWelcomePeriodIcon(periodKey);
+        if (iconNode) iconEl.replaceChildren(iconNode);
+    }
+}
+
+updateWelcomeGreeting();
+
 // Document Detail Panel (UI/UX 11.0 — đóng theo yêu cầu bằng nút hoặc phím Escape)
 $('close-doc-detail')?.addEventListener('click', closeDocumentDetailPanel);
 document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && $('doc-detail-panel') && !$('doc-detail-panel').hidden) {
         closeDocumentDetailPanel();
+        return;
+    }
+    if (event.altKey && !event.ctrlKey && !event.metaKey && String(event.key || '').toLowerCase() === 'n') {
+        const openDialog = document.querySelector?.('dialog[open]');
+        if (!openDialog && $('new-session')) {
+            event.preventDefault();
+            $('new-session').click();
+            $('question')?.focus?.();
+        }
     }
 });
