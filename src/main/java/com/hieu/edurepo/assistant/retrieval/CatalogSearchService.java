@@ -234,6 +234,10 @@ public class CatalogSearchService {
     public List<String> expandSearchTerms(String rawKeyword) {
         Set<String> terms = new LinkedHashSet<>();
         terms.add(rawKeyword);
+        // An identifier is a single search constraint. Expanding its individual
+        // words makes unrelated records with a shared prefix look like hits.
+        var identifier = java.util.regex.Pattern.compile("(?U)\\b[\\p{L}\\d]+(?:_[\\p{L}\\d]+)+\\b").matcher(rawKeyword);
+        if (identifier.find()) return List.of(identifier.group());
 
         String norm = removeDiacritics(rawKeyword.toLowerCase(Locale.ROOT)).trim();
 

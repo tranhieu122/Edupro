@@ -9,6 +9,42 @@ import static org.mockito.Mockito.*;
 class PersonalFactMemoryTest {
     final LocalMemoryIntelligenceService extractor = new LocalMemoryIntelligenceService();
 
+    @Test void recallIgnoresUnrelatedPreferencesAndPurgesDerivedTextOnlyForOwner() {
+        var items = mock(UserMemoryItemRepository.class);
+        var settings = mock(UserMemorySettingsRepository.class);
+        var summaries = mock(MemorySummaryRepository.class);
+        var indexes = mock(AiMemoryIndexRepository.class);
+        var service = new MemoryConsolidationService(settings, items, summaries, indexes,
+                new QuestionNormalizer(), mock(HybridMemoryRetrievalEngine.class));
+        when(settings.findById(42L)).thenReturn(Optional.of(new UserMemorySettingsEntity(42L)));
+        var preference = new UserMemoryItemEntity();
+        preference.setContent("Tôi thích học Java");
+        preference.setCategory(UserMemoryItemEntity.CAT_PREFERENCE);
+        var item = new UserMemoryItemEntity();
+        item.setContent("Nhãn kiểm tra của tôi là QA_VERIFY_BLUE");
+        item.setCategory(UserMemoryItemEntity.CAT_INTEREST_TOPIC);
+        when(items.findByUserIdAndStatusOrderByUpdatedAtDesc(42L, UserMemoryItemEntity.STATUS_ACTIVE))
+                .thenReturn(List.of(item, preference));
+        String recalled = service.answerPersonalRecall(42, "Bạn còn nhớ nhãn kiểm tra của tôi không?").orElseThrow();
+        assertTrue(recalled.contains("QA_VERIFY_BLUE"));
+        assertFalse(recalled.contains("Java"));
+        assertTrue(service.answerPersonalRecall(42, "Bạn có nhớ Java là gì?").isEmpty());
+        assertTrue(service.answerPersonalRecall(42, "Bạn nhớ gì về tôi?").orElseThrow().contains("Java"));
+        var index = new AiMemoryIndexEntity();
+        index.setOriginalQuestion("Hãy nhớ rằng " + item.getContent());
+        var summary = new MemorySummaryEntity();
+        summary.setSummaryText("Ghi chú " + item.getContent());
+        when(indexes.findByUserIdAndIndexingStatusOrderBySourceCreatedAtDesc(42L, AiMemoryIndexEntity.STATUS_INDEXED))
+                .thenReturn(List.of(index));
+        when(summaries.findByUserIdOrderByUpdatedAtDesc(42L)).thenReturn(List.of(summary));
+        when(items.findByIdAndUserId(2L, 42L)).thenReturn(Optional.of(item));
+        assertFalse(service.deleteUserMemoryItem(7, 2));
+        verifyNoInteractions(indexes, summaries);
+        assertTrue(service.deleteUserMemoryItem(42, 2));
+        verify(indexes).delete(index);
+        verify(summaries).delete(summary);
+    }
+
     @Test void extractsOnlyUserStatements() {
         assertTrue(extractor.extractPersonalFacts("Java có hỗ trợ Spring không?").isEmpty());
         assertTrue(extractor.extractPersonalFacts("Giả sử tôi muốn làm Java Backend").isEmpty());

@@ -175,6 +175,12 @@ class CatalogSearchFlowTest {
     }
 
     @Test
+    void compoundIdentifiersDoNotMatchSharedPrefixes() {
+        assertEquals(List.of("QA_VERIFY_Xylophotonic"),
+                searchService.expandSearchTerms("trong kho về QA_VERIFY_Xylophotonic"));
+    }
+
+    @Test
     @DisplayName("Test 4: Không tìm thấy tài liệu -> HTTP 200, documents=[], không lỗi 504")
     void test4_NoDocumentsFound() {
         when(documentRepository.searchPublishedByPattern(anyString(), any(Pageable.class)))

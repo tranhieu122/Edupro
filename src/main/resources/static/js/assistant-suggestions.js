@@ -168,7 +168,34 @@ export function buildFollowUpSuggestions(ctx = {}) {
         return [];
     }
 
-    const combinedNorm = stripDiacritics(`${question} ${answer.slice(0, 700)}`);
+    if (/agcfm_[a-f0-9]+/i.test(question + ' ' + answer) || /^(?:AGENT_CONFIRMED|CONFIRMATION_)/.test(ctx.intent || '')) return [];
+
+    const isMemoryTurn = /^(?:PERSONAL_MEMORY_RECALL|MEMORY_|USER_PROFILE_RECALL)/.test(ctx.intent || '')
+            || /^(?:hãy nhớ (?:rằng|giúp tôi|cho tôi|hộ tôi)|ghi nhớ|bạn (?:còn |có |đã )?nhớ|nhớ gì về tôi|nhắc lại.*(?:của tôi|của mình)|tôi đã (?:lưu|nói).*bộ nhớ)/i.test(question)
+            || /^(?:mình (?:vẫn nhớ|đang nhớ|đã lưu thông tin này|chưa tìm thấy thông tin này trong những gì bạn đã chia sẻ)|hiện tính năng ghi nhớ cá nhân đang tắt|bộ nhớ cá nhân đang tắt)/i.test(answer);
+    if (isMemoryTurn) {
+        const justSaved = /^MEMORY_SAVED$/i.test(ctx.intent || '')
+                || /^mình đã lưu thông tin này/i.test(answer)
+                || /^hãy nhớ/i.test(question);
+        const memoryHints = justSaved
+            ? [
+                'Bạn đang nhớ những thông tin gì về tôi?',
+                'Áp dụng thông tin vừa nhớ để gợi ý kế hoạch học cho tôi.',
+                'Bạn còn nhớ mục tiêu nghề nghiệp của tôi không?'
+            ]
+            : [
+                'Bạn nhớ gì về tôi?',
+                'Dựa trên những gì bạn đang nhớ, gợi ý kế hoạch học tuần này.',
+                'Bạn có nhớ mục tiêu nghề nghiệp của tôi không?',
+                'Bạn còn nhớ sở thích học tập của tôi không?'
+            ];
+        return memoryHints.filter(text => normalizeForCompare(text) !== questionNorm).slice(0, 3);
+    }
+
+    // Ưu tiên chủ đề người dùng vừa hỏi: một tài liệu phụ trong câu trả lời
+    // không được kéo toàn bộ gợi ý sang chủ đề khác.
+    const questionTopic = stripDiacritics(question);
+    const answerTopic = stripDiacritics(answer.slice(0, 700));
     const candidates = [];
 
     const pushUnique = (text) => {
@@ -190,19 +217,45 @@ export function buildFollowUpSuggestions(ctx = {}) {
         return candidates.slice(0, 3);
     }
 
-    // 1. Khớp chủ đề chuyên môn cụ thể
-    for (const rule of TOPIC_FOLLOWUPS) {
-        if (rule.match.test(combinedNorm)) {
-            for (const p of rule.prompts) {
-                if (scope === 'DOCUMENT' && /trong kho/i.test(p)) continue;
-                pushUnique(p);
-            }
-            break;
+    const hasCode = /```|~~~/.test(answer);
+    const hasTable = /\|.+\|\n\|[\s:-]+\|/.test(answer);
+    const matchedQuestionTopic = TOPIC_FOLLOWUPS.find(rule => rule.match.test(questionTopic));
+    const matchedTopic = matchedQuestionTopic || TOPIC_FOLLOWUPS.find(rule => rule.match.test(answerTopic));
+
+    // 0. Nếu vừa so sánh nhiều tài liệu (hoặc vừa xuất bảng so sánh), bám chính các tài liệu đó
+    // và không lặp lại gợi ý "so sánh bằng bảng".
+    const isComparisonTurn = /\b(so\s*sanh|compare)\b/i.test(questionTopic)
+            || (hasTable && /\b(so\s*sanh|uu nhược|uu nhuoc|tai lieu|giao trinh)\b/i.test(answerTopic));
+    const docCountMatch = questionTopic.match(/\b([2-9])\s*(?:tai lieu|hoc lieu|giao trinh|sach|khoa hoc)\b/i);
+    const tableRowCount = hasTable
+            ? answer.split(/\r?\n/).filter(line => /^\s*\|.+\|\s*$/.test(line) && !/^\s*\|[\s:-]+\|\s*$/.test(line)).length - 1
+            : 0;
+    const comparedMultipleDocs = isComparisonTurn
+            && (Boolean(docCountMatch) || /\b(tai lieu|hoc lieu|giao trinh|sach)\b/i.test(questionTopic) || sources.length >= 2 || tableRowCount >= 2);
+    if (comparedMultipleDocs) {
+        const topicName = matchedTopic ? matchedTopic.topic : '';
+        const countLabel = docCountMatch ? `${docCountMatch[1]} tài liệu` : (tableRowCount >= 2 && tableRowCount <= 6 ? `${tableRowCount} tài liệu` : 'các tài liệu');
+        const docRef = topicName ? `${countLabel} ${topicName} này` : `${countLabel} trên`;
+        pushUnique(`Nên học ${docRef} theo thứ tự nào cho người mới bắt đầu?`);
+        pushUnique(`Gợi ý bài tập thực hành cho người mới dựa trên ${docRef}.`);
+        pushUnique(`Cách kết hợp ${docRef} thành lộ trình học hiệu quả nhất là gì?`);
+        pushUnique(`Tài liệu nào trong ${docRef} nên đọc đầu tiên và vì sao?`);
+        return candidates.slice(0, 4);
+    }
+
+    // 1. Khớp chủ đề chuyên môn cụ thể (tránh lặp lại yêu cầu so sánh dạng bảng nếu câu trả lời đã có bảng)
+    if (matchedTopic) {
+        for (const p of matchedTopic.prompts) {
+            if (scope === 'DOCUMENT' && /trong kho/i.test(p)) continue;
+            if ((hasTable || isComparisonTurn) && /dang bang|dạng bảng|so sanh|so sánh/i.test(p)) continue;
+            pushUnique(p);
         }
     }
 
-    // 2. Dựa trên tiêu đề tài liệu đã truy xuất
-    const primarySource = sources.find(s => s && s.documentTitle);
+    // 2. Dựa trên tiêu đề tài liệu đã truy xuất (chỉ dùng nếu khớp chủ đề câu hỏi để tránh kéo lệch chủ đề)
+    const primarySource = sources.find(s => s && s.documentTitle && (
+        !matchedQuestionTopic || matchedQuestionTopic.match.test(stripDiacritics(s.documentTitle))
+    ));
     const focus = extractFocusPhrase(question, answer);
 
     if (primarySource && scope !== 'PRIVATE_FILE') {
@@ -213,15 +266,12 @@ export function buildFollowUpSuggestions(ctx = {}) {
     }
 
     // 3. Dựa trên đặc trưng nội dung câu trả lời (có code, có bảng, có danh sách)
-    const hasCode = /```|~~~/.test(answer);
-    const hasTable = /\|.+\|\n\|[\s:-]+\|/.test(answer);
-
     if (hasCode) {
         pushUnique('Giải thích từng bước hoạt động của đoạn mã trên.');
         pushUnique('Có lưu ý hoặc lỗi thường gặp nào khi áp dụng đoạn mã này không?');
     } else if (focus) {
         pushUnique(`Cho tôi một ví dụ thực tế minh họa về ${focus}.`);
-        if (!hasTable) {
+        if (!hasTable && !isComparisonTurn) {
             pushUnique(`Trình bày so sánh hoặc tóm tắt ${focus} dạng bảng.`);
         }
         pushUnique(`Hướng dẫn từng bước áp dụng ${focus} cho người mới bắt đầu.`);

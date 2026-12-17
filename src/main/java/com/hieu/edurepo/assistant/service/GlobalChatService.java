@@ -447,6 +447,18 @@ public class GlobalChatService {
                 && (activeTaskState != null || taskGoalShift.kind() != com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.NONE))
                 ? sessionTaskStateService.formatPromptContext(activeTaskState, taskGoalShift)
                 : "";
+        if (request.documentId() == null && activeTaskState != null
+                && taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.SHIFTED
+                && QueryNormalizationService.fold(original).matches("^(?:(?:toi|minh|em) )?(?:muon )?(?:doi|chuyen) sang (?:hoc )?[a-z ]+(?: thi sao)?[?.!]*$")
+                && !QueryNormalizationService.fold(original).matches(".*\\b(giu|nhu cu|lap lo trinh|tim|tai lieu|online|internet|ke hoach|va|ho so|muc tieu)\\b.*")) {
+            String duration = activeTaskState.getDurationPlan();
+            String followUp = duration == null || duration.isBlank() ? "Bạn muốn học trong bao lâu?"
+                    : "Bạn muốn giữ thời hạn " + duration + " hay chọn thời lượng khác?";
+            String next = "Mình sẽ dùng mục tiêu **" + taskGoalShift.newGoal() + "** trong cuộc trò chuyện này. " + followUp;
+            return persistDirect(owner, request, new GlobalAnswer(next, "ANSWER", List.of(), "SESSION_GOAL_CHANGED",
+                    true, "LEARNING_ADVICE", "SESSION", next, List.of(), 0, "local", "SIMPLE",
+                    "session_goal_change", true, 1.0, ChatScope.GLOBAL.name()));
+        }
         boolean studyTurn = agentOrchestrator != null && agentOrchestrator.routesStudy(owner, original, request.documentId());
         boolean weeklyPlanTurn = isWeeklyPlanRequest(original, recentTurns);
         if (!studyTurn && weeklyPlanTurn && webResearch != null && webResearch.availableInternalTo(owner)) {
@@ -468,7 +480,7 @@ public class GlobalChatService {
                     return persistDirect(owner, request, mentorAnswer);
                 }
             } catch (Exception mentorEx) {
-                log.warn("Learning Mentor/Tutor contextual handling fell back to standard pipeline: {}", mentorEx.getMessage(), mentorEx);
+                log.warn("Learning Mentor/Tutor fallback type={}", mentorEx.getClass().getSimpleName());
             }
         }
 
@@ -515,6 +527,13 @@ public class GlobalChatService {
                     listener
             );
             if (agentOutcome.handled()) {
+                log.info("Agent requestRef={} taskId={} mode={} state={} reason={} tools={} modelCalls={} durationMs={}",
+                        com.hieu.edurepo.assistant.retrieval.AssistantMonitoringService.safeId(request.clientMessageId()),
+                        agentOutcome.taskId(), agentOutcome.mode(), agentOutcome.finalState(), agentOutcome.code(),
+                        agentOutcome.toolCallsExecuted(), agentOutcome.modelCallsExecuted(), agentOutcome.totalDurationMs());
+                for (var step : agentOutcome.trace()) {
+                    log.info("Agent taskId={} tool={} result={} durationMs={}", agentOutcome.taskId(), step.toolId(), step.status(), step.durationMs());
+                }
                 String ansStatus = switch (agentOutcome.finalState()) {
                     case FAILED, TIMED_OUT -> "ERROR";
                     case CANCELLED -> "CANCELLED";
@@ -587,7 +606,7 @@ public class GlobalChatService {
         final String question = resolvedQuestion;
         final boolean topicSwitched = resolution.topicSwitched()
                 || taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.SHIFTED;
-        if (resolution.followUp() && owner > 0 && request.sessionId() != null
+        if (!topicSwitched && resolution.followUp() && owner > 0 && request.sessionId() != null
                 && webResearch != null && webResearch.availableInternalTo(owner)) {
             String previousResearch = conversations.latestGlobalResearchAnswer(owner, request.sessionId());
             if (previousResearch != null) {
@@ -1048,7 +1067,7 @@ public class GlobalChatService {
                     String roadmapSource = !supplemental.isEmpty() ? "HYBRID"
                             : (internalDocuments.isEmpty() ? "GENERAL_KNOWLEDGE" : "REPOSITORY");
                     return persistDirect(owner, request, new GlobalAnswer(roadmapResult.answer(),
-                            "ANSWER", List.of(), "INTERNAL_ADVICE", true,
+                            "ANSWER", List.of(), AdminWebResearchService.adviceCode(roadmapResult.answer(), "INTERNAL_ADVICE"), true,
                             "LEARNING_ADVICE", roadmapSource, roadmapResult.answer(),
                             internalDocuments, internalDocuments.size() + supplemental.size(),
                             webResearch.activeModel(), researchIntent.depth().name(), "personalized_roadmap",
@@ -1078,7 +1097,7 @@ public class GlobalChatService {
                     }
                 }
                 return persistDirect(owner, request, new GlobalAnswer(answer,
-                        found ? "ANSWER" : "NO_EVIDENCE", List.of(), "INTERNAL_ADVICE", found,
+                        found ? "ANSWER" : "NO_EVIDENCE", List.of(), AdminWebResearchService.adviceCode(answer, "INTERNAL_ADVICE"), found,
                         "LEARNING_ADVICE", "REPOSITORY", answer, List.of(), internalDocuments.size(),
                         webResearch.activeModel(), researchIntent.depth().name(), "repository_advice",
                         found, found ? 0.9 : 0.0, ChatScope.GLOBAL.name()));
@@ -2164,11 +2183,11 @@ public class GlobalChatService {
         if (q.matches(".*\\b(tiep tuc|bai hoc tiep theo|continue lesson|kiem tra trinh do|danh gia trinh do|cham bai|sua bai)\\b.*")) {
             return false;
         }
-        boolean explicitWeek = q.matches(".*\\b(?:tuan|week)\\s*[1-9]\\d*\\b.*");
+        boolean explicitWeek = q.matches(".*\\b(?:(?:tuan|week)\\s*[1-9]\\d*|tuan dau(?: tien)?|first week)\\b.*");
         if (!explicitWeek) return false;
         // Avoid matching multi-month overview requests like "lộ trình 7 tháng từ tuần 1"
         if (q.matches(".*\\b(?:[2-9]|[1-9]\\d)\\s*(?:thang|nam)\\b.*")) return false;
-        boolean planWord = q.matches(".*\\b(lo trinh|lich hoc|ke hoach|chi tiet|hoc gi|noi dung|bat dau|xem|goi y|de xuat|plan|schedule|roadmap)\\b.*");
+        boolean planWord = q.matches(".*\\b(lo trinh|lich hoc|ke hoach|chi tiet|hoc gi|nen hoc|hoc nhung gi|noi dung|bat dau|xem|goi y|de xuat|plan|schedule|roadmap)\\b.*");
         boolean shortWeekOnly = q.length() <= 24;
         boolean followsRoadmap = recentTurns != null && recentTurns.stream()
                 .anyMatch(t -> t.assistantAnswer() != null
@@ -2240,7 +2259,7 @@ public class GlobalChatService {
         List<AdminWebResearchService.Resource> supplemental = fetchSupplementalAcademicResources(owner, catalogQuery);
         var result = webResearch.adviseRoadmapStreaming(owner, enrichedQuestion.toString(),
                 finalDocs, supplemental, profileContext, listener);
-        String code = supplemental.isEmpty() ? "INTERNAL_ADVICE" : "HYBRID_RESEARCH";
+        String code = AdminWebResearchService.adviceCode(result.answer(), supplemental.isEmpty() ? "INTERNAL_ADVICE" : "HYBRID_RESEARCH");
         String source = supplemental.isEmpty() ? "REPOSITORY" : "HYBRID";
         return persistDirect(owner, request, new GlobalAnswer(
                 result.answer(), "ANSWER", List.of(), code, true,
@@ -2330,7 +2349,7 @@ public class GlobalChatService {
     }
 
     private GlobalAnswer persistDirect(long owner, Ask request, GlobalAnswer answer) {
-        if (!answer.success()) return answer;
+        if (!answer.success() && !"CONFIRMATION_CANCELLED".equals(answer.code())) return answer;
         String sid = persistGlobalExchange(owner, request, answer.answer(), answer.code());
         String effectiveSid = sid != null ? sid : request.sessionId();
         if (answer.documents() != null && !answer.documents().isEmpty()) {

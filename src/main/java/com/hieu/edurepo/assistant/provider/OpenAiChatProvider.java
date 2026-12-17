@@ -674,7 +674,23 @@ public class OpenAiChatProvider implements ChatGenerationProvider {
         return generateWithUsage(systemPrompt, userPrompt, maxOutputTokens).text();
     }
 
-    public record PromptResult(String text, String model, int inputTokens, int outputTokens) {}
+    public record PromptResult(String text, String model, int inputTokens, int outputTokens,
+                               int retries, boolean standardRates) {
+        public PromptResult(String text, String model, int inputTokens, int outputTokens) {
+            this(text, model, inputTokens, outputTokens, 0, true);
+        }
+    }
+
+    // No configured rates for cached, audio, image or other non-standard usage.
+    public static boolean standardUsage(JsonNode usage) {
+        for (String field : List.of("prompt_tokens_details", "completion_tokens_details", "input_tokens_details", "output_tokens_details")) {
+            var details = usage.path(field);
+            if (details.isObject()) {
+                for (var detail : details) if (!detail.isNull() && detail.asLong(-1) != 0) return false;
+            }
+        }
+        return usage.path("cached_tokens").asLong(0) == 0 && usage.path("cachedContentTokenCount").asLong(0) == 0;
+    }
 
     public PromptResult generateWithUsage(String systemPrompt, String userPrompt, int maxOutputTokens) {
         if (userPrompt == null || userPrompt.isBlank()) return new PromptResult("", "", 0, 0);
@@ -689,6 +705,7 @@ public class OpenAiChatProvider implements ChatGenerationProvider {
             throw new AssistantFailure(429, "PROVIDER_BUSY", "Trợ lý AI đang bận. Vui lòng thử lại sau.");
         }
         var budget = AssistantWorkflowBudget.currentOrNew(properties);
+        int beforePrompt = budget.calls();
         Set<String> triedKeys = new HashSet<>();
         try {
             while (true) {
@@ -729,7 +746,9 @@ public class OpenAiChatProvider implements ChatGenerationProvider {
                     int input = usage.path("prompt_tokens").isIntegralNumber() ? usage.path("prompt_tokens").asInt(-1) : -1;
                     int output = usage.path("completion_tokens").isIntegralNumber() ? usage.path("completion_tokens").asInt(-1) : -1;
                     if (input >= 0 && output >= 0) monitoring.recordTokenUsage("chat", input, output);
-                    return new PromptResult(text, model, input, output);
+                    String actual = root.path("model").asString(model);
+                    return new PromptResult(text, actual, input, output, Math.max(0, budget.calls() - beforePrompt - 1),
+                            standardUsage(usage));
                 } catch (AssistantFailure ex) {
                     if (usingGemini && isFallbackWorthy(ex.code)) {
                         properties.markGeminiKeyFailed(activeKey, geminiCooldownMs(ex.code));
@@ -817,6 +836,9 @@ public class OpenAiChatProvider implements ChatGenerationProvider {
             }
         } finally {
             slots.release();
+            log.info("Agent provider requestId={} model={} attempts={} retries={}",
+                    AssistantMonitoringService.safeId(MDC.get("requestId")), model,
+                    budget.calls() - beforePrompt, Math.max(0, budget.calls() - beforePrompt - 1));
         }
     }
 

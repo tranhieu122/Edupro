@@ -124,6 +124,7 @@ public class LongTermMemoryService {
             String code,
             LocalDateTime createdAt
     ) {
+        if (MemoryConsolidationService.isControlExchange(code)) return;
         if (userId <= 0 || question == null || question.isBlank() || answer == null || answer.isBlank()) return;
         if (consolidationService != null && !consolidationService.isLongTermMemoryEnabled(userId)) {
             return; // User opted out of Long-Term Memory
@@ -172,7 +173,7 @@ public class LongTermMemoryService {
                 consolidationService.extractPersonalProfileFromExchange(userId, conversationId, question, answer);
             }
         } catch (Exception ex) {
-            log.warn("Auto memory indexing failed gracefully: {}", ex.getMessage());
+            log.warn("Auto memory indexing failed gracefully: {}", ex.getClass().getSimpleName());
         }
     }
 
@@ -189,7 +190,7 @@ public class LongTermMemoryService {
                 memoryRepository.deleteByConversationId(conversationId);
             }
         } catch (Exception ex) {
-            log.warn("Failed to remove personal memory for conversationId={}: {}", conversationId, ex.getMessage());
+            log.warn("Failed to remove personal memory for conversationId={}: {}", conversationId, ex.getClass().getSimpleName());
         }
     }
 
@@ -219,6 +220,7 @@ public class LongTermMemoryService {
                 : memoryRepository.findByUserIdAndIndexingStatusOrderBySourceCreatedAtDesc(
                         ownerId, AiMemoryIndexEntity.STATUS_INDEXED);
         List<AiMemoryIndexEntity> candidates = rawCandidates.stream()
+                .filter(m -> !MemoryConsolidationService.isControlExchange(m.getResponseCode()))
                 .filter(m -> m.isValidAt(now) && m.getQualityScore() >= 0.25d)
                 .toList();
 

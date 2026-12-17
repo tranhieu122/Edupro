@@ -141,6 +141,12 @@
                     </div>
                 </div>
 
+                <div class="pf-field" id="learning-plan" th:if="${learningPlan != null}">
+                    <strong>Kế hoạch đã lưu qua trợ lý</strong>
+                    <span th:if="${learningPlan.careerGoal != null}" th:text="${learningPlan.careerGoal}"></span>
+                    <span th:text="|${learningPlan.hoursPerWeek} giờ/tuần|"></span>
+                </div>
+
                 <div class="pf-field pf-uni-wrap" data-pf-uni-wrap>
                     <label for="affiliation">Đơn vị / Trường học (Hà Nội)</label>
                     <div class="pf-uni-input-box">

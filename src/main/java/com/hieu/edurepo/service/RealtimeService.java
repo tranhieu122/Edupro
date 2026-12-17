@@ -63,6 +63,11 @@ public class RealtimeService {
     }
     public SseEmitter connect(CustomUserPrincipal principal, HttpSession session) {
         Long userId = principal.getId();
+        // A page reload closes the old HTTP stream before the next heartbeat.
+        // Probe only this account's streams near the cap, outside the slot lock.
+        if (nearLimit(userId)) {
+            connections.stream().filter(c -> userId.equals(c.principal.getId())).forEach(Connection::probe);
+        }
         reserveSlot(userId);
         Connection connection = null;
         try {
@@ -99,6 +104,10 @@ public class RealtimeService {
         } finally {
             initialSnapshots.release();
         }
+    }
+
+    private synchronized boolean nearLimit(Long userId) {
+        return slotsByUser.getOrDefault(userId, 0) >= 4;
     }
 
     private synchronized void reserveSlot(Long userId) {
@@ -139,6 +148,14 @@ public class RealtimeService {
         Connection(CustomUserPrincipal principal, HttpSession session, RealtimeSnapshotService.Snapshot initial) {
             this.principal = principal; this.session = session; this.initial = initial;
             this.observedRevision = initial.revision();
+        }
+        void probe() {
+            if (closed.get()) return;
+            try {
+                emitter.send(SseEmitter.event().comment("keepalive"));
+            } catch (java.io.IOException | IllegalStateException disconnected) {
+                close("CLIENT");
+            }
         }
         void tick() {
             if (closed.get()) return;

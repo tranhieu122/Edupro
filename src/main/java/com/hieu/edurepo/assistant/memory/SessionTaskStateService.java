@@ -300,7 +300,7 @@ public class SessionTaskStateService {
             if (nonBlank(state.getLearnerLevel())) {
                 sb.append("\n- Trình độ xuất phát: ").append(sanitizeField(state.getLearnerLevel(), 64));
             }
-            if (nonBlank(state.getDurationPlan())) {
+            if (nonBlank(state.getDurationPlan()) && (shift == null || shift.kind() != GoalShiftKind.SHIFTED)) {
                 sb.append("\n- Thời hạn lộ trình: ").append(sanitizeField(state.getDurationPlan(), 64));
             }
             if (shift == null || shift.kind() != GoalShiftKind.SHIFTED) {
@@ -354,7 +354,7 @@ public class SessionTaskStateService {
         String cleanSid = sessionId.strip();
         String q = userQuestion == null ? "" : userQuestion.strip();
         String a = assistantAnswer == null ? "" : assistantAnswer.strip();
-        if (q.isBlank() || "SMALL_TALK".equalsIgnoreCase(answerCode) || "CLARIFY".equalsIgnoreCase(answerCode)) {
+        if (q.isBlank() || MemoryConsolidationService.isControlExchange(answerCode) || "SMALL_TALK".equalsIgnoreCase(answerCode) || "CLARIFY".equalsIgnoreCase(answerCode)) {
             return load(ownerId, cleanSid).orElse(null);
         }
 
@@ -371,8 +371,11 @@ public class SessionTaskStateService {
                 state.setPreviousGoal(state.getLearningGoal());
                 state.setPreviousTopic(state.getActiveTopic());
             }
+            if (!com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(q)
+                    .matches(".*(giu nguyen|van giu|nhu cu|cung thoi luong|van trong).*")) state.setDurationPlan(null);
             state.setLearningGoal(shift.newGoal());
             state.setPrimaryLanguage(shift.newLanguage());
+            state.setLearnerLevel(null);
             state.setCurrentStage(null);
             state.setRoadmapOutline(null);
             state.setSelectedResourcesJson(null);
@@ -428,9 +431,9 @@ public class SessionTaskStateService {
         String qFold = fold(q);
         if (qFold.matches(".*\\b(nguoi moi|moi bat dau|mat goc|tu dau|so cap|beginner|con so 0)\\b.*")) {
             state.setLearnerLevel("Người mới bắt đầu");
-        } else if (qFold.matches(".*\\b(nang cao|senior|chuyen sau|advanced)\\b.*")) {
+        } else if (!q.contains("?") && qFold.matches(".*\\b(toi|minh|em) (?:la |o trinh do |da dat |dang o muc )(?:senior|nang cao|chuyen sau|advanced)\\b.*")) {
             state.setLearnerLevel("Nâng cao");
-        } else if (qFold.matches(".*\\b(da co nen tang|trung cap|fresher|intern|intermediate)\\b.*")) {
+        } else if (!q.contains("?") && qFold.matches(".*\\b(toi|minh|em) (?:da co nen tang|la fresher|la intern|o trinh do trung cap|o trinh do intermediate)\\b.*")) {
             state.setLearnerLevel("Đã có nền tảng / Trung cấp");
         }
 

@@ -299,6 +299,10 @@ public class ConversationService {
                 if (ans.length() > 6000) {
                     ans = ans.substring(0, 4200) + "\n...\n" + ans.substring(ans.length() - 1500);
                 }
+                if (com.hieu.edurepo.assistant.memory.MemoryConsolidationService.isControlExchange(m.code())) {
+                    pendingUser = null;
+                    continue;
+                }
                 turns.add(new GlobalTurn(pendingUser != null ? pendingUser : "", ans, m.code()));
                 pendingUser = null;
             }

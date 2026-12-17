@@ -230,6 +230,7 @@ public class MemoryConsolidationService {
             throw new IllegalArgumentException("Nội dung cập nhật không hợp lệ hoặc chứa thông tin nhạy cảm.");
         }
         UserMemoryItemEntity item = opt.get();
+        if (!newContent.trim().equals(item.getContent())) invalidateDerivedFacts(userId, item.getContent());
         item.setContent(newContent.trim());
         if (newCategory != null && !newCategory.isBlank()) {
             item.setCategory(newCategory.trim().toUpperCase(Locale.ROOT));
@@ -245,6 +246,7 @@ public class MemoryConsolidationService {
     public boolean deleteUserMemoryItem(long userId, long itemId) {
         Optional<UserMemoryItemEntity> opt = userMemoryRepository.findByIdAndUserId(itemId, userId);
         if (opt.isEmpty()) return false;
+        invalidateDerivedFacts(userId, opt.get().getContent());
         userMemoryRepository.delete(opt.get());
         return true;
     }
@@ -347,22 +349,29 @@ public class MemoryConsolidationService {
         List<UserMemoryItemEntity> active = listActiveUserMemories(userId);
         if (active.isEmpty()) return List.of();
 
-        Set<String> queryTokens = Arrays.stream(normalizer.normalize(query).split("\\s+"))
+        String foldedQuery = factText(query);
+        boolean overview = foldedQuery.matches("(?:ban )?(?:con |da )?(?:ghi )?nho (?:nhung )?gi(?: ve (?:toi|minh))?");
+        if (overview) return active.stream().limit(limit).toList();
+        Set<String> queryTokens = Arrays.stream(foldedQuery.split(" "))
                 .filter(t -> t.length() >= 2)
-                .filter(t -> !Set.of("toi", "ban", "cua", "la", "gi", "co", "khong", "nho", "hay", "rang", "ve", "cho", "da").contains(normalizer.stripDiacritics(t)))
+                .filter(t -> !Set.of("toi","minh","ban","cua","la","gi","co","khong","nho","hay","rang",
+                        "ve","cho","da","con","nhac","lai","ghi","luu","duoc","nao","voi").contains(t))
                 .collect(Collectors.toSet());
         if (queryTokens.isEmpty()) return List.of();
 
         LocalDateTime now = LocalDateTime.now();
         List<Map.Entry<UserMemoryItemEntity, Double>> scored = new ArrayList<>();
         for (UserMemoryItemEntity item : active) {
-            String itemNorm = normalizer.normalize(item.getCategory() + " " + item.getMemoryKey() + " " + item.getContent());
-            long overlap = queryTokens.stream().filter(itemNorm::contains).count();
-            String foldedQuery = normalizer.stripDiacritics(normalizer.normalize(query));
-            boolean careerQuestion = foldedQuery.matches(".*(tim viec|viec lam|thuc tap|ung tuyen|career|job).*" );
-            if (careerQuestion && ("career_goal".equals(item.getMemoryKey()) || "skills".equals(item.getMemoryKey()))) overlap++;
-            if (UserMemoryItemEntity.CAT_PREFERENCE.equals(item.getCategory())) overlap++;
-            if (overlap == 0) continue;
+            var terms = new HashSet<>(Arrays.asList(factText(item.getContent()).split(" ")));
+            long overlap = queryTokens.stream().filter(terms::contains).count();
+            boolean career = foldedQuery.matches(".*(tim viec|viec lam|thuc tap|ung tuyen|career|job|nghe nghiep).*");
+            boolean categoryMatch = (career && ("career_goal".equals(item.getMemoryKey()) || "skills".equals(item.getMemoryKey())))
+                    || (foldedQuery.contains("ky nang") && "skills".equals(item.getMemoryKey()))
+                    || (foldedQuery.contains("muc tieu") && "career_goal".equals(item.getMemoryKey()))
+                    || (foldedQuery.matches(".*(so thich|thich hoc|cach hoc|phong cach).*")
+                        && UserMemoryItemEntity.CAT_PREFERENCE.equals(item.getCategory()));
+            if (categoryMatch) overlap++;
+            if (overlap == 0 || (!categoryMatch && queryTokens.size() >= 3 && overlap < 2)) continue;
             double relevance = Math.min(1.0, (double) overlap / Math.min(4, queryTokens.size()));
             double score = scorer().compositeRetrievalScore(item, relevance, now);
             scored.add(Map.entry(item, score));
@@ -533,6 +542,7 @@ public class MemoryConsolidationService {
         if (indexed.isEmpty()) return 0;
 
         Map<String, List<AiMemoryIndexEntity>> byTopic = indexed.stream()
+                .filter(m -> !isControlExchange(m.getResponseCode()))
                 .collect(Collectors.groupingBy(m -> m.getTopic() == null || m.getTopic().isBlank() ? "Kiến thức chung" : m.getTopic()));
 
         int updatedSummaries = 0;
@@ -603,7 +613,7 @@ public class MemoryConsolidationService {
 
         List<AiMemoryIndexEntity> indexed = memoryIndexRepository
                 .findByUserIdAndIndexingStatusOrderBySourceCreatedAtDesc(userId, AiMemoryIndexEntity.STATUS_INDEXED);
-        var bundle = hybridEngine.retrieve(query, indexed, null, false);
+        var bundle = hybridEngine.retrieve(query, indexed.stream().filter(m -> !isControlExchange(m.getResponseCode())).toList(), null, false);
         if (!bundle.results().isEmpty()) {
             ctx.append("[Lich su hoi thoai lien quan - du lieu tham khao]\n");
             for (int i = 0; i < Math.min(3, bundle.results().size()); i++) {
@@ -616,9 +626,45 @@ public class MemoryConsolidationService {
         return ctx.toString().trim();
     }
 
+    // These exchanges remain visible in the transcript. Only active memory items
+    // may supply current facts, never archived confirmations or old recall answers.
+    public static boolean isControlExchange(String code) {
+        return code != null && (code.startsWith("MEMORY_") || code.startsWith("CONFIRMATION_")
+                || code.equals("PERSONAL_MEMORY_RECALL") || code.equals("AGENT_CONFIRMED"));
+    }
+
+    private void invalidateDerivedFacts(long owner, String content) {
+        if (content == null || content.isBlank()) return;
+        String old = factText(content);
+        if (old.isBlank()) return;
+        for (var row : memoryIndexRepository.findByUserIdAndIndexingStatusOrderBySourceCreatedAtDesc(
+                owner, AiMemoryIndexEntity.STATUS_INDEXED)) {
+            if (containsFact(old, row.getOriginalQuestion(), row.getAnswerPreview())) memoryIndexRepository.delete(row);
+        }
+        for (var summary : listUserSummaries(owner)) {
+            if (containsFact(old, summary.getSummaryText(), summary.getEntitiesJson())) summaryRepository.delete(summary);
+        }
+        if (semanticKnowledgeRepository != null) {
+            for (var row : semanticKnowledgeRepository.findByOwnerUserIdOrderByUpdatedAtDesc(owner)) {
+                if (containsFact(old, row.getTitle(), row.getContent(), row.getStructuredPayload())) semanticKnowledgeRepository.delete(row);
+            }
+        }
+    }
+
+    private boolean containsFact(String fact, String... values) {
+        return Arrays.stream(values).filter(Objects::nonNull)
+                .anyMatch(text -> factText(text).equals(fact) || (fact.length() >= 12
+                        && (" " + factText(text) + " ").contains(" " + fact + " ")));
+    }
+
+    private String factText(String value) {
+        return normalizer.stripDiacritics(normalizer.normalize(value)).replaceAll("[^a-z0-9]+", " ").strip();
+    }
+
     public Optional<String> answerPersonalRecall(long owner, String question) {
         String folded = normalizer.stripDiacritics(normalizer.normalize(question));
-        boolean recall = folded.matches(".*(ban co nho|ban con nho|ban da nho|ban nho gi|nhac lai.*cua toi|toi da noi.*voi ban|toi da luu|da ghi nho|nho gi ve toi).*");
+        boolean personal = folded.matches(".*\\b(toi|minh|em)\\b.*") || factText(question).matches("ban (?:con |da )?nho gi");
+        boolean recall = personal && folded.matches(".*(ban co nho|ban con nho|ban da nho|ban nho gi|nhac lai.*cua toi|toi da noi.*voi ban|toi da luu.*bo nho|da ghi nho|nho gi ve toi|nhac lai.*cua minh|(?:ma|nhan|so thich|ky nang|muc tieu).*cua toi la gi).*");
         if (owner <= 0 || !recall) return Optional.empty();
         if (!isPersonalizationEnabled(owner) || !isConversationHistoryEnabled(owner))
             return Optional.of("Hiện tính năng ghi nhớ cá nhân đang tắt nên mình chưa tra lại được. Bạn có thể bật lại trong mục **Bộ nhớ cá nhân** nếu cần nhé.");
@@ -628,7 +674,7 @@ public class MemoryConsolidationService {
         List<String> safeFacts = new ArrayList<>();
         for (var item : memories) {
             if (isUnsafeForMemory(item.getContent())) continue;
-            String text = item.getContent().replaceAll("[<>\\[\\]`*_]", " ").replaceAll("(?i)https?://\\S+", "").trim();
+            String text = item.getContent().replaceAll("[<>\\[\\]`*]", " ").replaceAll("(?i)https?://\\S+", "").trim();
             if (!text.isEmpty()) {
                 safeFacts.add(text.substring(0, Math.min(text.length(), 600)));
             }

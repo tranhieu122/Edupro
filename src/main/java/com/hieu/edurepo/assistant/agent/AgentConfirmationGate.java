@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class AgentConfirmationGate {
 
+    private static final tools.jackson.databind.ObjectMapper JSON = new tools.jackson.databind.ObjectMapper();
     private static final int MAX_PENDING = 1_000;
     private static final Duration DEFAULT_TTL = Duration.ofMinutes(5);
 
@@ -97,6 +98,10 @@ public class AgentConfirmationGate {
      * Rejects expired, unknown, cross-user, parameter-mutated, or duplicate/replayed tokens.
      */
     public VerificationResult verifyAndConsume(String token, long actorId, String toolId, Map<String, Object> submittedArgs) {
+        return verify(token, actorId, toolId, submittedArgs, true);
+    }
+
+    VerificationResult verify(String token, long actorId, String toolId, Map<String, Object> submittedArgs, boolean consume) {
         if (token == null || token.isBlank()) {
             return VerificationResult.reject("CONFIRMATION_TOKEN_MISSING", "Thiếu mã xác nhận thao tác.");
         }
@@ -106,7 +111,7 @@ public class AgentConfirmationGate {
                     "Mã xác nhận không tồn tại hoặc đã được sử dụng trước đó.");
         }
         Instant now = clock.instant();
-        if (now.isAfter(record.expiresAt())) {
+        if (!now.isBefore(record.expiresAt())) {
             pending.remove(token.strip(), record);
             return VerificationResult.reject("CONFIRMATION_EXPIRED",
                     "Yêu cầu xác nhận đã hết hạn. Vui lòng tạo lại bản xem trước trước khi thực thi.");
@@ -119,13 +124,14 @@ public class AgentConfirmationGate {
             return VerificationResult.reject("CONFIRMATION_TOOL_MISMATCH",
                     "Mã xác nhận không khớp với công cụ yêu cầu thực thi.");
         }
-        if (submittedArgs != null && !submittedArgs.isEmpty()) {
+        if (submittedArgs != null) {
             String submittedDigest = canonicalDigest(record.toolId(), submittedArgs);
             if (!record.argsDigest().equals(submittedDigest)) {
                 return VerificationResult.reject("CONFIRMATION_PARAMETER_MUTATED",
                         "Tham số đã bị thay đổi sau khi tạo yêu cầu xác nhận. Hành động bị hủy để đảm bảo an toàn.");
             }
         }
+        if (!consume) return VerificationResult.ok(record);
         // Atomic single-consume prevents double-click / replay execution
         if (!pending.remove(token.strip(), record)) {
             return VerificationResult.reject("CONFIRMATION_ALREADY_CONSUMED",
@@ -186,13 +192,11 @@ public class AgentConfirmationGate {
                 }
             }
         }
-        StringBuilder sb = new StringBuilder(toolId == null ? "" : toolId).append('|');
-        for (Map.Entry<String, Object> e : sorted.entrySet()) {
-            sb.append(e.getKey()).append('=').append(String.valueOf(e.getValue())).append(';');
-        }
+        // JSON preserves types and field boundaries even when goal text contains delimiters.
+        String canonical = JSON.writeValueAsString(List.of(Objects.toString(toolId, ""), sorted));
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256")
-                    .digest(sb.toString().getBytes(StandardCharsets.UTF_8));
+                    .digest(canonical.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);
         } catch (Exception ex) {
             throw new IllegalStateException("SHA-256 unavailable", ex);

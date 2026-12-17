@@ -570,6 +570,7 @@ public class AgentDeterministicTools {
                 schema(Map.of(
                         "documentIds", Map.of("type", "array", "maxItems", 10, "items", Map.of("type", "integer", "minimum", 1)),
                         "sourceStepId", Map.of("type", "string", "maxLength", 60),
+                        "studyAdvice", Map.of("type", "boolean"),
                         "columns", Map.of("type", "array", "maxItems", 6,
                                 "items", Map.of("type", "string",
                                         "enum", List.of("category", "author", "downloads", "views", "rating", "publishedAt")))
@@ -652,10 +653,15 @@ public class AgentDeterministicTools {
                     selectedCols = List.of("downloads", "rating");
                 }
 
+                boolean advice = Boolean.TRUE.equals(args.get("studyAdvice"));
+                if (advice) selectedCols = List.of("strength", "limitation");
+                Map<String, Object> first = null;
                 StringBuilder md = new StringBuilder();
                 md.append("| Tài liệu");
                 for (String col : selectedCols) {
                     md.append(" | ").append(switch (col) {
+                        case "strength" -> "Ưu điểm theo mô tả";
+                        case "limitation" -> "Hạn chế khi tự học";
                         case "category" -> "Danh mục / Bộ môn";
                         case "author" -> "Tác giả";
                         case "downloads" -> "Lượt tải";
@@ -681,10 +687,21 @@ public class AgentDeterministicTools {
                     long dl = d.get("downloadCount") instanceof Number n ? n.longValue() : 0L;
                     long vw = d.get("viewCount") instanceof Number n ? n.longValue() : 0L;
                     double rt = d.get("averageRating") instanceof Number n ? n.doubleValue() : 0.0;
+                    String summary = escapeMdCell(String.valueOf(d.getOrDefault("summary", "")));
+                    String topics = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(title + " " + summary);
+                    boolean foundation = topics.matches(".*\\b(co ban|nhap mon|nguoi moi|core|beginner|fundamentals|cu phap)\\b.*");
+                    if (foundation && first == null) first = d;
+                    String limitation = foundation ? "Cần bổ sung dự án thực tế sau phần nền tảng"
+                            : topics.matches(".*\\b(spring|rest|jdbc)\\b.*") ? "Nên biết cú pháp Java và OOP trước"
+                            : topics.matches(".*\\b(sql|database)\\b.*") ? "Cần học thêm cách tích hợp với ứng dụng"
+                            : "Mô tả chưa nêu rõ kiến thức đầu vào";
                     String pub = escapeMdCell(String.valueOf(d.getOrDefault("publishedAt", "—")));
                     md.append("| [").append(title).append("](").append(url).append(")");
                     for (String col : selectedCols) {
                         String val = switch (col) {
+                            case "strength" -> summary.isBlank() ? "Trọng tâm theo tiêu đề — " + title
+                                    : summary.substring(0, Math.min(160, summary.length()));
+                            case "limitation" -> limitation;
                             case "category" -> catDept.isEmpty() ? "—" : catDept;
                             case "author" -> author.isEmpty() ? "—" : author;
                             case "downloads" -> String.valueOf(dl);
@@ -698,6 +715,14 @@ public class AgentDeterministicTools {
                     md.append(" |\n");
                 }
                 Map<String, Object> out = new LinkedHashMap<>();
+                if (advice) {
+                    md.append("\n**Học trước** ");
+                    if (first == null) md.append("Chưa đủ thông tin để xác định tài liệu nhập môn. Hãy kiểm tra mục lục và yêu cầu đầu vào.");
+                    else md.append("[").append(escapeMdCell(String.valueOf(first.get("title")))).append("](/view/")
+                            .append(first.get("id")).append(") vì tiêu đề hoặc mô tả nêu rõ phần nền tảng.");
+                    md.append("\n\nNhận xét dựa trên tiêu đề và mô tả trong kho.");
+                    out.put("adviceIncomplete", first == null);
+                }
                 out.put("comparedCount", byId.size());
                 out.put("documentIds", new ArrayList<>(byId.keySet()));
                 out.put("columns", selectedCols);
@@ -1255,7 +1280,7 @@ public class AgentDeterministicTools {
                     data.put("actionSummary", rec.actionSummaryVi());
                     data.put("preview", payloadArgs);
                     data.put("verifiedDocumentTitles", verifiedTitles);
-                    data.put("nextStepUrl", "/my-library");
+                    data.put("nextStepUrl", "/library");
                     return new ToolResult(UUID.randomUUID().toString(), TOOL_CREATE_COLLECTION,
                             ToolStatus.CONFIRMATION_REQUIRED, data, "CONFIRMATION_GATE",
                             List.of("Chờ người dùng xác nhận trước khi tạo bộ sưu tập."), null,
@@ -1283,21 +1308,18 @@ public class AgentDeterministicTools {
                 DocumentCollection created = libraryService.createCollection(actorOpt.get(), name, description);
                 int added = 0;
                 for (Long docId : verifiedIds) {
-                    try {
-                        libraryService.addToCollection(created.getId(), docId, ctx.actorId());
-                        added++;
-                    } catch (Exception ignored) {
-                    }
+                    libraryService.addToCollection(created.getId(), docId, ctx.actorId());
+                    added++;
                 }
                 Map<String, Object> out = new LinkedHashMap<>();
                 out.put("confirmed", true);
                 out.put("collectionId", created.getId());
                 out.put("name", created.getName() != null ? created.getName() : name);
                 out.put("addedDocumentCount", added);
-                out.put("libraryUrl", "/my-library");
+                out.put("libraryUrl", "/library");
                 out.put("message", "Đã tạo bộ sưu tập **" + name + "**"
                         + (added > 0 ? (" với " + added + " học liệu đã xác minh") : "")
-                        + ". Xem tại [Thư viện của tôi](/my-library).");
+                        + ". Xem tại [Thư viện của tôi](/library).");
                 return ToolResult.success(TOOL_CREATE_COLLECTION, out, "DATABASE", "mysql:document_collections", elapsedMs(t0), false);
             }
         };
@@ -1382,7 +1404,7 @@ public class AgentDeterministicTools {
                     data.put("actionSummary", rec.actionSummaryVi());
                     data.put("preview", payloadArgs);
                     data.put("verifiedDocumentTitles", verifiedTitles);
-                    data.put("nextStepUrl", "/my-library");
+                    data.put("nextStepUrl", "/library");
                     return new ToolResult(UUID.randomUUID().toString(), TOOL_BOOKMARK_DOCUMENTS,
                             ToolStatus.CONFIRMATION_REQUIRED, data, "CONFIRMATION_GATE",
                             List.of("Chờ người dùng xác nhận trước khi lưu vào mục yêu thích."), null,
@@ -1420,10 +1442,10 @@ public class AgentDeterministicTools {
                 out.put("confirmed", true);
                 out.put("bookmarkedCount", newlyBookmarked);
                 out.put("alreadyBookmarkedCount", alreadyBookmarked);
-                out.put("libraryUrl", "/my-library");
+                out.put("libraryUrl", "/library");
                 out.put("message", "Đã lưu **" + newlyBookmarked + "** học liệu mới vào mục Yêu thích"
                         + (alreadyBookmarked > 0 ? (" (" + alreadyBookmarked + " tài liệu đã có sẵn)") : "")
-                        + ". Xem tại [Thư viện của tôi](/my-library).");
+                        + ". Xem tại [Thư viện của tôi](/library).");
                 return ToolResult.success(TOOL_BOOKMARK_DOCUMENTS, out, "DATABASE", "mysql:bookmarks", elapsedMs(t0), false);
             }
         };
@@ -1590,7 +1612,7 @@ public class AgentDeterministicTools {
                 out.put("message", "Đã cập nhật kế hoạch học tập cá nhân: "
                         + (updated.getCareerGoal() != null && !updated.getCareerGoal().isBlank()
                         ? ("mục tiêu **" + updated.getCareerGoal() + "**, ") : "")
-                        + "**" + updated.getHoursPerWeek() + " giờ/tuần**. Xem tại [Hồ sơ cá nhân](/profile).");
+                        + "**" + updated.getHoursPerWeek() + " giờ/tuần**. Xem tại [Hồ sơ cá nhân](/profile#learning-plan).");
                 return ToolResult.success(TOOL_UPDATE_LEARNING_PLAN, out, "DATABASE", "mysql:mentor_learning_profiles", elapsedMs(t0), false);
             }
         };
@@ -1646,8 +1668,12 @@ public class AgentDeterministicTools {
                                 item.put("title", r.title() != null ? r.title().strip() : r.url().strip());
                                 item.put("url", r.url().strip());
                                 item.put("resourceType", r.resourceType() != null ? r.resourceType().strip() : "WEB");
+                                if (r.excerpt() != null && !r.excerpt().isBlank()) {
+                                    String ex = r.excerpt().strip();
+                                    item.put("excerpt", ex.length() > 360 ? ex.substring(0, 360) : ex);
+                                }
                                 sources.add(item);
-                                if (sources.size() >= 5) {
+                                if (sources.size() >= 6) {
                                     break;
                                 }
                             }
@@ -1742,6 +1768,7 @@ public class AgentDeterministicTools {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("id", d.id());
         row.put("title", d.title() != null ? d.title() : "");
+        row.put("summary", d.summary() == null || d.summary().isBlank() ? Objects.toString(d.description(), "") : d.summary());
         row.put("category", d.categoryName() != null ? d.categoryName() : "");
         row.put("department", d.departmentName() != null ? d.departmentName() : "");
         row.put("author", d.authorName() != null ? d.authorName() : "");

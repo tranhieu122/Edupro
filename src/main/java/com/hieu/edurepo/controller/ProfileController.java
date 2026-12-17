@@ -32,6 +32,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class ProfileController {
 
     private final ProfileService profiles;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.mentor.repository.UserLearningProfileRepository learningProfiles;
     private final AvatarStorageService avatars;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.hieu.edurepo.security.AccountSessionCacheService accountSessionCache;
@@ -61,6 +63,9 @@ public class ProfileController {
     }
 
     private void populateProfileViewModel(CustomUserPrincipal principal, Model model) {
+        if (learningProfiles != null) {
+            learningProfiles.findById(principal.getId()).ifPresent(plan -> model.addAttribute("learningPlan", plan));
+        }
         model.addAttribute("genderOptions", Gender.options());
         model.addAttribute("careerTrackOptions", CareerTrack.options());
         int activeSessions = accountSessionCache != null

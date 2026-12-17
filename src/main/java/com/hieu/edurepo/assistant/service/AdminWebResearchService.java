@@ -38,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
@@ -80,9 +81,19 @@ public class AdminWebResearchService {
         }
     }
     public record Result(String answer, List<Resource> resources) {}
+
+    private static final String SOURCES_ONLY = "Đã tìm được các nguồn dưới đây, nhưng hiện chưa tổng hợp được tư vấn có kiểm chứng.";
+    public static String adviceCode(String answer, String completeCode) {
+        return answer != null && answer.contains(SOURCES_ONLY) ? "ADVICE_INCOMPLETE" : completeCode;
+    }
     public record FallbackResult(String answer, int internalDocsCount, boolean usedInternal, String model) {}
-    public record Resource(String title, String url, String imageUrl, String resourceType) {
-        public Resource(String title, String url) { this(title, url, null, null); }
+    public record Resource(String title, String url, String imageUrl, String resourceType, String excerpt) {
+        public Resource(String title, String url, String imageUrl, String resourceType) {
+            this(title, url, imageUrl, resourceType, null);
+        }
+        public Resource(String title, String url) {
+            this(title, url, null, null, null);
+        }
     }
 
     public interface StreamListener {
@@ -572,7 +583,8 @@ public class AdminWebResearchService {
                     deduped.merge(canonical, source, (first, later) ->
                             new Resource(first.title(), first.url(),
                                     first.imageUrl() != null ? first.imageUrl() : later.imageUrl(),
-                                    first.resourceType() != null ? first.resourceType() : later.resourceType()));
+                                    first.resourceType() != null ? first.resourceType() : later.resourceType(),
+                                    first.excerpt() != null && !first.excerpt().isBlank() ? first.excerpt() : later.excerpt()));
                 }
             }
             int resourceLimit = strategy == SearchStrategy.DEEP_SEARCH ? 20
@@ -944,6 +956,8 @@ public class AdminWebResearchService {
         StringBuilder notes = new StringBuilder();
         int perSourceTimeout = Math.max(4, Math.min(8, timeoutSeconds));
 
+        CompletableFuture<List<PublicSearchHit>> officialDocs = CompletableFuture.supplyAsync(() ->
+                fetchVerifiedOfficialDeveloperDocs(query, Math.min(5, perSourceTimeout)));
         CompletableFuture<List<PublicSearchHit>> viWiki = CompletableFuture.supplyAsync(() ->
                 fetchWikipediaOpenSearch("https://vi.wikipedia.org/w/api.php?action=opensearch&search="
                         + encoded + "&limit=4&namespace=0&format=json", perSourceTimeout));
@@ -955,7 +969,7 @@ public class AdminWebResearchService {
                         + "&per-page=5&select=id,title,doi,primary_location,publication_year", perSourceTimeout));
 
         List<PublicSearchHit> hits = new ArrayList<>();
-        for (var fut : List.of(viWiki, enWiki, openAlex)) {
+        for (var fut : List.of(officialDocs, viWiki, enWiki, openAlex)) {
             try {
                 hits.addAll(fut.get(perSourceTimeout + 2L, TimeUnit.SECONDS));
             } catch (Exception ignored) {
@@ -970,10 +984,12 @@ public class AdminWebResearchService {
             String clean = cleanTrackingUrl(hit.url());
             if (sources.containsKey(clean)) continue;
             String title = safeTitle(hit.title());
-            sources.put(clean, new Resource(title, clean, null, hit.resourceType()));
+            String excerpt = hit.snippet() != null && !hit.snippet().isBlank()
+                    ? truncate(hit.snippet().strip(), 340) : null;
+            sources.put(clean, new Resource(title, clean, null, hit.resourceType(), excerpt));
             notes.append("- ").append(title);
-            if (hit.snippet() != null && !hit.snippet().isBlank()) {
-                notes.append(": ").append(truncate(hit.snippet().strip(), 220));
+            if (excerpt != null) {
+                notes.append(": ").append(truncate(excerpt, 220));
             }
             notes.append(" [Nguồn](").append(clean).append(")\n");
         }
@@ -992,6 +1008,112 @@ public class AdminWebResearchService {
     }
 
     record PublicSearchHit(String title, String url, String snippet, String resourceType) {}
+
+    private record OfficialDocCandidate(String url, Pattern topicPattern, String resourceType) {}
+
+    private static final List<OfficialDocCandidate> OFFICIAL_DEVELOPER_DOCS = List.of(
+            new OfficialDocCandidate("https://dev.java/learn/", Pattern.compile("\\b(java|oop|jdk|jvm|back[ -]?end)\\b"), "COURSE"),
+            new OfficialDocCandidate("https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview", Pattern.compile("\\b(http|https|rest|restful|api|web|back[ -]?end)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://spring.io/guides", Pattern.compile("\\b(spring|spring\\s*boot|java\\s*back[ -]?end|rest|back[ -]?end)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://junit.org/junit5/docs/current/user-guide/", Pattern.compile("\\b(junit|kiem thu|test|testing|java\\s*back[ -]?end|spring)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://docs.docker.com/get-started/", Pattern.compile("\\b(docker|container|deploy|deployment|trien khai|devops|back[ -]?end)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://www.postgresql.org/docs/current/tutorial.html", Pattern.compile("\\b(sql|postgresql|postgres|database|csdl|jdbc|back[ -]?end)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://roadmap.sh/backend", Pattern.compile("\\b(roadmap\\.sh|roadmap|lo trinh.*back[ -]?end|java\\s*back[ -]?end)\\b"), "DOCUMENTATION"),
+            new OfficialDocCandidate("https://docs.python.org/3/tutorial/", Pattern.compile("\\b(python|data\\s*science)\\b"), "DOCUMENTATION")
+    );
+
+    /**
+     * Live-verifies official developer documentation URLs matching the query via bounded HTTPS GET,
+     * extracting the real HTML &lt;title&gt; and meta description. Unreachable or non-2xx URLs are omitted.
+     */
+    private List<PublicSearchHit> fetchVerifiedOfficialDeveloperDocs(String query, int timeoutSeconds) {
+        if (query == null || query.isBlank()) return List.of();
+        String folded = Normalizer.normalize(query.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").replace('đ', 'd');
+        List<OfficialDocCandidate> matched = OFFICIAL_DEVELOPER_DOCS.stream()
+                .filter(c -> c.topicPattern().matcher(folded).find())
+                .limit(5)
+                .toList();
+        if (matched.isEmpty()) return List.of();
+
+        int perPageSec = Math.max(3, Math.min(5, timeoutSeconds));
+        HttpClient redirectHttp = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+        List<CompletableFuture<Optional<PublicSearchHit>>> futures = matched.stream()
+                .map(cand -> CompletableFuture.supplyAsync(() -> verifyOfficialDocPage(redirectHttp, cand, perPageSec)))
+                .toList();
+        List<PublicSearchHit> out = new ArrayList<>();
+        for (var fut : futures) {
+            try {
+                fut.get(perPageSec + 2L, TimeUnit.SECONDS).ifPresent(out::add);
+            } catch (Exception ignored) {
+                // Skip unreachable or slow pages without fabricating metadata
+            }
+        }
+        return out;
+    }
+
+    private Optional<PublicSearchHit> verifyOfficialDocPage(HttpClient client, OfficialDocCandidate cand, int timeoutSec) {
+        try {
+            if (!safeUrl(cand.url())) return Optional.empty();
+            HttpRequest req = HttpRequest.newBuilder(URI.create(cand.url()))
+                    .timeout(Duration.ofSeconds(timeoutSec))
+                    .header("User-Agent", "EduRepo-AcademicAssistant/1.0")
+                    .header("Accept", "text/html,application/xhtml+xml")
+                    .GET()
+                    .build();
+            HttpResponse<java.io.InputStream> resp = client.send(req, HttpResponse.BodyHandlers.ofInputStream());
+            try (var in = resp.body()) {
+                if (resp.statusCode() < 200 || resp.statusCode() >= 300) return Optional.empty();
+                String finalUrl = resp.uri() != null ? resp.uri().toString() : cand.url();
+                if (!safeUrl(finalUrl)) return Optional.empty();
+                byte[] chunk = in.readNBytes(48_000);
+                String html = new String(chunk, StandardCharsets.UTF_8);
+                String title = extractHtmlTitle(html);
+                String desc = extractHtmlMetaDescription(html);
+                if (title.isBlank()) return Optional.empty();
+                if (desc.isBlank()) desc = title;
+                return Optional.of(new PublicSearchHit(title, finalUrl, desc, cand.resourceType()));
+            }
+        } catch (Exception ignored) {
+            return Optional.empty();
+        }
+    }
+
+    static String extractHtmlTitle(String html) {
+        if (html == null || html.isBlank()) return "";
+        Matcher m = Pattern.compile("(?is)<title[^>]*>(.*?)</title>").matcher(html);
+        if (!m.find()) return "";
+        return decodeBasicHtmlEntities(m.group(1).replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").strip());
+    }
+
+    static String extractHtmlMetaDescription(String html) {
+        if (html == null || html.isBlank()) return "";
+        for (Pattern p : List.of(
+                Pattern.compile("(?is)<meta\\s+[^>]*?(?:name|property)=[\"'](?:description|og:description)[\"'][^>]*?content=[\"']([^\"']{15,400})[\"']"),
+                Pattern.compile("(?is)<meta\\s+[^>]*?content=[\"']([^\"']{15,400})[\"'][^>]*?(?:name|property)=[\"'](?:description|og:description)[\"']")
+        )) {
+            Matcher m = p.matcher(html);
+            if (m.find()) {
+                return decodeBasicHtmlEntities(m.group(1).replaceAll("\\s+", " ").strip());
+            }
+        }
+        return "";
+    }
+
+    private static String decodeBasicHtmlEntities(String text) {
+        return text.replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&apos;", "'")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&ndash;", "–")
+                .replace("&mdash;", "—")
+                .replace("&nbsp;", " ");
+    }
 
     private List<PublicSearchHit> fetchWikipediaOpenSearch(String url, int timeoutSeconds) {
         try {
@@ -1191,7 +1313,7 @@ public class AdminWebResearchService {
         } catch (Exception failed) {
             log.warn("Research synthesis unavailable: model={} type={}", model, failed.getClass().getSimpleName());
         }
-        return appendSourceLists("Đã tìm được các nguồn dưới đây, nhưng hiện chưa tổng hợp được tư vấn có kiểm chứng."
+        return appendSourceLists(SOURCES_ONLY
                 + " Bạn có thể mở nguồn để đối chiếu trực tiếp.", sources, internal, findings);
     }
 
@@ -1372,7 +1494,7 @@ public class AdminWebResearchService {
             String normalizedUrl = cleanTrackingUrl(r.url());
             String safeImg = verifiedSourceImage(normalizedUrl, r.imageUrl());
             String title = safeTitle(r.title());
-            clean.putIfAbsent(canonicalUrl(normalizedUrl), new Resource(title, normalizedUrl, safeImg, r.resourceType()));
+            clean.putIfAbsent(canonicalUrl(normalizedUrl), new Resource(title, normalizedUrl, safeImg, r.resourceType(), r.excerpt()));
             if (clean.size() >= 8) break;
         }
         return List.copyOf(clean.values());

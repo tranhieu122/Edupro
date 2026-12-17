@@ -4,7 +4,7 @@ import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDia
 import { CHAT_SCOPES, isDocumentScope, numericDocumentId, requiresDocumentSession, resolveChatScope, scopeDescription } from './assistant-scope.js';
 import { Toast } from './modules/toast.js?v=1.1';
 import { mountAssistantVoice } from './assistant-voice.js?v=22.1';
-import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
+import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.3';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
 import { renderStructuredBlocks } from './assistant-mentor.js?v=10.0';
 import { insertResourceCard } from './assistant-resource-layout.js?v=11.0';
@@ -116,7 +116,7 @@ function buildAgentTraceDetails(events) {
     summary.textContent = hasBlocked
         ? 'AI Agent 6.0 · Đã chặn theo chính sách bảo mật (' + events.length + ' bước)'
         : hasConfirm
-            ? 'AI Agent 6.0 · Đang chờ xác nhận người dùng (' + events.length + ' bước)'
+            ? 'AI Agent 6.0 · Đã tạo bản xem trước (' + events.length + ' bước)'
             : 'AI Agent 6.0 · Tiến trình xử lý (' + (toolCount > 0 ? toolCount + ' công cụ' : events.length + ' bước') + ')';
     details.append(summary);
 
@@ -2434,8 +2434,9 @@ function renderMessage(message, fragment) {
     }
 
     if (message.role === 'ASSISTANT' && typeof message.content === 'string') {
+        if (message.agentTrace?.length) article.append(buildAgentTraceDetails(message.agentTrace));
         const confirmSpec = extractAgentConfirmationActions(message.content);
-        if (confirmSpec) {
+        if (confirmSpec && !message.confirmationResolved) {
             const confirmBar = renderAgentConfirmationBar(document, confirmSpec, (promptText) => {
                 if ($('question')) {
                     $('question').value = promptText;
@@ -2448,7 +2449,10 @@ function renderMessage(message, fragment) {
                     }
                 }
             });
-            if (confirmBar) article.append(confirmBar);
+            if (confirmBar) {
+                confirmBar.dataset.messageToken = confirmSpec.token;
+                article.append(confirmBar);
+            }
         }
     }
 
@@ -2543,13 +2547,17 @@ async function loadMessages(reset = true, preserveReading = false) {
     } else {
         renderedConversationMessages = [...page.items.map(m => ({ ...m })), ...renderedConversationMessages];
     }
+    const resolvedTokens = new Set(renderedConversationMessages.filter(m => m.role === 'USER')
+        .map(m => /^(?:xác nhận|xac nhan|confirm|hủy|huy|cancel)\s+(agcfm_[a-f0-9]+)$/i.exec((m.content || '').trim())?.[1])
+        .filter(Boolean));
     const lastIdx = page.items.length - 1;
     let runningQuestion = '';
     page.items.forEach((m, idx) => {
         if (m.role === 'USER') runningQuestion = m.content || '';
         const enriched = m.role === 'USER'
             ? m
-            : { ...m, questionText: runningQuestion, showFollowUps: reset && idx === lastIdx };
+            : { ...m, confirmationResolved: resolvedTokens.has(extractAgentConfirmationActions(m.content)?.token),
+                questionText: runningQuestion, showFollowUps: reset && idx === lastIdx };
         renderMessage(enriched, fragment);
     });
     const previousHeight = messages.scrollHeight;
@@ -2967,6 +2975,7 @@ async function sendQuestion(question, clientMessageId) {
                             message: String(statusPayload.message),
                             sourceCount: Number(statusPayload.sourceCount || 0)
                         });
+                        renderLiveAgentTrace(loadingMsg, agentTraceEvents);
                     }
                     document.dispatchEvent(new CustomEvent('edurepo:voice-stage', {
                         detail: {
@@ -3026,6 +3035,12 @@ async function sendQuestion(question, clientMessageId) {
                     && answer.code !== 'CHATBOT_BANNED_15M'
                     && answer.intent !== 'MODERATION_WARNING'
             };
+            const resolved = /^(?:xác nhận|xac nhan|confirm|hủy|huy|cancel)\s+(agcfm_[a-f0-9]+)$/i.exec(question.trim());
+            if (resolved) {
+                for (const card of $('messages').querySelectorAll('.agent-confirm-card')) {
+                    if (card.dataset.messageToken === resolved[1]) card.remove();
+                }
+            }
             renderedConversationMessages.push({ role: 'USER', content: question }, botMsg);
             renderMessage(botMsg, $('messages'));
             syncConversationToolbar();

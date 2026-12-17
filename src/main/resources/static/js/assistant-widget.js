@@ -4,7 +4,7 @@
 // ==========================================================================
 import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, renderDocumentCards, renderMarkdown, renderMermaidDiagrams } from './assistant-markdown.js?v=12.7';
 import { readAssistantResponse, requestWithFreshSession } from './assistant-widget-response.js';
-import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
+import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.3';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
 import { mountAssistantVoice } from './assistant-voice.js?v=22.1';
 import { Toast } from './modules/toast.js?v=1.1';

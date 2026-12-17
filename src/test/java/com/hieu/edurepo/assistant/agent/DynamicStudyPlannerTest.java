@@ -61,6 +61,16 @@ class DynamicStudyPlannerTest {
         return Map.of("documentId",id,"indexId","idx"+id,"page",3,"content","Spring Boot giúp xây dựng dịch vụ REST bằng Java.");
     }
 
+    @Test void mixedRateUsageCannotBePricedAsStandardTokens() {
+        var mapper = JsonMapper.builder().build();
+        assertFalse(OpenAiChatProvider.standardUsage(mapper.readTree("""
+                {"prompt_tokens":200,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":120}}
+                """)));
+        assertTrue(OpenAiChatProvider.standardUsage(mapper.readTree("""
+                {"prompt_tokens":200,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":0}}
+                """)));
+    }
+
     @Test void readsJavaBeforeChoosingSqlAndChecksDuration() {
         String request = "Tìm giáo trình Java Backend cho người mới và lập lộ trình 7 tháng";
         assertTrue(new AgentTaskPlanner(guard,config).studyRequest(request,null));
@@ -98,7 +108,7 @@ class DynamicStudyPlannerTest {
                 response = """
                         {"action":"finish","lessons":[
                         {"id":1,"endMonth":3,"comparison":"Java cơ bản","exercise":"Tạo lớp"},
-                        {"id":2,"endMonth":7,"comparison":"SQL","exercise":"Viết truy vấn"}]}
+                        {"id":2,"endMonth":7,"comparison":"SQL và HTTP REST với Spring Boot","exercise":"Viết truy vấn, kiểm thử REST API rồi triển khai bằng Docker"}]}
                         """;
                 if (!prompt.contains("increasing endMonth")) response = response.replace("Month\":7","Month\":6");
             }
@@ -187,6 +197,17 @@ class DynamicStudyPlannerTest {
         assertTrue(result.answerMarkdown().contains("/view/2"));
         assertEquals(2,result.documents().size());
         verify(actions).stage(eq(1L),eq("study_test"),any());
+    }
+
+    @Test void toleratesTopLevelKeywordAndRepairsMissingArgsOnce() {
+        var top = run("{\"action\":\"search_documents\",\"keyword\":\"Spring Boot\"}", read, finish);
+        assertEquals("STUDY_COMPLETE", top.code());
+        tools.clear();
+        var repaired = run("{\"action\":\"search_documents\"}", search, read, finish);
+        assertEquals("STUDY_COMPLETE", repaired.code());
+        tools.clear();
+        var garbage = run("{\"action\":\"search_docu", search, read, finish);
+        assertEquals("STUDY_COMPLETE", garbage.code());
     }
 
     @Test void rejectsInventedSourceEvenIfPresentOutsideCatalog() {

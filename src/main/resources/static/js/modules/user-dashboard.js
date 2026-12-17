@@ -44,7 +44,7 @@ function loadEcharts() {
             return;
         }
         const script = document.createElement('script');
-        script.src = '/js/vendor/echarts.min.js';
+        script.src = '/js/vendor/echarts-6.1.0.min.js';
         script.dataset.echartsBundle = 'true';
         script.onload = () => resolve(window.echarts || null);
         script.onerror = () => resolve(null);

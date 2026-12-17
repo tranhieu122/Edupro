@@ -675,6 +675,10 @@ public class AiResponseCacheService {
 
     private boolean verifyAccessAndFreshness(CachedPayload payload, boolean isAdmin, LocalDateTime now) {
         if (payload == null) return false;
+        if ("ADVICE_INCOMPLETE".equals(com.hieu.edurepo.assistant.service.AdminWebResearchService.adviceCode(payload.answerMarkdown(), "OK"))) {
+            invalidateByIdSafely(payload.cacheId(), "INCOMPLETE_ADVICE");
+            return false;
+        }
         if (payload.expiresAt() != null && !payload.expiresAt().isAfter(now)) {
             metrics.recordExpired(payload.cacheId());
             return false;
@@ -684,12 +688,6 @@ public class AiResponseCacheService {
             metrics.recordPermissionDenied(payload.cacheId(), payload.accessScope());
             recordEventSafely(AiResponseCacheEventEntity.EVENT_PERMISSION_DENIED, payload.cacheId(),
                     payload.intent(), payload.topic(), payload.accessScope(), null, 0L, 0, 0, false);
-            return false;
-        }
-        if (securityAgent != null && !securityAgent.validateCacheRead(
-                "cache-read-" + payload.cacheId(), payload.accessScope(), null, 0L,
-                isAdmin, payload.referencedDocumentIds(), payload.answerMarkdown())) {
-            metrics.recordPermissionDenied(payload.cacheId(), "SECURITY_AGENT_CACHE_REVOKED");
             return false;
         }
         // Check version stamps
@@ -717,6 +715,13 @@ public class AiResponseCacheService {
                 log.warn("Document freshness check failed gracefully: {}", ex.getMessage());
                 return false;
             }
+        }
+        // Revoked source documents must also invalidate L1/L2 and leave an audit record.
+        if (securityAgent != null && !securityAgent.validateCacheRead(
+                "cache-read-" + payload.cacheId(), payload.accessScope(), null, 0L,
+                isAdmin, payload.referencedDocumentIds(), payload.answerMarkdown())) {
+            metrics.recordPermissionDenied(payload.cacheId(), "SECURITY_AGENT_CACHE_REVOKED");
+            return false;
         }
         return true;
     }

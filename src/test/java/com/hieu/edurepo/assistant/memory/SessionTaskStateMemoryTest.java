@@ -152,6 +152,7 @@ class SessionTaskStateMemoryTest {
         var afterShift = service.load(12L, "sess-shift").orElseThrow();
         assertEquals("Python / Data & AI", afterShift.getLearningGoal());
         assertEquals("Python", afterShift.getPrimaryLanguage());
+        assertNull(afterShift.getDurationPlan(), "The old deadline must not silently apply to the new goal");
         assertEquals("Java Backend Developer", afterShift.getPreviousGoal());
 
         // User later returns to the previous Java Backend roadmap

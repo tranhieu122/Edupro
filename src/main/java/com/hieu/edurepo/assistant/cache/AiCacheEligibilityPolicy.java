@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 public class AiCacheEligibilityPolicy {
 
     private static final Pattern PERSONAL_OR_PRIVATE = Pattern.compile(
-            "(?i)\\b(tai khoan cua toi|ho so cua toi|lich su cua toi|diem cua toi|mat khau|password|otp|token|api[_\\s-]?key|email cua toi|so dien thoai|cccd|cmnd|my account|my profile|my history|my password|my private|file rieng|tai lieu rieng|ban nhap cua toi|draft cua toi|quyen cua toi|tai lieu toi gui|tai lieu toi dang|tai lieu toi nop|toi da dang|toi da nop|toi gui|da duyet chua|don xin quyen|nganh cua toi|nganh toi chon|nganh minh chon|nganh nghe cua toi|dinh huong cua toi|phu hop voi toi|phu hop voi minh|toi nen hoc gi|minh nen hoc gi|cho toi biet nganh|bookmarks?|da luu|bo suu tap|collections?|saved)\\b");
+            "(?i)\\b(hay nho|ban co nho|ban con nho|ghi nho|nho gi ve toi|cua toi|agcfm_[a-f0-9]+|tai khoan cua toi|ho so cua toi|lich su cua toi|diem cua toi|mat khau|password|otp|token|api[_\\s-]?key|email cua toi|so dien thoai|cccd|cmnd|my account|my profile|my history|my password|my private|file rieng|tai lieu rieng|ban nhap cua toi|draft cua toi|quyen cua toi|tai lieu toi gui|tai lieu toi dang|tai lieu toi nop|toi da dang|toi da nop|toi gui|da duyet chua|don xin quyen|nganh cua toi|nganh toi chon|nganh minh chon|nganh nghe cua toi|dinh huong cua toi|phu hop voi toi|phu hop voi minh|toi nen hoc gi|minh nen hoc gi|cho toi biet nganh|bookmarks?|da luu|bo suu tap|collections?|saved)\\b");
 
     private static final Pattern ADMIN_INTERNAL_DATA = Pattern.compile(
             "(?i)\\b(bao nhieu tai khoan|bao nhieu nguoi dung|so luong nguoi dung|danh sach nguoi dung|audit log|nhat ky kiem toan|nguoi dung bi khoa|tai lieu cho duyet|hang cho duyet|chua duyet|thong ke he thong|bao cao noi bo|unpublished|pending review|archived documents|system metrics|database password|submitter|reviewer|khoa tai khoan|trang tiep theo|chi muc rag|index rag|vai tro gi|tim tai lieu)\\b");
@@ -154,7 +154,7 @@ public class AiCacheEligibilityPolicy {
             return EligibilityResult.reject("NON_ANSWER_STATUS:" + status);
         }
         String code = answer.code() == null ? "" : answer.code().toUpperCase(Locale.ROOT);
-        if (code.contains("ERROR") || code.contains("NO_EVIDENCE") || code.contains("DENIED")
+        if (code.contains("INCOMPLETE") || code.contains("MEMORY") || code.contains("CONFIRMATION") || code.contains("ERROR") || code.contains("NO_EVIDENCE") || code.contains("DENIED")
                 || code.contains("REFUSED") || code.contains("TIMEOUT") || code.contains("FALLBACK_EMPTY")
                 || code.contains("SELF_RAG_UNSUPPORTED") || code.contains("SELF_RAG_INSUFFICIENT")
                 || code.contains("SELF_RAG_CONTRADICTORY") || code.contains("INSUFFICIENT_CONTEXT")

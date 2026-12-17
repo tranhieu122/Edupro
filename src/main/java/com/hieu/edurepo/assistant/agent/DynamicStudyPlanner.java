@@ -114,11 +114,14 @@ public class DynamicStudyPlanner {
         Start with the main subject. After each observation identify a missing prerequisite for the goal
         and search it separately if needed (e.g. SQL or Spring Boot for Java backend if absent). Skip covered topics.
         If search_internet is listed in tools AND (onlineRequested is true OR internal evidence has fewer than 2 relevant sources),
-        supplement online via {"action":"search_internet","args":{"query":"..."}}.
+        only if necessary, supplement online via {"action":"search_internet","args":{"query":"..."}}.
         If empty change keywords. When toolsLeft < 2 do NOT call search_and_read; call finish if you already have verified sources.
         With one decision left (remaining == 1) you MUST call finish (if any verified evidence/webEvidence exists) or clarify.
         For months > 0 add integer endMonth to every lesson, covering consecutive months 1 through months in strictly ascending order;
         the final lesson MUST have endMonth == months (e.g. endMonth: 7 for a 7-month plan).
+        For Java Backend beginner roadmaps, order Java/OOP, SQL and HTTP/REST, Spring Boot, then testing, deployment and project;
+        NEVER place advanced/enterprise/reference manuals (e.g. Spring Batch, Spring Security, Spring Boot Reference, NIST, Microservices) in Month 1 for beginners.
+        Each source MUST genuinely match the topic of its assigned step, and every phase must specify a concrete exercise and observable deliverable. Never infer mastery from a question.
         For weeklyPlan true, add optional scheduleSlot (e.g. "Ngày 1–2") fitting hoursPerWeek.
         Include the main subject in the selected sources. Other available calls:
         {"action":"search_documents","args":{"keyword":"Spring Boot"}}
@@ -163,7 +166,7 @@ public class DynamicStudyPlanner {
             }
             return turn.plan(question, roles, admin);
         } catch (RuntimeException failure) {
-            log.warn("DynamicStudyPlanner failed with {}: {}", failure.getClass().getSimpleName(), failure.getMessage(), failure);
+            log.warn("DynamicStudyPlanner failed type={}", failure.getClass().getSimpleName());
             return turn.stop(listener.isCancelled() ? "CANCELLED" :
                     System.nanoTime() >= deadline ? "TIMEOUT" : "UNAVAILABLE");
         }
@@ -183,6 +186,10 @@ public class DynamicStudyPlanner {
         final Set<String> seen = new HashSet<>();
         int calls, tokens, months, pricedCalls;
         double costUsd;
+        int retries, usableCalls, verificationFailures, repairs;
+        long inputTokens, outputTokens;
+        List<String> missing = List.of();
+        boolean retryVerification;
         String goal;
         String effectiveGoal;
         boolean weeklyPlan;
@@ -262,6 +269,7 @@ public class DynamicStudyPlanner {
 
             int rounds = Math.min(config.getMaxOpenAiCallsPerWorkflow(),
                     Math.min(config.getAgentMaxPlanningIterations() + 1, limit + 1));
+            int invalidRepairs = 0;
             while (calls < rounds) {
                 check();
                 context.put("remaining", rounds - calls);
@@ -272,9 +280,19 @@ public class DynamicStudyPlanner {
                     context.put("webEvidence", webEvidence.values().stream().map(w -> Map.of(
                             "url", w.url(), "title", w.title(), "text", w.excerpt())).toList());
                 }
+                if (retryVerification) {
+                    repairs++;
+                    retryVerification = false;
+                }
                 Decision decision = decide();
                 check();
-                if (decision == null || decision.action == null) return stop("INVALID");
+                if (decision == null || decision.action == null) {
+                    if (calls < rounds && invalidRepairs++ < 1) {
+                        context.put("feedback", "Your last reply was not valid JSON. Reply with exactly one JSON object, e.g. {\"action\":\"search_and_read\",\"args\":{\"keyword\":\"SQL\"}} or {\"action\":\"finish\",\"lessons\":[...]}.");
+                        continue;
+                    }
+                    return stop("INVALID");
+                }
                 if ("budget".equals(decision.action)) return stop("BUDGET");
                 if ("clarify".equals(decision.action)) return stop("CLARIFY");
                 if ("finish".equals(decision.action)) {
@@ -284,7 +302,11 @@ public class DynamicStudyPlanner {
                     continue;
                 }
                 if (!tools.containsKey(decision.action) || decision.args == null) {
-                    log.warn("DynamicStudyPlanner stopping INVALID: action={} argsPresent={}", decision.action, decision.args != null);
+                    log.warn("DynamicStudyPlanner invalid decision: action={} argsPresent={}", decision.action, decision.args != null);
+                    if (tools.containsKey(decision.action) && calls < rounds && invalidRepairs++ < 1) {
+                        context.put("feedback", "Your last reply omitted args. Reply with JSON {\"action\":\"<tool>\",\"args\":{\"query\":\"...\"}} or call finish with verified sources.");
+                        continue;
+                    }
                     return stop("INVALID");
                 }
                 if (trace.size() >= limit) {
@@ -302,7 +324,7 @@ public class DynamicStudyPlanner {
                     if (!(decision.args.get("query") instanceof String q)
                             || q.isBlank() || q.length() > 220
                             || guard.containsPromptInjectionDirective(q)) {
-                        log.warn("DynamicStudyPlanner stopping INVALID on search_internet args={}", decision.args.keySet());
+                        log.warn("DynamicStudyPlanner stopping INVALID on search_internet argCount={}", decision.args.size());
                         return stop("INVALID");
                     }
                     String normalized = QueryNormalizationService.fold(q).strip();
@@ -344,7 +366,7 @@ public class DynamicStudyPlanner {
                 if (rawQuery == null && !search) rawQuery = decision.args.get("keyword");
                 if (!(rawQuery instanceof String q) || q.isBlank() || q.length() > 160
                         || guard.containsPromptInjectionDirective(q)) {
-                    log.warn("DynamicStudyPlanner stopping INVALID on tool={} args={}", decision.action, decision.args.keySet());
+                    log.warn("DynamicStudyPlanner stopping INVALID argCount={}", decision.args.size());
                     return stop("INVALID");
                 }
                 String normalized = QueryNormalizationService.fold(q).strip();
@@ -497,7 +519,14 @@ public class DynamicStudyPlanner {
             var reply = remote.generateWithUsage(SYSTEM, prompt, DECIDE_MAX_OUTPUT_TOKENS);
             String raw = reply.text();
             String model = reply.model().toLowerCase(Locale.ROOT);
-            if (pricing != null && reply.inputTokens() >= 0 && reply.outputTokens() >= 0
+            retries += reply.retries();
+            if (reply.inputTokens() >= 0 && reply.outputTokens() >= 0) {
+                usableCalls++;
+                inputTokens += reply.inputTokens();
+                outputTokens += reply.outputTokens();
+            }
+            if (pricing != null && reply.standardRates() && reply.retries() == 0
+                    && reply.inputTokens() >= 0 && reply.outputTokens() >= 0
                     && pricing.getInputPricePerMillionUsd().containsKey(model)
                     && pricing.getOutputPricePerMillionUsd().containsKey(model)) {
                 pricedCalls++;
@@ -513,7 +542,7 @@ public class DynamicStudyPlanner {
         private Decision parseDecision(String raw) {
             String cleaned = extractJsonObject(raw);
             if (cleaned.isBlank()) {
-                log.warn("DynamicStudyPlanner could not extract JSON object from model reply: {}", trim(raw, 240));
+                log.warn("DynamicStudyPlanner invalid JSON envelope");
                 return null;
             }
             try {
@@ -522,10 +551,21 @@ public class DynamicStudyPlanner {
                 String action = root.path("action").isString() ? root.path("action").asString().strip() : null;
                 Map<String, Object> args = null;
                 JsonNode argsNode = root.get("args");
+                if (argsNode == null || !argsNode.isObject()) argsNode = root.get("arguments");
+                if (argsNode == null || !argsNode.isObject()) argsNode = root.get("parameters");
                 if (argsNode != null && argsNode.isObject()) {
                     args = new LinkedHashMap<>();
                     for (var entry : argsNode.properties()) {
                         args.put(entry.getKey(), unwrapJsonValue(entry.getValue()));
+                    }
+                } else if (action != null && !"finish".equals(action)) {
+                    // Tolerate models that put query/keyword at the top level instead of inside args.
+                    for (String k : List.of("query", "keyword", "limit", "maxChunks")) {
+                        JsonNode v = root.get(k);
+                        if (v != null && !v.isNull()) {
+                            if (args == null) args = new LinkedHashMap<>();
+                            args.put(k, unwrapJsonValue(v));
+                        }
                     }
                 }
                 List<Lesson> lessons = null;
@@ -545,7 +585,7 @@ public class DynamicStudyPlanner {
                 }
                 return new Decision(action, args, lessons);
             } catch (RuntimeException ex) {
-                log.warn("DynamicStudyPlanner JSON parse failed: {} raw={}", ex.getMessage(), trim(cleaned, 240));
+                log.warn("DynamicStudyPlanner JSON parse failed type={}", ex.getClass().getSimpleName());
                 return null;
             }
         }
@@ -582,6 +622,7 @@ public class DynamicStudyPlanner {
                     String title = plain(cards.get(source.document()).title(), 100);
                     String excerpt = plain((String) m.get("content"), 440);
                     String text = title + " " + excerpt;
+                    if (isMismatchedLanguageDocument(effectiveGoal, title)) continue;
                     if (excerpt.length() < 35 || !(relevant(effectiveGoal, text) || prerequisite(effectiveGoal, query, text))) continue;
                     if (evidence.size() >= 6 || evidence.containsKey(source.document())) continue;
                     actions.verify(source);
@@ -604,7 +645,6 @@ public class DynamicStudyPlanner {
 
         void readWebSources(ToolResult result, String query) {
             int before = webEvidence.size();
-            String summary = plain(asString(result.data().get("summary")), 320);
             if (result.data().get("sources") instanceof List<?> rows) {
                 for (Object row : rows) {
                     if (!(row instanceof Map<?, ?> m)) continue;
@@ -612,15 +652,18 @@ public class DynamicStudyPlanner {
                     if (!url.startsWith("https://") || url.length() > 300 || webEvidence.containsKey(url)) continue;
                     String title = plain(asString(m.get("title")), 120);
                     String rawExcerpt = asString(m.get("excerpt"));
-                    String excerpt = plain(!rawExcerpt.isBlank() ? rawExcerpt : summary, 360);
-                    if (excerpt.isBlank()) {
-                        excerpt = plain(title + " " + query, 360);
-                    }
-                    if (title.isBlank() || excerpt.isBlank()) continue;
+                    // A combined answer or the search query is not evidence for an individual URL.
+                    String excerpt = plain(rawExcerpt, 360);
+                    if (title.isBlank() || title.equals(url)) continue;
+                    if (isMismatchedLanguageDocument(effectiveGoal, title)) continue;
+                    String foldedTitle = QueryNormalizationService.fold(title);
+                    if (foldedTitle.matches(".*\\b(low[ -]?code|survey of|bibliometric|systematic review)\\b.*")) continue;
                     String text = title + " " + excerpt;
-                    if (!(relevant(effectiveGoal, text) || relevant(query, text) || prerequisite(effectiveGoal, query, text))) continue;
+                    if (!(relevant(effectiveGoal, text) || prerequisite(effectiveGoal, query, text))) continue;
+                    if (excerpt.isBlank() && !foldedTitle.matches(
+                            ".*\\b(learn|guide|guides|tutorial|course|documentation|manual|reference|roadmap|giao trinh|huong dan|khoa hoc)\\b.*")) continue;
                     webEvidence.put(url, new WebEvidence(title, url, excerpt));
-                    if (webEvidence.size() >= 5) break;
+                    if (webEvidence.size() >= 6) break;
                 }
             }
             context.put("feedback", webEvidence.size() == before
@@ -648,7 +691,10 @@ public class DynamicStudyPlanner {
                     s -> plain(s, 60),
                     actions::verify
             );
+            missing = report.missingChecks();
             if (!report.passed()) {
+                verificationFailures++;
+                retryVerification = true;
                 log.warn("DynamicStudyPlanner finish verification failed: missing={} internal={} web={}",
                         report.missingChecks(), evidence.size(), webEvidence.size());
                 context.put("feedback", report.retryFeedback());
@@ -710,14 +756,36 @@ public class DynamicStudyPlanner {
         }
 
         AgentOutcome stop(String code) {
-            log.warn("DynamicStudyPlanner stopping with code={} calls={} tools={} internalEvidence={} webEvidence={} goal={}",
-                    code, calls, trace.size(), evidence.size(), webEvidence.size(), trim(goal, 120));
+            log.warn("DynamicStudyPlanner stopping with code={} calls={} tools={} internalEvidence={} webEvidence={}",
+                    code, calls, trace.size(), evidence.size(), webEvidence.size());
             String message = switch (code) {
                 case "CANCELLED" -> "Đã dừng lập lộ trình.";
                 case "DENIED" -> "Bạn không có quyền dùng công cụ này.";
+                case "BUDGET" -> "Đã hết lượt xử lý cho tác vụ này. Lộ trình chưa hoàn tất.";
                 case "TIMEOUT", "UNAVAILABLE" -> "Chưa thể hoàn tất yêu cầu. Hãy thử lại sau.";
                 default -> "Chưa đủ nguồn phù hợp để lập lộ trình. Bạn muốn mở rộng chủ đề hoặc đổi từ khóa nào?";
             };
+            if (missing.contains("INCOMPLETE_MONTH_COVERAGE")) message += " Còn thiếu các tháng đến tháng " + months + ".";
+            if (onlineRequested && (webEvidence.isEmpty() || missing.contains("MISSING_REQUESTED_ONLINE_SOURCE")) && webSearchAuthorized) message += " Chưa có nguồn trực tuyến phù hợp.";
+            List<String> topics = missing.stream().map(key -> switch (key) {
+                case "JAVA_OOP" -> "Java và OOP";
+                case "SQL" -> "SQL";
+                case "HTTP_REST" -> "HTTP/REST";
+                case "SPRING_BOOT" -> "Spring Boot";
+                case "TESTING" -> "kiểm thử";
+                case "DEPLOYMENT" -> "triển khai";
+                default -> "";
+            }).filter(s -> !s.isEmpty()).toList();
+            if (missing.contains("ADVANCED_SOURCE_IN_INTRO_MONTH")) message += " Tài liệu cho tháng nhập môn chưa phù hợp trình độ người mới.";
+            if (missing.contains("INVALID_LEARNING_ORDER")) message += " Thứ tự học chưa hợp lý (cần đi từ Java/OOP → SQL & HTTP/REST → Spring Boot → kiểm thử & triển khai).";
+            if (missing.contains("SOURCE_TOPIC_MISMATCH")) message += " Một số nguồn chưa khớp trực tiếp với nội dung giai đoạn được gắn.";
+            if (!topics.isEmpty()) message += " Còn thiếu nội dung về " + String.join(", ", topics) + ".";
+            else if (!missing.isEmpty() && !missing.contains("INCOMPLETE_MONTH_COVERAGE")
+                    && !missing.contains("ADVANCED_SOURCE_IN_INTRO_MONTH")
+                    && !missing.contains("INVALID_LEARNING_ORDER")
+                    && !missing.contains("SOURCE_TOPIC_MISMATCH")) {
+                message += " Chưa xác minh đủ nguồn hoặc nội dung từng bước.";
+            }
             return result(code, message, List.of());
         }
 
@@ -730,9 +798,15 @@ public class DynamicStudyPlanner {
                 case "STUDY_COMPLETE", "STUDY_ACTION" -> AgentState.COMPLETED;
                 default -> AgentState.PARTIALLY_COMPLETED;
             };
+            boolean costKnown = calls > 0 && calls == pricedCalls && trace.stream().noneMatch(s -> TOOL_SEARCH_INTERNET.equals(s.toolId()));
+            boolean usageKnown = calls > 0 && usableCalls == calls;
+            log.info("Study taskId={} state={} stop={} decisions={} retries={} input={} output={} costUsd={} verifier={} rejected={} repairs={}",
+                    task, state, code, calls, usageKnown ? retries : "UNKNOWN", usageKnown ? inputTokens : "UNKNOWN",
+                    usageKnown ? outputTokens : "UNKNOWN", costKnown ? costUsd : "UNKNOWN",
+                    "STUDY_COMPLETE".equals(code) ? "PASS" : missing.isEmpty() ? "NOT_RUN" : missing, verificationFailures, repairs);
             if (goal != null) {
                 meters.counter("edurepo.study.tasks", "outcome", code).increment();
-                if (calls > 0 && pricedCalls == calls) {
+                if (costKnown) {
                     meters.summary("edurepo.study.task.model.cost.usd", "outcome", code).record(costUsd);
                 } else if (calls > 0) {
                     meters.counter("edurepo.study.task.cost.unknown").increment();
@@ -760,7 +834,7 @@ public class DynamicStudyPlanner {
                 .toList();
     }
 
-    private static boolean isExplicitOnlineSupplementRequested(String goal) {
+    static boolean isExplicitOnlineSupplementRequested(String goal) {
         if (goal == null || goal.isBlank()) return false;
         String folded = QueryNormalizationService.fold(goal);
         return folded.matches(".*(bo sung.*(online|internet|web|truc tuyen)|(nguon|tai lieu|khoa hoc).*(online|internet|truc tuyen)|online.*(supplement|sources?|resources?)).*");
@@ -824,6 +898,18 @@ public class DynamicStudyPlanner {
             return true;
         }
         return foldedGoal.matches(".*\\bback[ -]?end\\b.*") && textWords.stream().anyMatch(BACKEND_CORE_TERMS::contains);
+    }
+
+    static boolean isMismatchedLanguageDocument(String goal, String title) {
+        if (goal == null || title == null) return false;
+        String fg = QueryNormalizationService.fold(goal);
+        String ft = QueryNormalizationService.fold(title);
+        boolean wantsJava = fg.matches(".*\\bjava\\b.*") && !fg.matches(".*\\b(javascript|js|frontend|front-end)\\b.*");
+        if (wantsJava && ft.matches(".*\\b(javascript|typescript|laravel|php|react|angular|vue)\\b.*")
+                && !ft.matches(".*\\bjava\\b.*")) {
+            return true;
+        }
+        return false;
     }
 
     static boolean relevant(String goal, String text) {

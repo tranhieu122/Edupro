@@ -634,7 +634,8 @@ public class AgentTaskPlanner {
 
         if (wantsCompare) {
             steps.add(new TaskStep("step_compare", AgentDeterministicTools.TOOL_COMPARE_DOCUMENTS,
-                    Map.of("sourceStepId", "step_search", "columns", selectComparisonColumns(folded)),
+                    Map.of("sourceStepId", "step_search", "columns", selectComparisonColumns(folded),
+                            "studyAdvice", folded.matches(".*(uu nhuoc|uu diem|nhuoc diem|hoc truoc|doc truoc|diem manh).*")),
                     List.of("step_search"), 3_000L, false));
         }
         if (wantsChart) {
@@ -784,7 +785,7 @@ public class AgentTaskPlanner {
     private static boolean isMultiToolCatalogWorkflow(String folded) {
         boolean mentionsCatalog = folded.contains("tai lieu") || folded.contains("hoc lieu") || folded.contains("giao trinh");
         boolean asksCompareOrChart = folded.contains("bieu do") || folded.contains("chart")
-                || (folded.contains("so sanh") && (folded.contains("tim") || folded.contains("top")
+                || (folded.contains("so sanh") && (TOP_N_PATTERN.matcher(folded).find() || folded.contains("tim") || folded.contains("top")
                 || folded.contains("luot tai") || folded.contains("danh gia") || folded.contains("luot xem")));
         return mentionsCatalog && asksCompareOrChart;
     }
@@ -848,7 +849,7 @@ public class AgentTaskPlanner {
         if (raw == null || raw.isBlank()) return "";
         // Strip leading command verbs and trailing compare/chart clauses
         String s = raw.strip()
-                .replaceAll("(?iu)^(?:hãy|hay|giúp tôi|giup toi|cho tôi|cho toi)?\\s*(?:tìm|tim|liệt kê|liet ke|top|xem)?\\s*(?:top\\s+)?\\d{0,2}\\s*(?:tài liệu|tai lieu|học liệu|hoc lieu|giáo trình|giao trinh)?\\s*(?:về|ve|chủ đề|chu de)?\\s*", "")
+                .replaceAll("(?iu)^(?:hãy|hay|giúp tôi|giup toi|cho tôi|cho toi)?\\s*(?:tìm|tim|chọn|chon|liệt kê|liet ke|top|xem)?\\s*(?:top\\s+)?\\d{0,2}\\s*(?:tài liệu|tai lieu|học liệu|hoc lieu|giáo trình|giao trinh)?\\s*(?:về|ve|chủ đề|chu de)?\\s*", "")
                 .replaceAll("(?iu)(?:,\\s*|\\s+(?:và|va|rồi|roi|kèm|kem)\\s+|\\s+)(?:có lượt tải|co luot tai|được tải|duoc tai|có đánh giá|co danh gia|được đánh giá|duoc danh gia|có lượt xem|co luot xem|cao nhất|cao nhat|nhiều nhất|nhieu nhat|mới nhất|moi nhat|so sánh|so sanh|vẽ biểu đồ|ve bieu do|biểu đồ|bieu do|xuất csv|xuat csv|xuất json|xuat json).*$", "")
                 .replaceAll("[.,;?!]+$", "")
                 .strip();

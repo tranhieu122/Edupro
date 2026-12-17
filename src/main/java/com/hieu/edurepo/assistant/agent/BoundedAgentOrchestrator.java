@@ -117,6 +117,17 @@ public class BoundedAgentOrchestrator {
         this.monitoring = monitoring != null ? monitoring : AssistantMonitoringService.noop();
     }
 
+    private org.springframework.transaction.support.TransactionTemplate writeTransaction;
+    private com.hieu.edurepo.repository.UserRepository accounts;
+
+    @Autowired
+    void configureWrites(org.springframework.transaction.PlatformTransactionManager manager,
+                         com.hieu.edurepo.repository.UserRepository users) {
+        writeTransaction = new org.springframework.transaction.support.TransactionTemplate(manager);
+        writeTransaction.setTimeout(10);
+        accounts = users;
+    }
+
     @PreDestroy
     void shutdown() {
         parallelPool.shutdownNow();
@@ -455,6 +466,17 @@ public class BoundedAgentOrchestrator {
 
         AggregationOutput agg = aggregateResults(plan, resultsByStep, anyOptionalFailed);
         String finalMarkdown = agg.markdown();
+        var compared = resultsByStep.get("step_compare");
+        if (compared != null && compared.isSuccess()) {
+            int found = compared.data().get("comparedCount") instanceof Number count ? count.intValue() : 0;
+            var requested = java.util.regex.Pattern.compile("(\\d{1,2})\\s+(tai lieu|giao trinh|hoc lieu)")
+                    .matcher(com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(question));
+            if (requested.find() && found < Integer.parseInt(requested.group(1))) {
+                finalMarkdown += "\n\nChỉ tìm thấy " + found + "/" + requested.group(1) + " học liệu phù hợp để so sánh.";
+                anyOptionalFailed = true;
+            }
+            if (Boolean.TRUE.equals(compared.data().get("adviceIncomplete"))) anyOptionalFailed = true;
+        }
         if (reflectionAgent != null && finalMarkdown != null && !finalMarkdown.isBlank()) {
             var flowType = switch (plan.intentLabel()) {
                 case "TIME_BOUNDED_STATISTICS" -> com.hieu.edurepo.assistant.reflection.ReflectionResult.ReflectionFlowType.STATISTICS;
@@ -532,6 +554,16 @@ public class BoundedAgentOrchestrator {
         if (!auth.allowed()) {
             return ToolResult.error(toolId, ToolStatus.DENIED, auth.code(), auth.messageVi(), elapsedMs(t0));
         }
+        if (!handler.metadata().requiresConfirmation() || handler.metadata().readOnly()) {
+            return ToolResult.error(toolId, ToolStatus.DENIED, "CONFIRMATION_TOOL_MISMATCH", "Công cụ không hỗ trợ xác nhận.", elapsedMs(t0));
+        }
+        // Compare before coercion, filtering unpublished IDs or removing duplicates.
+        if (Set.of(AgentDeterministicTools.TOOL_BOOKMARK_DOCUMENTS, AgentDeterministicTools.TOOL_UPDATE_LEARNING_PLAN,
+                AgentDeterministicTools.TOOL_CREATE_COLLECTION).contains(toolId)) {
+            var check = confirmationGate.verify(token, actorId, toolId, submittedArgs, false);
+            if (!check.valid()) return ToolResult.error(toolId, ToolStatus.DENIED, check.errorCode(), check.messageVi(), elapsedMs(t0));
+            submittedArgs = check.record().frozenArgs();
+        }
         Map<String, Object> mergedArgs = new LinkedHashMap<>(submittedArgs == null ? Map.of() : submittedArgs);
         mergedArgs.put("confirmedToken", token);
         var val = validator.validate(handler.metadata(), mergedArgs);
@@ -540,7 +572,17 @@ public class BoundedAgentOrchestrator {
                     String.join("; ", val.errors()), elapsedMs(t0));
         }
         try {
-            ToolResult res = handler.execute(val.sanitizedArgs(), ctx);
+            ToolResult res = writeTransaction == null ? handler.execute(val.sanitizedArgs(), ctx)
+                    : writeTransaction.execute(tx -> {
+                        var actor = accounts.lockById(actorId).filter(u -> u.isEnabled() && u.getDeletedAt() == null);
+                        if (actor.isEmpty() || actor.get().getRoles().stream().noneMatch(role ->
+                                ctx.actorRoles().contains(role.getName()) && handler.metadata().supportedRoles().contains(role.getName()))) {
+                            return ToolResult.error(toolId, ToolStatus.DENIED, "ACTOR_DISABLED", "Quyền tài khoản đã thay đổi.", elapsedMs(t0));
+                        }
+                        var result = handler.execute(val.sanitizedArgs(), ctx);
+                        if (result == null || !result.isSuccess()) tx.setRollbackOnly();
+                        return result;
+                    });
             if (res == null) {
                 res = ToolResult.error(toolId, ToolStatus.ERROR, "EMPTY_TOOL_RESULT",
                         "Công cụ không trả kết quả sau khi xác nhận.", elapsedMs(t0));
@@ -548,7 +590,7 @@ public class BoundedAgentOrchestrator {
             monitoring.recordAgent6ToolCall(toolId, res.status().name(), res.executionTimeMs(), false);
             return res;
         } catch (Exception ex) {
-            log.warn("Agent 6.0 confirmPendingAction error toolId={}: {}", toolId, ex.getMessage());
+            log.warn("Agent 6.0 confirmPendingAction error toolId={}: {}", toolId, ex.getClass().getSimpleName());
             ToolResult err = ToolResult.error(toolId, ToolStatus.ERROR, "TOOL_EXECUTION_EXCEPTION",
                     "Lỗi nội bộ khi thực thi thao tác đã xác nhận.", elapsedMs(t0));
             monitoring.recordAgent6ToolCall(toolId, err.status().name(), err.executionTimeMs(), false);
@@ -654,6 +696,7 @@ public class BoundedAgentOrchestrator {
                         "Công cụ `" + meta.friendlyLabelVi() + "` vượt quá ngân sách thời gian.", elapsedMs(t0));
             }
             try {
+                if (attempt > 1) log.info("Agent taskId={} tool={} retry={}", taskId, toolId, attempt - 1);
                 lastResult = handler.execute(validation.sanitizedArgs(), ctx);
                 if (lastResult == null) {
                     lastResult = ToolResult.error(toolId, ToolStatus.ERROR, "EMPTY_TOOL_RESULT",
@@ -672,7 +715,7 @@ public class BoundedAgentOrchestrator {
                 circuit.recordFailure();
                 break;
             } catch (Exception ex) {
-                log.warn("Agent 6.0 tool execution error toolId={} attempt={}: {}", toolId, attempt, ex.getMessage());
+                log.warn("Agent 6.0 tool execution error toolId={} attempt={}: {}", toolId, attempt, ex.getClass().getSimpleName());
                 lastResult = ToolResult.error(toolId, ToolStatus.ERROR, "TOOL_EXECUTION_EXCEPTION",
                         "Lỗi nội bộ khi thực thi công cụ `" + meta.friendlyLabelVi() + "`.", elapsedMs(t0));
                 if (attempt >= attempts) {
@@ -855,7 +898,7 @@ public class BoundedAgentOrchestrator {
                 long dur = elapsedMs(startedNanos);
                 return new AgentOutcome(true, "cfm_" + UUID.randomUUID().toString().substring(0, 8),
                         ExecutionMode.MODE_3_SINGLE_TOOL, AgentState.BLOCKED,
-                        "Mã xác nhận `" + token + "` không tồn tại, đã hết hạn, đã được dùng hoặc không thuộc tài khoản của bạn.",
+                        "Mã xác nhận không tồn tại, đã hết hạn, đã được dùng hoặc không thuộc tài khoản của bạn.",
                         "CONFIRMATION_TOKEN_INVALID", "AGENT_CONFIRMATION", "CONFIRMATION_GATE",
                         List.of(), List.of(), 0, 0, dur, null);
             }
@@ -887,8 +930,8 @@ public class BoundedAgentOrchestrator {
             boolean cancelled = confirmationGate.cancel(token, actorId);
             long dur = elapsedMs(startedNanos);
             String msg = cancelled
-                    ? "Đã hủy yêu cầu chờ xác nhận `" + token + "`. Không có thay đổi nào được ghi."
-                    : "Không tìm thấy yêu cầu chờ xác nhận `" + token + "` thuộc tài khoản của bạn.";
+                    ? "Đã hủy yêu cầu chờ xác nhận. Không có thay đổi nào được ghi."
+                    : "Không tìm thấy yêu cầu chờ xác nhận thuộc tài khoản của bạn.";
             return new AgentOutcome(true, "cancel_" + UUID.randomUUID().toString().substring(0, 8),
                     ExecutionMode.MODE_3_SINGLE_TOOL, cancelled ? AgentState.CANCELLED : AgentState.BLOCKED,
                     msg, cancelled ? "CONFIRMATION_CANCELLED" : "CONFIRMATION_TOKEN_INVALID",

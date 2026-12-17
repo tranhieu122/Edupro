@@ -88,6 +88,30 @@ class AgentDecisionLoopAndMemoryTest {
     }
 
     @Test
+    void monthHeadingsAloneDoNotCompleteBackendOrOnlineRequirements() {
+        var ev = new DynamicStudyPlanner.Evidence(new StudyActions.Source(1L, "index"), "Java", "Java Core", 1);
+        var req = new AgentTaskCompletionVerifier.VerificationRequest(
+                "Java Backend 7 tháng bổ sung nguồn online", "Java Backend", 7, false, false, true, 8,
+                Map.of(1L, ev), Map.of(), List.of(new DynamicStudyPlanner.Lesson(1L, null,
+                "Java cơ bản", "Viết chương trình console", 7, null)));
+        var report = new AgentTaskCompletionVerifier().verify(req, s -> s, s -> s, s -> s, s -> {});
+        assertFalse(report.passed());
+        assertTrue(report.missingChecks().containsAll(List.of("SQL", "HTTP_REST", "SPRING_BOOT", "TESTING",
+                "DEPLOYMENT", "MISSING_REQUESTED_ONLINE_SOURCE")));
+    }
+
+    @Test
+    void digestPreservesTypesAndFieldBoundaries() {
+        var gate = new AgentConfirmationGate();
+        var token = gate.issue(1L, "plan", Map.of("careerGoal", "Java;major=SQL"), "", "plan", null).token();
+        assertFalse(gate.verifyAndConsume(token, 1L, "plan", Map.of("careerGoal", "Java", "major", "SQL")).valid());
+        assertFalse(gate.verifyAndConsume(token, 1L, "plan", Map.of()).valid());
+        assertTrue(gate.verifyAndConsume(token, 1L, "plan", Map.of("careerGoal", "Java;major=SQL")).valid());
+        assertNotEquals(AgentConfirmationGate.canonicalDigest("plan", Map.of("hours", "7")),
+                AgentConfirmationGate.canonicalDigest("plan", Map.of("hours", 7)));
+    }
+
+    @Test
     void completionVerifierEnforcesSourcesMonthsComparisonAndRbac() {
         var verifier = new AgentTaskCompletionVerifier();
         var src1 = new StudyActions.Source(1L, "idx1");
@@ -624,7 +648,7 @@ class AgentDecisionLoopAndMemoryTest {
                           {"id":1,"endMonth":2,"comparison":"Nền tảng cú pháp Java và OOP từ kho EduRepo","exercise":"Viết chương trình quản lý sinh viên bằng Java Console"},
                           {"id":2,"endMonth":4,"comparison":"Học thiết kế cơ sở dữ liệu quan hệ và câu lệnh SQL","exercise":"Thiết kế CSDL thư viện và viết 15 câu truy vấn JOIN"},
                           {"url":"https://dev.java/learn/","endMonth":5,"comparison":"Bổ sung tính năng Java hiện đại trực tuyến","exercise":"Áp dụng Stream API và Optional xử lý danh sách giao dịch"},
-                          {"id":0,"url":"https://spring.io/guides","endMonth":7,"comparison":"Thực hành Spring Boot REST API và bảo mật ứng dụng","exercise":"Xây dựng REST API hoàn chỉnh có phân quyền JWT và Docker"}
+                          {"id":0,"url":"https://spring.io/guides","endMonth":7,"comparison":"Thực hành Spring Boot REST API và bảo mật ứng dụng","exercise":"Xây dựng REST API có phân quyền JWT, kiểm thử bằng JUnit và triển khai qua Docker"}
                         ]}
                         """;
             }
@@ -682,5 +706,96 @@ class AgentDecisionLoopAndMemoryTest {
         assertTrue(outcome.answerMarkdown().contains("https://dev.java/learn/"));
         assertTrue(outcome.answerMarkdown().contains("https://spring.io/guides"));
         assertEquals(2, outcome.documents().size());
+    }
+
+    @Test
+    void verifierRejectsAdvancedManualInMonthOneForBeginner() {
+        var verifier = new AgentTaskCompletionVerifier();
+        var sec = new DynamicStudyPlanner.Evidence(new StudyActions.Source(16L, "idx16"), "Spring Security Reference",
+                "Spring Security authentication and authorization architecture for enterprise Java applications.", 1);
+        var javaDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(331L, "idx331"), "Think Java 2nd Edition",
+                "Introduction to Java programming, variables, loops, methods, and OOP for beginners.", 1);
+        var sqlDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(335L, "idx335"), "SQL Notes for Professionals",
+                "SQL SELECT, JOIN, indexes, transactions, and relational database design.", 1);
+        var springDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(88L, "idx88"), "Spring Boot 3 & Java 21 Enterprise",
+                "Spring Boot REST API, Spring Data JPA, testing with JUnit, and Docker deployment.", 1);
+        var web = new DynamicStudyPlanner.WebEvidence("Spring Guides", "https://spring.io/guides",
+                "Official Spring Boot guides for building RESTful web services and testing.");
+
+        var req = new AgentTaskCompletionVerifier.VerificationRequest(
+                "Tìm giáo trình Java Backend cho người mới, bổ sung nguồn online và lập lộ trình 7 tháng.",
+                "Java Backend cho người mới",
+                7, false, false, true, 18,
+                Map.of(16L, sec, 331L, javaDoc, 335L, sqlDoc, 88L, springDoc),
+                Map.of(web.url(), web),
+                List.of(
+                        new DynamicStudyPlanner.Lesson(16L, null, "Học bảo mật Spring Security ngay từ tháng nhập môn", "Cấu hình bộ lọc bảo mật JWT", 2, null),
+                        new DynamicStudyPlanner.Lesson(331L, null, "Học cú pháp Java cơ bản và OOP", "Viết chương trình quản lý sinh viên console", 4, null),
+                        new DynamicStudyPlanner.Lesson(335L, null, "Học SQL và thiết kế cơ sở dữ liệu", "Viết 15 câu lệnh JOIN và chuẩn hóa bảng", 5, null),
+                        new DynamicStudyPlanner.Lesson(0L, web.url(), "Xây dựng Spring Boot REST API, kiểm thử JUnit và triển khai Docker", "Tạo REST API CRUD có unit test và Dockerfile", 7, null)
+                )
+        );
+        var report = verifier.verify(req, s -> s, s -> s, s -> s, src -> {});
+        assertFalse(report.passed());
+        assertTrue(report.missingChecks().contains("ADVANCED_SOURCE_IN_INTRO_MONTH"),
+                "Beginner Month 1 must reject Spring Security Reference: " + report.missingChecks());
+        assertTrue(report.missingChecks().contains("INVALID_LEARNING_ORDER"),
+                "Spring Security before Java OOP must fail learning order: " + report.missingChecks());
+    }
+
+    @Test
+    void verifierRejectsReversedLearningOrderForJavaBackendRoadmap() {
+        var verifier = new AgentTaskCompletionVerifier();
+        var javaDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(331L, "idx331"), "Think Java 2nd Edition",
+                "Introduction to Java programming, OOP, classes, objects, and collections.", 1);
+        var sqlDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(335L, "idx335"), "SQL Notes for Professionals",
+                "SQL SELECT, JOIN, indexes, and relational databases.", 1);
+        var springDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(88L, "idx88"), "Spring Boot 3 & Java 21 Enterprise",
+                "Spring Boot REST API, Spring Data JPA, JUnit testing, and Docker deployment.", 1);
+
+        var req = new AgentTaskCompletionVerifier.VerificationRequest(
+                "Lập lộ trình Java Backend 7 tháng cho người mới",
+                "Java Backend cho người mới",
+                7, false, false, false, 15,
+                Map.of(331L, javaDoc, 335L, sqlDoc, 88L, springDoc),
+                Map.of(),
+                List.of(
+                        new DynamicStudyPlanner.Lesson(335L, null, "Bắt đầu tháng 1 bằng SQL và thiết kế CSDL", "Tạo bảng và viết truy vấn JOIN", 2, null),
+                        new DynamicStudyPlanner.Lesson(88L, null, "Xây dựng Spring Boot REST API, kiểm thử và triển khai Docker", "Tạo REST API CRUD", 5, null),
+                        new DynamicStudyPlanner.Lesson(331L, null, "Quay lại học Java cơ bản và lập trình hướng đối tượng OOP", "Viết bài tập lớp và đối tượng Java", 7, null)
+                )
+        );
+        var report = verifier.verify(req, s -> s, s -> s, s -> s, src -> {});
+        assertFalse(report.passed());
+        assertTrue(report.missingChecks().contains("INVALID_LEARNING_ORDER"),
+                "SQL/Spring Boot before Java OOP must fail learning order: " + report.missingChecks());
+    }
+
+    @Test
+    void verifierRejectsOffTopicSourceMismatchAndPlannerFiltersMismatchedLanguage() {
+        assertTrue(DynamicStudyPlanner.isMismatchedLanguageDocument("Java Backend cho người mới", "Eloquent JavaScript 3rd Edition"));
+        assertTrue(DynamicStudyPlanner.isMismatchedLanguageDocument("Java Backend cho người mới", "Laravel Framework Documentation"));
+        assertFalse(DynamicStudyPlanner.isMismatchedLanguageDocument("Java Backend cho người mới", "Think Java 2nd Edition"));
+
+        var verifier = new AgentTaskCompletionVerifier();
+        var jsDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(18L, "idx18"), "Eloquent JavaScript",
+                "A modern introduction to JavaScript programming, DOM, and Node.js.", 1);
+        var javaDoc = new DynamicStudyPlanner.Evidence(new StudyActions.Source(331L, "idx331"), "Think Java 2nd Edition",
+                "Introduction to Java programming and OOP.", 1);
+        var req = new AgentTaskCompletionVerifier.VerificationRequest(
+                "Lập lộ trình Java Backend 3 tháng cho người mới",
+                "Java Backend cho người mới",
+                3, false, false, false, 12,
+                Map.of(18L, jsDoc, 331L, javaDoc),
+                Map.of(),
+                List.of(
+                        new DynamicStudyPlanner.Lesson(331L, null, "Học Java cơ bản và OOP", "Viết bài tập quản lý sinh viên Java", 1, null),
+                        new DynamicStudyPlanner.Lesson(18L, null, "Học thiết kế cơ sở dữ liệu SQL và Spring Boot REST API", "Tạo API CRUD với MySQL và Spring Boot", 3, null)
+                )
+        );
+        var report = verifier.verify(req, s -> s, s -> s, s -> s, src -> {});
+        assertFalse(report.passed());
+        assertTrue(report.missingChecks().contains("SOURCE_TOPIC_MISMATCH"),
+                "Eloquent JavaScript attached to SQL/Spring Boot step must fail SOURCE_TOPIC_MISMATCH: " + report.missingChecks());
     }
 }

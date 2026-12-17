@@ -224,6 +224,7 @@ public class ContextBudgetManager {
                 .findByUserIdAndIndexingStatusOrderBySourceCreatedAtDesc(ownerId, AiMemoryIndexEntity.STATUS_INDEXED);
         for (int i = 0; i < Math.min(30, episodic.size()); i++) {
             AiMemoryIndexEntity m = episodic.get(i);
+            if (MemoryConsolidationService.isControlExchange(m.getResponseCode())) continue;
             candidates.add(new MemoryRerankingService.MemoryCandidate(
                     m.getId(),
                     MemoryRerankingService.MemorySourceKind.EPISODIC_QA,
