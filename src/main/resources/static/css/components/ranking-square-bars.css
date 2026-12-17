@@ -90,6 +90,7 @@
     .ranking-chart-card.theme-amber .ranking-col-name {
         display: -webkit-box;
         -webkit-line-clamp: 1;
+        line-clamp: 1;
     }
     .ranking-chart-card.theme-green .ranking-col-caption,
     .ranking-chart-card.theme-amber .ranking-col-caption { height: 4.2rem; }

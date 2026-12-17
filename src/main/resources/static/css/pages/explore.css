@@ -421,6 +421,7 @@ body.explore-page .doc-card-v3__title {
     color: var(--exp-ink);
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
@@ -436,6 +437,7 @@ body.explore-page .doc-card-v3__title {
     color: var(--exp-muted);
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }

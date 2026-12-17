@@ -502,6 +502,7 @@ summary:focus-visible {
     background: linear-gradient(90deg, #67e8f9 0%, #93c5fd 48%, #f0abfc 100%);
     background-clip: text;
     -webkit-background-clip: text;
+    background-clip: text;
     font-style: normal;
 }
 .dashboard-v2 .dashboard-v2-copy > p,

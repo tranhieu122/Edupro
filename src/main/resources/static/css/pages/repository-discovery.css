@@ -24,10 +24,12 @@
 .repository-shelf-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .repository-shelf-copy { display: flex; flex-direction: column; min-width: 0; }
 .repository-shelf-category { color: #0056d2; font-size: .73rem; font-weight: 700; overflow-wrap: anywhere; }
-.repository-shelf-copy h3 { display: -webkit-box; overflow: hidden; margin: .45rem 0; color: #172033; font-size: .98rem; line-height: 1.45; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.repository-shelf-copy h3 { display: -webkit-box; overflow: hidden; margin: .45rem 0; color: #172033; font-size: .98rem; line-height: 1.45; -webkit-line-clamp: 3;
+ line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .repository-shelf-copy h3 a { color: inherit; text-decoration: none; }
 .repository-shelf-copy h3 a:hover { color: #0056d2; text-decoration: underline; }
-.repository-shelf-copy p { display: -webkit-box; overflow: hidden; margin: 0 0 .5rem; color: #53627a; font-size: .79rem; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.repository-shelf-copy p { display: -webkit-box; overflow: hidden; margin: 0 0 .5rem; color: #53627a; font-size: .79rem; -webkit-line-clamp: 2;
+ line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .repository-shelf-stat { margin-top: auto; color: #53627a; font-size: .75rem; }
 .repository-page .advanced-search { margin-top: 2.25rem; }
 .repository-page .advanced-search .section-intro { margin-bottom: .75rem; }
@@ -48,7 +50,8 @@
 .repository-page .assistant-document-results-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .repository-page .assistant-document-result-card { min-height: 218px; padding: 1rem; border-radius: 14px; }
 .repository-page .repository-card-cover { border-radius: 8px; }
-.repository-page .assistant-document-result-title { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.repository-page .assistant-document-result-title { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3;
+ line-clamp: 3; -webkit-box-orient: vertical; }
 .repository-page .repository-document-meta { overflow-wrap: anywhere; }
 .repository-page .repository-active-filters { margin-top: 1.25rem; }
 .repository-page main[aria-busy="true"] { cursor: progress; }

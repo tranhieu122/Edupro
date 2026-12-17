@@ -1,8 +1,6 @@
 package com.hieu.edurepo.assistant.automation;
 
 import com.hieu.edurepo.assistant.config.AssistantProperties;
-import com.hieu.edurepo.assistant.dto.AssistantData.ProviderAnswer;
-import com.hieu.edurepo.assistant.model.QuestionDifficulty;
 import com.hieu.edurepo.assistant.retrieval.DocumentIndexingAdminService;
 import com.hieu.edurepo.assistant.retrieval.EmbeddingBackfillService;
 import com.hieu.edurepo.dto.DocumentEventRankingProjection;

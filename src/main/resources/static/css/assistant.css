@@ -1315,6 +1315,7 @@ textarea#question:focus-visible {
     background-color: transparent !important;
     appearance: none !important;
     -webkit-appearance: none !important;
+    appearance: none !important;
     font-size: 15px !important;
     line-height: 24px !important;
     color: #0f172a !important;

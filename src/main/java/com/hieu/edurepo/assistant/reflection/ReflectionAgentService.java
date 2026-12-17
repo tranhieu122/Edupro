@@ -2,7 +2,6 @@ package com.hieu.edurepo.assistant.reflection;
 
 import com.hieu.edurepo.assistant.agent.AgentModels.ToolResult;
 import com.hieu.edurepo.assistant.dto.AssistantData;
-import com.hieu.edurepo.assistant.model.QuestionDifficulty;
 import com.hieu.edurepo.assistant.reflection.ReflectionResult.*;
 import com.hieu.edurepo.assistant.service.QueryNormalizationService;
 import jakarta.annotation.PreDestroy;

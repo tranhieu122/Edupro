@@ -90,7 +90,8 @@
 .ranking-bar-label { min-width: 0; gap: 0.45rem; }
 .ranking-pie-swatch { width: 11px; height: 11px; }
 .ranking-bar-rank { width: 1.45rem; color: #1e293b; font-weight: 750; }
-.ranking-bar-title { -webkit-line-clamp: 2; color: #0f172a; font-size: 0.81rem; font-weight: 600; line-height: 1.38; }
+.ranking-bar-title { -webkit-line-clamp: 2;
+ line-clamp: 2; color: #0f172a; font-size: 0.81rem; font-weight: 600; line-height: 1.38; }
 .ranking-bar-metrics { display: grid; flex: 0 0 auto; gap: 0.08rem; min-width: 4.5rem; text-align: right; }
 .ranking-bar-value { color: #0b1220; font-size: 0.84rem; font-weight: 750; }
 .ranking-pie-pct { padding: 0; background: transparent; color: #000000; font-size: 0.7rem; font-weight: 600; white-space: nowrap; }
@@ -118,7 +119,8 @@
     transform: translateX(3px);
 }
 .ranking-horizontal-heading { display: flex; justify-content: space-between; align-items: start; gap: 0.8rem; margin-bottom: 0.6rem; }
-.ranking-horizontal-title { display: -webkit-box; min-width: 0; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #26364d; font-size: 0.83rem; font-weight: 550; line-height: 1.45; overflow-wrap: anywhere; }
+.ranking-horizontal-title { display: -webkit-box; min-width: 0; -webkit-line-clamp: 2;
+ line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #26364d; font-size: 0.83rem; font-weight: 550; line-height: 1.45; overflow-wrap: anywhere; }
 .ranking-horizontal-title small { display: inline-flex; align-items: center; justify-content: center; min-width: 1.65rem; height: 1.35rem; margin-right: 0.45rem; border-radius: 5px; background: var(--chart-accent-soft); color: var(--chart-accent-hover); font-size: 0.7rem; font-weight: 750; vertical-align: text-bottom; }
 .ranking-horizontal-value { flex: 0 0 auto; max-width: 40%; color: #0f172a; text-align: right; font-variant-numeric: tabular-nums; }
 .ranking-horizontal-value strong { display: block; font-size: 0.9rem; font-weight: 750; line-height: 1.3; }
@@ -166,7 +168,8 @@
 .ranking-detail-dialog::backdrop { background: rgba(15, 23, 42, 0.48); }
 .ranking-dialog-header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #e2e8f0; margin-bottom: 1rem; padding-bottom: 0.75rem; }
 .ranking-dialog-header h2 { margin: 0.2rem 0 0; font-size: 1.25rem; }
-.ranking-detail-dialog .ranking-horizontal-title { -webkit-line-clamp: 3; font-size: 0.9rem; }
+.ranking-detail-dialog .ranking-horizontal-title { -webkit-line-clamp: 3;
+ line-clamp: 3; font-size: 0.9rem; }
 @container (max-width: 1280px) { .ranking-charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ranking-chart-card:last-child { grid-column: 1 / -1; } .ranking-chart-card:last-child .ranking-pie-stage { display: grid; grid-template-columns: minmax(210px, 0.8fr) minmax(0, 1.2fr); align-items: center; } .ranking-chart-card:last-child .ranking-pie-note { grid-column: 1 / -1; } }
 @container (max-width: 780px) { .ranking-charts-grid { grid-template-columns: 1fr; } .ranking-chart-card:last-child { grid-column: auto; } .ranking-chart-card:last-child .ranking-pie-stage { display: flex; } .ranking-section-header { align-items: stretch; flex-direction: column; } .ranking-global-filter { width: min(280px, 100%); } }
 @container (max-width: 560px) { .ranking-filter-disclosure > summary { display: list-item; margin: 0 0 0.65rem; color: #000000; font-size: 0.82rem; font-weight: 650; cursor: pointer; } .ranking-filter-disclosure:not([open]) > .ranking-filter-bar { display: none; } .ranking-chart-card { padding: 1rem; } .ranking-horizontal-title { font-size: 0.86rem; } }
@@ -341,6 +344,7 @@
 }
 .ranking-analytics-shell .ranking-horizontal-title {
     -webkit-line-clamp: 3;
+    line-clamp: 3;
     color: #172033;
     font-size: 0.88rem;
     font-weight: 600;
@@ -404,6 +408,7 @@
 }
 .ranking-pie-stage-clean .ranking-bar-title {
     -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 /* Vertical Column Chart for Downloads */
@@ -538,6 +543,7 @@
 .ranking-col-name {
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
     color: #1e293b;

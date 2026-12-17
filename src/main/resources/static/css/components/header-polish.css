@@ -527,6 +527,7 @@
 .coursera-notifications .notification-list span {
     display: -webkit-box !important;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
     width: 100% !important;

@@ -1,13 +1,10 @@
 package com.hieu.edurepo.assistant.learning;
 
-import com.hieu.edurepo.enums.RoleName;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Admin-only REST API for EduRepo Agent 8.0 – Phase 08: Adaptive Learning &amp; Continuous Improvement (§13).

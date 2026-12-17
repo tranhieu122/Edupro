@@ -1619,6 +1619,7 @@
     accent-color: #4f46e5;
     appearance: none;
     -webkit-appearance: none;
+    appearance: none;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content, .assistant-response).assistant-response .assistant-checklist-card .assistant-checklist-progress progress::-webkit-progress-bar {

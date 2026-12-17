@@ -232,6 +232,7 @@
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 .activity-panel .activity-meta {
@@ -847,6 +848,7 @@
     line-height: 1.55;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
+    line-clamp: 3;
 }
 
 .library-document-meta {
@@ -1153,6 +1155,7 @@
     line-height: 1.45;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 .library-collection-footer {
