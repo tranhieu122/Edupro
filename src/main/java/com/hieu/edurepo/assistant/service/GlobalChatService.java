@@ -402,7 +402,7 @@ public class GlobalChatService {
                                 com.hieu.edurepo.assistant.memory.MemoryLayer.SEMANTIC,
                                 fact.factValue(), request.sessionId(), 1.0,
                                 com.hieu.edurepo.assistant.memory.UserMemoryItemEntity.SRC_USER_CONFIRMED, null);
-                        reply = "Đã ghi nhớ thông tin bạn yêu cầu. Bạn có thể xem, sửa hoặc xóa trong Bộ nhớ cá nhân.";
+                        reply = "Mình đã lưu thông tin này lại cho bạn rồi. Khi cần xem hoặc chỉnh sửa, bạn cứ mở mục **Bộ nhớ cá nhân** nhé.";
                         code = "MEMORY_SAVED";
                     } catch (IllegalArgumentException rejected) {
                         reply = "Thông tin này không phù hợp để lưu vào bộ nhớ cá nhân.";
@@ -2404,7 +2404,7 @@ public class GlobalChatService {
             }
             header.append("- Yêu cầu: Luôn ghi nhớ định hướng hiện tại này là \"").append(trackLabel)
                     .append("\" (bỏ qua ngành cũ nếu có trong lịch sử hội thoại trước đây). ")
-                    .append("Chủ động cá nhân hóa tư vấn, lộ trình học và gợi ý tài liệu theo định hướng này khi phù hợp.");
+                    .append("Trả lời trực tiếp, tự nhiên như trợ lý quen việc; không mở đầu rập khuôn kiểu 'về câu hỏi liên quan đến..., thông tin đã được ghi nhận trong bộ nhớ từ phiên làm việc trước'.");
             if (history == null || history.isBlank()) {
                 return header.toString();
             }

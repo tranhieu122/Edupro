@@ -595,3 +595,19 @@ test('extractAgentConfirmationActions and renderAgentConfirmationBar support one
         'Lưu mục tiêu abcdef1234',
     ]);
 });
+
+test('malformed resources JSON with duplicate orphan key auto-repairs and resolves JUnit 5 & roadmap.sh directly', () => {
+    const root = new Element('div');
+    const brokenResourcesJson = '{"items":[{"title":"The Java Tutorials - Learning the Java Language","provider":"Oracle / Dev.java","description":"Tài liệu chính thức từ Oracle.","url":"","linkLabel":"Đọc tài liệu","coverUrl":"","badge":"Tài liệu","accent":"blue"},{"title":"Java Programming Mooc","provider":"University of Helsinki","description","description":"Khóa học lập trình Java nổi tiếng toàn cầu.","url":"","linkLabel":"Truy cập khóa học","coverUrl":"","badge":"Khóa học","accent":"teal"},{"title":"JUnit 5 User Guide","provider":"JUnit Team","description":"Hướng dẫn kiểm thử đơn vị.","url":"","badge":"Tài liệu","accent":"slate"},{"title":"Backend Developer Roadmap","provider":"roadmap.sh","description":"Lộ trình chuẩn Backend Developer.","url":"","badge":"Tài liệu","accent":"indigo"},]}';
+    const md = '```resources\n' + brokenResourcesJson + '\n```';
+
+    renderMarkdown(doc, root, md);
+    const items = flatten(root).filter(e => e.tag === 'article' && e.className === 'assistant-resource-item');
+    assert.equal(items.length, 4, 'Repaired resources JSON must render all 4 cards instead of raw code block');
+
+    const links = items.map(card => flatten(card).find(e => e.className === 'assistant-resource-link')?.attributes.href);
+    assert.equal(links[0], 'https://docs.oracle.com/javase/tutorial/');
+    assert.equal(links[1], 'https://java-programming.mooc.fi/');
+    assert.equal(links[2], 'https://junit.org/junit5/docs/current/user-guide/');
+    assert.equal(links[3], 'https://roadmap.sh/backend');
+});

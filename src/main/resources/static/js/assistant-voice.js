@@ -27,6 +27,29 @@ export {
     resolveVoiceTheme
 };
 
+const VOICE_TECH_CORRECTIONS = [
+    [/(^|[\s,.;:!?()'"“”])(?:chat|chát|trát)\s+(?:mốt|một|bốt|bót|bọt|boss|bot)(?=$|[\s,.;:!?()'"“”])/giu, '$1Chatbot'],
+    [/(^|[\s,.;:!?()'"“”])(?:ê\s*đu|e\s*đu|edu)\s*(?:rê|ri|re)\s*pô(?=$|[\s,.;:!?()'"“”])/giu, '$1EduRepo'],
+    [/(^|[\s,.;:!?()'"“”])edu\s+repo(?=$|[\s,.;:!?()'"“”])/giu, '$1EduRepo'],
+    [/(^|[\s,.;:!?()'"“”])(?:bách|bắc)\s+en(?:d)?(?=$|[\s,.;:!?()'"“”])/giu, '$1Backend'],
+    [/(^|[\s,.;:!?()'"“”])(?:phờ|phơ)\s*rôn\s+en(?:d)?(?=$|[\s,.;:!?()'"“”])/giu, '$1Frontend'],
+    [/(^|[\s,.;:!?()'"“”])(?:rốt\s*máp|rốt\s*map|roadmap)\s*(?:chấm|\.)\s*sh(?=$|[\s,.;:!?()'"“”])/giu, '$1roadmap.sh'],
+    [/(^|[\s,.;:!?()'"“”])(?:xì\s*p[ơờ]\s*ring|sờ\s*p[ơờ]\s*ring|spring)\s+bút(?=$|[\s,.;:!?()'"“”])/giu, '$1Spring Boot'],
+    [/(^|[\s,.;:!?()'"“”])(?:đốc|đóc)\s+cơ(?=$|[\s,.;:!?()'"“”])/giu, '$1Docker'],
+    [/(^|[\s,.;:!?()'"“”])(?:pai|bai|pây)\s+thân(?=$|[\s,.;:!?()'"“”])/giu, '$1Python'],
+    [/(^|[\s,.;:!?()'"“”])(?:già|gia)\s+va(?=$|[\s,.;:!?()'"“”])/giu, '$1Java'],
+    [/(^|[\s,.;:!?()'"“”])ai\s+(?:en\s*gi\s*ni[aơ]|en\s*g[ie]\s*n(?:ee|e)r)(?=$|[\s,.;:!?()'"“”])/giu, '$1AI Engineer']
+];
+
+export function normalizeVoiceTranscript(raw) {
+    let text = String(raw || '').trim();
+    if (!text) return '';
+    for (const [pattern, replacement] of VOICE_TECH_CORRECTIONS) {
+        text = text.replace(pattern, replacement);
+    }
+    return text.replace(/\s+/g, ' ').trim();
+}
+
 function getSpeechRecognitionClass() {
     return globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null;
 }
@@ -1080,8 +1103,8 @@ export function mountAssistantVoice({
                 if (event.results[i].isFinal) completed += event.results[i][0].transcript + ' ';
                 else interim += event.results[i][0].transcript + ' ';
             }
-            finalText = completed.trim();
-            const combined = (completed + interim).trim();
+            finalText = normalizeVoiceTranscript(completed);
+            const combined = normalizeVoiceTranscript(completed + interim);
             if (transcriptInterim) transcriptInterim.textContent = combined;
             if (combined) {
                 textarea.value = combined.slice(0, 2000);
@@ -1275,7 +1298,7 @@ export function mountAssistantVoice({
 
     function finishTranscript(value) {
         releaseAudio();
-        finalText = String(value || '').trim().slice(0, 2000);
+        finalText = normalizeVoiceTranscript(value).slice(0, 2000);
         if (transcriptInterim) transcriptInterim.textContent = finalText;
         if (!finalText) {
             transition('IDLE', 'Chưa nghe rõ lời nói. Hãy nói gần micro và thử lại.');

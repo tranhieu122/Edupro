@@ -5,7 +5,7 @@
  * - Tự động fallback sang text thuần nếu dữ liệu structured không hợp lệ.
  */
 
-import { renderEnhancedTable } from "./assistant-table.js?v=10.0";
+import { renderEnhancedTable } from "./assistant-table.js?v=12.1";
 
 export const ALLOWED_STRUCTURED_TYPES = new Set([
     "text", "table", "learning_roadmap", "learning_timeline",

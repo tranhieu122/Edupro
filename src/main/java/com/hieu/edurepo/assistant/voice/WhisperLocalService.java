@@ -29,7 +29,9 @@ import java.util.UUID;
 public class WhisperLocalService {
     private static final String LOOPBACK = "127.0.0.1";
     private static final String VIETNAMESE_ACADEMIC_PROMPT =
-            "EduRepo, học liệu, giáo trình, Java, Spring Boot, Python, SQL, MySQL, REST API, AI, RAG, Docker, Git, cấu trúc dữ liệu, giải thuật.";
+            "EduRepo, EduRepo AI, Chatbot học liệu, trợ lý học liệu, giáo trình, lộ trình học, roadmap.sh, "
+            + "Java, Spring Boot, Backend, Frontend, Fullstack, Python, SQL, MySQL, PostgreSQL, REST API, "
+            + "AI, AI Engineer, Machine Learning, RAG, Docker, Git, Redis, JWT, JUnit, OOP, cấu trúc dữ liệu, giải thuật, bảo mật.";
     private final VoiceProperties properties;
     private final ObjectMapper json;
     private final HttpClient http;
@@ -310,7 +312,25 @@ public class WhisperLocalService {
         if (lower.matches("^(cảm ơn(?: các bạn)? đã (?:xem|theo dõi|lắng nghe)[^.!?]*[.!?]?|hãy (?:đăng ký|subscribe)[^.!?]*[.!?]?|thank you for watching[.!?]?|subtitles by .*|amara\\.org.*)$")) {
             return "";
         }
-        return cleaned;
+        return normalizeTechVoiceTranscript(cleaned);
+    }
+
+    /** Repairs frequent Vietnamese phonetic STT mishearings of EduRepo and mixed English tech terms. */
+    static String normalizeTechVoiceTranscript(String text) {
+        if (text == null || text.isBlank()) return "";
+        String out = text;
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])(?:chat|chát|trát)\\s+(?:mốt|một|bốt|bót|bọt|boss|bot)(?![\\p{L}\\p{N}])", "Chatbot");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])(?:ê\\s*đu|e\\s*đu|edu)\\s*(?:rê|ri|re)\\s*pô(?![\\p{L}\\p{N}])", "EduRepo");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])edu\\s+repo(?![\\p{L}\\p{N}])", "EduRepo");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])(?:bách|bắc)\\s+en(?:d)?(?![\\p{L}\\p{N}])", "Backend");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])(?:phờ|phơ)\\s*rôn\\s+en(?:d)?(?![\\p{L}\\p{N}])", "Frontend");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])(?:rốt\\s*máp|rốt\\s*map|roadmap)\\s*(?:chấm|\\.)\\s*sh(?![\\p{L}\\p{N}])", "roadmap.sh");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])(?:xì\\s*p(?:ơ|ờ)\\s*ring|sờ\\s*p(?:ơ|ờ)\\s*ring|spring)\\s+bút(?![\\p{L}\\p{N}])", "Spring Boot");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])(?:đốc|đóc)\\s+cơ(?![\\p{L}\\p{N}])", "Docker");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])(?:pai|bai|pây)\\s+thân(?![\\p{L}\\p{N}])", "Python");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])(?:già|gia)\\s+va(?![\\p{L}\\p{N}])", "Java");
+        out = out.replaceAll("(?iu)(?<![\\p{L}\\p{N}])ai\\s+(?:en\\s*gi\\s*ni(?:a|ơ)|en\\s*g[ie]\\s*n(?:ee|e)r)(?![\\p{L}\\p{N}])", "AI Engineer");
+        return out.replaceAll("\\s+", " ").trim();
     }
 
     private static void writeField(ByteArrayOutputStream out, String boundary, String name, String value) throws IOException {

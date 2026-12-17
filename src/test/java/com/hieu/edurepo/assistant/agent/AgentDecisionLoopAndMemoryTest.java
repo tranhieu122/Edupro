@@ -579,4 +579,108 @@ class AgentDecisionLoopAndMemoryTest {
             orchestrator.shutdown();
         }
     }
+
+    @Test
+    void plansSevenMonthJavaBackendRoadmapWithExplicitOnlineSupplementAndResilientParsing() {
+        String promptText = "Tìm giáo trình Java Backend cho người mới, bổ sung nguồn online và lập lộ trình 7 tháng.";
+        var config = new AssistantProperties();
+        config.setMaxOpenAiCallsPerWorkflow(6);
+        config.setAgentMaxToolCalls(8);
+        config.setAgentMaxPlanningIterations(5);
+        var guard = new AgentPermissionGuard();
+        var taskPlanner = new AgentTaskPlanner(guard, config);
+        assertTrue(taskPlanner.studyRequest(promptText, null));
+        assertEquals(7, AgentTaskPlanner.studyMonths(promptText));
+
+        var mapper = JsonMapper.builder().build();
+        var handlers = AgentDeterministicTools.createDefaultHandlers(null, null, null, null, null, null, null, null,
+                new LocalCalculationEngine(), new AgentConfirmationGate(java.time.Clock.systemUTC()), guard, mapper, null);
+        var registry = new AgentToolRegistry(guard, handlers);
+        var model = mock(OpenAiChatProvider.class);
+        var actions = mock(StudyActions.class);
+        when(actions.personalized(1L)).thenReturn(true);
+        var policy = mock(AiProcessingPolicyService.class);
+        when(policy.isOpenAiAllowed()).thenReturn(true);
+
+        var planner = new DynamicStudyPlanner(config, model, registry, guard, mapper,
+                new SimpleMeterRegistry(), actions, policy, new AiCostPricingProperties());
+
+        List<String> executedTools = new ArrayList<>();
+        List<String> modelPrompts = new ArrayList<>();
+        when(model.generateWithUsage(anyString(), anyString(), anyInt())).thenAnswer(invocation -> {
+            String ctxJson = invocation.getArgument(1);
+            modelPrompts.add(ctxJson);
+            String reply;
+            if (!ctxJson.contains("Giáo trình Java Core")) {
+                // Model passes extra optional schema key sortBy and wraps JSON in prose + markdown fence
+                reply = "Bước 1 tìm giáo trình:\n```json\n{\"thought\":\"search java\",\"action\":\"search_and_read\",\"args\":{\"keyword\":\"Java\",\"sortBy\":\"relevance\",\"limit\":5}}\n```";
+            } else if (!ctxJson.contains("https://dev.java/learn/")) {
+                // Even with 2 internal docs, explicit onlineRequested=true allows search_internet
+                reply = "{\"action\":\"search_internet\",\"args\":{\"query\":\"Java Backend Spring Boot roadmap\",\"limit\":5}}";
+            } else {
+                // Online lesson omits "id" (null/missing) and covers months 1..7 cleanly
+                reply = """
+                        {"action":"finish","lessons":[
+                          {"id":1,"endMonth":2,"comparison":"Nền tảng cú pháp Java và OOP từ kho EduRepo","exercise":"Viết chương trình quản lý sinh viên bằng Java Console"},
+                          {"id":2,"endMonth":4,"comparison":"Học thiết kế cơ sở dữ liệu quan hệ và câu lệnh SQL","exercise":"Thiết kế CSDL thư viện và viết 15 câu truy vấn JOIN"},
+                          {"url":"https://dev.java/learn/","endMonth":5,"comparison":"Bổ sung tính năng Java hiện đại trực tuyến","exercise":"Áp dụng Stream API và Optional xử lý danh sách giao dịch"},
+                          {"id":0,"url":"https://spring.io/guides","endMonth":7,"comparison":"Thực hành Spring Boot REST API và bảo mật ứng dụng","exercise":"Xây dựng REST API hoàn chỉnh có phân quyền JWT và Docker"}
+                        ]}
+                        """;
+            }
+            return new OpenAiChatProvider.PromptResult(reply, "gpt-4o-mini", 240, 120);
+        });
+
+        AgentOutcome outcome = planner.run(
+                1L, Set.of(RoleName.ADMIN), true, "sid-7m", promptText, "study_7m",
+                System.nanoTime() + 15_000_000_000L, StreamListener.noop(),
+                step -> {
+                    executedTools.add(step.toolId());
+                    return switch (step.toolId()) {
+                        case AgentDeterministicTools.TOOL_GET_LEARNING_PROFILE -> ToolResult.success(
+                                step.toolId(),
+                                Map.of("careerGoal", "Java Backend Developer", "level", "BEGINNER", "hoursPerWeek", 18),
+                                "DB", "profile", 1, false);
+                        case AgentDeterministicTools.TOOL_SEARCH_DOCUMENTS -> ToolResult.success(
+                                step.toolId(),
+                                Map.of("cards", List.of(
+                                        new DocumentCardDto(1L, "Giáo trình Java Core & OOP", "", "", "", 4.8, 120L, 40L, 12L, "", "/view/1", ""),
+                                        new DocumentCardDto(2L, "SQL và Cơ sở dữ liệu MySQL cho Backend", "", "", "", 4.7, 95L, 30L, 9L, "", "/view/2", "")
+                                )),
+                                "DB", "catalog", 2, false);
+                        case AgentDeterministicTools.TOOL_RETRIEVE_DOCUMENT_CHUNKS -> ToolResult.success(
+                                step.toolId(),
+                                Map.of("chunks", List.of(
+                                        Map.of("documentId", 1L, "indexId", "idx1", "page", 12,
+                                                "content", "Giáo trình Java Core hướng dẫn biến, vòng lặp, OOP, Collections và Exception cho người mới."),
+                                        Map.of("documentId", 2L, "indexId", "idx2", "page", 24,
+                                                "content", "SQL và MySQL hướng dẫn SELECT, JOIN, Index, Transaction và kết nối JDBC cho ứng dụng backend.")
+                                )),
+                                "RAG", "hybrid", 3, false);
+                        case AgentDeterministicTools.TOOL_SEARCH_INTERNET -> ToolResult.success(
+                                step.toolId(),
+                                Map.of("summary", "Official Java and Spring Boot guides for backend beginners.",
+                                        "sources", List.of(
+                                                Map.of("title", "Dev.java – Learn Java", "url", "https://dev.java/learn/", "resourceType", "COURSE"),
+                                                Map.of("title", "Spring Guides – Building REST services", "url", "https://spring.io/guides", "resourceType", "DOC")
+                                        )),
+                                "WEB_SEARCH", "admin:web-research", 15, false);
+                        default -> ToolResult.error(step.toolId(), ToolStatus.ERROR, "UNEXPECTED", "Unexpected", 1);
+                    };
+                }
+        );
+
+        assertEquals("STUDY_COMPLETE", outcome.code());
+        assertEquals(AgentState.COMPLETED, outcome.finalState());
+        assertTrue(modelPrompts.get(0).contains("\"onlineRequested\":true"),
+                "Explicit online request must set onlineRequested=true in planner context");
+        assertTrue(executedTools.contains(AgentDeterministicTools.TOOL_SEARCH_INTERNET));
+        assertTrue(outcome.answerMarkdown().contains("Tháng 1–2"));
+        assertTrue(outcome.answerMarkdown().contains("Tháng 3–4"));
+        assertTrue(outcome.answerMarkdown().contains("Tháng 5"));
+        assertTrue(outcome.answerMarkdown().contains("Tháng 6–7"));
+        assertTrue(outcome.answerMarkdown().contains("https://dev.java/learn/"));
+        assertTrue(outcome.answerMarkdown().contains("https://spring.io/guides"));
+        assertEquals(2, outcome.documents().size());
+    }
 }

@@ -403,3 +403,48 @@
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .agent-confirm-btn--secondary:hover:not(:disabled) {
     background: #2a2d3a;
 }
+
+/* Compact refinement when rendered inside the floating chatbot widget */
+.assistant-msg-bot .agent-confirm-card {
+    margin: 10px 0 4px;
+    padding: 10px 12px;
+    gap: 6px;
+}
+.assistant-msg-bot .agent-confirm-title {
+    font-size: 12.75px;
+}
+.assistant-msg-bot .agent-confirm-note {
+    font-size: 12px;
+}
+.assistant-msg-bot .agent-confirm-btn {
+    min-height: 30px;
+    padding: 4.5px 11px;
+    font-size: 12px;
+}
+
+/* Crisp Editorial Prose Refinement for Assistant Responses */
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) a:not([class]) {
+    color: #1d4ed8;
+    text-decoration: underline;
+    text-decoration-color: rgba(29, 78, 216, 0.35);
+    text-underline-offset: 3px;
+    transition: color 120ms ease, text-decoration-color 120ms ease;
+}
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) a:not([class]):hover {
+    color: #09090b;
+    text-decoration-color: #09090b;
+}
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode)
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) a:not([class]) {
+    color: #93c5fd;
+    text-decoration-color: rgba(147, 197, 253, 0.4);
+}
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode)
+:is(.edurepo-assistant-layout .assistant-message[data-role="ASSISTANT"], .edurepo-assistant-layout .assistant-message[data-role="MODEL"], .assistant-msg-bot)
+:is(.assistant-msg-body, .assistant-msg-bot-content) a:not([class]):hover {
+    color: #ffffff;
+    text-decoration-color: #ffffff;
+}

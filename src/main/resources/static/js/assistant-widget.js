@@ -6,9 +6,10 @@ import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDia
 import { readAssistantResponse, requestWithFreshSession } from './assistant-widget-response.js';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
-import { mountAssistantVoice } from './assistant-voice.js?v=22.0';
+import { mountAssistantVoice } from './assistant-voice.js?v=22.1';
 import { Toast } from './modules/toast.js?v=1.1';
-import { insertResourceCard } from './assistant-resource-layout.js?v=10.2';
+import { insertResourceCard } from './assistant-resource-layout.js?v=11.0';
+import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './assistant-roadmap-cards.js?v=12.8';
 
 (() => {
     // ----------------------------------------------------------------------
@@ -833,6 +834,19 @@ import { insertResourceCard } from './assistant-resource-layout.js?v=10.2';
         }
         msgWrapper.append(content);
 
+        if (typeof text === 'string' && text.trim()) {
+            const confirmSpec = extractAgentConfirmationActions(text);
+            if (confirmSpec) {
+                const confirmBar = renderAgentConfirmationBar(document, confirmSpec, (promptText) => {
+                    if (!questionTextarea || isWaitingAnswer) return;
+                    questionTextarea.value = promptText;
+                    questionTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+                    submitQuestion();
+                });
+                if (confirmBar) msgWrapper.append(confirmBar);
+            }
+        }
+
         content.querySelectorAll(':scope > p').forEach(p => {
             if (/^\s*Phạm vi\s*:/i.test(p.textContent)) p.remove();
         });
@@ -918,12 +932,16 @@ import { insertResourceCard } from './assistant-resource-layout.js?v=10.2';
                 if (followUps.length) {
                     const fWrap = document.createElement('div');
                     fWrap.className = 'assistant-widget-followups';
+                    fWrap.setAttribute('aria-label', 'Gợi ý câu hỏi tiếp theo');
+                    const heading = document.createElement('div');
+                    heading.className = 'assistant-widget-followup-heading';
+                    heading.textContent = 'Câu hỏi tiếp theo';
+                    fWrap.append(heading);
                     followUps.forEach(sugg => {
                         const chip = document.createElement('button');
                         chip.type = 'button';
                         chip.className = 'assistant-widget-followup-chip';
                         chip.textContent = sugg;
-                        chip.title = 'Nhấn để gửi câu hỏi ngay';
                         chip.addEventListener('click', () => {
                             if (!questionTextarea || isWaitingAnswer) return;
                             questionTextarea.value = sugg;

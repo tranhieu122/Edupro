@@ -19,7 +19,7 @@ import {
     serializeTableToCsv,
     serializeTableToTsv,
     serializeTableToExcelXml,
-} from './assistant-table.js?v=10.0';
+} from './assistant-table.js?v=12.1';
 import { renderTextWithInlineMath } from './assistant-math.js';
 import { createMiniSparkline, decorateButtonIcon } from './assistant-ui-icons.js';
 import { closeActiveRichModal, getActiveRichModal, openManagedRichModal, toggleRichDropdown } from './assistant-modal-manager.js';

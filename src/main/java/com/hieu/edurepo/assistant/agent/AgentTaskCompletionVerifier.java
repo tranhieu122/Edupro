@@ -115,7 +115,7 @@ public class AgentTaskCompletionVerifier {
             }
 
             String rawUrl = lesson.url() == null ? "" : lesson.url().strip();
-            boolean isOnlineStep = !rawUrl.isBlank() && lesson.id() <= 0;
+            boolean isOnlineStep = !rawUrl.isBlank() && (lesson.id() <= 0 || !internalMap.containsKey(lesson.id()));
 
             if (isOnlineStep) {
                 if (!req.webSearchAuthorized()) {
@@ -206,11 +206,12 @@ public class AgentTaskCompletionVerifier {
         }
         if (dedup.contains("UNVERIFIED_INTERNAL_SOURCE") || dedup.contains("UNVERIFIED_ONLINE_SOURCE")
                 || dedup.contains("DUPLICATE_SOURCE") || dedup.contains("UNAUTHORIZED_ONLINE_SOURCE")) {
-            fb.append("Use only distinct verified evidence IDs");
-            if (req.webSearchAuthorized()) {
-                fb.append(" or verified HTTPS webEvidence URLs");
+            fb.append("Do NOT cite unread catalog IDs. Use ONLY distinct verified internal evidence IDs: ")
+                    .append(req.internalEvidence() != null ? req.internalEvidence().keySet() : List.of());
+            if (req.webSearchAuthorized() && req.webEvidence() != null && !req.webEvidence().isEmpty()) {
+                fb.append(" or verified webEvidence URLs (with id:0): ").append(req.webEvidence().keySet());
             }
-            fb.append(". ");
+            fb.append(". Call finish immediately with those verified sources. ");
         }
         if (dedup.contains("MISSING_COMPARISON") || dedup.contains("MISSING_EXERCISE")) {
             fb.append("Provide non-empty plain-text Vietnamese comparison and concrete exercise for every step. ");

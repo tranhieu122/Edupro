@@ -12,12 +12,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Chatbot học liệu | EduRepo</title>
-<link rel="stylesheet" th:href="@{/css/style.css(v='13.22')}">
+<link rel="stylesheet" th:href="@{/css/style.css(v='13.23')}">
 <link rel="stylesheet" th:href="@{/css/assistant.css(v='7.0')}">
-<link rel="stylesheet" th:href="@{/css/components/assistant-ux-6.css(v='8.1')}">
-<link rel="stylesheet" th:href="@{/css/components/assistant-answer.css(v='1.3')}">
-<link rel="stylesheet" th:href="@{/css/components/assistant-response-design.css(v='11.0')}">
-<link rel="stylesheet" th:href="@{/css/components/assistant-response-polish.css(v='2.9')}">
+<link rel="stylesheet" th:href="@{/css/components/assistant-ux-6.css(v='8.3')}">
+<link rel="stylesheet" th:href="@{/css/components/assistant-answer.css(v='1.4')}">
+<link rel="stylesheet" th:href="@{/css/components/assistant-response-design.css(v='11.1')}">
+<link rel="stylesheet" th:href="@{/css/components/assistant-response-polish.css(v='3.2')}">
 <meta name="csrf-token" th:content="${_csrf.token}">
 <meta name="csrf-header" th:content="${_csrf.headerName}">
 </head>
@@ -52,8 +52,16 @@
         </button>
     </div>
 
-    <!-- Ô tìm kiếm lịch sử hội thoại -->
-    <button id="open-personal-memory" type="button" class="edurepo-new-chat-btn">Bộ nhớ cá nhân</button>
+    <!-- Nút mở Bộ nhớ cá nhân -->
+    <div class="edurepo-memory-trigger-wrap">
+        <button id="open-personal-memory" type="button" class="edurepo-memory-trigger-btn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0-6 6c0 1.8.8 3.4 2 4.5V16a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2.5c1.2-1.1 2-2.7 2-4.5a6 6 0 0 0-6-6Z"></path>
+                <path d="M9.5 21h5"></path>
+            </svg>
+            <span>Bộ nhớ cá nhân</span>
+        </button>
+    </div>
     <div class="edurepo-history-search-wrap">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-icon" aria-hidden="true">
             <circle cx="11" cy="11" r="8"></circle>
@@ -201,16 +209,28 @@
 </section>
 
 <!-- Dialog xem chi tiết trích dẫn nguồn -->
-<dialog id="source-dialog" aria-labelledby="source-title" class="edurepo-dialog">
-    <div class="assistant-row">
-        <h2 id="source-title">Nguồn tài liệu</h2>
-        <button id="close-source" type="button" class="edurepo-dialog-close" aria-label="Đóng chi tiết nguồn">✕</button>
+<dialog id="source-dialog" aria-labelledby="source-title" class="edurepo-dialog er-source-dialog">
+    <div class="er-dialog-header">
+        <div class="er-dialog-header-copy">
+            <span class="er-dialog-eyebrow">Trích dẫn học liệu</span>
+            <h2 id="source-title" class="er-dialog-title">Nguồn tài liệu</h2>
+        </div>
+        <button id="close-source" type="button" class="edurepo-dialog-close er-dialog-close-btn" aria-label="Đóng chi tiết nguồn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
     </div>
-    <p id="source-location" class="edurepo-source-meta"></p>
-    <blockquote id="source-quote" class="edurepo-source-quote"></blockquote>
+    <div class="er-dialog-body">
+        <p id="source-location" class="edurepo-source-meta"></p>
+        <blockquote id="source-quote" class="edurepo-source-quote"></blockquote>
         <p id="source-highlight-status" class="edurepo-source-meta" aria-live="polite"></p>
-      <p id="source-translation" class="edurepo-source-quote" style="white-space: pre-wrap" aria-live="polite" hidden></p>
-      <a id="source-link" class="edurepo-btn-link" target="_blank" rel="noopener">Xem trong tài liệu ↗</a>
+        <p id="source-translation" class="edurepo-source-quote" style="white-space: pre-wrap" aria-live="polite" hidden></p>
+    </div>
+    <div class="er-dialog-footer">
+        <a id="source-link" class="edurepo-btn-link er-dialog-cta" target="_blank" rel="noopener">Xem trong tài liệu ↗</a>
+    </div>
 </dialog>
 <dialog id="history-dialog" aria-label="Lịch sử hội thoại" class="edurepo-dialog edurepo-history-dialog"></dialog>
 
@@ -255,28 +275,150 @@
 
 </main>
 
-<dialog id="personal-memory-modal" class="edurepo-dialog" aria-labelledby="personal-memory-title" style="max-width:680px;width:90%;max-height:85vh;overflow:auto;padding:24px">
-    <button id="close-personal-memory" type="button" class="edurepo-dialog-close" aria-label="Đóng bộ nhớ">✕</button>
-    <h2 id="personal-memory-title">Bộ nhớ cá nhân</h2>
-    <p>Xem và điều chỉnh thông tin chatbot dùng để cá nhân hóa câu trả lời của bạn.</p>
-    <p><label><input id="mem-toggle-longterm" type="checkbox"> Ghi nhớ lâu dài</label></p>
-    <p><label><input id="mem-toggle-personalize" type="checkbox"> Dùng thông tin cá nhân để trả lời</label></p>
-    <p><label><input id="mem-toggle-history" type="checkbox"> Tham khảo lịch sử hội thoại</label></p>
-    <p id="mem-stats-note" aria-live="polite"></p>
-    <h3>Thông tin đã nhớ</h3>
-    <div id="mem-items-list"></div>
-    <label for="mem-new-content">Thông tin bạn muốn ghi nhớ</label>
-    <textarea id="mem-new-content" rows="3" maxlength="1000" style="width:100%"></textarea>
-    <label for="mem-new-category">Loại thông tin</label>
-    <select id="mem-new-category"><option value="LEARNING_GOAL">Mục tiêu</option><option value="SKILL_LEVEL">Kỹ năng</option><option value="PREFERENCE">Sở thích</option><option value="INTEREST_TOPIC">Thông tin khác</option></select>
-    <button id="mem-add-btn" type="button">Ghi nhớ</button>
-    <h3>Tóm tắt hội thoại</h3>
-    <div id="mem-summaries-list"></div>
-    <button id="mem-consolidate-btn" type="button">Hợp nhất tóm tắt</button>
-    <button id="mem-clear-all-btn" type="button">Xóa toàn bộ bộ nhớ</button>
+<dialog id="personal-memory-modal" class="edurepo-dialog pm-modal" aria-labelledby="personal-memory-title">
+    <div class="pm-shell">
+        <header class="pm-header">
+            <div class="pm-header-main">
+                <div class="pm-header-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3a6 6 0 0 0-6 6c0 1.8.8 3.4 2 4.5V16a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2.5c1.2-1.1 2-2.7 2-4.5a6 6 0 0 0-6-6Z"></path>
+                        <path d="M9.5 21h5"></path>
+                    </svg>
+                </div>
+                <div class="pm-header-copy">
+                    <h2 id="personal-memory-title" class="pm-title">Bộ nhớ cá nhân</h2>
+                    <p class="pm-subtitle">Quản lý những gì EduRepo AI ghi nhớ để cá nhân hóa lộ trình và câu trả lời.</p>
+                </div>
+            </div>
+            <button id="close-personal-memory" type="button" class="pm-close-btn" aria-label="Đóng bộ nhớ">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </header>
+
+        <div class="pm-stats-bar">
+            <span class="pm-stats-dot" aria-hidden="true"></span>
+            <p id="mem-stats-note" class="pm-stats-text" aria-live="polite">Đang tải trạng thái bộ nhớ…</p>
+        </div>
+
+        <div class="pm-body">
+            <!-- 1. Quyền riêng tư & cá nhân hóa -->
+            <section class="pm-section" aria-label="Cài đặt ghi nhớ">
+                <div class="pm-section-head">
+                    <h3 class="pm-section-title">Cài đặt ghi nhớ</h3>
+                </div>
+                <div class="pm-switch-group">
+                    <label class="pm-switch-row" for="mem-toggle-longterm">
+                        <span class="pm-switch-copy">
+                            <strong>Ghi nhớ lâu dài</strong>
+                            <small>Lưu mục tiêu, kỹ năng và định hướng học qua nhiều phiên trò chuyện.</small>
+                        </span>
+                        <span class="pm-switch-control">
+                            <input id="mem-toggle-longterm" type="checkbox">
+                            <span class="pm-switch-track" aria-hidden="true"></span>
+                        </span>
+                    </label>
+                    <label class="pm-switch-row" for="mem-toggle-personalize">
+                        <span class="pm-switch-copy">
+                            <strong>Cá nhân hóa câu trả lời</strong>
+                            <small>Ưu tiên ví dụ, tài liệu và độ khó phù hợp với hồ sơ học tập của bạn.</small>
+                        </span>
+                        <span class="pm-switch-control">
+                            <input id="mem-toggle-personalize" type="checkbox">
+                            <span class="pm-switch-track" aria-hidden="true"></span>
+                        </span>
+                    </label>
+                    <label class="pm-switch-row" for="mem-toggle-history">
+                        <span class="pm-switch-copy">
+                            <strong>Tham khảo lịch sử hội thoại</strong>
+                            <small>Giữ mạch ngữ cảnh giữa các lượt hỏi nối tiếp trong cùng chủ đề.</small>
+                        </span>
+                        <span class="pm-switch-control">
+                            <input id="mem-toggle-history" type="checkbox">
+                            <span class="pm-switch-track" aria-hidden="true"></span>
+                        </span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- 2. Thêm ghi nhớ nhanh -->
+            <section class="pm-section" aria-label="Thêm thông tin mới">
+                <div class="pm-section-head">
+                    <h3 class="pm-section-title">Thêm thông tin cần nhớ</h3>
+                    <span id="mem-char-count" class="pm-muted-meta">0/1000</span>
+                </div>
+                <div class="pm-add-card">
+                    <label for="mem-new-content" class="sr-only">Thông tin bạn muốn ghi nhớ</label>
+                    <textarea id="mem-new-content" class="pm-textarea" rows="2" maxlength="1000"
+                              placeholder="Ví dụ: Tôi đang theo Java Backend, rảnh 10 giờ/tuần và thích bài tập thực hành..."></textarea>
+                    <div class="pm-add-toolbar">
+                        <div class="pm-select-wrap">
+                            <label for="mem-new-category" class="sr-only">Loại thông tin</label>
+                            <select id="mem-new-category" class="pm-select">
+                                <option value="LEARNING_GOAL">Mục tiêu học</option>
+                                <option value="SKILL_LEVEL">Kỹ năng &amp; trình độ</option>
+                                <option value="PREFERENCE">Phong cách &amp; sở thích</option>
+                                <option value="INTEREST_TOPIC">Thông tin khác</option>
+                            </select>
+                        </div>
+                        <button id="mem-add-btn" type="button" class="pm-btn pm-btn--primary">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                            </svg>
+                            <span>Ghi nhớ</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. Danh sách thông tin đã nhớ -->
+            <section class="pm-section" aria-label="Thông tin đã nhớ">
+                <div class="pm-section-head">
+                    <div class="pm-section-title-group">
+                        <h3 class="pm-section-title">Thông tin đã nhớ</h3>
+                        <span id="mem-items-count" class="pm-count-badge">0</span>
+                    </div>
+                    <div class="pm-search-box">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input id="mem-filter-input" type="search" maxlength="80" placeholder="Lọc ghi nhớ…" aria-label="Lọc thông tin đã nhớ">
+                    </div>
+                </div>
+                <div id="mem-category-filters" class="pm-filter-pills" role="tablist" aria-label="Lọc theo danh mục">
+                    <button type="button" class="pm-filter-pill is-active" data-cat="ALL">Tất cả</button>
+                    <button type="button" class="pm-filter-pill" data-cat="LEARNING_GOAL">Mục tiêu</button>
+                    <button type="button" class="pm-filter-pill" data-cat="SKILL_LEVEL">Kỹ năng</button>
+                    <button type="button" class="pm-filter-pill" data-cat="PREFERENCE">Sở thích</button>
+                    <button type="button" class="pm-filter-pill" data-cat="INTEREST_TOPIC">Khác</button>
+                </div>
+                <div id="mem-items-list" class="pm-items-list"></div>
+            </section>
+
+            <!-- 4. Tóm tắt hội thoại theo chủ đề -->
+            <section class="pm-section" aria-label="Tóm tắt hội thoại">
+                <div class="pm-section-head">
+                    <div class="pm-section-title-group">
+                        <h3 class="pm-section-title">Tóm tắt hội thoại</h3>
+                        <span id="mem-summaries-count" class="pm-count-badge">0</span>
+                    </div>
+                    <button id="mem-consolidate-btn" type="button" class="pm-btn pm-btn--secondary">Hợp nhất tóm tắt</button>
+                </div>
+                <div id="mem-summaries-list" class="pm-summaries-list"></div>
+            </section>
+        </div>
+
+        <footer class="pm-footer">
+            <span class="pm-footer-note">Chỉ tài khoản của bạn mới xem và chỉnh sửa được dữ liệu này.</span>
+            <button id="mem-clear-all-btn" type="button" class="pm-btn pm-btn--danger">Xóa toàn bộ bộ nhớ</button>
+        </footer>
+    </div>
 </dialog>
 <noscript>Trang chatbot cần JavaScript để gửi câu hỏi. Bạn vẫn có thể đọc và tải tài liệu trong kho học liệu.</noscript>
-<script type="module" th:src="@{/js/main.js(v='11.0')}"></script>
-<script type="module" th:src="@{/js/assistant.js(v='11.12')}"></script>
+<script type="module" th:src="@{/js/assistant.js(v='11.16')}"></script>
 </body>
 </html>

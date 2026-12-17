@@ -1,15 +1,15 @@
 /* Response UI 11.0: Clean Minimal ChatGPT-style presentation, Intelligent Document Card 2.0,
    Left-Aligned Inline Document Preview, Collapsible Sources 3.0 & On-Demand Detail Panel. */
 .assistant-response {
-    --r-text: #000000;
-    --r-muted: #000000;
-    --r-line: #e5e7eb;
-    --r-surface: #f8f9fb;
-    --r-surface-hover: #f1f3f8;
+    --r-text: #09090b;
+    --r-muted: #52525b;
+    --r-line: #e4e4e7;
+    --r-surface: #fafafa;
+    --r-surface-hover: #f4f4f5;
     --r-bg: #ffffff;
-    --r-accent: #4f46e5;
-    --r-accent-soft: rgba(79, 70, 229, 0.08);
-    --r-link: #4338ca;
+    --r-accent: #111827;
+    --r-accent-soft: rgba(17, 24, 39, 0.06);
+    --r-link: #1d4ed8;
     color-scheme: light;
 }
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response {
@@ -586,8 +586,8 @@
     cursor: pointer;
 }
 .edurepo-assistant-page .assistant-sources-toggle:hover {
-    border-color: var(--r-accent, #4f46e5);
-    color: var(--r-link, #4338ca);
+    border-color: var(--r-accent, #111827);
+    color: var(--r-accent, #111827);
 }
 .edurepo-assistant-page .assistant-sources-drawer.is-open .assistant-sources-toggle svg {
     transform: rotate(180deg);
@@ -616,17 +616,19 @@
     transition: border-color 140ms ease, background-color 140ms ease;
 }
 .edurepo-assistant-page .assistant-source-item-btn:hover {
-    border-color: var(--r-accent, #4f46e5);
-    background: var(--r-surface, #f8f9fb);
+    border-color: var(--r-accent, #111827);
+    background: var(--r-surface, #fafafa);
 }
 .edurepo-assistant-page .assistant-source-index {
     flex-shrink: 0;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
-    color: var(--r-link, #4338ca);
-    background: var(--r-accent-soft, rgba(79, 70, 229, 0.08));
-    padding: 2px 6px;
-    border-radius: 5px;
+    color: var(--r-accent, #111827);
+    background: var(--r-surface-hover, #f4f4f5);
+    border: 1px solid var(--r-line, #e4e4e7);
+    padding: 2px 6.5px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
 }
 .edurepo-assistant-page .assistant-source-info {
     min-width: 0;
@@ -676,10 +678,11 @@
     border-bottom: 1px solid #e5e7eb;
 }
 .edurepo-doc-detail-eyebrow {
-    font-size: 13px;
-    font-weight: 650;
-    color: #4f46e5;
-    letter-spacing: 0.01em;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #52525b;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
 }
 .edurepo-doc-detail-content {
     flex: 1;
@@ -716,21 +719,22 @@
     gap: 6px 12px;
     font-size: 13px;
 }
-.edurepo-doc-detail-meta dt { color: #000000; font-weight: 500; }
-.edurepo-doc-detail-meta dd { margin: 0; font-weight: 500; }
+.edurepo-doc-detail-meta dt { color: #52525b; font-weight: 500; }
+.edurepo-doc-detail-meta dd { margin: 0; font-weight: 600; color: #09090b; }
 .edurepo-doc-detail-desc {
     margin: 0;
-    font-size: 14px;
+    font-size: 13.75px;
     line-height: 1.65;
-    color: #000000;
+    color: #27272a;
 }
 .edurepo-doc-detail-quote {
     margin: 0;
-    padding: 10px 14px;
-    border-left: 3px solid #4f46e5;
-    background: #f8f9fb;
-    border-radius: 0 8px 8px 0;
-    font-size: 13.5px;
+    padding: 11px 14px;
+    border: 1px solid #e4e4e7;
+    border-left: 3px solid #18181b;
+    background: #fafafa;
+    border-radius: 0 10px 10px 0;
+    font-size: 13.25px;
     line-height: 1.6;
 }
 .edurepo-doc-detail-actions {
@@ -781,8 +785,8 @@
     transition: background-color 120ms ease, color 120ms ease;
 }
 .edurepo-assistant-page .assistant-message:not([data-role="USER"]) .assistant-message-action:hover {
-    background: var(--r-surface-hover, #f1f3f8) !important;
-    color: var(--r-accent, #4f46e5) !important;
+    background: var(--r-surface-hover, #f4f4f5) !important;
+    color: var(--r-accent, #09090b) !important;
 }
 .edurepo-assistant-page .assistant-message:not([data-role="USER"]) .assistant-message-action span {
     position: absolute;

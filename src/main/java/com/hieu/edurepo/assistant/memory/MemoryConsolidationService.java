@@ -459,6 +459,9 @@ public class MemoryConsolidationService {
                 upsertUserMemoryV4(userId, key, category, MemoryLayer.parseOrDefault(null, category),
                         fact.factValue(), sessionId, fact.confidence(), UserMemoryItemEntity.SRC_USER_CONFIRMED, null);
             }
+            if (facts.stream().anyMatch(f -> "explicit_memory".equals(f.factKey()))) {
+                return;
+            }
             String folded = normalizer.stripDiacritics(normalizer.normalize(question));
             // Only learn from a personal statement, never from a general technical question.
             if (question.contains("?") || !folded.matches("(?s).*\\b(toi|minh|em)\\b.*")
@@ -615,17 +618,29 @@ public class MemoryConsolidationService {
 
     public Optional<String> answerPersonalRecall(long owner, String question) {
         String folded = normalizer.stripDiacritics(normalizer.normalize(question));
-        boolean recall = folded.matches(".*(ban co nho|ban con nho|ban da nho|ban nho gi|nhac lai.*cua toi|toi da noi.*voi ban).*" );
+        boolean recall = folded.matches(".*(ban co nho|ban con nho|ban da nho|ban nho gi|nhac lai.*cua toi|toi da noi.*voi ban|toi da luu|da ghi nho|nho gi ve toi).*");
         if (owner <= 0 || !recall) return Optional.empty();
         if (!isPersonalizationEnabled(owner) || !isConversationHistoryEnabled(owner))
-            return Optional.of("Bộ nhớ cá nhân đang tắt. Bạn có thể kiểm tra trong Bộ nhớ cá nhân.");
+            return Optional.of("Hiện tính năng ghi nhớ cá nhân đang tắt nên mình chưa tra lại được. Bạn có thể bật lại trong mục **Bộ nhớ cá nhân** nếu cần nhé.");
         var memories = selectRelevantCrossConversationMemories(owner, question, 3);
-        if (memories.isEmpty()) return Optional.of("Mình chưa tìm thấy thông tin này trong bộ nhớ cá nhân của bạn.");
-        StringBuilder reply = new StringBuilder("Thông tin liên quan đã lưu trong bộ nhớ cá nhân của bạn\n");
+        if (memories.isEmpty())
+            return Optional.of("Mình chưa tìm thấy thông tin này trong những gì bạn đã chia sẻ. Nếu muốn, bạn cứ nhắn lại để mình lưu giúp nhé.");
+        List<String> safeFacts = new ArrayList<>();
         for (var item : memories) {
             if (isUnsafeForMemory(item.getContent())) continue;
-            String text = item.getContent().replaceAll("[<>\\[\\]`*_]", " ").replaceAll("(?i)https?://\\S+", "");
-            reply.append("\n- ").append(text, 0, Math.min(text.length(), 600));
+            String text = item.getContent().replaceAll("[<>\\[\\]`*_]", " ").replaceAll("(?i)https?://\\S+", "").trim();
+            if (!text.isEmpty()) {
+                safeFacts.add(text.substring(0, Math.min(text.length(), 600)));
+            }
+        }
+        if (safeFacts.isEmpty())
+            return Optional.of("Mình chưa tìm thấy thông tin phù hợp trong những gì bạn đã chia sẻ.");
+        if (safeFacts.size() == 1) {
+            return Optional.of("Mình vẫn nhớ — " + safeFacts.get(0));
+        }
+        StringBuilder reply = new StringBuilder("Mình đang nhớ những thông tin này về bạn:\n");
+        for (String fact : safeFacts) {
+            reply.append("\n- ").append(fact);
         }
         return Optional.of(reply.toString());
     }

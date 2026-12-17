@@ -703,10 +703,8 @@ public class AgentTaskPlanner {
     }
 
     private static boolean isExplicitInternetSearchRequest(String folded) {
-        return folded.contains("tim tren internet") || folded.contains("tim kiem internet")
+        return folded.matches(".*\\b(tim(?:\\s+kiem)?|tra\\s+cuu)\\s+(?:tren\\s+)?(internet|mang|google|web)\\b.*")
                 || folded.contains("search internet") || folded.contains("search the web")
-                || folded.contains("tim tren mang") || folded.contains("tim tren google")
-                || folded.contains("tim tren web") || folded.contains("tra cuu internet")
                 || folded.contains("web search");
     }
 

@@ -1238,7 +1238,9 @@ public class AdminWebResearchService {
 
     static boolean isWeeklyPlanQuestion(String question) {
         if (question == null || question.isBlank()) return false;
-        String q = Normalizer.normalize(question.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+        // Evaluate only the user's current request line, ignoring appended multi-month roadmap history.
+        String firstLine = question.strip().split("\\R", 2)[0];
+        String q = Normalizer.normalize(firstLine.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "").replace('đ', 'd').replaceAll("\\s+", " ").strip();
         return q.matches(".*\\b(?:tuan|week)\\s*[1-9]\\d*\\b.*")
                 && !q.matches(".*\\b(?:[2-9]|[1-9]\\d)\\s*(?:thang|nam)\\b.*");
@@ -1318,6 +1320,7 @@ public class AdminWebResearchService {
             sourcePolicy = "Tư vấn lộ trình, khóa học nổi tiếng và giáo trình kinh điển chuẩn ngành từ kiến thức chuyên sâu. Trong khối ```resources, hãy điền đúng URL HTTPS trang chính thức của các nền tảng/tài liệu uy tín (MDN, Harvard CS50, MOOC.fi, Dev.java, Spring, Docker, Node.js, React, Python, SQLBolt, O'Reilly, Manning, Udemy, Coursera, GitHub...); không bịa domain lạ và bỏ trống \"coverUrl\".";
         }
         return "Bạn là cố vấn học thuật & kỹ sư trưởng cấp cao của EduRepo. Hãy viết một lộ trình học tập cá nhân hóa chất lượng cao (chuẩn biên tập sâu sắc, thực tế, ấm áp, dễ áp dụng) bằng tiếng Việt.\n"
+                + "Nếu người dùng nêu rõ khung lộ trình chuẩn cụ thể (ví dụ `roadmap.sh` như Backend / Java / Frontend / DevOps / SQL), HÃY BÁM SÁT ĐÚNG THỨ TỰ CÁC NHÓM KIẾN THỨC CỐT LÕI CỦA KHUNG ĐÓ (ví dụ với `roadmap.sh/backend` & `roadmap.sh/java`: Internet/HTTP/DNS → Ngôn ngữ Java & Git/VCS → CSDL Quan hệ & SQL → REST API, Authentication/JWT & Web Security/OWASP → Caching/Redis, Testing/JUnit & CI/CD → Docker, Kiến trúc hệ thống & Observability) và đính kèm thẻ tài nguyên dẫn thẳng tới `https://roadmap.sh/backend` hoặc `https://roadmap.sh/java` (hoặc trang con tương ứng của `roadmap.sh`).\n"
                 + "Trình bày đúng BỐ CỤC 5 PHẦN sau (KHÔNG dùng bảng Markdown cho lộ trình; giữ ngôn ngữ tự nhiên, chỉ in đậm tiêu đề hoặc 1–3 từ khóa quan trọng, không in đậm cả câu dài):\n\n"
                 + "Mở đầu (1 đoạn văn ấm áp, cá nhân hóa): Gọi đúng ngành nghề/định hướng trong hồ sơ /profile của người học, thời lượng (" + monthsHint + "), xuất phát điểm (người mới bắt đầu nếu có) và ước lượng tổng số giờ học thực tế để đạt mục tiêu.\n\n"
                 + "## 1. Tổng quan lộ trình " + monthsHint + "\n"

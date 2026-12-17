@@ -64,18 +64,35 @@ function cleanText(value, maxLen = 400) {
     return text.length > maxLen ? text.slice(0, maxLen).trimEnd() + '…' : text;
 }
 
+function repairMinorJsonTypos(raw) {
+    let s = raw.trim();
+    // 1. Fix duplicated or stray orphan object key before a real "key": value pair
+    //    e.g. {"provider":"Helsinki","description","description":"Khóa học..."}
+    s = s.replace(/([,{]\s*)"([A-Za-z0-9_]+)"\s*,\s*"\2"\s*:/g, '$1"$2":');
+    s = s.replace(/([,{]\s*)"[A-Za-z0-9_]+"\s*,\s*("[A-Za-z0-9_]+"\s*:)/g, '$1$2');
+    // 2. Remove trailing commas before closing object/array brackets
+    s = s.replace(/,\s*([}\]])/g, '$1');
+    // 3. Insert missing comma between adjacent objects }{
+    s = s.replace(/}\s*\{/g, '},{');
+    return s;
+}
+
 function safeParseJson(raw) {
     if (typeof raw !== 'string') return null;
     const trimmed = raw.trim();
     if (!trimmed || trimmed.length > MAX_JSON_CHARS) return null;
     if (!(trimmed.startsWith('{') || trimmed.startsWith('['))) return null;
+    const reviver = (key, value) => (FORBIDDEN_KEYS.has(key) ? undefined : value);
     try {
-        return JSON.parse(trimmed, (key, value) => {
-            if (FORBIDDEN_KEYS.has(key)) return undefined;
-            return value;
-        });
+        return JSON.parse(trimmed, reviver);
     } catch {
-        return null;
+        const repaired = repairMinorJsonTypos(trimmed);
+        if (repaired === trimmed) return null;
+        try {
+            return JSON.parse(repaired, reviver);
+        } catch {
+            return null;
+        }
     }
 }
 
@@ -404,18 +421,34 @@ const OFFICIAL_RESOURCE_DESTINATIONS = [
     { match: t => t.includes('full stack open') || t.includes('fullstackopen'), url: 'https://fullstackopen.com/en/', label: 'Truy cập khóa học' },
     { match: t => t.includes('odin project'), url: 'https://www.theodinproject.com/', label: 'Truy cập khóa học' },
     { match: (t, p) => t.includes('freecodecamp') || p.includes('freecodecamp'), url: 'https://www.freecodecamp.org/learn/', label: 'Truy cập khóa học' },
+    { match: (t, p) => (t.includes('roadmap.sh') || p.includes('roadmap.sh')) && /\bspring\s*boot\b/.test(t), url: 'https://roadmap.sh/spring-boot', label: 'Mở roadmap.sh' },
+    { match: (t, p) => (t.includes('roadmap.sh') || p.includes('roadmap.sh')) && /\bjava\b/.test(t), url: 'https://roadmap.sh/java', label: 'Mở roadmap.sh' },
+    { match: (t, p) => (t.includes('roadmap.sh') || p.includes('roadmap.sh')) && /\bback[\s-]?end\b/.test(t), url: 'https://roadmap.sh/backend', label: 'Mở roadmap.sh' },
+    { match: (t, p) => (t.includes('roadmap.sh') || p.includes('roadmap.sh')) && /\bfront[\s-]?end\b/.test(t), url: 'https://roadmap.sh/frontend', label: 'Mở roadmap.sh' },
+    { match: (t, p) => (t.includes('roadmap.sh') || p.includes('roadmap.sh')) && /\bdevops\b/.test(t), url: 'https://roadmap.sh/devops', label: 'Mở roadmap.sh' },
+    { match: (t, p) => (t.includes('roadmap.sh') || p.includes('roadmap.sh')) && /\bpython\b/.test(t), url: 'https://roadmap.sh/python', label: 'Mở roadmap.sh' },
+    { match: (t, p) => (t.includes('roadmap.sh') || p.includes('roadmap.sh')) && /\bsql\b/.test(t), url: 'https://roadmap.sh/sql', label: 'Mở roadmap.sh' },
+    { match: (t, p) => (t.includes('roadmap.sh') || p.includes('roadmap.sh')) && /\bfull[\s-]?stack\b/.test(t), url: 'https://roadmap.sh/full-stack', label: 'Mở roadmap.sh' },
     { match: (t, p) => t.includes('roadmap.sh') || p.includes('roadmap.sh'), url: 'https://roadmap.sh/', label: 'Mở roadmap.sh' },
     { match: t => t.includes('missing semester'), url: 'https://missing.csail.mit.edu/', label: 'Truy cập khóa học' },
     { match: (t, p) => t.includes('mit opencourseware') || p.includes('mit opencourseware'), url: 'https://ocw.mit.edu/', label: 'Mở MIT OCW' },
 
     // Java & Spring Ecosystem
+    { match: (t, p) => t.includes('the java tutorials') || (p.includes('oracle') && /\bjava\b/.test(t) && !p.includes('dev.java')), url: 'https://docs.oracle.com/javase/tutorial/', label: 'Đọc trên Oracle' },
     { match: (t, p) => t.includes('dev.java') || t.includes('learn java') || p.includes('dev.java'), url: 'https://dev.java/learn/', label: 'Đọc giáo trình' },
+    { match: (t, p) => t.includes('java programming mooc') || (t.includes('mooc') && t.includes('java')), url: 'https://java-programming.mooc.fi/', label: 'Truy cập khóa học' },
     { match: (t, p) => t.includes('spring academy') || p.includes('spring academy'), url: 'https://spring.academy/', label: 'Truy cập khóa học' },
     { match: t => t.includes('spring guides') || t.includes('spring.io/guides'), url: 'https://spring.io/guides', label: 'Đọc tài liệu' },
     { match: t => t.includes('spring security in action'), url: 'https://www.manning.com/books/spring-security-in-action-second-edition', label: 'Xem giáo trình' },
     { match: t => t.includes('spring start here'), url: 'https://www.manning.com/books/spring-start-here', label: 'Xem giáo trình' },
     { match: t => t.includes('spring security') && (t.includes('doc') || t.includes('reference') || t.includes('official')), url: 'https://docs.spring.io/spring-security/reference/', label: 'Đọc tài liệu' },
     { match: t => t.includes('spring boot') && (t.includes('doc') || t.includes('reference') || t.includes('official')), url: 'https://docs.spring.io/spring-boot/', label: 'Đọc tài liệu' },
+    { match: (t, p) => t.includes('junit') || p.includes('junit'), url: 'https://junit.org/junit5/docs/current/user-guide/', label: 'Đọc JUnit 5 Docs' },
+    { match: (t, p) => t.includes('mockito') || p.includes('mockito'), url: 'https://site.mockito.org/', label: 'Đọc tài liệu Mockito' },
+    { match: (t, p) => t.includes('hibernate') && !p.includes('udemy') && !p.includes('coursera'), url: 'https://hibernate.org/orm/documentation/', label: 'Đọc Hibernate Docs' },
+    { match: (t, p) => /\bmaven\b/.test(t) && !p.includes('udemy') && !p.includes('coursera'), url: 'https://maven.apache.org/guides/getting-started/', label: 'Đọc Maven Docs' },
+    { match: (t, p) => /\bgradle\b/.test(t) && !p.includes('udemy') && !p.includes('coursera'), url: 'https://docs.gradle.org/current/userguide/userguide.html', label: 'Đọc Gradle Docs' },
+    { match: (t, p) => /\bkafka\b/.test(t) && !p.includes('udemy') && !p.includes('coursera'), url: 'https://kafka.apache.org/documentation/', label: 'Đọc Kafka Docs' },
     { match: t => t.includes('head first java'), url: 'https://www.oreilly.com/library/view/head-first-java/9781492091646/', label: 'Xem giáo trình' },
     { match: t => t.includes('effective java'), url: 'https://www.oreilly.com/library/view/effective-java-3rd/9780134686097/', label: 'Xem giáo trình' },
     { match: (t, p) => t.includes('baeldung') || p.includes('baeldung'), url: 'https://www.baeldung.com/', label: 'Đọc trên Baeldung' },
@@ -462,6 +495,10 @@ const OFFICIAL_RESOURCE_DESTINATIONS = [
     { match: (t, p) => t.includes('tryhackme') || p.includes('tryhackme'), url: 'https://tryhackme.com/', label: 'Mở TryHackMe' },
     { match: (t, p) => t.includes('hack the box') || p.includes('hack the box'), url: 'https://academy.hackthebox.com/', label: 'Mở HTB Academy' },
     { match: t => t.includes('linux journey'), url: 'https://linuxjourney.com/', label: 'Truy cập khóa học' },
+    { match: (t, p) => t.includes('github actions') || (p.includes('github') && t.includes('ci/cd')), url: 'https://docs.github.com/en/actions', label: 'Đọc GitHub Actions' },
+    { match: (t, p) => t.includes('nginx') && !p.includes('udemy') && !p.includes('coursera'), url: 'https://nginx.org/en/docs/', label: 'Đọc Nginx Docs' },
+    { match: (t, p) => (t.includes('openapi') || t.includes('swagger')) && !p.includes('udemy') && !p.includes('coursera'), url: 'https://swagger.io/docs/', label: 'Đọc OpenAPI Docs' },
+    { match: (t, p) => t.includes('postman') && !p.includes('udemy') && !p.includes('coursera'), url: 'https://learning.postman.com/docs/introduction/overview/', label: 'Đọc Postman Docs' },
     { match: (t, p) => t.includes('aws skill builder') || p.includes('aws'), url: 'https://skillbuilder.aws/', label: 'Mở AWS Skill Builder' },
 
     // Python, Data, AI/ML, Mobile & Systems Languages

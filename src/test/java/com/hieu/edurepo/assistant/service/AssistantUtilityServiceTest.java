@@ -89,6 +89,9 @@ class AssistantUtilityServiceTest {
         assertEquals("SMALL_TALK_THANKS", service.answer("Hiểu rồi, cảm ơn").orElseThrow().code());
         assertEquals("SMALL_TALK_ACK", service.answer("Hiểu rồi").orElseThrow().code());
         assertEquals("SMALL_TALK_ACK", service.answer("Ok").orElseThrow().code());
+        assertEquals("SMALL_TALK_WAKE", service.answer("Chatbot học liệu.").orElseThrow().code());
+        assertEquals("SMALL_TALK_WAKE", service.answer("Chat mốt học liệu.").orElseThrow().code());
+        assertEquals("SMALL_TALK_WAKE", service.answer("EduRepo AI ơi").orElseThrow().code());
 
         // Document-scoped greeting should mention the current document cleanly
         var docGreeting = AssistantUtilityService.matchSmallTalk("Hello", com.hieu.edurepo.assistant.model.ChatScope.DOCUMENT);
@@ -105,6 +108,7 @@ class AssistantUtilityServiceTest {
                 "Cảm ơn bạn, hãy giải thích thêm về Dependency Injection",
                 "Ok giải thích tiếp phần bảo mật",
                 "EduRepo là gì?",
+                "Chatbot học liệu hoạt động như thế nào?",
                 "Test phần mềm là gì?")) {
             assertTrue(AssistantUtilityService.matchSmallTalk(realQuestion).isEmpty(),
                     "Must not classify real question as small talk: " + realQuestion);

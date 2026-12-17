@@ -596,7 +596,12 @@ public class BoundedAgentOrchestrator {
             monitoring.recordAgent6ToolCall(toolId, ToolStatus.DENIED.name(), elapsedMs(t0), false);
             return ToolResult.error(toolId, ToolStatus.DENIED, auth.code(), auth.messageVi(), elapsedMs(t0));
         }
-        if (securityAgent != null && !AgentDeterministicTools.TOOL_SUBMIT_DOCUMENT_PREVIEW.equals(toolId)) {
+        boolean userSelfConfirmedWrite = meta.requiresConfirmation()
+                && (AgentDeterministicTools.TOOL_SUBMIT_DOCUMENT_PREVIEW.equals(toolId)
+                    || AgentDeterministicTools.TOOL_CREATE_COLLECTION.equals(toolId)
+                    || AgentDeterministicTools.TOOL_BOOKMARK_DOCUMENTS.equals(toolId)
+                    || AgentDeterministicTools.TOOL_UPDATE_LEARNING_PLAN.equals(toolId));
+        if (securityAgent != null && !userSelfConfirmedWrite) {
             var toolSec = securityAgent.validateToolCall(
                     requestId,
                     com.hieu.edurepo.assistant.security.agent.SecurityDecision.AgentIdentity.TOOL_AGENT,

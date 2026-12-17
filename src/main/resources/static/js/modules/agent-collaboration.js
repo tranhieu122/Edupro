@@ -22,7 +22,15 @@ if (root) {
         const rows = await api(`/api/admin/collaboration/workflows/${encodeURIComponent(id)}/trace`);
         find('[data-trace]').textContent = JSON.stringify(rows, null, 2);
         const plan = rows.find(row => row.event_type === 'PLAN');
-        const nodes = plan ? JSON.parse(plan.payload_json).nodes : [];
+        let nodes = [];
+        if (plan?.payload_json) {
+            try {
+                const parsed = JSON.parse(plan.payload_json);
+                if (Array.isArray(parsed?.nodes)) nodes = parsed.nodes;
+            } catch {
+                nodes = [];
+            }
+        }
         const states = new Map(rows.filter(row => row.event_type === 'TASK_RESULT').map(row => [row.task_id, row.state]));
         const ns = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', `0 0 620 ${Math.max(100, nodes.length * 90)}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Quan hệ phụ thuộc giữa các nhiệm vụ');

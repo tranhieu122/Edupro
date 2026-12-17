@@ -3,7 +3,7 @@
 import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, prepareStreamingMarkdown, renderDocumentCards, renderMarkdown, renderMermaidDiagrams, updateStreamingMarkdown } from './assistant-markdown.js?v=12.7';
 import { CHAT_SCOPES, isDocumentScope, numericDocumentId, requiresDocumentSession, resolveChatScope, scopeDescription } from './assistant-scope.js';
 import { Toast } from './modules/toast.js?v=1.1';
-import { mountAssistantVoice } from './assistant-voice.js?v=22.0';
+import { mountAssistantVoice } from './assistant-voice.js?v=22.1';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.0';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
 import { renderStructuredBlocks } from './assistant-mentor.js?v=10.0';
@@ -53,6 +53,7 @@ function isAgentTraceStage(stage) {
     if (!stage || typeof stage !== 'string') return false;
     return stage === 'TASK_STARTED'
         || stage === 'PLAN_CREATED'
+        || stage === 'STUDY_PLAN'
         || stage.startsWith('TOOL_STARTED:')
         || stage.startsWith('TOOL_COMPLETED:')
         || stage.startsWith('TOOL_FAILED:')
@@ -81,13 +82,23 @@ function renderLiveAgentTrace(container, events) {
         container.append(host);
     }
     host.replaceChildren();
-    events.slice(-6).forEach(ev => {
+    const dedup = [];
+    for (const ev of events) {
+        const last = dedup[dedup.length - 1];
+        if (last && last.stage === ev.stage && last.message === ev.message) continue;
+        dedup.push(ev);
+    }
+    const visible = dedup.slice(-6);
+    visible.forEach((ev, idx) => {
         const li = document.createElement('li');
-        li.className = 'agent6-trace-step ' + agentStageStateClass(ev.stage);
+        const stateCls = agentStageStateClass(ev.stage);
+        const isLastRunning = idx === visible.length - 1 && stateCls === 'is-running';
+        li.className = 'agent6-trace-step ' + stateCls + (isLastRunning ? ' is-active' : '');
         const dot = document.createElement('span');
         dot.className = 'agent6-step-dot';
         dot.setAttribute('aria-hidden', 'true');
         const txt = document.createElement('span');
+        txt.className = 'agent6-step-label';
         txt.textContent = ev.message;
         li.append(dot, txt);
         host.append(li);
@@ -486,7 +497,12 @@ async function streamGlobalChat(data, onStatus, onDelta) {
                     else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
                 }
                 if (!dataLines.length) continue;
-                const payload = JSON.parse(dataLines.join('\n'));
+                let payload;
+                try {
+                    payload = JSON.parse(dataLines.join('\n'));
+                } catch {
+                    continue;
+                }
                 if (eventName === 'started') {
                     onStatus?.({ stage: 'STARTED', message: 'Đang kết nối luồng phản hồi AI…', sourceCount: 0 });
                 } else if (eventName === 'status') {
@@ -1301,12 +1317,16 @@ function appendFollowUpSuggestions(article, message, questionText) {
     wrap.className = 'assistant-followup-list';
     wrap.setAttribute('aria-label', 'Gợi ý câu hỏi tiếp theo');
 
+    const heading = document.createElement('div');
+    heading.className = 'assistant-followup-heading';
+    heading.textContent = 'Câu hỏi tiếp theo';
+    wrap.append(heading);
+
     suggestions.forEach(text => {
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'assistant-followup-chip';
         chip.textContent = text;
-        chip.title = 'Nhấn để gửi câu hỏi ngay';
         chip.addEventListener('click', () => {
             if (busy) return;
             send(text).catch(showError);
@@ -4231,14 +4251,196 @@ function initPersonalMemoryModal() {
     const togglePers = $('mem-toggle-personalize');
     const statsNote = $('mem-stats-note');
     const itemsList = $('mem-items-list');
+    const itemsCount = $('mem-items-count');
     const summariesList = $('mem-summaries-list');
+    const summariesCount = $('mem-summaries-count');
     const newInput = $('mem-new-content');
+    const charCount = $('mem-char-count');
     const addBtn = $('mem-add-btn');
     const consolidateBtn = $('mem-consolidate-btn');
     const clearAllBtn = $('mem-clear-all-btn');
     const toggleHist = $('mem-toggle-history');
+    const filterInput = $('mem-filter-input');
+    const categoryFilters = $('mem-category-filters');
     const deleteTopicInput = $('mem-delete-topic-input');
     const deleteTopicBtn = $('mem-delete-topic-btn');
+
+    let cachedItems = [];
+    let activeCategoryFilter = 'ALL';
+    let filterQuery = '';
+
+    const CATEGORY_LABELS = {
+        LEARNING_GOAL: 'Mục tiêu',
+        CAREER_GOAL: 'Mục tiêu',
+        SKILL_LEVEL: 'Kỹ năng',
+        PREFERENCE: 'Sở thích',
+        STUDY_STYLE: 'Phong cách',
+        INTEREST_TOPIC: 'Chủ đề',
+        GENERAL: 'Khác',
+    };
+
+    const formatCategoryLabel = (raw) => {
+        if (!raw) return 'Khác';
+        const key = String(raw).trim().toUpperCase();
+        return CATEGORY_LABELS[key] || 'Khác';
+    };
+
+    const matchesCategoryFilter = (itemCat, filterKey) => {
+        if (!filterKey || filterKey === 'ALL') return true;
+        const key = String(itemCat || '').trim().toUpperCase();
+        if (filterKey === 'LEARNING_GOAL') return key === 'LEARNING_GOAL' || key === 'CAREER_GOAL';
+        if (filterKey === 'PREFERENCE') return key === 'PREFERENCE' || key === 'STUDY_STYLE';
+        if (filterKey === 'INTEREST_TOPIC') {
+            return !['LEARNING_GOAL', 'CAREER_GOAL', 'SKILL_LEVEL', 'PREFERENCE', 'STUDY_STYLE'].includes(key);
+        }
+        return key === filterKey;
+    };
+
+    const updateCharCount = () => {
+        if (!charCount || !newInput) return;
+        charCount.textContent = `${(newInput.value || '').length}/1000`;
+    };
+
+    const renderItems = () => {
+        if (!itemsList) return;
+        itemsList.replaceChildren();
+        const q = filterQuery.trim().toLowerCase();
+        const filtered = cachedItems.filter(item => {
+            if (!matchesCategoryFilter(item.category, activeCategoryFilter)) return false;
+            if (!q) return true;
+            const hay = `${item.content || ''} ${formatCategoryLabel(item.category)}`.toLowerCase();
+            return hay.includes(q);
+        });
+        if (itemsCount) itemsCount.textContent = String(cachedItems.length);
+
+        if (!cachedItems.length) {
+            const empty = document.createElement('div');
+            empty.className = 'pm-empty-state';
+            empty.textContent = 'Chưa có thông tin cá nhân nào được lưu. Thêm mục tiêu hoặc trình độ ở khung phía trên để AI ghi nhớ.';
+            itemsList.append(empty);
+            return;
+        }
+        if (!filtered.length) {
+            const empty = document.createElement('div');
+            empty.className = 'pm-empty-state';
+            empty.textContent = 'Không tìm thấy mục ghi nhớ nào khớp với bộ lọc hiện tại.';
+            itemsList.append(empty);
+            return;
+        }
+
+        for (const item of filtered) {
+            const card = document.createElement('article');
+            card.className = 'pm-item-card';
+
+            const top = document.createElement('div');
+            top.className = 'pm-item-top';
+
+            const meta = document.createElement('div');
+            meta.className = 'pm-item-meta';
+
+            const catPill = document.createElement('span');
+            catPill.className = 'pm-cat-pill';
+            catPill.textContent = formatCategoryLabel(item.category);
+            meta.append(catPill);
+
+            const isConfirmed = item.sourceType === 'USER_CONFIRMED';
+            const trustPill = document.createElement('span');
+            trustPill.className = `pm-trust-pill ${isConfirmed ? 'is-confirmed' : 'is-inferred'}`;
+            trustPill.textContent = isConfirmed ? 'Đã xác nhận' : 'AI suy luận';
+            meta.append(trustPill);
+
+            if (item.conflictFlag && item.version) {
+                const verPill = document.createElement('span');
+                verPill.className = 'pm-version-pill';
+                verPill.textContent = `v${item.version}`;
+                meta.append(verPill);
+            }
+
+            const actions = document.createElement('div');
+            actions.className = 'pm-item-actions';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'pm-item-btn';
+            editBtn.textContent = 'Sửa';
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'pm-item-btn is-danger';
+            delBtn.textContent = 'Xóa';
+
+            actions.append(editBtn, delBtn);
+            top.append(meta, actions);
+
+            const bodyText = document.createElement('p');
+            bodyText.className = 'pm-item-text';
+            bodyText.textContent = item.content || '';
+
+            editBtn.addEventListener('click', () => {
+                if (card.querySelector('.pm-inline-editor')) return;
+                const editorWrap = document.createElement('div');
+                editorWrap.className = 'pm-inline-editor';
+
+                const editor = document.createElement('textarea');
+                editor.className = 'pm-textarea';
+                editor.rows = 2;
+                editor.value = item.content || '';
+                editor.setAttribute('aria-label', 'Chỉnh sửa thông tin đã nhớ');
+                editor.maxLength = 1000;
+
+                const editRow = document.createElement('div');
+                editRow.className = 'pm-inline-editor-actions';
+
+                const save = document.createElement('button');
+                save.type = 'button';
+                save.className = 'pm-btn pm-btn--primary pm-btn--sm';
+                save.textContent = 'Lưu thay đổi';
+                save.addEventListener('click', async () => {
+                    if (!editor.value.trim()) return;
+                    save.disabled = true;
+                    save.textContent = 'Đang lưu…';
+                    try {
+                        await api('/api/assistant/memory/items/' + item.id, 'PUT', {
+                            content: editor.value.trim(),
+                            category: item.category
+                        });
+                        notifyToast('success', 'Đã cập nhật thông tin ghi nhớ.');
+                        await loadProfile();
+                    } catch (error) {
+                        showError(error);
+                        save.disabled = false;
+                        save.textContent = 'Lưu thay đổi';
+                    }
+                });
+
+                const cancel = document.createElement('button');
+                cancel.type = 'button';
+                cancel.className = 'pm-btn pm-btn--secondary pm-btn--sm';
+                cancel.textContent = 'Hủy';
+                cancel.addEventListener('click', () => editorWrap.remove());
+
+                editRow.append(cancel, save);
+                editorWrap.append(editor, editRow);
+                card.append(editorWrap);
+                editor.focus();
+            });
+
+            delBtn.addEventListener('click', async () => {
+                delBtn.disabled = true;
+                try {
+                    await api('/api/assistant/memory/items/' + item.id, 'DELETE');
+                    notifyToast('success', 'Đã xóa mục ghi nhớ.');
+                    await loadProfile();
+                } catch (err) {
+                    delBtn.disabled = false;
+                    showError(err);
+                }
+            });
+
+            card.append(top, bodyText);
+            itemsList.append(card);
+        }
+    };
 
     const loadProfile = async () => {
         try {
@@ -4246,95 +4448,67 @@ function initPersonalMemoryModal() {
             if (toggleLt) toggleLt.checked = !!data.settings?.longTermMemoryEnabled;
             if (togglePers) togglePers.checked = !!data.settings?.personalizationEnabled;
             if (toggleHist) toggleHist.checked = data.settings?.conversationHistoryEnabled !== false;
+            cachedItems = Array.isArray(data.items) ? data.items : [];
+            const sums = Array.isArray(data.summaries) ? data.summaries : [];
+
             if (statsNote) {
-                statsNote.textContent = `Đã lập chỉ mục ${data.indexedConversationsCount || 0} lượt hỏi đáp cá nhân · ${(data.items || []).length} mục ghi nhớ · ${(data.summaries || []).length} chủ đề tóm tắt.`;
+                statsNote.textContent = `${data.indexedConversationsCount || 0} lượt hỏi đáp · ${cachedItems.length} mục ghi nhớ · ${sums.length} chủ đề tóm tắt`;
             }
-            if (itemsList) {
-                itemsList.replaceChildren();
-                const items = data.items || [];
-                if (!items.length) {
-                    const empty = document.createElement('p');
-                    empty.className = 'assistant-memory-empty';
-                    empty.textContent = 'Chưa có thông tin cá nhân nào được lưu.';
-                    itemsList.append(empty);
-                } else {
-                    for (const item of items) {
-                        const row = document.createElement('div');
-                        row.className = 'assistant-memory-row';
-                        const txt = document.createElement('span');
-                        const layerTag = item.memoryLayer ? `/${item.memoryLayer}` : '';
-                        const trustTag = item.sourceType === 'USER_CONFIRMED' ? ' · Đã xác nhận' : ' · Suy luận';
-                        const badge = item.conflictFlag ? ` [Đã cập nhật v${item.version || 1}]` : '';
-                        txt.textContent = `[${item.category}${layerTag}] ${item.content}${trustTag}${badge}`;
-                        const actions = document.createElement('div');
-                        actions.className = 'assistant-memory-row-actions';
-                        const editBtn = document.createElement('button');
-                        editBtn.type = 'button';
-                        editBtn.textContent = 'Sửa';
-                        editBtn.addEventListener('click', async () => {
-                            if (row.querySelector('textarea')) return;
-                            const editor = document.createElement('textarea');
-                            editor.value = item.content;
-                            editor.setAttribute('aria-label', 'Chỉnh sửa thông tin đã nhớ');
-                            editor.maxLength = 1000;
-                            editor.style.width = '100%';
-                            const save = document.createElement('button');
-                            save.type = 'button';
-                            save.textContent = 'Lưu thay đổi';
-                            save.addEventListener('click', async () => {
-                                if (!editor.value.trim()) return;
-                                save.disabled = true;
-                                try {
-                                    await api('/api/assistant/memory/items/' + item.id, 'PUT', { content: editor.value.trim(), category: item.category });
-                                    await loadProfile();
-                                } catch (error) { showError(error); save.disabled = false; }
-                            });
-                            const cancel = document.createElement('button');
-                            cancel.type = 'button';
-                            cancel.textContent = 'Hủy sửa';
-                            cancel.addEventListener('click', () => { editor.remove(); save.remove(); cancel.remove(); });
-                            row.append(editor, save, cancel);
-                            editor.focus();
-                        });
-                        const delBtn = document.createElement('button');
-                        delBtn.type = 'button';
-                        delBtn.className = 'is-danger';
-                        delBtn.textContent = 'Xóa';
-                        delBtn.addEventListener('click', async () => {
-                            await api('/api/assistant/memory/items/' + item.id, 'DELETE');
-                            await loadProfile();
-                        });
-                        actions.append(editBtn, delBtn);
-                        row.append(txt, actions);
-                        itemsList.append(row);
-                    }
-                }
-            }
+            renderItems();
+
+            if (summariesCount) summariesCount.textContent = String(sums.length);
             if (summariesList) {
                 summariesList.replaceChildren();
-                const sums = data.summaries || [];
                 if (!sums.length) {
-                    const empty = document.createElement('p');
-                    empty.className = 'assistant-memory-empty';
-                    empty.textContent = 'Chưa có bản tóm tắt chủ đề nào. Nhấn "Hợp nhất tóm tắt" để tạo từ lịch sử của bạn.';
+                    const empty = document.createElement('div');
+                    empty.className = 'pm-empty-state';
+                    empty.textContent = 'Chưa có bản tóm tắt chủ đề nào. Bấm "Hợp nhất tóm tắt" để hệ thống tổng hợp từ lịch sử học tập của bạn.';
                     summariesList.append(empty);
                 } else {
                     for (const s of sums) {
-                        const row = document.createElement('div');
-                        row.className = 'assistant-memory-row';
-                        const txt = document.createElement('span');
-                        txt.textContent = `${s.topic} (v${s.version}): ${s.summaryText}`;
+                        const card = document.createElement('article');
+                        card.className = 'pm-summary-card';
+
+                        const head = document.createElement('div');
+                        head.className = 'pm-summary-head';
+
+                        const topicWrap = document.createElement('div');
+                        topicWrap.className = 'pm-summary-topic-wrap';
+
+                        const topicEl = document.createElement('strong');
+                        topicEl.className = 'pm-summary-topic';
+                        topicEl.textContent = s.topic || 'Chủ đề';
+
+                        const verEl = document.createElement('span');
+                        verEl.className = 'pm-version-pill';
+                        verEl.textContent = `v${s.version || 1}`;
+                        topicWrap.append(topicEl, verEl);
+
                         const delTopicBtn = document.createElement('button');
                         delTopicBtn.type = 'button';
-                        delTopicBtn.className = 'is-danger';
+                        delTopicBtn.className = 'pm-item-btn is-danger';
                         delTopicBtn.textContent = 'Xóa chủ đề';
                         delTopicBtn.addEventListener('click', async () => {
                             if (!window.confirm(`Xóa đồng bộ mọi bộ nhớ thuộc chủ đề "${s.topic}"?`)) return;
-                            await api('/api/assistant/memory/topics/' + encodeURIComponent(s.topic), 'DELETE');
-                            await loadProfile();
+                            delTopicBtn.disabled = true;
+                            try {
+                                await api('/api/assistant/memory/topics/' + encodeURIComponent(s.topic), 'DELETE');
+                                notifyToast('success', `Đã xóa chủ đề "${s.topic}".`);
+                                await loadProfile();
+                            } catch (err) {
+                                delTopicBtn.disabled = false;
+                                showError(err);
+                            }
                         });
-                        row.append(txt, delTopicBtn);
-                        summariesList.append(row);
+
+                        head.append(topicWrap, delTopicBtn);
+
+                        const summaryText = document.createElement('p');
+                        summaryText.className = 'pm-summary-text';
+                        summaryText.textContent = s.summaryText || '';
+
+                        card.append(head, summaryText);
+                        summariesList.append(card);
                     }
                 }
             }
@@ -4350,11 +4524,35 @@ function initPersonalMemoryModal() {
     openBtn.addEventListener('click', () => {
         modal.showModal();
         closeBtn?.focus();
+        updateCharCount();
         void loadProfile();
     });
     closeBtn?.addEventListener('click', closeMemoryModal);
     modal.addEventListener('click', (ev) => { if (ev.target === modal) closeMemoryModal(); });
     modal.addEventListener('cancel', (ev) => { ev.preventDefault(); closeMemoryModal(); });
+
+    newInput?.addEventListener('input', updateCharCount);
+    newInput?.addEventListener('keydown', (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+            ev.preventDefault();
+            addBtn?.click();
+        }
+    });
+
+    filterInput?.addEventListener('input', () => {
+        filterQuery = filterInput.value || '';
+        renderItems();
+    });
+
+    categoryFilters?.addEventListener('click', (ev) => {
+        const pill = ev.target?.closest?.('.pm-filter-pill');
+        if (!pill) return;
+        activeCategoryFilter = pill.getAttribute('data-cat') || 'ALL';
+        categoryFilters.querySelectorAll('.pm-filter-pill').forEach(btn => {
+            btn.classList.toggle('is-active', btn === pill);
+        });
+        renderItems();
+    });
 
     const saveToggles = async () => {
         await api('/api/assistant/memory/settings', 'PATCH', {
@@ -4362,6 +4560,7 @@ function initPersonalMemoryModal() {
             personalizationEnabled: !!togglePers?.checked,
             conversationHistoryEnabled: !!toggleHist?.checked
         });
+        notifyToast('success', 'Đã lưu cài đặt bộ nhớ.');
         await loadProfile();
     };
     toggleLt?.addEventListener('change', () => saveToggles().catch(showError));
@@ -4380,22 +4579,53 @@ function initPersonalMemoryModal() {
     const newCategory = $('mem-new-category');
     addBtn?.addEventListener('click', async () => {
         const val = newInput?.value?.trim();
-        if (!val) return;
+        if (!val) {
+            newInput?.focus();
+            return;
+        }
         const category = newCategory?.value || 'LEARNING_GOAL';
-        await api('/api/assistant/memory/items', 'POST', { content: val, category });
-        newInput.value = '';
-        await loadProfile();
+        addBtn.disabled = true;
+        try {
+            await api('/api/assistant/memory/items', 'POST', { content: val, category });
+            newInput.value = '';
+            updateCharCount();
+            notifyToast('success', 'Đã lưu vào bộ nhớ cá nhân.');
+            await loadProfile();
+        } catch (err) {
+            showError(err);
+        } finally {
+            addBtn.disabled = false;
+        }
     });
 
     consolidateBtn?.addEventListener('click', async () => {
-        await api('/api/assistant/memory/consolidate', 'POST', {});
-        await loadProfile();
+        const prevText = consolidateBtn.textContent;
+        consolidateBtn.disabled = true;
+        consolidateBtn.textContent = 'Đang hợp nhất…';
+        try {
+            await api('/api/assistant/memory/consolidate', 'POST', {});
+            notifyToast('success', 'Đã cập nhật bản tóm tắt hội thoại.');
+            await loadProfile();
+        } catch (err) {
+            showError(err);
+        } finally {
+            consolidateBtn.disabled = false;
+            consolidateBtn.textContent = prevText;
+        }
     });
 
     clearAllBtn?.addEventListener('click', async () => {
         if (!window.confirm('Xóa toàn bộ bộ nhớ cá nhân, bản tóm tắt và chỉ mục ghi nhớ của bạn?')) return;
-        await api('/api/assistant/memory/all', 'DELETE');
-        await loadProfile();
+        clearAllBtn.disabled = true;
+        try {
+            await api('/api/assistant/memory/all', 'DELETE');
+            notifyToast('success', 'Đã xóa toàn bộ bộ nhớ cá nhân.');
+            await loadProfile();
+        } catch (err) {
+            showError(err);
+        } finally {
+            clearAllBtn.disabled = false;
+        }
     });
 }
 

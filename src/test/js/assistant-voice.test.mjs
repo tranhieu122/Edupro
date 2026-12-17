@@ -17,6 +17,7 @@ import {
     splitSpeechChunks,
     selectSpeechVoice,
     collectVoiceDiagnostics,
+    normalizeVoiceTranscript,
     mountAssistantVoice
 } from '../../main/resources/static/js/assistant-voice.js';
 import {
@@ -558,4 +559,12 @@ test('Voice 2.0 modal markup guarantees single X close button, 7 dock controls, 
             else globalThis[key] = value;
         }
     }
+});
+
+test('normalizeVoiceTranscript fixes Vietnamese phonetic STT mishearings for Chatbot, EduRepo, Backend, roadmap.sh', () => {
+    assert.equal(normalizeVoiceTranscript('Chat mốt học liệu.'), 'Chatbot học liệu.');
+    assert.equal(normalizeVoiceTranscript('chát bốt ơi'), 'Chatbot ơi');
+    assert.equal(normalizeVoiceTranscript('tìm tài liệu bách en theo rốt máp chấm sh'), 'tìm tài liệu Backend theo roadmap.sh');
+    assert.equal(normalizeVoiceTranscript('học xì pơ ring bút với đốc cơ trên ê đu rê pô'), 'học Spring Boot với Docker trên EduRepo');
+    assert.equal(normalizeVoiceTranscript('tìm tài liệu AI en gi nia'), 'tìm tài liệu AI Engineer');
 });

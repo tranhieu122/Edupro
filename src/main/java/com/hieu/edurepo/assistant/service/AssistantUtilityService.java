@@ -55,6 +55,10 @@ public class AssistantUtilityService {
     private static final Pattern SMALL_TALK_FAREWELL = Pattern.compile(
             "^(?:tam\\s+biet|chao\\s+tam\\s+biet|bye(?:\\s+bye)?|byebye|goodbye|good\\s+bye|hen\\s+gap\\s+lai|see\\s+you(?:\\s+(?:later|soon))?|chuc\\s+ngu\\s+ngon|good\\s+night)"
                     + ADDRESSEE + "$");
+    private static final Pattern SMALL_TALK_WAKE = Pattern.compile(
+            "^(?:(?:hey+|hi+|hello+|alo+|a\\s*lo+|e|nay|oi)\\s+)?"
+                    + "(?:chatbot|chat\\s+(?:bot|mot|boss)|edurepo(?:\\s+ai)?|tro\\s+ly(?:\\s+ai)?)(?:\\s+(?:hoc\\s+lieu|hoc\\s+tap|ai))?"
+                    + "(?:\\s+(?:oi|a|nha|nhe|giup\\s+(?:toi|minh)(?:\\s+voi)?))*$");
     private static final Pattern SMALL_TALK_ACK = Pattern.compile(
             "^(?:ok|oke|okay|okie|okey|vang|da\\s+vang|on\\s+roi|duoc\\s+roi|(?:toi\\s+|minh\\s+)?hieu\\s+roi|ro\\s+roi|hay\\s+qua|tuyet\\s+voi|tot\\s+qua|nice|great|cool|got\\s+it|awesome)"
                     + "(?:\\s+(?:ban|nha|nhe|a|luon))*$");
@@ -128,6 +132,12 @@ public class AssistantUtilityService {
                     "Tạm biệt bạn! Chúc bạn học tập hiệu quả. Hẹn gặp lại khi bạn cần hỗ trợ nhé!",
                     "SMALL_TALK_FAREWELL",
                     "CONVERSATIONAL"));
+        }
+        if (SMALL_TALK_WAKE.matcher(folded).matches()) {
+            String reply = inDocument
+                    ? "Mình nghe đây! Bạn muốn mình tóm tắt, giải thích hay tra cứu phần nào trong tài liệu này?"
+                    : "Mình nghe đây! Mình là **EduRepo AI**, trợ lý học liệu của bạn. Bạn muốn tìm tài liệu, lập lộ trình học hay hỏi kiến thức nào?";
+            return Optional.of(new Answer(reply, "SMALL_TALK_WAKE", "CONVERSATIONAL"));
         }
         if (SMALL_TALK_ACK.matcher(folded).matches()) {
             return Optional.of(new Answer(

@@ -1,8 +1,7 @@
 /* ==========================================================================
-   EduRepo Chatbot Response UX/UI 4.0
-   Upgrades tables, callout/blockquote frames, code blocks, document cards,
-   charts/diagrams, citations, sources drawer, and follow-up chips across
-   both /assistant workspace and the floating EduRepo AI widget.
+   EduRepo Chatbot Response UX/UI 9.0 — Executive Editorial Monochrome
+   Obsidian (#09090b) & Alabaster (#fafafa) · Crisp Hairlines (#e4e4e7)
+   Zero purple gradients · Unified across /assistant workspace & widget
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -13,25 +12,25 @@
     padding-top: 0;
     padding-right: 0;
     padding-bottom: 8px;
-    padding-left: 12px;
-    margin-top: 22px;
+    padding-left: 11px;
+    margin-top: 24px;
     margin-bottom: 12px;
     border: 0;
-    border-bottom: 1px solid #e4e8f4;
-    color: #000000;
-    font-weight: 750;
-    letter-spacing: -0.015em;
+    border-bottom: 1px solid #e4e4e7;
+    color: #09090b;
+    font-weight: 700;
+    letter-spacing: -0.02em;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(h1, h2)::before {
     content: "";
     position: absolute;
     left: 0;
-    top: 3px;
-    bottom: 10px;
-    width: 3.5px;
+    top: 4px;
+    bottom: 11px;
+    width: 2.5px;
     border-radius: 999px;
-    background: linear-gradient(180deg, #4f46e5 0%, #7c3aed 100%);
+    background: #18181b;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(h1, h2):first-child {
@@ -41,29 +40,29 @@
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h3 {
     margin-top: 18px;
     margin-bottom: 8px;
-    color: #000000;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    color: #09090b;
+    font-weight: 680;
+    letter-spacing: -0.015em;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h4 {
     margin-top: 14px;
     margin-bottom: 6px;
-    color: #1e1b4b;
-    font-weight: 700;
+    color: #27272a;
+    font-weight: 650;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response hr {
     border: 0;
     border-top: 0;
     height: 1px;
-    margin: 20px 0;
-    background: linear-gradient(90deg, transparent 0%, #d5dceb 12%, #d5dceb 88%, transparent 100%);
+    margin: 22px 0;
+    background: linear-gradient(90deg, transparent 0%, #e4e4e7 10%, #e4e4e7 90%, transparent 100%);
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol) li::marker {
-    color: #4f46e5;
-    font-weight: 700;
+    color: #52525b;
+    font-weight: 600;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol) li + li {
@@ -71,8 +70,8 @@
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(strong, b) {
-    color: #000000;
-    font-weight: 700;
+    color: #09090b;
+    font-weight: 650;
 }
 
 /* --------------------------------------------------------------------------
@@ -81,17 +80,17 @@
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response.assistant-response.assistant-response blockquote {
     position: relative;
     margin: 16px 0;
-    padding: 14px 18px;
-    border: 1px solid rgba(79, 70, 229, 0.18);
-    border-left: 4px solid #4f46e5;
-    border-radius: 0 12px 12px 0;
-    background: linear-gradient(135deg, #f8f9ff 0%, #f1f4ff 100%);
-    color: #000000;
-    box-shadow: 0 2px 10px rgba(79, 70, 229, 0.05);
+    padding: 13px 16px;
+    border: 1px solid #e4e4e7;
+    border-left: 3px solid #18181b;
+    border-radius: 0 10px 10px 0;
+    background: #fafafa;
+    color: #18181b;
+    box-shadow: none;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote p {
-    color: #000000;
+    color: #18181b;
     margin: 0;
 }
 
@@ -100,38 +99,38 @@
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote :is(strong, b) {
-    color: #312e81;
+    color: #09090b;
 }
 
 /* Inline Code Pills */
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response.assistant-response :not(pre) > code {
-    padding: 2px 6.5px;
-    border-radius: 6px;
-    border: 1px solid rgba(79, 70, 229, 0.18);
-    background: rgba(79, 70, 229, 0.075);
-    color: #312e81;
-    font-size: 0.87em;
-    font-weight: 600;
+    padding: 1.5px 6px;
+    border-radius: 5px;
+    border: 1px solid #e4e4e7;
+    background: #f4f4f5;
+    color: #18181b;
+    font-size: 0.86em;
+    font-weight: 550;
 }
 
 /* --------------------------------------------------------------------------
-   3. Tables 4.0 (Smart Table Cards & Standard Markdown Tables)
+   3. Tables 9.0 (Smart Table Cards & Standard Markdown Tables)
    -------------------------------------------------------------------------- */
 .assistant-response .assistant-table-card,
 .edurepo-assistant-page .assistant-response .assistant-table-card {
     margin: 18px 0;
-    border: 1px solid #d7dff0;
-    border-radius: 14px;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
     background: #ffffff;
-    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.055), 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 1px 3px rgba(9, 9, 11, 0.04);
     overflow: hidden;
-    transition: border-color 160ms ease, box-shadow 160ms ease;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .assistant-response .assistant-table-card:hover,
 .edurepo-assistant-page .assistant-response .assistant-table-card:hover {
-    border-color: #c3cef0;
-    box-shadow: 0 8px 24px rgba(79, 70, 229, 0.075), 0 1px 3px rgba(15, 23, 42, 0.04);
+    border-color: #d4d4d8;
+    box-shadow: 0 6px 18px rgba(9, 9, 11, 0.055);
 }
 
 .assistant-response .assistant-table-toolbar,
@@ -141,9 +140,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 11px 16px;
-    background: linear-gradient(180deg, #f8f9ff 0%, #f1f4fc 100%);
-    border-bottom: 1px solid #dfe5f2;
+    padding: 10px 14px;
+    background: #fafafa;
+    border-bottom: 1px solid #e4e4e7;
 }
 
 .assistant-response .assistant-table-meta-group,
@@ -157,9 +156,9 @@
 
 .assistant-response .assistant-table-title,
 .edurepo-assistant-page .assistant-response .assistant-table-title {
-    color: #000000;
-    font-size: 13.5px;
-    font-weight: 700;
+    color: #09090b;
+    font-size: 13.25px;
+    font-weight: 650;
     letter-spacing: -0.01em;
 }
 
@@ -169,12 +168,13 @@
     align-items: center;
     padding: 2px 8px;
     border-radius: 999px;
-    border: 1px solid rgba(79, 70, 229, 0.2);
-    background: rgba(79, 70, 229, 0.08);
-    color: #3730a3;
-    font-size: 11.5px;
-    font-weight: 650;
+    border: 1px solid #e4e4e7;
+    background: #ffffff;
+    color: #3f3f46;
+    font-size: 11px;
+    font-weight: 600;
     line-height: 1.4;
+    font-variant-numeric: tabular-nums;
 }
 
 .assistant-response .assistant-table-actions,
@@ -190,25 +190,25 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    min-height: 30px;
-    padding: 4px 11px;
-    border-radius: 8px;
-    border: 1px solid #d5dceb;
+    min-height: 29px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #d4d4d8;
     background: #ffffff;
-    color: #000000;
+    color: #18181b;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+    box-shadow: none;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .assistant-response .assistant-table-btn:hover,
 .edurepo-assistant-page .assistant-response .assistant-table-btn:hover {
-    background: #eef2ff;
-    border-color: #4f46e5;
-    color: #3730a3;
-    transform: translateY(-1px);
+    background: #111827;
+    border-color: #111827;
+    color: #ffffff;
+    transform: none;
 }
 
 .assistant-response .assistant-table-wrap,
@@ -216,7 +216,7 @@
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
-    scrollbar-color: rgba(79, 70, 229, 0.28) transparent;
+    scrollbar-color: rgba(24, 24, 27, 0.22) transparent;
 }
 
 .assistant-response .assistant-smart-table,
@@ -227,7 +227,8 @@
     border-spacing: 0;
     font-size: 13.75px;
     line-height: 1.55;
-    color: #000000;
+    color: #09090b;
+    font-variant-numeric: tabular-nums;
 }
 
 .assistant-response > table {
@@ -236,21 +237,21 @@
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     margin: 16px 0;
-    border: 1px solid #d7dff0;
-    border-radius: 14px;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
     background: #ffffff;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 1px 3px rgba(9, 9, 11, 0.04);
 }
 
 .assistant-response .assistant-smart-table thead th,
 .edurepo-assistant-page .assistant-response .assistant-smart-table thead th,
 .assistant-response > table thead th {
-    padding: 11px 14px;
-    background: linear-gradient(180deg, #f5f7ff 0%, #eef2ff 100%);
-    border-bottom: 2px solid rgba(79, 70, 229, 0.2);
-    color: #000000;
-    font-size: 12.25px;
-    font-weight: 750;
+    padding: 10px 14px;
+    background: #fafafa;
+    border-bottom: 1px solid #e4e4e7;
+    color: #3f3f46;
+    font-size: 11.75px;
+    font-weight: 680;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     text-align: left;
@@ -260,11 +261,11 @@
 .assistant-response .assistant-smart-table tbody td,
 .edurepo-assistant-page .assistant-response .assistant-smart-table tbody td,
 .assistant-response > table tbody td {
-    padding: 11px 14px;
-    border-bottom: 1px solid #eaedf5;
-    color: #000000;
+    padding: 10.5px 14px;
+    border-bottom: 1px solid #f1f1f4;
+    color: #18181b;
     vertical-align: top;
-    transition: background-color 120ms ease;
+    transition: background-color 110ms ease;
 }
 
 .assistant-response .assistant-smart-table tbody tr:last-child td,
@@ -276,20 +277,20 @@
 .assistant-response .assistant-smart-table tbody tr:nth-child(even) td,
 .edurepo-assistant-page .assistant-response .assistant-smart-table tbody tr:nth-child(even) td,
 .assistant-response > table tbody tr:nth-child(even) td {
-    background: #fafbfe;
+    background: #fcfcfd;
 }
 
 .assistant-response .assistant-smart-table tbody tr:hover td,
 .edurepo-assistant-page .assistant-response .assistant-smart-table tbody tr:hover td,
 .assistant-response > table tbody tr:hover td {
-    background: #f1f4ff;
+    background: #f4f4f5;
 }
 
 .assistant-response .assistant-smart-table tbody td:first-child,
 .edurepo-assistant-page .assistant-response .assistant-smart-table tbody td:first-child,
 .assistant-response > table tbody td:first-child {
-    font-weight: 650;
-    color: #000000;
+    font-weight: 600;
+    color: #09090b;
 }
 
 /* --------------------------------------------------------------------------
@@ -297,10 +298,10 @@
    -------------------------------------------------------------------------- */
 .assistant-response :is(.assistant-code-block, .assistant-chart-card, .assistant-diagram-card) {
     margin: 16px 0;
-    border: 1px solid #d7dff0;
-    border-radius: 14px;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
     background: #ffffff;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.055);
+    box-shadow: 0 1px 3px rgba(9, 9, 11, 0.04);
     overflow: hidden;
 }
 
@@ -309,12 +310,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 9px 14px;
-    background: linear-gradient(180deg, #f8f9ff 0%, #f1f4fc 100%);
-    border-bottom: 1px solid #dfe5f2;
-    color: #000000;
-    font-size: 12.5px;
-    font-weight: 650;
+    padding: 8px 13px;
+    background: #fafafa;
+    border-bottom: 1px solid #e4e4e7;
+    color: #18181b;
+    font-size: 12.25px;
+    font-weight: 600;
 }
 
 .assistant-response .assistant-code-block .assistant-code-lang {
@@ -322,104 +323,106 @@
     align-items: center;
     padding: 2px 8px;
     border-radius: 999px;
-    background: rgba(79, 70, 229, 0.1);
-    color: #3730a3;
-    font-size: 11px;
-    font-weight: 700;
+    border: 1px solid #e4e4e7;
+    background: #ffffff;
+    color: #27272a;
+    font-size: 10.75px;
+    font-weight: 650;
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
 
 .assistant-response .assistant-code-block :is(.assistant-code-body, pre) {
-    background: #fbfcff;
-    color: #000000;
+    background: #fcfcfd;
+    color: #09090b;
 }
 
 .assistant-response .assistant-code-block button,
 .assistant-response .assistant-chart-card button,
 .assistant-response .assistant-diagram-card button {
-    border-radius: 7px;
+    border-radius: 999px;
     transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .assistant-response .assistant-code-block button:hover,
 .assistant-response .assistant-chart-card button:hover,
 .assistant-response .assistant-diagram-card button:hover {
-    border-color: #4f46e5;
-    color: #3730a3;
+    background: #111827;
+    border-color: #111827;
+    color: #ffffff;
 }
 
 /* --------------------------------------------------------------------------
-   5. Document Result Cards & Web Resource Cards 4.0
+   5. Document Result Cards & Web Resource Cards 9.0
    -------------------------------------------------------------------------- */
 .edurepo-assistant-page .assistant-response .assistant-document-result-card.assistant-doc-card-v2,
 .assistant-response .assistant-document-result-card.assistant-doc-card-v2 {
-    padding: 16px;
-    border: 1px solid #d7dff0;
-    border-radius: 14px;
+    padding: 15px;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
     background: #ffffff;
-    box-shadow: 0 3px 14px rgba(15, 23, 42, 0.05);
-    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    box-shadow: 0 1px 3px rgba(9, 9, 11, 0.04);
+    transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
 .edurepo-assistant-page .assistant-response .assistant-document-result-card.assistant-doc-card-v2:hover,
 .assistant-response .assistant-document-result-card.assistant-doc-card-v2:hover {
-    border-color: #4f46e5;
-    box-shadow: 0 10px 24px rgba(79, 70, 229, 0.1);
-    transform: translateY(-2px);
+    border-color: #18181b;
+    box-shadow: 0 8px 20px rgba(9, 9, 11, 0.07);
+    transform: translateY(-1px);
 }
 
 .edurepo-assistant-page .assistant-response .assistant-document-cover-link,
 .assistant-response .assistant-document-cover-link {
-    border-radius: 9px;
-    border: 1px solid #dfe5f2;
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.1);
-    transition: transform 180ms ease, box-shadow 180ms ease;
+    border-radius: 8px;
+    border: 1px solid #e4e4e7;
+    box-shadow: 0 2px 8px rgba(9, 9, 11, 0.07);
+    transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
 .edurepo-assistant-page .assistant-response .assistant-document-result-card.assistant-doc-card-v2:hover .assistant-document-cover-link,
 .assistant-response .assistant-document-result-card.assistant-doc-card-v2:hover .assistant-document-cover-link {
     transform: scale(1.02);
-    box-shadow: 0 10px 20px rgba(79, 70, 229, 0.16);
+    box-shadow: 0 6px 14px rgba(9, 9, 11, 0.11);
 }
 
 .edurepo-assistant-page .assistant-response .assistant-document-format-badge,
 .assistant-response .assistant-document-format-badge {
-    padding: 3px 9px;
+    padding: 2px 8px;
     border-radius: 999px;
-    border: 1px solid rgba(79, 70, 229, 0.2);
-    background: rgba(79, 70, 229, 0.09);
-    color: #3730a3;
-    font-size: 11.5px;
-    font-weight: 700;
+    border: 1px solid #e4e4e7;
+    background: #f4f4f5;
+    color: #27272a;
+    font-size: 11px;
+    font-weight: 650;
 }
 
 .edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant],
 .assistant-response .assistant-web-resource-card[data-card-variant] {
-    border: 1px solid #d7dff0;
-    border-radius: 14px;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
     background: #ffffff;
-    box-shadow: 0 3px 14px rgba(15, 23, 42, 0.05);
-    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    box-shadow: 0 1px 3px rgba(9, 9, 11, 0.04);
+    transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
 .edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant]:hover,
 .assistant-response .assistant-web-resource-card[data-card-variant]:hover {
-    border-color: #4f46e5;
-    box-shadow: 0 8px 22px rgba(79, 70, 229, 0.09);
+    border-color: #18181b;
+    box-shadow: 0 6px 18px rgba(9, 9, 11, 0.07);
     transform: translateY(-1px);
 }
 
 .assistant-response-image-trigger {
-    border: 1px solid #d7dff0;
-    border-radius: 12px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+    border: 1px solid #e4e4e7;
+    border-radius: 11px;
+    box-shadow: 0 2px 10px rgba(9, 9, 11, 0.06);
     transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
 .assistant-response-image-trigger:hover {
-    border-color: #4f46e5;
-    box-shadow: 0 8px 22px rgba(79, 70, 229, 0.14);
+    border-color: #18181b;
+    box-shadow: 0 6px 18px rgba(9, 9, 11, 0.1);
     transform: translateY(-1px);
 }
 
@@ -428,104 +431,93 @@
    -------------------------------------------------------------------------- */
 .edurepo-assistant-page .assistant-response .assistant-citation,
 .assistant-response .assistant-citation {
-    padding: 2px 7.5px;
+    padding: 1.5px 7px;
     border-radius: 999px;
-    border: 1px solid rgba(79, 70, 229, 0.24);
-    background: rgba(79, 70, 229, 0.08);
-    color: #3730a3;
-    font-size: 11.5px;
-    font-weight: 700;
+    border: 1px solid #d4d4d8;
+    background: #f4f4f5;
+    color: #18181b;
+    font-size: 11px;
+    font-weight: 650;
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease;
+    transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
 }
 
 .edurepo-assistant-page .assistant-response .assistant-citation:hover,
 .assistant-response .assistant-citation:hover {
-    background: #4f46e5;
-    border-color: #4f46e5;
+    background: #111827;
+    border-color: #111827;
     color: #ffffff;
-    transform: translateY(-1px);
 }
 
 .edurepo-assistant-page .assistant-sources-toggle,
 .assistant-sources-toggle {
-    padding: 6px 13px;
+    padding: 5.5px 12px;
     border-radius: 999px;
-    border: 1px solid #d5dceb;
+    border: 1px solid #d4d4d8;
     background: #ffffff;
-    color: #000000;
-    font-size: 12.5px;
-    font-weight: 650;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    color: #18181b;
+    font-size: 12.25px;
+    font-weight: 600;
+    box-shadow: none;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .edurepo-assistant-page .assistant-sources-toggle:hover,
 .assistant-sources-toggle:hover {
-    background: #f5f7ff;
-    border-color: #4f46e5;
-    color: #3730a3;
-    box-shadow: 0 3px 10px rgba(79, 70, 229, 0.1);
+    background: #111827;
+    border-color: #111827;
+    color: #ffffff;
+    box-shadow: none;
 }
 
 .edurepo-assistant-page .assistant-source-item-btn,
 .assistant-source-item-btn {
-    border: 1px solid #d7dff0;
-    border-radius: 12px;
+    border: 1px solid #e4e4e7;
+    border-radius: 10px;
     padding: 10px 12px;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+    box-shadow: none;
+    transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .edurepo-assistant-page .assistant-source-item-btn:hover,
 .assistant-source-item-btn:hover {
-    border-color: #4f46e5;
-    background: #f8f9ff;
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.09);
+    border-color: #18181b;
+    background: #fafafa;
+    transform: none;
+    box-shadow: none;
 }
 
 .assistant-response .mentor-learning-options {
-    margin-top: 14px;
-    padding: 12px 14px;
-    border: 1px solid #dfe5f2;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #fbfcff 0%, #f5f7ff 100%);
+    margin-top: 12px;
+    padding: 11px 14px;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
+    background: #fafafa;
 }
 
-.assistant-response .mentor-learning-options .mentor-action-btn,
-.assistant-followup-list .assistant-followup-chip,
-.assistant-widget-followups .assistant-widget-followup-chip {
+.assistant-response .mentor-learning-options .mentor-action-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 34px;
-    padding: 6px 13px;
+    min-height: 31px;
+    padding: 5px 12px;
     border-radius: 999px;
-    border: 1px solid #d5dceb;
+    border: 1px solid #d4d4d8;
     background: #ffffff;
-    color: #000000;
-    font-size: 13px;
+    color: #18181b;
+    font-size: 12.5px;
     font-weight: 600;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    box-shadow: none;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.assistant-widget-followups .assistant-widget-followup-chip {
-    min-height: 28px;
-    padding: 4px 10px;
-    font-size: 12px;
-}
-
-.assistant-response .mentor-learning-options .mentor-action-btn:hover,
-.assistant-followup-list .assistant-followup-chip:hover,
-.assistant-widget-followups .assistant-widget-followup-chip:hover {
-    background: #eef2ff;
-    border-color: #4f46e5;
-    color: #3730a3;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.12);
+.assistant-response .mentor-learning-options .mentor-action-btn:hover {
+    background: #111827;
+    border-color: #111827;
+    color: #ffffff;
+    transform: none;
+    box-shadow: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -604,35 +596,39 @@
     border-bottom-color: #343741;
 }
 
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(h1, h2)::before {
+    background: #f4f4f5;
+}
+
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h4 {
-    color: #c7d2fe;
+    color: #d4d4d8;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response hr {
     border: 0;
     border-top: 0;
-    background: linear-gradient(90deg, transparent 0%, #343741 12%, #343741 88%, transparent 100%);
+    background: linear-gradient(90deg, transparent 0%, #2b2e3a 12%, #2b2e3a 88%, transparent 100%);
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response.assistant-response.assistant-response blockquote {
-    background: linear-gradient(135deg, rgba(99, 102, 241, 0.14) 0%, rgba(79, 70, 229, 0.08) 100%);
-    border-color: rgba(129, 140, 248, 0.25);
-    border-left-color: #818cf8;
-    color: #f3f4f6;
+    background: #171920;
+    border-color: #2a2d38;
+    border-left-color: #e4e4e7;
+    color: #f4f4f5;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote p {
-    color: #f3f4f6;
+    color: #f4f4f5;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote :is(strong, b) {
-    color: #c7d2fe;
+    color: #ffffff;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response.assistant-response :not(pre) > code {
-    background: rgba(129, 140, 248, 0.16);
-    border-color: rgba(129, 140, 248, 0.28);
-    color: #c7d2fe;
+    background: #232631;
+    border-color: #343846;
+    color: #f4f4f5;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-table-card,
@@ -643,38 +639,38 @@
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-document-result-card.assistant-doc-card-v2,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant],
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-web-resource-card[data-card-variant] {
-    background: #1c1e24;
-    border-color: #343741;
-    color: #f3f4f6;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    background: #181a21;
+    border-color: #2b2e3a;
+    color: #f4f4f5;
+    box-shadow: none;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-table-card:hover,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-table-card:hover {
-    border-color: #4b5370;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+    border-color: #3f4456;
+    box-shadow: none;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-document-result-card.assistant-doc-card-v2:hover,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-document-result-card.assistant-doc-card-v2:hover,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant]:hover,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-web-resource-card[data-card-variant]:hover {
-    background: #232631;
-    border-color: #818cf8;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
+    background: #1e212b;
+    border-color: #52576b;
+    box-shadow: none;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-table-toolbar,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-table-toolbar,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response :is(.assistant-code-header, .assistant-chart-header, .assistant-diagram-header) {
-    background: linear-gradient(180deg, #252833 0%, #20232d 100%);
-    border-bottom-color: #343741;
-    color: #f3f4f6;
+    background: #1e2029;
+    border-bottom-color: #2b2e3a;
+    color: #f4f4f5;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-table-title,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-table-title {
-    color: #f3f4f6;
+    color: #f4f4f5;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-table-meta,
@@ -684,49 +680,49 @@
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-document-format-badge,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-citation,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-citation {
-    background: rgba(129, 140, 248, 0.18);
-    border-color: rgba(129, 140, 248, 0.32);
-    color: #c7d2fe;
+    background: #232631;
+    border-color: #363a49;
+    color: #e4e4e7;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-citation:hover,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-citation:hover {
-    background: #4f46e5;
-    border-color: #6366f1;
-    color: #ffffff;
+    background: #f4f4f5;
+    border-color: #f4f4f5;
+    color: #09090b;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-smart-table thead th,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-smart-table thead th,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response > table thead th {
-    background: linear-gradient(180deg, #272b38 0%, #222633 100%);
-    border-bottom-color: rgba(129, 140, 248, 0.3);
-    color: #f3f4f6;
+    background: #1e2029;
+    border-bottom-color: #2b2e3a;
+    color: #a1a1aa;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-smart-table tbody td,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-smart-table tbody td,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response > table tbody td {
-    border-bottom-color: #2d3039;
-    color: #e5e7eb;
+    border-bottom-color: #262933;
+    color: #e4e4e7;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-smart-table tbody tr:nth-child(even) td,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-smart-table tbody tr:nth-child(even) td,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response > table tbody tr:nth-child(even) td {
-    background: #21242c;
+    background: #1c1e26;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-smart-table tbody tr:hover td,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-smart-table tbody tr:hover td,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response > table tbody tr:hover td {
-    background: rgba(129, 140, 248, 0.12);
+    background: #252834;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-smart-table tbody td:first-child,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-smart-table tbody td:first-child,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response > table tbody td:first-child {
-    color: #f9fafb;
+    color: #fafafa;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-table-btn,
@@ -736,12 +732,10 @@
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-source-item-btn,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-source-item-btn,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-block .assistant-code-btn,
-:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .mentor-learning-options .mentor-action-btn,
-:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip,
-:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-chip {
-    background: #25272e;
-    border-color: #3a3e4c;
-    color: #f3f4f6;
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .mentor-learning-options .mentor-action-btn {
+    background: #20222b;
+    border-color: #373a47;
+    color: #f4f4f5;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-response .assistant-table-btn:hover,
@@ -755,12 +749,10 @@
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-block .assistant-code-btn:focus-visible,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-chart-card button:hover,
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-diagram-card button:hover,
-:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .mentor-learning-options .mentor-action-btn:hover,
-:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:hover,
-:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-chip:hover {
-    background: #2d3142;
-    border-color: #818cf8;
-    color: #c7d2fe;
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .mentor-learning-options .mentor-action-btn:hover {
+    background: #f4f4f5;
+    border-color: #f4f4f5;
+    color: #09090b;
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .mentor-learning-options {
@@ -789,35 +781,39 @@
         border-bottom-color: #343741;
     }
 
+    :is([data-theme="system"], [data-bs-theme="auto"]) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(h1, h2)::before {
+        background: #f4f4f5;
+    }
+
     :is([data-theme="system"], [data-bs-theme="auto"]) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h4 {
-        color: #c7d2fe;
+        color: #d4d4d8;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response hr {
         border: 0;
         border-top: 0;
-        background: linear-gradient(90deg, transparent 0%, #343741 12%, #343741 88%, transparent 100%);
+        background: linear-gradient(90deg, transparent 0%, #2b2e3a 12%, #2b2e3a 88%, transparent 100%);
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response.assistant-response.assistant-response blockquote {
-        background: linear-gradient(135deg, rgba(99, 102, 241, 0.14) 0%, rgba(79, 70, 229, 0.08) 100%);
-        border-color: rgba(129, 140, 248, 0.25);
-        border-left-color: #818cf8;
-        color: #f3f4f6;
+        background: #171920;
+        border-color: #2a2d38;
+        border-left-color: #e4e4e7;
+        color: #f4f4f5;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote p {
-        color: #f3f4f6;
+        color: #f4f4f5;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote :is(strong, b) {
-        color: #c7d2fe;
+        color: #ffffff;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response.assistant-response :not(pre) > code {
-        background: rgba(129, 140, 248, 0.16);
-        border-color: rgba(129, 140, 248, 0.28);
-        color: #c7d2fe;
+        background: #232631;
+        border-color: #343846;
+        color: #f4f4f5;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-table-card,
@@ -828,38 +824,38 @@
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-document-result-card.assistant-doc-card-v2,
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant],
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-web-resource-card[data-card-variant] {
-        background: #1c1e24;
-        border-color: #343741;
-        color: #f3f4f6;
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+        background: #181a21;
+        border-color: #2b2e3a;
+        color: #f4f4f5;
+        box-shadow: none;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-table-card:hover,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-table-card:hover {
-        border-color: #4b5370;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+        border-color: #3f4456;
+        box-shadow: none;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-document-result-card.assistant-doc-card-v2:hover,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-document-result-card.assistant-doc-card-v2:hover,
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant]:hover,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-web-resource-card[data-card-variant]:hover {
-        background: #232631;
-        border-color: #818cf8;
-        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
+        background: #1e212b;
+        border-color: #52576b;
+        box-shadow: none;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-table-toolbar,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-table-toolbar,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response :is(.assistant-code-header, .assistant-chart-header, .assistant-diagram-header) {
-        background: linear-gradient(180deg, #252833 0%, #20232d 100%);
-        border-bottom-color: #343741;
-        color: #f3f4f6;
+        background: #1e2029;
+        border-bottom-color: #2b2e3a;
+        color: #f4f4f5;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-table-title,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-table-title {
-        color: #f3f4f6;
+        color: #f4f4f5;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-table-meta,
@@ -869,49 +865,49 @@
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-document-format-badge,
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-citation,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-citation {
-        background: rgba(129, 140, 248, 0.18);
-        border-color: rgba(129, 140, 248, 0.32);
-        color: #c7d2fe;
+        background: #232631;
+        border-color: #363a49;
+        color: #e4e4e7;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-citation:hover,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-citation:hover {
-        background: #4f46e5;
-        border-color: #6366f1;
-        color: #ffffff;
+        background: #f4f4f5;
+        border-color: #f4f4f5;
+        color: #09090b;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-smart-table thead th,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-smart-table thead th,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response > table thead th {
-        background: linear-gradient(180deg, #272b38 0%, #222633 100%);
-        border-bottom-color: rgba(129, 140, 248, 0.3);
-        color: #f3f4f6;
+        background: #1e2029;
+        border-bottom-color: #2b2e3a;
+        color: #a1a1aa;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-smart-table tbody td,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-smart-table tbody td,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response > table tbody td {
-        border-bottom-color: #2d3039;
-        color: #e5e7eb;
+        border-bottom-color: #262933;
+        color: #e4e4e7;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-smart-table tbody tr:nth-child(even) td,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-smart-table tbody tr:nth-child(even) td,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response > table tbody tr:nth-child(even) td {
-        background: #21242c;
+        background: #1c1e26;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-smart-table tbody tr:hover td,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-smart-table tbody tr:hover td,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response > table tbody tr:hover td {
-        background: rgba(129, 140, 248, 0.12);
+        background: #252834;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-smart-table tbody td:first-child,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-smart-table tbody td:first-child,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response > table tbody td:first-child {
-        color: #f9fafb;
+        color: #fafafa;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-table-btn,
@@ -921,12 +917,10 @@
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-source-item-btn,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-source-item-btn,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-code-block .assistant-code-btn,
-    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .mentor-learning-options .mentor-action-btn,
-    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list .assistant-followup-chip,
-    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups .assistant-widget-followup-chip {
-        background: #25272e;
-        border-color: #3a3e4c;
-        color: #f3f4f6;
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .mentor-learning-options .mentor-action-btn {
+        background: #20222b;
+        border-color: #373a47;
+        color: #f4f4f5;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .edurepo-assistant-page .assistant-response .assistant-table-btn:hover,
@@ -940,12 +934,10 @@
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-code-block .assistant-code-btn:focus-visible,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-chart-card button:hover,
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .assistant-diagram-card button:hover,
-    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .mentor-learning-options .mentor-action-btn:hover,
-    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list .assistant-followup-chip:hover,
-    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups .assistant-widget-followup-chip:hover {
-        background: #2d3142;
-        border-color: #818cf8;
-        color: #c7d2fe;
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .mentor-learning-options .mentor-action-btn:hover {
+        background: #f4f4f5;
+        border-color: #f4f4f5;
+        color: #09090b;
     }
 
     :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-response .mentor-learning-options {
@@ -1167,11 +1159,11 @@
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content, .assistant-response).assistant-response .assistant-roadmap-card :is([data-accent="indigo"] .assistant-roadmap-bar, .assistant-roadmap-bar[data-accent="indigo"]) {
-    background: #4f46e5;
+    background: #0284c7;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content, .assistant-response).assistant-response .assistant-roadmap-card :is([data-accent="violet"] .assistant-roadmap-bar, .assistant-roadmap-bar[data-accent="violet"]) {
-    background: #7c3aed;
+    background: #334155;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content, .assistant-response).assistant-response .assistant-roadmap-card :is([data-accent="emerald"] .assistant-roadmap-bar, .assistant-roadmap-bar[data-accent="emerald"]) {
@@ -1524,11 +1516,11 @@
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content, .assistant-response).assistant-response .assistant-timesplit-card :is(.assistant-timesplit-segment[data-accent="indigo"], .assistant-timesplit-dot[data-accent="indigo"], [data-accent="indigo"] .assistant-timesplit-dot) {
-    background: #4f46e5;
+    background: #0284c7;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content, .assistant-response).assistant-response .assistant-timesplit-card :is(.assistant-timesplit-segment[data-accent="violet"], .assistant-timesplit-dot[data-accent="violet"], [data-accent="violet"] .assistant-timesplit-dot) {
-    background: #7c3aed;
+    background: #334155;
 }
 
 :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content, .assistant-response).assistant-response .assistant-timesplit-card :is(.assistant-timesplit-segment[data-accent="emerald"], .assistant-timesplit-dot[data-accent="emerald"], [data-accent="emerald"] .assistant-timesplit-dot) {
@@ -3531,6 +3523,487 @@
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .edurepo-thinking-dots span {
     background: #f4f4f5;
+}
+
+/* ==========================================================================
+   17. Chatbot Response Reading & Interactive Cards 10.0
+   IDE-Grade Code Syntax Highlighting · Quiet Action Bar · Card Reveal · Math
+   ========================================================================== */
+@keyframes erCardReveal {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.assistant-response :is(.assistant-roadmap-card, .assistant-weekplan-card, .assistant-timesplit-card, .assistant-checklist-card, .assistant-table-card, .assistant-code-block, .agent-confirm-card) {
+    animation: erCardReveal 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* IDE-Grade Code Block Typography & Syntax Highlighting (Light Mode) */
+.assistant-response .assistant-code-block {
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.assistant-response .assistant-code-block .assistant-code-header {
+    padding: 8px 13px;
+    background: #fafafa;
+    border-bottom: 1px solid #e4e4e7;
+}
+
+.assistant-response .assistant-code-block .assistant-code-filename,
+.assistant-response .assistant-code-block .assistant-code-line-count {
+    font-size: 11.75px;
+    color: #52525b;
+    font-variant-numeric: tabular-nums;
+}
+
+.assistant-response .assistant-code-block .assistant-code-btn {
+    min-height: 27px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid #d4d4d8;
+    background: #ffffff;
+    color: #18181b;
+    font-size: 11.75px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.assistant-response .assistant-code-block .assistant-code-btn:hover {
+    background: #111827;
+    border-color: #111827;
+    color: #ffffff;
+}
+
+.assistant-response .assistant-code-block :is(.assistant-code-pre, pre, code) {
+    font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.25px;
+    line-height: 1.65;
+    tab-size: 4;
+}
+
+.assistant-response .assistant-code-block .assistant-code-gutter {
+    padding-right: 12px;
+    margin-right: 12px;
+    border-right: 1px solid #eceef2;
+    color: #a1a1aa;
+    user-select: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.assistant-response .assistant-code-pre .hl-keyword {
+    color: #1d4ed8;
+    font-weight: 620;
+}
+
+.assistant-response .assistant-code-pre .hl-string {
+    color: #047857;
+}
+
+.assistant-response .assistant-code-pre .hl-comment {
+    color: #64748b;
+    font-style: italic;
+}
+
+.assistant-response .assistant-code-pre .hl-number {
+    color: #b45309;
+    font-variant-numeric: tabular-nums;
+}
+
+.assistant-response .assistant-code-pre .hl-type {
+    color: #0f766e;
+    font-weight: 600;
+}
+
+.assistant-response .assistant-code-pre .hl-function {
+    color: #0369a1;
+    font-weight: 560;
+}
+
+.assistant-response .assistant-code-pre .hl-annotation {
+    color: #9a3412;
+    font-weight: 600;
+}
+
+/* Highlighted terms & Math Display Blocks */
+.assistant-response mark {
+    padding: 0.06em 0.3em;
+    border-radius: 4px;
+    background: #fef08a;
+    color: #09090b;
+}
+
+.assistant-response .assistant-math-block {
+    margin: 14px 0;
+    padding: 14px 16px;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
+    background: #fafafa;
+    overflow-x: auto;
+}
+
+/* Quiet-until-Hover Message Action Bar (Claude / ChatGPT cadence) */
+.edurepo-assistant-page .assistant-message:not([data-role="USER"]) > .assistant-message-actions {
+    opacity: 0.68;
+    transition: opacity 150ms ease;
+}
+
+.edurepo-assistant-page .assistant-message:not([data-role="USER"]):is(:hover, :focus-within) > .assistant-message-actions,
+.edurepo-assistant-page .assistant-message:not([data-role="USER"]):last-child > .assistant-message-actions {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .edurepo-assistant-page .assistant-message:not([data-role="USER"]) > .assistant-message-actions {
+        opacity: 1;
+    }
+}
+
+/* Follow-up Suggestions 11.0 — Perplexity / Claude Editorial Hairline List */
+.assistant-followup-list {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #eceef2;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    max-width: 720px;
+}
+
+.assistant-followup-list .assistant-followup-heading {
+    font-size: 11.5px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #71717a;
+    margin: 0 0 6px;
+    user-select: none;
+}
+
+.assistant-followup-list .assistant-followup-chip {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: calc(100% + 20px);
+    min-height: 40px;
+    margin: 0 -10px;
+    padding: 9.5px 10px;
+    border: 0;
+    border-bottom: 1px solid #f0f1f4;
+    border-radius: 0;
+    background: transparent;
+    color: #27272a;
+    font-size: 14px;
+    font-weight: 450;
+    line-height: 1.45;
+    text-align: left;
+    box-shadow: none;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-radius 140ms ease, border-color 140ms ease;
+}
+
+.assistant-followup-list .assistant-followup-chip:last-child,
+.assistant-followup-list .assistant-followup-chip:has(+ .assistant-followup-chip:is(:hover, :focus-visible)) {
+    border-bottom-color: transparent;
+}
+
+.assistant-followup-list .assistant-followup-chip:hover,
+.assistant-followup-list .assistant-followup-chip:focus-visible {
+    background: #f4f4f6;
+    border-radius: 9px;
+    border-bottom-color: transparent;
+    color: #09090b;
+    outline: none;
+    transform: none;
+    box-shadow: none;
+}
+
+.assistant-followup-list .assistant-followup-chip:focus-visible {
+    box-shadow: inset 0 0 0 1.5px #d4d4d8;
+}
+
+.assistant-followup-list .assistant-followup-chip:active {
+    background: #eceef2;
+}
+
+.assistant-followup-list .assistant-followup-chip::after {
+    content: "→";
+    flex-shrink: 0;
+    font-size: 14px;
+    line-height: 1;
+    color: #a1a1aa;
+    opacity: 0.85;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease, opacity 140ms ease;
+}
+
+.assistant-followup-list .assistant-followup-chip:is(:hover, :focus-visible)::after {
+    color: #09090b;
+    opacity: 1;
+    transform: translateX(3px);
+}
+
+/* Compact Follow-up Hairline List in Floating Chatbot Widget */
+.assistant-widget-followups {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #eceef2;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+}
+
+.assistant-widget-followups .assistant-widget-followup-heading {
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #71717a;
+    margin: 0 0 4px;
+    user-select: none;
+}
+
+.assistant-widget-followups .assistant-widget-followup-chip {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: calc(100% + 14px);
+    min-height: 32px;
+    margin: 0 -7px;
+    padding: 6.5px 7px;
+    border: 0;
+    border-bottom: 1px solid #f0f1f4;
+    border-radius: 0;
+    background: transparent;
+    color: #27272a;
+    font-size: 12.5px;
+    font-weight: 450;
+    line-height: 1.4;
+    text-align: left;
+    box-shadow: none;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-radius 140ms ease, border-color 140ms ease;
+}
+
+.assistant-widget-followups .assistant-widget-followup-chip:last-child,
+.assistant-widget-followups .assistant-widget-followup-chip:has(+ .assistant-widget-followup-chip:is(:hover, :focus-visible)) {
+    border-bottom-color: transparent;
+}
+
+.assistant-widget-followups .assistant-widget-followup-chip:hover,
+.assistant-widget-followups .assistant-widget-followup-chip:focus-visible {
+    background: #f4f4f6;
+    border-radius: 7px;
+    border-bottom-color: transparent;
+    color: #09090b;
+    outline: none;
+    transform: none;
+    box-shadow: none;
+}
+
+.assistant-widget-followups .assistant-widget-followup-chip::after {
+    content: "→";
+    flex-shrink: 0;
+    font-size: 12.5px;
+    line-height: 1;
+    color: #a1a1aa;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease;
+}
+
+.assistant-widget-followups .assistant-widget-followup-chip:is(:hover, :focus-visible)::after {
+    color: #09090b;
+    transform: translateX(2px);
+}
+
+/* Checklist Progress Smooth Transition */
+.assistant-response .assistant-checklist-card .assistant-checklist-progress progress::-webkit-progress-value {
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item {
+    border-radius: 8px;
+    padding: 6px 8px;
+    margin: 0 -8px;
+    transition: background-color 120ms ease;
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item:hover {
+    background: #fafafa;
+}
+
+/* Dark Mode Parity for Response Reading & IDE Code Highlighting 10.0 */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-block {
+    background: #14161d;
+    border-color: #272b36;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-block .assistant-code-header {
+    background: #1a1d26;
+    border-bottom-color: #272b36;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-block .assistant-code-filename,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-block .assistant-code-line-count {
+    color: #a1a1aa;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-block .assistant-code-gutter {
+    border-right-color: #272b36;
+    color: #52525b;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-pre .hl-keyword {
+    color: #93c5fd;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-pre .hl-string {
+    color: #6ee7b7;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-pre .hl-comment {
+    color: #71717a;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-pre .hl-number {
+    color: #fbbf24;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-pre .hl-type {
+    color: #5eead4;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-pre .hl-function {
+    color: #bae6fd;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-code-pre .hl-annotation {
+    color: #fcd34d;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response mark {
+    background: rgba(250, 204, 21, 0.22);
+    color: #fef9c3;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-math-block {
+    background: #161820;
+    border-color: #272b36;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups {
+    border-top-color: #262934;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-heading,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-heading {
+    color: #8b8f9c;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-chip {
+    background: transparent;
+    border-bottom-color: #232630;
+    color: #d4d4d8;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:last-child,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:has(+ .assistant-followup-chip:is(:hover, :focus-visible)),
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-chip:last-child,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-chip:has(+ .assistant-widget-followup-chip:is(:hover, :focus-visible)) {
+    border-bottom-color: transparent;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:is(:hover, :focus-visible),
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-chip:is(:hover, :focus-visible) {
+    background: #1f222c;
+    border-bottom-color: transparent;
+    color: #fafafa;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:focus-visible {
+    box-shadow: inset 0 0 0 1.5px #3f4352;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:active,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-chip:active {
+    background: #272b38;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip::after,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-chip::after {
+    color: #6b7280;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:is(:hover, :focus-visible)::after,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-widget-followups .assistant-widget-followup-chip:is(:hover, :focus-visible)::after {
+    color: #fafafa;
+}
+
+@media (prefers-color-scheme: dark) {
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list,
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups {
+        border-top-color: #262934;
+    }
+
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list .assistant-followup-heading,
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups .assistant-widget-followup-heading {
+        color: #8b8f9c;
+    }
+
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list .assistant-followup-chip,
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups .assistant-widget-followup-chip {
+        background: transparent;
+        border-bottom-color: #232630;
+        color: #d4d4d8;
+    }
+
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list .assistant-followup-chip:last-child,
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list .assistant-followup-chip:has(+ .assistant-followup-chip:is(:hover, :focus-visible)),
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups .assistant-widget-followup-chip:last-child,
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups .assistant-widget-followup-chip:has(+ .assistant-widget-followup-chip:is(:hover, :focus-visible)) {
+        border-bottom-color: transparent;
+    }
+
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list .assistant-followup-chip:is(:hover, :focus-visible),
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups .assistant-widget-followup-chip:is(:hover, :focus-visible) {
+        background: #1f222c;
+        border-bottom-color: transparent;
+        color: #fafafa;
+    }
+
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list .assistant-followup-chip::after,
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups .assistant-widget-followup-chip::after {
+        color: #6b7280;
+    }
+
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-followup-list .assistant-followup-chip:is(:hover, :focus-visible)::after,
+    :is([data-theme="system"], [data-bs-theme="auto"]) .assistant-widget-followups .assistant-widget-followup-chip:is(:hover, :focus-visible)::after {
+        color: #fafafa;
+    }
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card .assistant-checklist-item:hover {
+    background: #20222b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .assistant-response :is(.assistant-roadmap-card, .assistant-weekplan-card, .assistant-timesplit-card, .assistant-checklist-card, .assistant-table-card, .assistant-code-block, .agent-confirm-card) {
+        animation: none;
+    }
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-table-streaming-hint::before {

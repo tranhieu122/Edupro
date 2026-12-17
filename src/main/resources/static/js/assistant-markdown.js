@@ -7,7 +7,7 @@ import { createMathMarkedExtensions, renderMathBlockNode, renderMathInlineNode, 
 import { createCodeBlockElement, createMultiFileCodeViewer, detectUnclosedTrailingCodeFence, disposeAllAssistantEditors, parseFenceMeta } from './assistant-code.js?v=10.0';
 import { analyzeTableForDiagram, buildMermaidFromTable, disposeAllAssistantDiagrams, disposeDiagramCard, jsonToMermaid, renderDiagramCard, renderMermaidDiagrams } from './assistant-mermaid.js?v=10.0';
 import { closeActiveRichModal } from './assistant-modal-manager.js';
-import { parseKpiStripJsonBlock, parseResourcesJsonBlock, parseRoadmapJsonBlock, parseTimeSplitJsonBlock, parseWeekPlanJsonBlock, renderKpiStripCard, renderResourcesCard, renderRoadmapCard, renderTimeSplitCard, renderWeekPlanCard } from './assistant-roadmap-cards.js?v=12.7';
+import { parseKpiStripJsonBlock, parseResourcesJsonBlock, parseRoadmapJsonBlock, parseTimeSplitJsonBlock, parseWeekPlanJsonBlock, renderKpiStripCard, renderResourcesCard, renderRoadmapCard, renderTimeSplitCard, renderWeekPlanCard } from './assistant-roadmap-cards.js?v=12.8';
 
 const mathMarked = new Marked({ gfm: true, breaks: false });
 mathMarked.use({ extensions: createMathMarkedExtensions() });
