@@ -1211,3 +1211,302 @@
         transition: none !important;
     }
 }
+
+/* ==========================================================================
+   VOICE 3.0 BIG UPDATE — Sculpted Acoustic Studio Modal (Light & Dark)
+   ========================================================================== */
+.edurepo-voice-backdrop {
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+.edurepo-voice-modal[data-voice-theme="dark"] .edurepo-voice-backdrop {
+    background: rgba(2, 6, 23, 0.8);
+}
+
+.edurepo-voice-shell {
+    width: min(444px, calc(100vw - 24px));
+    height: min(528px, calc(100dvh - 32px));
+    border-radius: 28px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background:
+        radial-gradient(ellipse 80% 56% at 50% 38%, rgba(37, 99, 235, 0.075) 0%, rgba(14, 165, 233, 0.025) 45%, transparent 74%),
+        linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    box-shadow:
+        0 32px 84px -20px rgba(15, 23, 42, 0.34),
+        0 8px 24px -8px rgba(15, 23, 42, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+/* Remove dated rainbow top stripe */
+.edurepo-voice-shell::before {
+    display: none;
+}
+
+.edurepo-voice-modal[data-voice-state="LISTENING"] .edurepo-voice-shell,
+.edurepo-voice-modal[data-voice-state="RECORDING"] .edurepo-voice-shell {
+    background:
+        radial-gradient(ellipse 82% 58% at 50% 36%, rgba(16, 185, 129, 0.11) 0%, rgba(6, 182, 212, 0.04) 46%, transparent 74%),
+        linear-gradient(180deg, #ffffff 0%, #f7fbfa 100%);
+}
+
+.edurepo-voice-modal[data-voice-state="THINKING"] .edurepo-voice-shell,
+.edurepo-voice-modal[data-voice-state="RETRIEVING"] .edurepo-voice-shell,
+.edurepo-voice-modal[data-voice-state="SPEAKING"] .edurepo-voice-shell {
+    background:
+        radial-gradient(ellipse 82% 58% at 50% 36%, rgba(37, 99, 235, 0.11) 0%, rgba(14, 165, 233, 0.04) 46%, transparent 74%),
+        linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+}
+
+.edurepo-voice-modal[data-voice-theme="dark"] .edurepo-voice-shell {
+    border-color: rgba(255, 255, 255, 0.1);
+    background:
+        radial-gradient(ellipse 80% 56% at 50% 38%, rgba(56, 189, 248, 0.14) 0%, rgba(37, 99, 235, 0.05) 46%, transparent 74%),
+        linear-gradient(180deg, #111623 0%, #0a0e17 100%);
+    box-shadow:
+        0 36px 96px -18px rgba(0, 0, 0, 0.78),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.edurepo-voice-modal[data-voice-theme="dark"][data-voice-state="LISTENING"] .edurepo-voice-shell,
+.edurepo-voice-modal[data-voice-theme="dark"][data-voice-state="RECORDING"] .edurepo-voice-shell {
+    background:
+        radial-gradient(ellipse 82% 58% at 50% 36%, rgba(16, 185, 129, 0.18) 0%, rgba(6, 182, 212, 0.06) 46%, transparent 74%),
+        linear-gradient(180deg, #101920 0%, #090e16 100%);
+}
+
+/* Airy Glass Header */
+.edurepo-voice-header {
+    padding: 15px 16px 13px 18px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.055);
+}
+
+.edurepo-voice-modal[data-voice-theme="dark"] .edurepo-voice-header {
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.edurepo-voice-brand {
+    gap: 10px;
+}
+
+.edurepo-voice-brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+    box-shadow: 0 6px 14px -6px rgba(29, 78, 216, 0.65);
+}
+
+.edurepo-voice-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.edurepo-voice-provider-chip {
+    font-size: 0.7rem;
+    font-weight: 500;
+    opacity: 0.85;
+}
+
+.edurepo-voice-mic-live-badge {
+    padding: 4px 10px;
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+}
+
+.edurepo-voice-header-btn,
+.edurepo-voice-close-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    background: rgba(255, 255, 255, 0.72);
+    color: var(--vm-text-secondary);
+}
+
+.edurepo-voice-modal[data-voice-theme="dark"] .edurepo-voice-header-btn,
+.edurepo-voice-modal[data-voice-theme="dark"] .edurepo-voice-close-btn {
+    border-color: rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.edurepo-voice-header-btn:hover,
+.edurepo-voice-close-btn:hover {
+    background: var(--vm-dock-btn);
+    border-color: var(--vm-border-strong);
+    color: var(--vm-text);
+}
+
+/* Centerpiece Orb Stage with Living Acoustic Halo Rings */
+.edurepo-voice-stage {
+    gap: 16px;
+    padding: 22px 26px 16px;
+}
+
+.edurepo-voice-orb-wrap {
+    width: clamp(148px, 21vh, 174px);
+    height: clamp(148px, 21vh, 174px);
+    isolation: isolate;
+}
+
+.edurepo-voice-orb-wrap::before,
+.edurepo-voice-orb-wrap::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+    border-radius: 999px;
+    border: 1px solid rgba(37, 99, 235, 0.14);
+    pointer-events: none;
+    z-index: -1;
+    transition: border-color 240ms ease, opacity 240ms ease;
+}
+
+.edurepo-voice-orb-wrap::after {
+    inset: -26px;
+    border-color: rgba(37, 99, 235, 0.08);
+}
+
+.edurepo-voice-modal[data-voice-state="LISTENING"] .edurepo-voice-orb-wrap::before,
+.edurepo-voice-modal[data-voice-state="RECORDING"] .edurepo-voice-orb-wrap::before {
+    border-color: rgba(16, 185, 129, 0.28);
+    animation: edurepo-voice-halo-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.edurepo-voice-modal[data-voice-state="LISTENING"] .edurepo-voice-orb-wrap::after,
+.edurepo-voice-modal[data-voice-state="RECORDING"] .edurepo-voice-orb-wrap::after {
+    border-color: rgba(16, 185, 129, 0.15);
+    animation: edurepo-voice-halo-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.55s infinite;
+}
+
+.edurepo-voice-modal[data-voice-state="SPEAKING"] .edurepo-voice-orb-wrap::before,
+.edurepo-voice-modal[data-voice-state="THINKING"] .edurepo-voice-orb-wrap::before {
+    border-color: rgba(37, 99, 235, 0.3);
+    animation: edurepo-voice-halo-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes edurepo-voice-halo-pulse {
+    0% {
+        transform: scale(0.95);
+        opacity: 0.85;
+    }
+    70% {
+        transform: scale(1.09);
+        opacity: 0.18;
+    }
+    100% {
+        transform: scale(1.12);
+        opacity: 0;
+    }
+}
+
+/* Studio Acoustic Waveform Capsule */
+.edurepo-voice-visualizer-wrap {
+    width: min(260px, 88%);
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.032);
+    border: 1px solid rgba(15, 23, 42, 0.055);
+}
+
+.edurepo-voice-modal[data-voice-theme="dark"] .edurepo-voice-visualizer-wrap {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.07);
+}
+
+.edurepo-voice-wave-canvas {
+    height: 30px;
+}
+
+/* Authoritative Frosted Status Block */
+.edurepo-voice-status-block {
+    gap: 8px;
+}
+
+.edurepo-voice-state-pill {
+    padding: 5px 13px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+}
+
+.edurepo-voice-status-text {
+    font-size: 0.8rem;
+    font-weight: 650;
+    letter-spacing: -0.005em;
+}
+
+.edurepo-voice-status-hint {
+    max-width: 34ch;
+    font-size: 0.84rem;
+    font-weight: 450;
+    color: var(--vm-text-secondary);
+    line-height: 1.5;
+}
+
+/* Floating Studio Control Dock (ChatGPT Voice / FaceTime Aesthetic) */
+.edurepo-voice-dock {
+    gap: 10px;
+    padding: 10px 20px 20px;
+    border-top: 0;
+    background: transparent;
+}
+
+.edurepo-voice-dock-btn {
+    height: 42px;
+    min-height: 42px;
+    padding: 0 18px;
+    gap: 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.12);
+    backdrop-filter: blur(8px);
+}
+
+.edurepo-voice-modal[data-voice-theme="dark"] .edurepo-voice-dock-btn {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(30, 41, 59, 0.82);
+}
+
+.edurepo-voice-dock-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+}
+
+.edurepo-voice-dock-btn--mic {
+    padding: 0 20px;
+}
+
+.edurepo-voice-dock-btn--mic[data-mic-active="true"] {
+    background: linear-gradient(180deg, #059669 0%, #047857 100%);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow:
+        0 10px 22px -8px rgba(5, 150, 105, 0.65),
+        0 0 0 3px rgba(16, 185, 129, 0.14);
+}
+
+.edurepo-voice-dock-btn--end {
+    padding: 0 20px;
+    background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 10px 22px -8px rgba(225, 29, 72, 0.58);
+}
+
+.edurepo-voice-dock-btn--end:hover:not(:disabled) {
+    background: linear-gradient(180deg, #be123c 0%, #9f1239 100%);
+    box-shadow: 0 12px 26px -8px rgba(190, 18, 60, 0.68);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .edurepo-voice-orb-wrap::before,
+    .edurepo-voice-orb-wrap::after {
+        animation: none !important;
+    }
+}
