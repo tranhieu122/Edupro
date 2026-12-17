@@ -66,6 +66,10 @@ public class AgentDeterministicTools {
 
     private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final java.util.regex.Pattern READING_ORDER_BEGINNER_PATTERN = java.util.regex.Pattern.compile(
+            "\\b(nhap mon|co ban|nguoi moi|beginner|fundamentals|introduction|think java|for everybody|tu duy lap trinh)\\b");
+    private static final java.util.regex.Pattern READING_ORDER_ADVANCED_PATTERN = java.util.regex.Pattern.compile(
+            "\\b(nang cao|chuyen sau|advanced|microservices|security|architecture|enterprise|reference|performance)\\b");
     private static final Set<RoleName> ALL_AUTHENTICATED = EnumSet.of(
             RoleName.USER, RoleName.SUBMITTER, RoleName.REVIEWER, RoleName.ADMIN);
     private static final Set<RoleName> SUBMITTER_OR_ADMIN = EnumSet.of(RoleName.SUBMITTER, RoleName.ADMIN);
@@ -80,7 +84,7 @@ public class AgentDeterministicTools {
             @Autowired(required = false) AssistantStore assistantStore,
             @Autowired(required = false) DocumentRetrievalService retrievalService,
             @Autowired(required = false) LearningProfileService learningProfileService,
-            @Autowired(required = false) com.hieu.edurepo.assistant.mentor.LearningRoadmapService roadmapService,
+            ObjectProvider<com.hieu.edurepo.assistant.mentor.LearningRoadmapService> roadmapServiceProvider,
             @Autowired(required = false) com.hieu.edurepo.assistant.mentor.SkillGapAnalysisService skillGapService,
             @Autowired(required = false) com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryService,
             ObjectProvider<LibraryService> libraryServiceProvider,
@@ -90,12 +94,15 @@ public class AgentDeterministicTools {
             AgentPermissionGuard permissionGuard,
             ObjectMapper objectMapper
     ) {
+        Supplier<com.hieu.edurepo.assistant.mentor.LearningRoadmapService> lazyRoadmap = roadmapServiceProvider == null
+                ? () -> null
+                : roadmapServiceProvider::getIfAvailable;
         Supplier<LibraryService> lazyLibrary = libraryServiceProvider == null
                 ? () -> null
                 : libraryServiceProvider::getIfAvailable;
         return createDefaultHandlers(
                 catalogSearchService, documentRepository, reviewRepository, userRepository,
-                assistantStore, retrievalService, learningProfileService, roadmapService, skillGapService, memoryService,
+                assistantStore, retrievalService, learningProfileService, lazyRoadmap, skillGapService, memoryService,
                 lazyLibrary, webResearchService,
                 calculationEngine, confirmationGate, permissionGuard, objectMapper, Clock.system(VIETNAM_ZONE)
         );
@@ -166,13 +173,14 @@ public class AgentDeterministicTools {
     ) {
         return createDefaultHandlers(
                 catalogSearchService, documentRepository, reviewRepository, userRepository,
-                assistantStore, retrievalService, learningProfileService, null, null, null,
+                assistantStore, retrievalService, learningProfileService, () -> null, null, null,
                 libraryServiceSupplier, webResearchService,
                 calculationEngine, confirmationGate, permissionGuard, objectMapper, clock
         );
     }
 
-    private static List<AgentToolHandler> createDefaultHandlers(
+    /** Full test-friendly factory exposing mentor roadmap/skill/memory services directly. */
+    static List<AgentToolHandler> createDefaultHandlers(
             CatalogSearchService catalogSearchService,
             DocumentRepository documentRepository,
             DocumentReviewRepository reviewRepository,
@@ -180,7 +188,7 @@ public class AgentDeterministicTools {
             AssistantStore assistantStore,
             DocumentRetrievalService retrievalService,
             LearningProfileService learningProfileService,
-            com.hieu.edurepo.assistant.mentor.LearningRoadmapService roadmapService,
+            Supplier<com.hieu.edurepo.assistant.mentor.LearningRoadmapService> roadmapServiceSupplier,
             com.hieu.edurepo.assistant.mentor.SkillGapAnalysisService skillGapService,
             com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryService,
             Supplier<LibraryService> libraryServiceSupplier,
@@ -205,7 +213,7 @@ public class AgentDeterministicTools {
         list.add(buildChartDataHandler(mapper));
         list.add(buildDiagramTemplateHandler());
         list.add(buildLearningProfileHandler(learningProfileService, skillGapService));
-        list.add(buildReviewLearningProgressHandler(learningProfileService, roadmapService, skillGapService, memoryService));
+        list.add(buildReviewLearningProgressHandler(learningProfileService, roadmapServiceSupplier, skillGapService, memoryService));
         list.add(buildRecommendDocumentsHandler(catalogSearchService, learningProfileService));
         list.add(buildGeneratePracticeQuizHandler());
         list.add(buildSubmitDocumentPreviewHandler(confirmationGate));
@@ -2228,13 +2236,16 @@ public class AgentDeterministicTools {
     }
 
     private static int readingOrderRank(Map<String, Object> doc) {
-        String text = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(
-                String.valueOf(doc.getOrDefault("title", "")) + " " + String.valueOf(doc.getOrDefault("summary", "")));
-        if (text.matches(".*\\b(nhap mon|co ban|nguoi moi|beginner|fundamentals|introduction|think java|for everybody|tu duy lap trinh)\\b.*")
-                && !text.matches(".*\\b(nang cao|advanced|microservices|security|enterprise|reference)\\b.*")) {
+        String rawTitle = doc.get("title") != null ? String.valueOf(doc.get("title")) : "";
+        String rawSummary = doc.get("summary") != null ? String.valueOf(doc.get("summary")) : "";
+        String normalized = (rawTitle + " " + rawSummary).replaceAll("[\\r\\n\\t]+", " ");
+        String text = com.hieu.edurepo.assistant.service.QueryNormalizationService.fold(normalized);
+        boolean isAdvanced = READING_ORDER_ADVANCED_PATTERN.matcher(text).find();
+        boolean isBeginner = READING_ORDER_BEGINNER_PATTERN.matcher(text).find();
+        if (isBeginner && !isAdvanced) {
             return 0;
         }
-        if (text.matches(".*\\b(nang cao|chuyen sau|advanced|microservices|security|architecture|enterprise|reference|performance)\\b.*")) {
+        if (isAdvanced) {
             return 2;
         }
         return 1;
@@ -2242,7 +2253,7 @@ public class AgentDeterministicTools {
 
     private static AgentToolHandler buildReviewLearningProgressHandler(
             LearningProfileService learningProfileService,
-            com.hieu.edurepo.assistant.mentor.LearningRoadmapService roadmapService,
+            Supplier<com.hieu.edurepo.assistant.mentor.LearningRoadmapService> roadmapServiceSupplier,
             com.hieu.edurepo.assistant.mentor.SkillGapAnalysisService skillGapService,
             com.hieu.edurepo.assistant.memory.MemoryConsolidationService memoryService) {
         ToolMetadata meta = new ToolMetadata(
@@ -2265,18 +2276,21 @@ public class AgentDeterministicTools {
             @Override public ToolMetadata metadata() { return meta; }
 
             @Override
-            @SuppressWarnings("unchecked")
             public ToolResult execute(Map<String, Object> args, ToolExecutionContext ctx) {
                 long t0 = System.nanoTime();
                 long userId = ctx.actorId();
                 boolean includeGaps = !Boolean.FALSE.equals(args.get("includeGaps"));
                 String requestedFocus = stringArg(args, "focusTopic", null);
 
+                int attemptedSources = 0;
+                int failedSources = 0;
+
                 String careerGoal = "";
                 String focusTopic = requestedFocus != null ? requestedFocus : "";
                 int hoursPerWeek = 6;
                 boolean hasProfile = false;
                 if (learningProfileService != null) {
+                    attemptedSources++;
                     try {
                         UserLearningProfileEntity prof = learningProfileService.getOrCreateProfile(userId);
                         if (prof != null) {
@@ -2290,20 +2304,31 @@ public class AgentDeterministicTools {
                             hasProfile = !careerGoal.isBlank() || !focusTopic.isBlank()
                                     || (prof.getMajor() != null && !prof.getMajor().isBlank());
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ex) {
+                        failedSources++;
+                    }
                 }
 
+                com.hieu.edurepo.assistant.mentor.LearningRoadmapService roadmapService = roadmapServiceSupplier != null
+                        ? roadmapServiceSupplier.get() : null;
                 Map<String, Object> activeRoadmap = null;
                 int roadmapPercent = 0;
+                int estimatedWeeks = 0;
                 String roadmapTitle = null;
                 String nextTaskTitle = null;
                 if (roadmapService != null) {
+                    attemptedSources++;
                     try {
                         activeRoadmap = roadmapService.getActiveRoadmapDetail(userId).orElse(null);
                         if (activeRoadmap != null) {
-                            roadmapTitle = String.valueOf(activeRoadmap.getOrDefault("title", "Lộ trình đang học"));
+                            Object rawTitle = activeRoadmap.get("title");
+                            roadmapTitle = (rawTitle != null && !String.valueOf(rawTitle).isBlank())
+                                    ? String.valueOf(rawTitle).strip() : "Lộ trình đang học";
                             if (activeRoadmap.get("progressPercent") instanceof Number n) {
                                 roadmapPercent = Math.max(0, Math.min(100, n.intValue()));
+                            }
+                            if (activeRoadmap.get("estimatedWeeks") instanceof Number w) {
+                                estimatedWeeks = Math.max(0, w.intValue());
                             }
                             if (activeRoadmap.get("phases") instanceof List<?> phases) {
                                 outer:
@@ -2324,39 +2349,59 @@ public class AgentDeterministicTools {
                                 }
                             }
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ex) {
+                        failedSources++;
+                    }
                 }
 
                 List<Map<String, Object>> skillRows = new ArrayList<>();
                 List<Map<String, Object>> weakSkills = new ArrayList<>();
                 if (skillGapService != null) {
+                    attemptedSources++;
                     try {
                         var skills = skillGapService.listSkills(userId);
-                        for (var sk : skills) {
-                            int score = sk.getLastScore() != null ? (int) Math.round(sk.getLastScore()) : 0;
-                            Map<String, Object> row = new LinkedHashMap<>();
-                            row.put("skillName", sk.getSkillName());
-                            row.put("level", sk.getLevel());
-                            row.put("scorePercent", score);
-                            row.put("evidenceSource", sk.getEvidenceSource());
-                            skillRows.add(row);
-                            if (includeGaps && score < 70) {
-                                weakSkills.add(row);
+                        if (skills != null) {
+                            for (var sk : skills) {
+                                if (sk == null || sk.getSkillName() == null || sk.getSkillName().isBlank()) continue;
+                                int score = sk.getLastScore() != null ? (int) Math.round(sk.getLastScore()) : 0;
+                                Map<String, Object> row = new LinkedHashMap<>();
+                                row.put("skillName", sk.getSkillName().strip());
+                                row.put("level", sk.getLevel() != null ? sk.getLevel() : "BEGINNER");
+                                row.put("scorePercent", score);
+                                row.put("evidenceSource", sk.getEvidenceSource() != null ? sk.getEvidenceSource() : "QUIZ");
+                                skillRows.add(row);
+                                if (includeGaps && score < 70) {
+                                    weakSkills.add(row);
+                                }
                             }
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ex) {
+                        failedSources++;
+                    }
                 }
 
                 String savedSchedule = null;
                 if (memoryService != null) {
+                    attemptedSources++;
                     try {
-                        for (var mem : memoryService.listActiveUserMemories(userId)) {
-                            if ("weekly_study_schedule".equals(mem.getMemoryKey()) && mem.getContent() != null) {
-                                savedSchedule = mem.getContent().strip();
-                                break;
+                        var memories = memoryService.listActiveUserMemories(userId);
+                        if (memories != null) {
+                            for (var mem : memories) {
+                                if (mem != null && "weekly_study_schedule".equals(mem.getMemoryKey()) && mem.getContent() != null) {
+                                    savedSchedule = mem.getContent().strip();
+                                    break;
+                                }
                             }
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ex) {
+                        failedSources++;
+                    }
+                }
+
+                if (attemptedSources > 0 && failedSources == attemptedSources) {
+                    return ToolResult.error(TOOL_REVIEW_LEARNING_PROGRESS, ToolStatus.ERROR, "DATABASE_UNAVAILABLE",
+                            "Không thể đọc dữ liệu tiến độ học tập từ cơ sở dữ liệu lúc này. Vui lòng thử lại sau.",
+                            elapsedMs(t0));
                 }
 
                 String effectiveTopic = !focusTopic.isBlank() ? focusTopic
@@ -2391,20 +2436,24 @@ public class AgentDeterministicTools {
                 } else {
                     md.append("\n> Bạn chưa có kết quả kiểm tra kỹ năng nào được ghi nhận. Hãy làm một bài kiểm tra nhanh 3 câu để hệ thống đo chính xác điểm mạnh/yếu của bạn.\n");
                 }
+                if (failedSources > 0) {
+                    md.append("\n> *Lưu ý: Một phần dữ liệu nền tạm thời không phản hồi nên báo cáo chỉ hiển thị các mục đã đọc thành công.*\n");
+                }
 
                 List<MentorDtos.StructuredBlock> blocks = new ArrayList<>();
-                if (activeRoadmap != null) {
-                    blocks.add(new MentorDtos.StructuredBlock("progress", roadmapTitle, Map.of(
-                            "roadmapTitle", roadmapTitle,
-                            "progressPercent", roadmapPercent,
-                            "hoursPerWeek", hoursPerWeek,
-                            "estimatedWeeks", activeRoadmap.getOrDefault("estimatedWeeks", 0)
-                    )));
+                if (activeRoadmap != null && roadmapTitle != null) {
+                    Map<String, Object> progressPayload = new LinkedHashMap<>();
+                    progressPayload.put("roadmapTitle", roadmapTitle);
+                    progressPayload.put("progressPercent", roadmapPercent);
+                    progressPayload.put("hoursPerWeek", hoursPerWeek);
+                    progressPayload.put("estimatedWeeks", estimatedWeeks);
+                    blocks.add(new MentorDtos.StructuredBlock("progress", roadmapTitle, progressPayload));
                 }
                 if (!skillRows.isEmpty()) {
-                    blocks.add(new MentorDtos.StructuredBlock("skill_chart", "Biểu đồ năng lực từ bài kiểm tra",
-                            Map.of("skills", skillRows,
-                                    "note", "Dữ liệu thực tế từ các lần đánh giá kỹ năng của bạn trên EduRepo.")));
+                    Map<String, Object> skillPayload = new LinkedHashMap<>();
+                    skillPayload.put("skills", skillRows);
+                    skillPayload.put("note", "Dữ liệu thực tế từ các lần đánh giá kỹ năng của bạn trên EduRepo.");
+                    blocks.add(new MentorDtos.StructuredBlock("skill_chart", "Biểu đồ năng lực từ bài kiểm tra", skillPayload));
                 }
 
                 List<Map<String, Object>> actions = new ArrayList<>();
@@ -2451,6 +2500,7 @@ public class AgentDeterministicTools {
                 out.put("skillCount", skillRows.size());
                 out.put("weakSkillCount", weakSkills.size());
                 out.put("hasSavedSchedule", savedSchedule != null);
+                out.put("partialSourcesFailed", failedSources);
                 out.put("markdown", md.toString().strip());
                 out.put("structuredBlocks", blocks);
                 return ToolResult.success(TOOL_REVIEW_LEARNING_PROGRESS, out, "DATABASE",

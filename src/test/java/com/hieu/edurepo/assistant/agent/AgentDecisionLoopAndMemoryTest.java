@@ -1036,4 +1036,107 @@ class AgentDecisionLoopAndMemoryTest {
             orchestrator.shutdown();
         }
     }
+
+    @Test
+    void reviewLearningProgressHandlesNullRoadmapFieldsAndReportsDbOutage() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        // Case A: Roadmap LinkedHashMap contains explicit null values for title & estimatedWeeks -> no NPE
+        var profiles = mock(LearningProfileService.class);
+        var cur = new UserLearningProfileEntity(21L);
+        cur.setCareerGoal("Java Backend");
+        cur.setHoursPerWeek(10);
+        when(profiles.getOrCreateProfile(21L)).thenReturn(cur);
+
+        var roadmapService = mock(com.hieu.edurepo.assistant.mentor.LearningRoadmapService.class);
+        Map<String, Object> roadmapWithNulls = new LinkedHashMap<>();
+        roadmapWithNulls.put("title", null);
+        roadmapWithNulls.put("estimatedWeeks", null);
+        roadmapWithNulls.put("progressPercent", 40);
+        when(roadmapService.getActiveRoadmapDetail(21L)).thenReturn(Optional.of(roadmapWithNulls));
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                null, null, null, null, null, null, profiles, () -> roadmapService, null, null,
+                () -> null, null, new LocalCalculationEngine(), gate, guard, mapper, null);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), new AgentToolRegistry(guard, handlers), guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+        try {
+            AgentOutcome out = orchestrator.execute(
+                    21L, Set.of(RoleName.USER), false, "sid-nullsafe", "req-ns1", null,
+                    "Xem tiến độ học tập của tôi", null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.COMPLETED, out.finalState());
+            var progressBlock = out.structuredBlocks().stream()
+                    .filter(b -> "progress".equals(b.type()))
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals("Lộ trình đang học", progressBlock.payload().get("roadmapTitle"));
+            assertEquals(0, progressBlock.payload().get("estimatedWeeks"));
+        } finally {
+            orchestrator.shutdown();
+        }
+
+        // Case B: All DB sources throw -> must fail with DATABASE_UNAVAILABLE instead of fake empty success
+        var failingProfiles = mock(LearningProfileService.class);
+        when(failingProfiles.getOrCreateProfile(22L)).thenThrow(new RuntimeException("MySQL connection lost"));
+        var failingRoadmap = mock(com.hieu.edurepo.assistant.mentor.LearningRoadmapService.class);
+        when(failingRoadmap.getActiveRoadmapDetail(22L)).thenThrow(new RuntimeException("MySQL connection lost"));
+
+        var failHandlers = AgentDeterministicTools.createDefaultHandlers(
+                null, null, null, null, null, null, failingProfiles, () -> failingRoadmap, null, null,
+                () -> null, null, new LocalCalculationEngine(), gate, guard, mapper, null);
+        var failOrchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), new AgentToolRegistry(guard, failHandlers), guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+        try {
+            AgentOutcome out = failOrchestrator.execute(
+                    22L, Set.of(RoleName.USER), false, "sid-dbdown", "req-db1", null,
+                    "Xem tiến độ học tập của tôi", null, List.of(), StreamListener.noop());
+            assertEquals(AgentState.FAILED, out.finalState());
+        } finally {
+            failOrchestrator.shutdown();
+        }
+    }
+
+    @Test
+    void multiDocumentSynthesisRanksMultilineSummariesAndResistsLongInputReDoS() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var gate = new AgentConfirmationGate(java.time.Clock.systemUTC());
+        var mapper = JsonMapper.builder().build();
+
+        var catalog = mock(CatalogSearchService.class);
+        var advancedDoc = new DocumentCardDto(502L, "Hệ thống phân tán",
+                "Dòng 1\nKiến trúc Microservices nâng cao và Spring Security\nDòng 3", "CNTT", "HTTT",
+                4.7, 9L, 200L, 90L, "2026-01-01", "/view/502", "");
+        var beginnerDoc = new DocumentCardDto(501L, "Lập trình Java",
+                "Chương 1\nGiáo trình nhập môn tư duy lập trình cơ bản cho người mới\nChương 2", "CNTT", "KHMT",
+                4.9, 18L, 420L, 180L, "2026-01-01", "/view/501", "");
+        when(catalog.search(any(DocumentSearchRequest.class), anyString(), any()))
+                .thenReturn(new DocumentSearchResponse(true, "Java", "SEARCH", "DATABASE", List.of(advancedDoc, beginnerDoc), 2));
+
+        var handlers = AgentDeterministicTools.createDefaultHandlers(
+                catalog, null, null, null, null, null, null, null,
+                new LocalCalculationEngine(), gate, guard, mapper, null);
+        var orchestrator = new BoundedAgentOrchestrator(
+                new AgentTaskPlanner(guard, config), new AgentToolRegistry(guard, handlers), guard,
+                new AgentArgumentValidator(), new AgentToolResultCache(), gate, config, null);
+        try {
+            String adversarialPrompt = "Hãy   tổng hợp   tài liệu   và lập đề cương ôn tập   ".repeat(6) + "về Java";
+            long startMs = System.currentTimeMillis();
+            AgentOutcome out = orchestrator.execute(
+                    25L, Set.of(RoleName.USER), false, "sid-ml", "req-ml1", null,
+                    adversarialPrompt, null, List.of(), StreamListener.noop());
+            long elapsed = System.currentTimeMillis() - startMs;
+            assertTrue(elapsed < 3_000L, "Topic extraction must not exhibit ReDoS, took " + elapsed + "ms");
+            assertTrue(out.finalState() == AgentState.COMPLETED || out.finalState() == AgentState.PARTIALLY_COMPLETED);
+            assertTrue(out.answerMarkdown().indexOf("/view/501") < out.answerMarkdown().indexOf("/view/502"),
+                    "Multiline beginner summary must still sort before multiline advanced summary");
+        } finally {
+            orchestrator.shutdown();
+        }
+    }
 }

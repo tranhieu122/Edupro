@@ -28,6 +28,24 @@ public class AgentTaskPlanner {
     private static final Pattern STATS_NUMBERS = Pattern.compile("-?\\d+(?:[.,]\\d+)?");
     private static final Pattern MULTI_OP_ARITHMETIC = Pattern.compile(
             "^[0-9.,+\\-*/×÷%^()\\s]+$");
+    private static final Pattern SYNTHESIS_LEAD_POLITE = Pattern.compile(
+            "(?iu)^(?:hãy|hay|giúp tôi|giup toi|cho tôi|cho toi)\\s+");
+    private static final Pattern SYNTHESIS_LEAD_VERB = Pattern.compile(
+            "(?iu)^(?:tổng hợp|tong hop|tóm tắt|tom tat|lập|lap|tạo|tao|xây dựng|xay dung)\\s+");
+    private static final Pattern SYNTHESIS_LEAD_NOUN = Pattern.compile(
+            "(?iu)^(?:đề cương ôn tập|đề cương ôn thi|đề cương|de cuong on tap|de cuong on thi|de cuong|nhiều tài liệu|nhieu tai lieu|đa tài liệu|da tai lieu|các tài liệu|cac tai lieu|tài liệu|tai lieu|học liệu|hoc lieu|study guide|exam guide)\\s*");
+    private static final Pattern SYNTHESIS_LEAD_CONJ = Pattern.compile(
+            "(?iu)^(?:và|va)\\s+(?:lập|lap|tạo|tao)\\s+(?:đề cương ôn tập|đề cương ôn thi|đề cương|de cuong on tap|de cuong on thi|de cuong)\\s*");
+    private static final Pattern SYNTHESIS_LEAD_PREP = Pattern.compile(
+            "(?iu)^(?:về|ve|cho|môn|mon|chủ đề|chu de)\\s+");
+    private static final Pattern SYNTHESIS_TRAIL_SCOPE = Pattern.compile(
+            "(?iu)\\s+(?:từ|tu|trong|ở|o)\\s+(?:kho(?:\\s+học liệu|\\s+tài liệu)?|EduRepo|nhiều tài liệu|các tài liệu)\\b.*$");
+    private static final Pattern SYNTHESIS_DEICTIC = Pattern.compile(
+            "(?iu)\\b(?:ở trên|vừa tìm|vừa rồi|này|đó)\\b");
+    private static final Pattern MULTI_DOC_SYNTHESIS_INTENT = Pattern.compile(
+            "\\b(tong hop (?:cac |nhieu |da )?(?:tai lieu|hoc lieu|giao trinh)|lap de cuong|tao de cuong|de cuong on (?:tap|thi)|tom tat (?:nhieu|cac|da) (?:tai lieu|hoc lieu)|study guide|exam guide)\\b");
+    private static final Pattern LEARNING_PROGRESS_INTENT = Pattern.compile(
+            "\\b(xem tien do hoc|tien do hoc tap|bao cao (?:tien do|hoc tap)|danh gia tien do|lo hong ky nang|toi dang yeu (?:phan|ky nang|mon) nao|diem manh diem yeu|toi (?:da )?hoc den dau|progress report)\\b");
 
     private final AgentPermissionGuard permissionGuard;
     private final AssistantProperties properties;
@@ -664,12 +682,16 @@ public class AgentTaskPlanner {
 
     private static String extractSynthesisTopic(String raw) {
         if (raw == null || raw.isBlank()) return "";
-        String s = raw.strip()
-                .replaceAll("(?iu)^(?:hãy|hay|giúp tôi|giup toi|cho tôi|cho toi)?\\s*(?:tổng\\s*hợp|tong\\s*hop|tóm\\s*tắt|tom\\s*tat|lập|lap|tạo|tao|xây\\s*dựng|xay\\s*dung)?\\s*(?:đề\\s*cương\\s*(?:ôn\\s*(?:tập|thi))?|de\\s*cuong\\s*(?:on\\s*(?:tap|thi))?|nhiều\\s*tài\\s*liệu|nhieu\\s*tai\\s*lieu|đa\\s*tài\\s*liệu|da\\s*tai\\s*lieu|các\\s*tài\\s*liệu|cac\\s*tai\\s*lieu|tài\\s*liệu|tai\\s*lieu|học\\s*liệu|hoc\\s*lieu|study\\s*guide|exam\\s*guide)?\\s*(?:và\\s*lập\\s*đề\\s*cương\\s*(?:ôn\\s*(?:tập|thi))?)?\\s*(?:về|ve|cho|môn|mon|chủ\\s*đề|chu\\s*de)?\\s*", "")
-                .replaceAll("(?iu)\\s+(?:từ|tu|trong|ở|o)\\s+(?:kho(?:\\s+học\\s+liệu|\\s+tài\\s+liệu)?|EduRepo|nhiều\\s+tài\\s+liệu|các\\s+tài\\s+liệu).*$", "")
-                .replaceAll("(?iu)\\b(?:ở\\s+trên|vừa\\s+tìm|vừa\\s+rồi|này|đó)\\b", "")
-                .replaceAll("[.,;?!]+$", "")
-                .strip();
+        String s = raw.length() > 260 ? raw.substring(0, 260) : raw;
+        s = s.replaceAll("\\s+", " ").strip();
+        s = SYNTHESIS_LEAD_POLITE.matcher(s).replaceFirst("").strip();
+        s = SYNTHESIS_LEAD_VERB.matcher(s).replaceFirst("").strip();
+        s = SYNTHESIS_LEAD_NOUN.matcher(s).replaceFirst("").strip();
+        s = SYNTHESIS_LEAD_CONJ.matcher(s).replaceFirst("").strip();
+        s = SYNTHESIS_LEAD_PREP.matcher(s).replaceFirst("").strip();
+        s = SYNTHESIS_TRAIL_SCOPE.matcher(s).replaceFirst("").strip();
+        s = SYNTHESIS_DEICTIC.matcher(s).replaceAll("").replaceAll("\\s+", " ").strip();
+        s = s.replaceAll("[.,;?!]+$", "").strip();
         return s.length() > 80 ? s.substring(0, 80).strip() : s;
     }
 
@@ -944,12 +966,14 @@ public class AgentTaskPlanner {
     private static boolean isMultiDocSynthesisRequest(String folded) {
         if (folded == null || folded.isBlank()) return false;
         if (studyMonths(folded) > 0) return false;
-        return folded.matches(".*\\b(tong\\s+hop\\s+(?:cac\\s+|nhieu\\s+|da\\s+)?(?:tai\\s+lieu|hoc\\s+lieu|giao\\s+trinh)|lap\\s+de\\s+cuong|tao\\s+de\\s+cuong|de\\s+cuong\\s+on\\s+(?:tap|thi)|tom\\s+tat\\s+(?:nhieu|cac|da)\\s+(?:tai\\s+lieu|hoc\\s+lieu)|study\\s+guide|exam\\s+guide)\\b.*");
+        String norm = folded.replaceAll("\\s+", " ");
+        return MULTI_DOC_SYNTHESIS_INTENT.matcher(norm).find();
     }
 
     private static boolean isLearningProgressReviewRequest(String folded) {
         if (folded == null || folded.isBlank()) return false;
-        return folded.matches(".*\\b(xem\\s+tien\\s+do\\s+hoc|tien\\s+do\\s+hoc\\s+tap|bao\\s+cao\\s+(?:tien\\s+do|hoc\\s+tap)|danh\\s+gia\\s+tien\\s+do|lo\\s+hong\\s+ky\\s+nang|toi\\s+dang\\s+yeu\\s+(?:phan|ky\\s+nang|mon)\\s+nao|diem\\s+manh\\s+diem\\s+yeu|toi\\s+(?:da\\s+)?hoc\\s+den\\s+dau|progress\\s+report)\\b.*");
+        String norm = folded.replaceAll("\\s+", " ");
+        return LEARNING_PROGRESS_INTENT.matcher(norm).find();
     }
 
     private static boolean isLearningProfileRecommendationRequest(String folded) {
