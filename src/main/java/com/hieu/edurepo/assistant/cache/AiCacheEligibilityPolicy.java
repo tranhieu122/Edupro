@@ -158,7 +158,9 @@ public class AiCacheEligibilityPolicy {
                 || code.contains("REFUSED") || code.contains("TIMEOUT") || code.contains("FALLBACK_EMPTY")
                 || code.contains("SELF_RAG_UNSUPPORTED") || code.contains("SELF_RAG_INSUFFICIENT")
                 || code.contains("SELF_RAG_CONTRADICTORY") || code.contains("INSUFFICIENT_CONTEXT")
-                || code.contains("UNSUPPORTED")
+                || code.contains("UNSUPPORTED") || code.contains("BLOCK")
+                || code.contains("SAVED_LIBRARY") || code.contains("MENTOR")
+                || code.contains("RATE_LIMITED") || code.contains("OUT_OF_SCOPE")
                 || code.contains("USER_WORKFLOW") || code.contains("OPERATIONAL")
                 || code.contains("ADMIN_") || code.contains("CATALOG_") || code.contains("MCP_")
                 || code.contains("SMALL_TALK")) {
@@ -183,7 +185,8 @@ public class AiCacheEligibilityPolicy {
             return EligibilityResult.reject("ADMIN_INVENTORY_NOT_CACHEABLE");
         }
         String source = answer.source() == null ? "" : answer.source().toUpperCase(Locale.ROOT);
-        if ("MCP".equals(source) || "DATABASE".equals(source)) {
+        if ("MCP".equals(source) || "DATABASE".equals(source)
+                || "MENTOR".equals(source) || "HISTORY".equals(source) || "POLICY".equals(source)) {
             return EligibilityResult.reject("LIVE_SYSTEM_DATA_NOT_CACHEABLE:" + source);
         }
         boolean isWebResult = source.contains("WEB") || source.contains("HYBRID");
@@ -193,9 +196,10 @@ public class AiCacheEligibilityPolicy {
                 ? AiResponseCacheEntity.SCOPE_ADMIN_WEB
                 : questionEligibility.accessScope();
 
-        // If a non-admin somehow produced a web-tagged result, never store it in public scope
-        if (isWebResult && !AiResponseCacheEntity.SCOPE_ADMIN_WEB.equals(questionEligibility.accessScope())) {
-            return EligibilityResult.reject("WEB_SCOPE_MISMATCH");
+        // If a non-admin somehow produced a web-tagged or Internet-academic result,
+        // NEVER store it into PUBLIC_SHARED (which serves REPOSITORY-only queries).
+        if ((isWebResult || isAcademicWebResult) && !AiResponseCacheEntity.SCOPE_ADMIN_WEB.equals(questionEligibility.accessScope())) {
+            return EligibilityResult.reject(isAcademicWebResult ? "ACADEMIC_WEB_SCOPE_MISMATCH" : "WEB_SCOPE_MISMATCH");
         }
 
         // Also check whether all referenced sources are safe (no unverified/error URLs)

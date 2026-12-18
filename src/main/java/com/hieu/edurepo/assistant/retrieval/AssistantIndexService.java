@@ -390,19 +390,40 @@ public class AssistantIndexService {
                 skipped, algorithm, List.copyOf(queuedDocumentIds));
     }
 
+    public record CorpusSnapshot(IndexCorpusSummary summary, Map<String, Object> diagnostics) {}
+
     public IndexCorpusSummary corpusSummary() {
+        return corpusSnapshot().summary();
+    }
+
+    /**
+     * Read-only diagnostic breakdown explaining why published documents are flagged as stale/degraded
+     * (e.g., partialContentReady large PDFs vs fingerprint mismatch vs missing/failed indexes).
+     */
+    public Map<String, Object> corpusDiagnostics() {
+        return corpusSnapshot().diagnostics();
+    }
+
+    /**
+     * Single-pass read-only corpus audit computing both {@link IndexCorpusSummary} and diagnostic breakdown
+     * without duplicating per-document DB/fingerprint queries.
+     */
+    public CorpusSnapshot corpusSnapshot() {
         String algorithm = algorithm(properties);
         boolean hybridRequired = isHybridEmbeddingRequired();
         List<Long> publishedIds = store.query("select id from documents where status='PUBLISHED' order by id",
                 (r, n) -> r.getLong("id"));
         long ready = 0, processing = 0, queued = 0, failed = 0, staleOrUnindexed = 0, hybridReady = 0,
                 keywordFallback = 0;
+        long partialContentReady = 0, emptyChunkReady = 0, fingerprintMismatch = 0,
+                algorithmOrEmbeddingMismatch = 0, neverIndexed = 0, previousFailed = 0, accessError = 0;
         for (long docId : publishedIds) {
             DocumentInfo doc;
             try {
                 doc = access.document(docId);
             } catch (AssistantFailure e) {
                 staleOrUnindexed++;
+                accessError++;
                 continue;
             }
             if (hasProcessingIndex(docId)) {
@@ -417,6 +438,7 @@ public class AssistantIndexService {
                         "select * from assistant_indexes where document_id=? and fingerprint=? and scope_type='PUBLIC' and status='READY' and partial_content=false and chunk_count>0 and algorithm like ? order by created_at desc limit 1",
                         AssistantStore.INDEX, docId, doc.fingerprint(), ALGORITHM_PREFIX + "%");
                 if (!legacyV4.isEmpty()) {
+                    algorithmOrEmbeddingMismatch++;
                     if (hybridRequired) {
                         staleOrUnindexed++;
                         keywordFallback++;
@@ -426,6 +448,21 @@ public class AssistantIndexService {
                     }
                     continue;
                 }
+                var anyPublic = store.query(
+                        "select * from assistant_indexes where document_id=? and scope_type='PUBLIC' order by created_at desc limit 1",
+                        AssistantStore.INDEX, docId);
+                if (anyPublic.isEmpty()) {
+                    neverIndexed++;
+                } else {
+                    Index prev = anyPublic.getFirst();
+                    if ("INDEX_FAILED".equals(prev.status()) || "FAILED".equals(prev.status())) {
+                        previousFailed++;
+                    } else if (!Objects.equals(prev.fingerprint(), doc.fingerprint())) {
+                        fingerprintMismatch++;
+                    } else {
+                        algorithmOrEmbeddingMismatch++;
+                    }
+                }
                 staleOrUnindexed++;
                 continue;
             }
@@ -434,21 +471,31 @@ public class AssistantIndexService {
                 case "READY" -> {
                     if (latest.partialContent() || latest.chunkCount() <= 0) {
                         staleOrUnindexed++;
+                        if (latest.chunkCount() > 0 && latest.partialContent()) {
+                            partialContentReady++;
+                        } else {
+                            emptyChunkReady++;
+                        }
                     } else if (hasCompatibleEmbedding(latest)) {
                         ready++;
                         hybridReady++;
                     } else if (hybridRequired) {
                         staleOrUnindexed++;
                         keywordFallback++;
+                        algorithmOrEmbeddingMismatch++;
                     } else {
                         ready++;
                         keywordFallback++;
+                        algorithmOrEmbeddingMismatch++;
                     }
                 }
                 case "PROCESSING" -> processing++;
                 case "QUEUED" -> queued++;
                 case "INDEX_FAILED", "FAILED" -> failed++;
-                default -> staleOrUnindexed++;
+                default -> {
+                    staleOrUnindexed++;
+                    algorithmOrEmbeddingMismatch++;
+                }
             }
         }
         String overall;
@@ -460,8 +507,21 @@ public class AssistantIndexService {
             overall = "DEGRADED";
         else
             overall = "READY";
-        return new IndexCorpusSummary(overall, algorithm, publishedIds.size(), ready, processing, queued, failed,
-                staleOrUnindexed, hybridReady, keywordFallback);
+        IndexCorpusSummary summary = new IndexCorpusSummary(overall, algorithm, publishedIds.size(), ready, processing,
+                queued, failed, staleOrUnindexed, hybridReady, keywordFallback);
+        Map<String, Object> diag = new LinkedHashMap<>();
+        diag.put("publishedTotal", publishedIds.size());
+        diag.put("fullReady", ready);
+        diag.put("partialContentReady", partialContentReady);
+        diag.put("emptyChunkReady", emptyChunkReady);
+        diag.put("searchableReadyTotal", ready + partialContentReady);
+        diag.put("fingerprintMismatch", fingerprintMismatch);
+        diag.put("algorithmOrEmbeddingMismatch", algorithmOrEmbeddingMismatch);
+        diag.put("neverIndexed", neverIndexed);
+        diag.put("previousFailed", previousFailed);
+        diag.put("failed", failed);
+        diag.put("accessError", accessError);
+        return new CorpusSnapshot(summary, diag);
     }
 
     public boolean hasProcessingIndex(long documentId) {

@@ -216,6 +216,22 @@ public class QuestionNormalizer {
             String promptVersion,
             String modelVersion
     ) {
+        return buildCompositeCacheKey(
+                questionHash, accessScope, intent, language,
+                knowledgeVersion, promptVersion, modelVersion, ""
+        );
+    }
+
+    public String buildCompositeCacheKey(
+            String questionHash,
+            String accessScope,
+            String intent,
+            String language,
+            String knowledgeVersion,
+            String promptVersion,
+            String modelVersion,
+            String embeddingVersion
+    ) {
         String joined = String.join("|",
                 safe(questionHash),
                 safe(accessScope),
@@ -223,7 +239,8 @@ public class QuestionNormalizer {
                 safe(language),
                 safe(knowledgeVersion),
                 safe(promptVersion),
-                safe(modelVersion));
+                safe(modelVersion),
+                safe(embeddingVersion));
         return sha256(joined);
     }
 

@@ -75,6 +75,7 @@ public class AiResponseCacheService {
     public record CachedPayload(
             Long cacheId,
             String cacheKey,
+            String questionHash,
             String originalQuestion,
             String normalizedQuestion,
             String answerMarkdown,
@@ -89,6 +90,8 @@ public class AiResponseCacheService {
             String knowledgeVersion,
             String promptVersion,
             String modelVersion,
+            String embeddingModel,
+            int embeddingDimension,
             int estimatedInputTokens,
             int estimatedOutputTokens,
             LocalDateTime expiresAt,
@@ -115,6 +118,20 @@ public class AiResponseCacheService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.hieu.edurepo.assistant.security.agent.SecurityAgentService securityAgent;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.retrieval.EmbeddingService retrievalEmbeddingService;
+
+    private String activeEmbeddingVersion() {
+        String cacheEmb = (embeddingService.modelName() == null ? "local" : embeddingService.modelName().trim())
+                + ":" + embeddingService.dimension();
+        if (retrievalEmbeddingService != null) {
+            String retModel = retrievalEmbeddingService.activeModel();
+            int retDims = retrievalEmbeddingService.activeDimensions();
+            return cacheEmb + "|rag:" + (retModel == null ? "" : retModel.trim()) + ":" + retDims;
+        }
+        return cacheEmb;
+    }
 
     private volatile Cache<String, CachedPayload> l1Cache;
     private final AtomicBoolean semanticIndexHydrated = new AtomicBoolean(false);
@@ -201,9 +218,11 @@ public class AiResponseCacheService {
         }
 
         String accessScope = eligibility.accessScope();
+        String embeddingVersion = activeEmbeddingVersion();
         String compositeKey = normalizer.buildCompositeCacheKey(
                 qHash, accessScope, intent, constraints.language(),
-                properties.getKnowledgeVersion(), properties.getPromptVersion(), properties.getModelVersion()
+                properties.getKnowledgeVersion(), properties.getPromptVersion(), properties.getModelVersion(),
+                embeddingVersion
         );
 
         LocalDateTime now = LocalDateTime.now();
@@ -213,7 +232,7 @@ public class AiResponseCacheService {
             try {
                 CachedPayload l1 = l1Cache.getIfPresent(compositeKey);
                 if (l1 != null) {
-                    if (!verifyAccessAndFreshness(l1, req.isAdmin(), now)) {
+                    if (!verifyAccessAndFreshness(l1, req.isAdmin(), accessScope, now)) {
                         l1Cache.invalidate(compositeKey);
                     } else {
                         long ms = elapsedMs(startNs);
@@ -242,7 +261,7 @@ public class AiResponseCacheService {
                         evictFromMemory(entity.getId(), entity.getCacheKey());
                     } else {
                         CachedPayload payload = toPayload(entity);
-                        if (verifyAccessAndFreshness(payload, req.isAdmin(), now)) {
+                        if (verifyAccessAndFreshness(payload, req.isAdmin(), accessScope, now)) {
                             promoteToL1Safely(payload);
                             indexVectorSafely(entity);
                             long ms = elapsedMs(startNs);
@@ -277,8 +296,9 @@ public class AiResponseCacheService {
 
                 if (queryVec != null) {
                     String pKey = vectorIndex.partitionKey(
-                            accessScope, constraints.language(),
-                            properties.getKnowledgeVersion(), properties.getPromptVersion(), properties.getModelVersion()
+                            accessScope, constraints.language(), intent,
+                            properties.getKnowledgeVersion(), properties.getPromptVersion(), properties.getModelVersion(),
+                            embeddingVersion
                     );
                     long vecStart = System.nanoTime();
                     Optional<SemanticVectorIndex.SearchCandidate> bestOpt = vectorIndex.findBestMatch(
@@ -290,7 +310,7 @@ public class AiResponseCacheService {
                         Optional<AiResponseCacheEntity> entityOpt = cacheRepository.findById(best.cacheId());
                         if (entityOpt.isPresent() && entityOpt.get().isActiveAt(now) && isQualityAcceptable(entityOpt.get())) {
                             CachedPayload payload = toPayload(entityOpt.get());
-                            if (verifyAccessAndFreshness(payload, req.isAdmin(), now)) {
+                            if (verifyAccessAndFreshness(payload, req.isAdmin(), accessScope, now)) {
                                 promoteToL1Safely(payload);
                                 long ms = elapsedMs(startNs);
                                 onCacheHit(payload, "SEMANTIC", "L3_SEMANTIC", best.similarity(), ms);
@@ -319,14 +339,14 @@ public class AiResponseCacheService {
      * Store a verified AI answer into L2 MySQL, L1 Caffeine, and L3 Semantic Index.
      * Never throws to caller — cache write failures are logged and metered only.
      */
-    public void store(
+    public boolean store(
             LookupRequest req,
             LookupOutcome priorLookup,
             AssistantData.GlobalAnswer answer,
             long generationLatencyMs
     ) {
         if (!properties.isEnabled() || priorLookup == null || priorLookup.eligibility() == null) {
-            return;
+            return false;
         }
         try {
             var writeCheck = eligibilityPolicy.evaluateAnswerForWrite(answer, priorLookup.eligibility());
@@ -336,13 +356,13 @@ public class AiResponseCacheService {
                         answer != null ? answer.intent() : "UNKNOWN",
                         priorLookup.constraints() != null ? priorLookup.constraints().topic() : null,
                         priorLookup.eligibility().accessScope(), null, generationLatencyMs, 0, 0, true);
-                return;
+                return false;
             }
             if (securityAgent != null && answer != null
                     && !securityAgent.validateCacheWrite("cache-write", writeCheck.accessScope(),
                     answer.answer(), req.hasPrivateAttachment())) {
                 metrics.recordRejected("WRITE", "SECURITY_AGENT_DLP_BLOCK");
-                return;
+                return false;
             }
 
             String accessScope = writeCheck.accessScope();
@@ -356,10 +376,12 @@ public class AiResponseCacheService {
             String qHash = priorLookup.questionHash() != null
                     ? priorLookup.questionHash()
                     : normalizer.buildQuestionHash(norm);
+            String embeddingVersion = activeEmbeddingVersion();
 
             String compositeKey = normalizer.buildCompositeCacheKey(
                     qHash, accessScope, intent, constraints.language(),
-                    properties.getKnowledgeVersion(), properties.getPromptVersion(), properties.getModelVersion()
+                    properties.getKnowledgeVersion(), properties.getPromptVersion(), properties.getModelVersion(),
+                    embeddingVersion
             );
 
             float[] vec = null;
@@ -425,13 +447,15 @@ public class AiResponseCacheService {
             if (vec != null) {
                 vectorIndex.upsert(new SemanticVectorIndex.IndexedVector(
                         saved.getId(), saved.getCacheKey(), saved.getAccessScope(), saved.getLanguage(),
-                        saved.getKnowledgeVersion(), saved.getPromptVersion(), saved.getModelVersion(),
-                        saved.getExpiresAt(), vec, constraints
+                        saved.getIntent(), saved.getKnowledgeVersion(), saved.getPromptVersion(),
+                        saved.getModelVersion(), embeddingVersion, saved.getExpiresAt(), vec, constraints
                 ));
             }
+            return true;
         } catch (Exception ex) {
             metrics.recordWriteFailed(ex.getClass().getSimpleName());
             log.warn("AI cache write failed gracefully: {}", ex.getClass().getSimpleName());
+            return false;
         }
     }
 
@@ -483,9 +507,11 @@ public class AiResponseCacheService {
 
             QuestionNormalizer.SemanticConstraints constraints = normalizer.extractConstraints(req.rawQuestion());
             String accessScope = eligibility.accessScope();
+            String intent = (req.intentHint() == null || req.intentHint().isBlank()) ? "GLOBAL_CHAT" : req.intentHint().trim();
             String pKey = vectorIndex.partitionKey(
-                    accessScope, constraints.language(),
-                    properties.getKnowledgeVersion(), properties.getPromptVersion(), properties.getModelVersion());
+                    accessScope, constraints.language(), intent,
+                    properties.getKnowledgeVersion(), properties.getPromptVersion(), properties.getModelVersion(),
+                    activeEmbeddingVersion());
             double refMin = memoryProperties != null
                     ? Math.min(properties.getCandidateThreshold(), memoryProperties.getSemanticReferenceThreshold())
                     : properties.getCandidateThreshold();
@@ -499,7 +525,7 @@ public class AiResponseCacheService {
             AiResponseCacheEntity e = entityOpt.get();
             if (!isQualityAcceptable(e)) return Optional.empty();
             CachedPayload payload = toPayload(e);
-            if (!verifyAccessAndFreshness(payload, req.isAdmin(), now)) return Optional.empty();
+            if (!verifyAccessAndFreshness(payload, req.isAdmin(), accessScope, now)) return Optional.empty();
 
             String md = payload.answerMarkdown() == null ? "" : payload.answerMarkdown().trim();
             String excerpt = md.length() > 900 ? md.substring(0, 900) + "…" : md;
@@ -673,8 +699,12 @@ public class AiResponseCacheService {
 
     // ---- Internal helpers ----
 
-    private boolean verifyAccessAndFreshness(CachedPayload payload, boolean isAdmin, LocalDateTime now) {
+    private boolean verifyAccessAndFreshness(CachedPayload payload, boolean isAdmin, String expectedScope, LocalDateTime now) {
         if (payload == null) return false;
+        if (expectedScope != null && !expectedScope.isBlank() && !Objects.equals(expectedScope, payload.accessScope())) {
+            metrics.recordPermissionDenied(payload.cacheId(), "SCOPE_MISMATCH");
+            return false;
+        }
         if ("ADVICE_INCOMPLETE".equals(com.hieu.edurepo.assistant.service.AdminWebResearchService.adviceCode(payload.answerMarkdown(), "OK"))) {
             invalidateByIdSafely(payload.cacheId(), "INCOMPLETE_ADVICE");
             return false;
@@ -690,10 +720,26 @@ public class AiResponseCacheService {
                     payload.intent(), payload.topic(), payload.accessScope(), null, 0L, 0, 0, false);
             return false;
         }
-        // Check version stamps
+        // Check version stamps (fail-closed on embeddingModel, embeddingDimension, AND full composite key incl. RAG embedding version)
         if (!Objects.equals(properties.getKnowledgeVersion(), payload.knowledgeVersion())
                 || !Objects.equals(properties.getPromptVersion(), payload.promptVersion())
-                || !Objects.equals(properties.getModelVersion(), payload.modelVersion())) {
+                || !Objects.equals(properties.getModelVersion(), payload.modelVersion())
+                || !Objects.equals(embeddingService.modelName(), payload.embeddingModel())
+                || payload.embeddingDimension() != embeddingService.dimension()) {
+            return false;
+        }
+        String effectiveIntent = (payload.intent() == null || payload.intent().isBlank()) ? "GLOBAL_CHAT" : payload.intent().trim();
+        String expectedCompositeKey = normalizer.buildCompositeCacheKey(
+                payload.questionHash(),
+                payload.accessScope(),
+                effectiveIntent,
+                payload.language(),
+                properties.getKnowledgeVersion(),
+                properties.getPromptVersion(),
+                properties.getModelVersion(),
+                activeEmbeddingVersion()
+        );
+        if (!Objects.equals(expectedCompositeKey, payload.cacheKey())) {
             return false;
         }
         // Verify all referenced documents are still PUBLISHED
@@ -796,13 +842,14 @@ public class AiResponseCacheService {
         return new CachedPayload(
                 e.getId(),
                 e.getCacheKey(),
+                e.getQuestionHash(),
                 e.getOriginalQuestion(),
                 e.getNormalizedQuestion(),
                 fullPayload.answer(),
                 fullPayload.sources(),
                 fullPayload.documents(),
                 fullPayload,
-                fullPayload.intent(),
+                (e.getIntent() != null && !e.getIntent().isBlank()) ? e.getIntent().trim() : "GLOBAL_CHAT",
                 e.getTopic(),
                 e.getLanguage(),
                 e.getAccessScope(),
@@ -810,6 +857,8 @@ public class AiResponseCacheService {
                 e.getKnowledgeVersion(),
                 e.getPromptVersion(),
                 e.getModelVersion(),
+                e.getEmbeddingModel(),
+                e.getEmbeddingDimension(),
                 e.getEstimatedInputTokens(),
                 e.getEstimatedOutputTokens(),
                 e.getExpiresAt(),
@@ -864,6 +913,26 @@ public class AiResponseCacheService {
     private boolean indexVectorSafely(AiResponseCacheEntity e) {
         if (e == null || e.getId() == null) return false;
         try {
+            // Fail closed: never hydrate entries from a different L3 or RAG embedding version, prompt, model, or knowledge version
+            if (!Objects.equals(embeddingService.modelName(), e.getEmbeddingModel())
+                    || e.getEmbeddingDimension() != embeddingService.dimension()) {
+                return false;
+            }
+            String effectiveIntent = (e.getIntent() != null && !e.getIntent().isBlank()) ? e.getIntent().trim() : "GLOBAL_CHAT";
+            String embVersion = activeEmbeddingVersion();
+            String expectedKey = normalizer.buildCompositeCacheKey(
+                    e.getQuestionHash(),
+                    e.getAccessScope(),
+                    effectiveIntent,
+                    e.getLanguage(),
+                    properties.getKnowledgeVersion(),
+                    properties.getPromptVersion(),
+                    properties.getModelVersion(),
+                    embVersion
+            );
+            if (!Objects.equals(expectedKey, e.getCacheKey())) {
+                return false;
+            }
             float[] vec = embeddingService.decodeVector(e.getEmbeddingVector());
             if (vec == null || vec.length != embeddingService.dimension()) {
                 vec = embeddingService.embed(e.getOriginalQuestion());
@@ -871,8 +940,8 @@ public class AiResponseCacheService {
             QuestionNormalizer.SemanticConstraints constraints = normalizer.extractConstraints(e.getOriginalQuestion());
             vectorIndex.upsert(new SemanticVectorIndex.IndexedVector(
                     e.getId(), e.getCacheKey(), e.getAccessScope(), e.getLanguage(),
-                    e.getKnowledgeVersion(), e.getPromptVersion(), e.getModelVersion(),
-                    e.getExpiresAt(), vec, constraints
+                    effectiveIntent, e.getKnowledgeVersion(), e.getPromptVersion(),
+                    e.getModelVersion(), embVersion, e.getExpiresAt(), vec, constraints
             ));
             return true;
         } catch (Exception ex) {

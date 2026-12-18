@@ -19,13 +19,32 @@ public class SemanticVectorIndex {
             String cacheKey,
             String accessScope,
             String language,
+            String intent,
             String knowledgeVersion,
             String promptVersion,
             String modelVersion,
+            String embeddingVersion,
             LocalDateTime expiresAt,
             float[] vector,
             QuestionNormalizer.SemanticConstraints constraints
-    ) {}
+    ) {
+        public IndexedVector(
+                Long cacheId,
+                String cacheKey,
+                String accessScope,
+                String language,
+                String knowledgeVersion,
+                String promptVersion,
+                String modelVersion,
+                LocalDateTime expiresAt,
+                float[] vector,
+                QuestionNormalizer.SemanticConstraints constraints
+        ) {
+            this(cacheId, cacheKey, accessScope, language, "GLOBAL_CHAT",
+                    knowledgeVersion, promptVersion, modelVersion, "",
+                    expiresAt, vector, constraints);
+        }
+    }
 
     public record SearchCandidate(Long cacheId, String cacheKey, double similarity) {}
 
@@ -46,14 +65,27 @@ public class SemanticVectorIndex {
     }
 
     public String partitionKey(String accessScope, String language, String knowledgeVersion, String promptVersion, String modelVersion) {
+        return partitionKey(accessScope, language, "GLOBAL_CHAT", knowledgeVersion, promptVersion, modelVersion, "");
+    }
+
+    public String partitionKey(
+            String accessScope,
+            String language,
+            String intent,
+            String knowledgeVersion,
+            String promptVersion,
+            String modelVersion,
+            String embeddingVersion
+    ) {
         return String.join("|",
-                safe(accessScope), safe(language), safe(knowledgeVersion), safe(promptVersion), safe(modelVersion));
+                safe(accessScope), safe(language), safe(intent),
+                safe(knowledgeVersion), safe(promptVersion), safe(modelVersion), safe(embeddingVersion));
     }
 
     public void upsert(IndexedVector entry) {
         if (entry == null || entry.cacheId() == null || entry.vector() == null) return;
-        String pKey = partitionKey(entry.accessScope(), entry.language(),
-                entry.knowledgeVersion(), entry.promptVersion(), entry.modelVersion());
+        String pKey = partitionKey(entry.accessScope(), entry.language(), entry.intent(),
+                entry.knowledgeVersion(), entry.promptVersion(), entry.modelVersion(), entry.embeddingVersion());
 
         // If cacheId moved partitions, clean old one
         String prevPartition = idToPartition.put(entry.cacheId(), pKey);
