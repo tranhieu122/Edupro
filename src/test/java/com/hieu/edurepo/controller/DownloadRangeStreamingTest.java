@@ -23,6 +23,29 @@ import static org.mockito.Mockito.*;
 class DownloadRangeStreamingTest {
 
     @Test
+    void replacingDocumentWithSameLengthInvalidatesCachedView() {
+        DocumentService documents = mock(DocumentService.class);
+        FileStorageService storage = mock(FileStorageService.class);
+        var controller = new DownloadController(documents, storage);
+        var doc = new Document();
+        doc.setId(42L);
+        doc.setStatus(DocumentStatus.PUBLISHED);
+        doc.setFileName("QA_VERIFY_lecture.pdf");
+        doc.setFilePath("QA_VERIFY_first.pdf");
+        when(documents.findById(42L)).thenReturn(doc);
+        when(storage.load(doc.getFilePath())).thenReturn(new ByteArrayResource(new byte[]{1}));
+        String tag = controller.view(42L, new HttpHeaders()).getHeaders().getETag();
+
+        doc.setFilePath("QA_VERIFY_second.pdf");
+        when(storage.load(doc.getFilePath())).thenReturn(new ByteArrayResource(new byte[]{2}));
+        var conditional = new HttpHeaders();
+        conditional.setIfNoneMatch(tag);
+        var updated = controller.view(42L, conditional);
+        assertEquals(200, updated.getStatusCode().value());
+        assertNotEquals(tag, updated.getHeaders().getETag());
+    }
+
+    @Test
     @DisplayName("/view/{id} hỗ trợ Accept-Ranges, ETag, 206 Partial Content, 304 Not Modified và 416 Range Not Satisfiable")
     void viewSupportsRange206Etag304AndInvalid416() {
         DocumentService documentService = mock(DocumentService.class);

@@ -326,6 +326,15 @@ public class DocumentRetrievalService {
 
     /** Tìm trên các generation READY hiện hành; dùng cho widget không có ô chọn tài liệu. */
     public Context retrieveAny(String question,String recentQuestion) {
+        return retrieveAny(question, recentQuestion, Set.of());
+    }
+
+    public Context retrieveReferenced(String question, List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return new Context(List.of(), "", false, "REFERENCE_EMPTY");
+        return retrieveAny(question, "", Set.copyOf(ids));
+    }
+
+    private Context retrieveAny(String question, String recentQuestion, Set<Long> referencedIds) {
         com.hieu.edurepo.assistant.provider.AssistantWorkflowBudget.checkActive();
         long startedNanos = System.nanoTime();
         long deadlineNanos = startedNanos + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(properties.getRetrievalTimeoutMillis());
@@ -333,13 +342,13 @@ public class DocumentRetrievalService {
         var plan = effectivePlanner().plan(question, false, adminReq);
         String lexicalQuestion = DocumentChunker.canonicalTopicQuery(plan.normalized().normalizedQuery());
         String historyQuestion = isFollowUp(question) ? nullToEmpty(recentQuestion) : "";
-        var candidateResult=candidateIndexesWithStats(lexicalQuestion);
+        var candidateResult = referencedIds.isEmpty() ? candidateIndexesWithStats(lexicalQuestion) : referencedIndexes(referencedIds);
         var current=new ArrayList<>(candidateResult.current());
         var documentIds = new HashMap<String, Long>();
         current.forEach(index -> documentIds.put(index.id(), index.documentId()));
         int staleRejected=candidateResult.staleRejected();
         // For Level 3 multi-step/multi-doc queries, also discover candidate indexes matching decomposed sub-queries
-        if (plan.subQueries().size() > 1 && System.nanoTime() < deadlineNanos) {
+        if (referencedIds.isEmpty() && plan.subQueries().size() > 1 && System.nanoTime() < deadlineNanos) {
             Set<String> existingIdx = new HashSet<>(documentIds.keySet());
             for (String sq : plan.subQueries()) {
                 if (System.nanoTime() >= deadlineNanos) break;
@@ -391,7 +400,7 @@ public class DocumentRetrievalService {
             var correction = correctSpelling(lexicalQuestion, null, deadlineNanos);
             if (correction.isPresent() && System.nanoTime() < deadlineNanos) {
                 var corrected = correction.get();
-                var correctedCandidates = candidateIndexesWithStats(corrected.question());
+                var correctedCandidates = referencedIds.isEmpty() ? candidateIndexesWithStats(corrected.question()) : referencedIndexes(referencedIds);
                 staleRejected += correctedCandidates.staleRejected();
                 for (Index index : correctedCandidates.current()) {
                     documentIds.put(index.id(), index.documentId());
@@ -414,7 +423,7 @@ public class DocumentRetrievalService {
         List<Ranked> dedupedRanked = deduplicateRanked(all);
         var assessment = effectiveQualityGate().assess(plan.normalized(), plan.subQueries(),
                 dedupedRanked.stream().map(Ranked::chunk).toList(), dedupedRanked.isEmpty() ? 0.0 : dedupedRanked.getFirst().score());
-        if (properties.isCorrectiveRetrievalEnabled() && assessment.shouldTriggerCorrective()
+        if (referencedIds.isEmpty() && properties.isCorrectiveRetrievalEnabled() && assessment.shouldTriggerCorrective()
                 && properties.getMaxCorrectiveAttempts() > 0 && System.nanoTime() < deadlineNanos) {
             int maxAttempts = properties.getMaxCorrectiveAttempts();
             for (int attempt = 0; attempt < maxAttempts && assessment.shouldTriggerCorrective() && System.nanoTime() < deadlineNanos; attempt++) {
@@ -493,6 +502,18 @@ public class DocumentRetrievalService {
 
     public List<Index> candidateIndexes(String question) {
         return candidateIndexesWithStats(question).current();
+    }
+
+    private CandidateIndexes referencedIndexes(Set<Long> ids) {
+        var current = new ArrayList<Index>();
+        int rejected = 0;
+        for (Long id : ids) {
+            var candidates = store.query("select i.* from assistant_indexes i where i.document_id=? and i.scope_type='PUBLIC' and i.status='READY' and i.chunk_count>0 and not exists (select 1 from assistant_indexes p where p.document_id=i.document_id and p.scope_type='PUBLIC' and p.status='PROCESSING') order by i.created_at desc limit 1", AssistantStore.INDEX, id);
+            if (candidates.isEmpty()) continue;
+            Index index = candidates.getFirst();
+            if (access.current(index)) current.add(index); else rejected++;
+        }
+        return new CandidateIndexes(List.copyOf(current), rejected);
     }
 
     private CandidateIndexes candidateIndexesWithStats(String question) {

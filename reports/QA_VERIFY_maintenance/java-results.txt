@@ -1,0 +1,28 @@
+﻿[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 27.72 s -- in Phase V & VI: End-to-End Read-Only MCP Protocol, RBAC, Isolation & Degradation Tests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.894 s -- in com.hieu.edurepo.assistant.AssistantRoleAuthorizationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.396 s -- in Assistant Tool Calling, Context Budget, and Security Tests
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.06 s -- in com.hieu.edurepo.assistant.cache.AiResponseCacheAndSemanticTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.101 s -- in com.hieu.edurepo.assistant.OpenAiChatProviderTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.014 s -- in com.hieu.edurepo.assistant.orchestration.AiOrchestrationAndCostV2Test
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.138 s -- in com.hieu.edurepo.assistant.PrivateChatServiceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.105 s -- in com.hieu.edurepo.assistant.service.ConversationContextAtomicityTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.hieu.edurepo.assistant.service.DocumentReferenceRulesTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.hieu.edurepo.assistant.service.GlobalChatSessionDocumentContextTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.167 s -- in com.hieu.edurepo.assistant.service.SessionReferenceDatabaseTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.524 s -- in com.hieu.edurepo.assistant.service.SessionReferenceRegressionTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.458 s -- in com.hieu.edurepo.controller.AdminDashboardIntegrationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.008 s -- in com.hieu.edurepo.controller.DownloadCheckAndToastIntegrationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.137 s -- in com.hieu.edurepo.controller.DownloadControllerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.229 s -- in com.hieu.edurepo.controller.DownloadRangeStreamingTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.379 s -- in com.hieu.edurepo.controller.UserModulePagesIntegrationTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.601 s -- in com.hieu.edurepo.moderation.ContentModerationAndAntiSpamTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.247 s -- in com.hieu.edurepo.moderation.ContentModerationUpgradeTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.179 s -- in com.hieu.edurepo.publicweb.ExploreDiscoveryIntegrationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.840 s -- in com.hieu.edurepo.security.LoginAttemptIntegrationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.662 s -- in com.hieu.edurepo.security.ProductionHardeningSecurityTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.210 s -- in com.hieu.edurepo.service.FileStorageServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.142 s -- in com.hieu.edurepo.upload.SmartDocumentUploadV3Test
+[INFO] Tests run: 151, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:16 min
+[INFO] Finished at: 2026-12-18T21:12:03+07:00

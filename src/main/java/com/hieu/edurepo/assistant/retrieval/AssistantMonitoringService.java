@@ -26,6 +26,14 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class AssistantMonitoringService {
+    public void recordContextResolution(String type, String source, boolean clarification) {
+        if (registry == null) return;
+        registry.counter("edurepo.context.resolution", "type", type, "source", source,
+                "used", Boolean.toString(!"NONE".equals(type)),
+                "clarification", Boolean.toString(clarification), "cost", "UNKNOWN").increment();
+        // Deterministic resolution makes no provider call. No usage/pricing => UNKNOWN.
+        registry.counter("edurepo.context.model.calls").increment(0);
+    }
     private static final Logger log = LoggerFactory.getLogger(AssistantMonitoringService.class);
     private static final AssistantMonitoringService NOOP = new AssistantMonitoringService(null);
 

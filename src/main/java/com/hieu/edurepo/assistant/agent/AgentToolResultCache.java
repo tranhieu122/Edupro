@@ -125,7 +125,7 @@ public class AgentToolResultCache {
         String userScope = switch (meta.cachePolicy()) {
             case SHARED_PUBLIC_TTL, SHORT_STATS_TTL -> AgentPermissionGuard.TOOL_SEARCH_INTERNET.equals(meta.toolId())
                     ? "admin_only" : "public";
-            case USER_SCOPED_TTL -> "user:" + (ctx == null ? 0L : ctx.actorId());
+            case USER_SCOPED_TTL -> "user:" + (ctx == null ? 0L : ctx.actorId()) + ":session:" + (ctx == null ? "" : Objects.toString(ctx.sessionId(), ""));
             case NONE -> "nocache:" + UUID.randomUUID();
         };
         String permissionScope = (ctx != null && ctx.admin()) ? "ADMIN"
@@ -164,7 +164,8 @@ public class AgentToolResultCache {
     }
 
     private static boolean isCacheable(ToolMetadata meta) {
-        return meta != null && meta.readOnly() && meta.cachePolicy() != null && meta.cachePolicy() != CachePolicy.NONE;
+        return meta != null && !Set.of(AgentDeterministicTools.TOOL_COMPARE_DOCUMENTS,
+                AgentDeterministicTools.TOOL_BUILD_CHART_DATA).contains(meta.toolId()) && meta.readOnly() && meta.cachePolicy() != null && meta.cachePolicy() != CachePolicy.NONE;
     }
 
     /** Tools referencing an in-flight prior step (sourceStepId) depend on dynamic step output and must never share cache keys. */

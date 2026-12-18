@@ -161,7 +161,7 @@ public class BoundedAgentOrchestrator {
 
         // Idempotency guard for identical (actorId, clientMessageId) re-submissions (F5 / double-click)
         String idemKey = (actorId > 0 && clientMessageId != null && !clientMessageId.isBlank())
-                ? actorId + "|" + clientMessageId.strip() : null;
+                ? actorId + "|" + Objects.toString(sessionId, "") + "|" + clientMessageId.strip() : null;
         if (idemKey != null) {
             AgentOutcome cachedOutcome = idempotencyCache.getIfPresent(idemKey);
             if (cachedOutcome != null) {

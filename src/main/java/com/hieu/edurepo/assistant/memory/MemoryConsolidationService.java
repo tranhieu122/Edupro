@@ -230,7 +230,10 @@ public class MemoryConsolidationService {
             throw new IllegalArgumentException("Nội dung cập nhật không hợp lệ hoặc chứa thông tin nhạy cảm.");
         }
         UserMemoryItemEntity item = opt.get();
-        if (!newContent.trim().equals(item.getContent())) invalidateDerivedFacts(userId, item.getContent());
+        if (!newContent.trim().equals(item.getContent())) {
+            rememberSuppression(userId, item.getContent(), UserMemoryItemEntity.STATUS_SUPERSEDED);
+            invalidateDerivedFacts(userId, item.getContent());
+        }
         item.setContent(newContent.trim());
         if (newCategory != null && !newCategory.isBlank()) {
             item.setCategory(newCategory.trim().toUpperCase(Locale.ROOT));
@@ -246,6 +249,7 @@ public class MemoryConsolidationService {
     public boolean deleteUserMemoryItem(long userId, long itemId) {
         Optional<UserMemoryItemEntity> opt = userMemoryRepository.findByIdAndUserId(itemId, userId);
         if (opt.isEmpty()) return false;
+        rememberSuppression(userId, opt.get().getContent(), UserMemoryItemEntity.STATUS_DELETED);
         invalidateDerivedFacts(userId, opt.get().getContent());
         userMemoryRepository.delete(opt.get());
         return true;
@@ -634,6 +638,24 @@ public class MemoryConsolidationService {
                 || code.equals("PERSONAL_MEMORY_RECALL") || code.equals("AGENT_CONFIRMED"));
     }
 
+    /** Tombstones are excluded from normal memory listing and only suppress obsolete historical assertions. */
+    private void rememberSuppression(long owner, String content, String status) {
+        var row = new UserMemoryItemEntity();
+        row.setUserId(owner); row.setMemoryKey("suppressed:" + UUID.randomUUID());
+        row.setContent(content); row.setStatus(status); row.setSourceType(UserMemoryItemEntity.SRC_USER_CONFIRMED);
+        userMemoryRepository.save(row);
+    }
+
+    public String filterHistoricalContext(long owner, String text) {
+        if (text == null || text.isBlank()) return text == null ? "" : text;
+        for (String status : List.of(UserMemoryItemEntity.STATUS_DELETED, UserMemoryItemEntity.STATUS_SUPERSEDED)) {
+            for (var row : userMemoryRepository.findByUserIdAndStatusOrderByUpdatedAtDesc(owner, status)) {
+                if (containsFact(factText(row.getContent()), text)) return "";
+            }
+        }
+        return text;
+    }
+
     private void invalidateDerivedFacts(long owner, String content) {
         if (content == null || content.isBlank()) return;
         String old = factText(content);
@@ -654,7 +676,7 @@ public class MemoryConsolidationService {
 
     private boolean containsFact(String fact, String... values) {
         return Arrays.stream(values).filter(Objects::nonNull)
-                .anyMatch(text -> factText(text).equals(fact) || (fact.length() >= 12
+                .anyMatch(text -> factText(text).equals(fact) || (fact.length() >= 2
                         && (" " + factText(text) + " ").contains(" " + fact + " ")));
     }
 

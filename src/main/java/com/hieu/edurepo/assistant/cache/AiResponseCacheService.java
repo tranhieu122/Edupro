@@ -224,7 +224,7 @@ public class AiResponseCacheService {
                     }
                 }
             } catch (Exception ex) {
-                log.warn("L1 Caffeine lookup degraded: {}", ex.getMessage());
+                log.warn("L1 Caffeine lookup degraded: {}", ex.getClass().getSimpleName());
             }
 
             // 2. L2 MySQL Exact Match
@@ -254,7 +254,7 @@ public class AiResponseCacheService {
                     }
                 }
             } catch (Exception ex) {
-                log.warn("L2 MySQL exact lookup degraded: {}", ex.getMessage());
+                log.warn("L2 MySQL exact lookup degraded: {}", ex.getClass().getSimpleName());
             }
         }
 
@@ -271,7 +271,7 @@ public class AiResponseCacheService {
                     queryVec = embeddingService.embed(req.rawQuestion());
                     metrics.recordEmbeddingDuration(System.nanoTime() - embStart);
                 } catch (Exception embEx) {
-                    metrics.recordEmbeddingFailed(embEx.getMessage());
+                    metrics.recordEmbeddingFailed(embEx.getClass().getSimpleName());
                     queryVec = null;
                 }
 
@@ -307,7 +307,7 @@ public class AiResponseCacheService {
                     }
                 }
             } catch (Exception ex) {
-                log.warn("L3 Semantic lookup degraded: {}", ex.getMessage());
+                log.warn("L3 Semantic lookup degraded: {}", ex.getClass().getSimpleName());
             }
         }
 
@@ -368,7 +368,7 @@ public class AiResponseCacheService {
                 vec = embeddingService.embed(req.rawQuestion());
                 encodedVec = embeddingService.encodeVector(vec);
             } catch (Exception embEx) {
-                metrics.recordEmbeddingFailed(embEx.getMessage());
+                metrics.recordEmbeddingFailed(embEx.getClass().getSimpleName());
             }
 
             Duration ttl = eligibilityPolicy.resolveTtl(writeCheck.category(), accessScope);
@@ -430,8 +430,8 @@ public class AiResponseCacheService {
                 ));
             }
         } catch (Exception ex) {
-            metrics.recordWriteFailed(ex.getMessage());
-            log.warn("AI cache write failed gracefully: {}", ex.getMessage());
+            metrics.recordWriteFailed(ex.getClass().getSimpleName());
+            log.warn("AI cache write failed gracefully: {}", ex.getClass().getSimpleName());
         }
     }
 
@@ -506,7 +506,7 @@ public class AiResponseCacheService {
             return Optional.of(new SemanticReferenceMatch(
                     e.getId(), cand.similarity(), e.getOriginalQuestion(), excerpt, e.getAccessScope(), e.getTopic()));
         } catch (Exception ex) {
-            log.debug("Semantic reference lookup degraded gracefully: {}", ex.getMessage());
+            log.debug("Semantic reference lookup degraded gracefully: {}", ex.getClass().getSimpleName());
             return Optional.empty();
         }
     }
@@ -529,7 +529,7 @@ public class AiResponseCacheService {
             rec.setTriggeredBy(triggeredBy == null ? "SYSTEM" : triggeredBy);
             invalidationRepository.save(rec);
         } catch (Exception ex) {
-            log.debug("Invalidation audit write skipped: {}", ex.getMessage());
+            log.debug("Invalidation audit write skipped: {}", ex.getClass().getSimpleName());
         }
     }
 
@@ -552,7 +552,7 @@ public class AiResponseCacheService {
             }
             return updated;
         } catch (Exception ex) {
-            log.warn("Failed to invalidate AI cache for documentId={}: {}", documentId, ex.getMessage());
+            log.warn("Failed to invalidate AI cache for documentId={}: {}", documentId, ex.getClass().getSimpleName());
             return 0;
         }
     }
@@ -667,7 +667,7 @@ public class AiResponseCacheService {
             semanticIndexHydrated.set(true);
             log.info("Hydrated L3 SemanticVectorIndex with {} active entries from MySQL", count);
         } catch (Exception ex) {
-            log.warn("Semantic index hydration skipped gracefully: {}", ex.getMessage());
+            log.warn("Semantic index hydration skipped gracefully: {}", ex.getClass().getSimpleName());
         }
     }
 
@@ -712,7 +712,7 @@ public class AiResponseCacheService {
                     }
                 }
             } catch (Exception ex) {
-                log.warn("Document freshness check failed gracefully: {}", ex.getMessage());
+                log.warn("Document freshness check failed gracefully: {}", ex.getClass().getSimpleName());
                 return false;
             }
         }
@@ -730,7 +730,7 @@ public class AiResponseCacheService {
         try {
             cacheRepository.incrementHitCount(payload.cacheId(), LocalDateTime.now());
         } catch (Exception ex) {
-            log.warn("Failed to increment hit_count for cacheId={}: {}", payload.cacheId(), ex.getMessage());
+            log.warn("Failed to increment hit_count for cacheId={}: {}", payload.cacheId(), ex.getClass().getSimpleName());
         }
         if ("SEMANTIC".equals(hitType)) {
             metrics.recordSemanticHit(payload.cacheId(), payload.accessScope(), similarity, latencyMs);
@@ -830,7 +830,7 @@ public class AiResponseCacheService {
                 }
             } catch (Exception ex) {
                 log.warn("Failed to deserialize response_payload for cacheId={}, falling back to column reconstruction: {}",
-                        e.getId(), ex.getMessage());
+                        e.getId(), ex.getClass().getSimpleName());
             }
         }
         String answerMd = e.getAnswerMarkdown() != null ? e.getAnswerMarkdown() : "";
@@ -886,7 +886,7 @@ public class AiResponseCacheService {
                 l1Cache.put(payload.cacheKey(), payload);
             }
         } catch (Exception ex) {
-            log.warn("L1 promotion skipped: {}", ex.getMessage());
+            log.warn("L1 promotion skipped: {}", ex.getClass().getSimpleName());
         }
     }
 
@@ -913,7 +913,7 @@ public class AiResponseCacheService {
         try {
             invalidateById(cacheId, reason);
         } catch (Exception ex) {
-            log.warn("Auto-invalidation failed for cacheId={}: {}", cacheId, ex.getMessage());
+            log.warn("Auto-invalidation failed for cacheId={}: {}", cacheId, ex.getClass().getSimpleName());
         }
     }
 
@@ -935,7 +935,7 @@ public class AiResponseCacheService {
             ev.setApiCalled(apiCalled);
             eventRepository.save(ev);
         } catch (Exception ex) {
-            log.debug("Cache event telemetry skipped: {}", ex.getMessage());
+            log.debug("Cache event telemetry skipped: {}", ex.getClass().getSimpleName());
         }
     }
 

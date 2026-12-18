@@ -313,7 +313,8 @@ class AiResponseCacheAndSemanticTest {
 
     @Test
     @DisplayName("18-19. Graceful Degradation: Embedding failure or DB failure NEVER crashes chatbot")
-    void gracefulDegradationWhenEmbeddingOrDbFails() {
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void gracefulDegradationWhenEmbeddingOrDbFails(org.springframework.boot.test.system.CapturedOutput output) {
         LocalEmbeddingService failingEmbedding = mock(LocalEmbeddingService.class);
         when(failingEmbedding.embed(any())).thenThrow(new RuntimeException("Simulated embedding engine crash"));
 
@@ -331,6 +332,8 @@ class AiResponseCacheAndSemanticTest {
         var req = new AiResponseCacheService.LookupRequest("Học Spring Boot như thế nào?", "REPOSITORY", false, false, null, false, "GLOBAL_CHAT");
         // Must degrade cleanly to MISS without throwing any exception
         var outcome = degradedService.lookup(req);
+        assertThat(output.getAll().contains("Simulated MySQL connection timeout")
+                || output.getAll().contains("Simulated embedding engine crash")).isFalse();
         assertThat(outcome.hit()).isFalse();
     }
 

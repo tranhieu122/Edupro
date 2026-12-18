@@ -81,14 +81,15 @@ public class ContextBudgetManager {
         int total = properties.getTotalContextTokenBudget();
         int sys = properties.getSystemPromptTokenBudget();
         int outReserve = properties.getReservedOutputTokens();
-        int qTok = Math.min(properties.getCurrentQuestionTokenBudget(), Math.max(1, estimateTokens(currentQuestion)));
+        int qTok = Math.max(1, estimateTokens(currentQuestion));
         int ragTok = Math.min(properties.getRagDocumentTokenBudget(), estimateTokens(ragDocumentContext));
         int webTok = Math.min(properties.getWebSearchTokenBudget(), estimateTokens(webSearchContext));
         int recentTok = Math.min(properties.getRecentHistoryTokenBudget(), estimateTokens(recentHistory));
 
-        int protectedTokens = sys + outReserve + qTok + ragTok + webTok + recentTok;
+        int protectedTokens = sys + outReserve + qTok + ragTok + webTok;
         int remaining = Math.max(0, total - protectedTokens);
         int memoryBudget = Math.min(properties.getMemoryTokenBudget(), remaining);
+        recentTok = Math.min(recentTok, Math.max(0, remaining - memoryBudget));
 
         return new BudgetAllocation(total, sys, qTok, ragTok, webTok, recentTok, memoryBudget, outReserve);
     }
@@ -107,7 +108,7 @@ public class ContextBudgetManager {
             AiResponseCacheService.SemanticReferenceMatch semanticReference
     ) {
         BudgetAllocation alloc = computeAllocation(currentQuestion, recentWorkingHistory, ragDocumentContext, webSearchContext);
-        String clippedRecent = clipToTokens(recentWorkingHistory, alloc.recentHistoryTokens());
+        String clippedRecent = clipToTokens(consolidationService.filterHistoricalContext(ownerId, recentWorkingHistory), alloc.recentHistoryTokens());
         StringBuilder out = new StringBuilder();
         if (!clippedRecent.isBlank()) {
             out.append(clippedRecent).append("\n");
@@ -170,6 +171,7 @@ public class ContextBudgetManager {
                             case CONSOLIDATED_SUMMARY -> "[Tóm tắt chủ đề] ";
                             case EPISODIC_QA -> "[Hội thoại trước] ";
                         };
+                        if (consolidationService.filterHistoricalContext(ownerId, c.titleOrQuestion() + " " + c.content()).isBlank()) continue;
                         String snippet = sanitizeMemoryLine(c.content());
                         if (snippet.length() > 380) snippet = snippet.substring(0, 380) + "…";
                         String line = "- " + kindTag + dateTag + sanitizeMemoryLine(c.titleOrQuestion()) + " => " + snippet + "\n";

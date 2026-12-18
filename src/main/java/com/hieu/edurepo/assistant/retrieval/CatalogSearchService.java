@@ -124,6 +124,26 @@ public class CatalogSearchService {
         return DocumentSearchResponse.success(effectiveIntent, rawKeyword, message, cardDtos);
     }
 
+    /** Fresh public metadata for a validated reference list; caller order is authoritative. */
+    public List<DocumentCardDto> currentCards(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        var cards = new ArrayList<DocumentCardDto>();
+        var ratings = reviewRepository.findVisibleRatingSummaries(ids).stream()
+                .collect(Collectors.toMap(DocumentRatingSummary::documentId, r -> r, (a,b) -> a));
+        for (Long id : ids.stream().limit(20).toList()) {
+            documentRepository.findById(id).filter(d -> d.getStatus() == DocumentStatus.PUBLISHED)
+                    .ifPresent(d -> {
+                        var c = toCardDto(d, ratings.get(id));
+                        // No reviews means average is unknown, not a synthetic zero-star rating.
+                        cards.add(new DocumentCardDto(c.id(), c.title(), c.summary(), c.description(), c.categoryName(),
+                                c.departmentName(), c.authorName(), c.languageCode(), c.educationLevel(),
+                                ratings.containsKey(id) ? c.averageRating() : null, c.ratingCount(), c.viewCount(), c.downloadCount(),
+                                c.publishedAt(), c.updatedAt(), c.fileName(), c.fileType(), c.viewUrl(), c.downloadUrl()));
+                    });
+        }
+        return List.copyOf(cards);
+    }
+
     private List<Document> fetchDocumentsByDepartment(String departmentFilter, int limit) {
         String resolved = resolveDepartmentQuery(departmentFilter);
         PageRequest page = PageRequest.of(0, Math.min(Math.max(limit, 10), 100));

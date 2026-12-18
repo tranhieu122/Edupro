@@ -856,6 +856,12 @@ public class AgentTaskPlanner {
         List<Double> values = new ArrayList<>();
         List<Long> docIds = new ArrayList<>();
         for (DocumentCardDto d : prior.stream().limit(10).toList()) {
+            boolean chartRequested = folded.contains("bieu do") || folded.contains("chart") || folded.contains("ve ");
+            if (chartRequested && (("viewCount".equals(metric) && d.viewCount() == null)
+                    || ("averageRating".equals(metric) && d.averageRating() == null)
+                    || ("downloadCount".equals(metric) && d.downloadCount() == null))) {
+                return PlanningOutcome.clarify(taskId, "NO_STATISTICS", "Không có số liệu hiện hành để vẽ biểu đồ cho tài liệu này.");
+            }
             labels.add(d.title() != null ? d.title() : ("Tài liệu #" + d.id()));
             double val = switch (metric) {
                 case "viewCount" -> d.viewCount() != null ? d.viewCount().doubleValue() : 0.0;

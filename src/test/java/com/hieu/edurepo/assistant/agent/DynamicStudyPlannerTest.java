@@ -14,6 +14,25 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class DynamicStudyPlannerTest {
+    @Test void missingUsageOrPricingIsUnknownInsteadOfZeroCost() {
+        var config = new AssistantProperties();
+        var guard = new AgentPermissionGuard();
+        var mapper = JsonMapper.builder().build();
+        var handlers = AgentDeterministicTools.createDefaultHandlers(null,null,null,null,null,null,null,null,
+                new LocalCalculationEngine(),new AgentConfirmationGate(),guard,mapper,null);
+        var provider = mock(OpenAiChatProvider.class);
+        when(provider.generateWithUsage(anyString(),anyString(),anyInt())).thenReturn(
+                new OpenAiChatProvider.PromptResult("{\"action\":\"clarify\"}","QA_VERIFY_unpriced",-1,-1));
+        var policy = mock(AiProcessingPolicyService.class); when(policy.isOpenAiAllowed()).thenReturn(true);
+        var meters = new SimpleMeterRegistry();
+        var planner = new DynamicStudyPlanner(config,provider,new AgentToolRegistry(guard,handlers),guard,mapper,meters,
+                mock(StudyActions.class),policy,new AiCostPricingProperties());
+        planner.run(7,Set.of(RoleName.USER),false,"QA_VERIFY_session","Tìm tài liệu Java cho người mới và lập lộ trình",
+                "QA_VERIFY_task",System.nanoTime()+10_000_000_000L,StreamListener.noop(),step ->
+                        ToolResult.error(step.toolId(),ToolStatus.ERROR,"QA_VERIFY_NO_DATA","QA_VERIFY",0));
+        assertEquals(1.0,meters.find("edurepo.study.task.cost.unknown").counters().stream().mapToDouble(c -> c.count()).sum());
+        assertNull(meters.find("edurepo.study.task.model.cost.usd").summary());
+    }
     final String goal = "Tìm tài liệu Spring Boot phù hợp với người mới, so sánh và lập lộ trình học cho tôi.";
     final String search = """
             {"action":"search_documents","args":{"keyword":"Spring Boot"}}

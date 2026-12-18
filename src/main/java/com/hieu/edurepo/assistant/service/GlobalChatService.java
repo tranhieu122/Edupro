@@ -52,6 +52,8 @@ public class GlobalChatService {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalChatService.class);
     private final AssistantInFlight<GlobalAnswer> inFlight = new AssistantInFlight<>(256, 180);
+    // Bound to synchronous request execution, including its persistence callback; always cleared in finally.
+    private final ThreadLocal<com.hieu.edurepo.assistant.memory.SessionTaskStateService.TurnStamp> taskTurn = new ThreadLocal<>();
     private record RequestKey(long owner, String authorities, Ask request) {}
 
     private final DocumentRetrievalService retrieval;
@@ -299,6 +301,8 @@ public class GlobalChatService {
     }
 
     public GlobalAnswer askStreaming(long owner, Ask request, AdminWebResearchService.StreamListener listener) {
+        var previousTurn = taskTurn.get();
+        taskTurn.remove();
         long started = System.nanoTime();
         AdminWebResearchService.StreamListener safeListener = listener != null
                 ? listener : AdminWebResearchService.StreamListener.noop();
@@ -311,6 +315,8 @@ public class GlobalChatService {
             monitoring.recordResponse("GLOBAL", "ERROR",
                     java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
             throw failure;
+        } finally {
+            if (previousTurn == null) taskTurn.remove(); else taskTurn.set(previousTurn);
         }
     }
 
@@ -415,9 +421,6 @@ public class GlobalChatService {
             }
         }
 
-        var studyRequest = PersonalStudyRequest.parse(request);
-        if (studyRequest != null) return personalStudy(owner, request, studyRequest, listener);
-
         // ---- Context-Aware AI Learning Mentor & Tutor Mode (runs BEFORE premature clarification, shared cache, or blind RAG) ----
         List<ConversationService.GlobalTurn> recentTurns = List.of();
         if (owner > 0 && request.sessionId() != null && !request.sessionId().isBlank()) {
@@ -439,14 +442,23 @@ public class GlobalChatService {
             loadedTaskState = sessionTaskStateService.bootstrapFromRecentTurns(owner, request.sessionId(), recentTurns, bootTrack);
         }
         final com.hieu.edurepo.assistant.memory.SessionTaskStateEntity activeTaskState = loadedTaskState;
+        if (sessionTaskStateService != null) taskTurn.set(sessionTaskStateService.captureTurn(owner, request.sessionId(), activeTaskState));
+        String returnClarification = sessionTaskStateService == null ? null : sessionTaskStateService.goalReturnClarification(activeTaskState, original);
+        if (returnClarification != null) {
+            return persistDirect(owner, request, new GlobalAnswer(returnClarification, "CLARIFY", List.of(), "CLARIFY"));
+        }
         final com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftResult taskGoalShift =
                 (sessionTaskStateService != null && activeTaskState != null)
                         ? sessionTaskStateService.detectGoalShift(activeTaskState, original)
                         : com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftResult.none();
-        final String sessionTaskContext = (sessionTaskStateService != null
+        if (taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.SHIFTED) {
+            recentSessionDocuments.invalidate(owner + ":" + request.sessionId().strip() + ":ephemeral");
+        }
+        final String rawSessionTaskContext = (sessionTaskStateService != null
                 && (activeTaskState != null || taskGoalShift.kind() != com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.NONE))
                 ? sessionTaskStateService.formatPromptContext(activeTaskState, taskGoalShift)
                 : "";
+        final String sessionTaskContext = personalMemory == null ? rawSessionTaskContext : personalMemory.filterHistoricalContext(owner, rawSessionTaskContext);
         if (request.documentId() == null && activeTaskState != null
                 && taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.SHIFTED
                 && QueryNormalizationService.fold(original).matches("^(?:(?:toi|minh|em) )?(?:muon )?(?:doi|chuyen) sang (?:hoc )?[a-z ]+(?: thi sao)?[?.!]*$")
@@ -459,17 +471,96 @@ public class GlobalChatService {
                     true, "LEARNING_ADVICE", "SESSION", next, List.of(), 0, "local", "SIMPLE",
                     "session_goal_change", true, 1.0, ChatScope.GLOBAL.name()));
         }
-        boolean studyTurn = agentOrchestrator != null && agentOrchestrator.routesStudy(owner, original, request.documentId());
+        List<String> recentQuestionTexts = List.of();
+        boolean isMetaWebFollowUp = localAcademicWebSearch != null && localAcademicWebSearch.isMetaWebFollowUp(original);
+        if (owner > 0 && request.sessionId() != null && !request.sessionId().isBlank()) {
+            if (conversationalResolver.isFollowUp(original) || isMetaWebFollowUp) {
+                recentQuestionTexts = conversations.globalQuestions(owner, request.sessionId(), request.clientMessageId());
+            } else if (!recentTurns.isEmpty()) {
+                recentQuestionTexts = recentTurns.reversed().stream()
+                        .map(ConversationService.GlobalTurn::userQuestion)
+                        .filter(q -> q != null && !q.isBlank())
+                        .toList();
+            }
+        }
+        var referenceList = sessionTaskStateService == null ? null : sessionTaskStateService.references(owner, request.sessionId()).orElse(null);
+        if (taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.SHIFTED) referenceList = null;
+        if (taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.RETURNED_TO_PREVIOUS && activeTaskState != null) {
+            referenceList = com.hieu.edurepo.assistant.memory.SessionContextData.read(activeTaskState.getSelectedResourcesJson()).parkedGoals().stream()
+                    .filter(g -> Objects.equals(g.topic(), taskGoalShift.newGoal())).map(com.hieu.edurepo.assistant.memory.SessionContextData.Goal::references)
+                    .filter(Objects::nonNull).findFirst().orElse(null);
+        }
+        var priorDocs = sessionTaskStateService == null ? recallSessionDocuments(owner, request.sessionId()) : revalidateReferenceList(owner, request.sessionId(), referenceList);
+        // Standalone unit use without persistence retains only exact-session cache behavior.
+        if (referenceList == null && sessionTaskStateService == null && !priorDocs.isEmpty()) {
+            var items = new ArrayList<com.hieu.edurepo.assistant.memory.SessionContextData.Item>();
+            for (int i = 0; i < priorDocs.size(); i++) items.add(new com.hieu.edurepo.assistant.memory.SessionContextData.Item(i + 1, priorDocs.get(i).id(), null));
+            referenceList = new com.hieu.edurepo.assistant.memory.SessionContextData.ReferenceList("ephemeral", owner, request.sessionId(), "", "SEARCH", items, "", null);
+        }
+        final ResolvedTaskContext documentContext = conversationalResolver.resolveDocuments(original, referenceList, priorDocs, recentQuestionTexts);
+        if (documentContext.clarification() != null) {
+            monitoring.recordContextResolution(documentContext.type().name(), "DB", true);
+            String id = owner > 0 ? conversations.saveStandaloneGlobal(owner, request.sessionId(), request.clientMessageId(),
+                    original, documentContext.clarification(), "CLARIFY") : null;
+            return new GlobalAnswer(documentContext.clarification(), "CLARIFY", List.of(), "CLARIFY").withSessionId(id);
+        }
+        String taskAnchoredQuestion = sessionTaskStateService == null || activeTaskState == null || isMetaWebFollowUp
+                ? original : sessionTaskStateService.enrichAmbiguousQuestion(activeTaskState, original, taskGoalShift);
+        if (personalMemory != null && !original.equals(taskAnchoredQuestion)
+                && personalMemory.filterHistoricalContext(owner, taskAnchoredQuestion).isBlank()) {
+            String clarification = "Thông tin dùng để tiếp tục đã được sửa hoặc xóa. Bạn hãy nêu lại mục tiêu hiện tại.";
+            return persistDirect(owner, request, new GlobalAnswer(clarification, "CLARIFY", List.of(), "CLARIFY"));
+        }
+        var resolution = documentContext.usesReferences()
+                ? new ConversationalQueryResolver.Resolution(documentContext.resolvedQuestion(), null, true)
+                : !original.equals(taskAnchoredQuestion)
+                        ? new ConversationalQueryResolver.Resolution(taskAnchoredQuestion, null, true)
+                        : conversationalResolver.resolve(original, recentQuestionTexts);
+        String contextType = documentContext.type().name();
+        if (!documentContext.usesReferences() && resolution.followUp()) contextType = "ELLIPSIS";
+        if (taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.SHIFTED) contextType = "GOAL_SWITCH";
+        if (taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.RETURNED_TO_PREVIOUS) contextType = "GOAL_RETURN";
+        monitoring.recordContextResolution(contextType, documentContext.usesReferences() || !original.equals(taskAnchoredQuestion) ? "DB" : "RULE",
+                resolution.clarification() != null);
+        if (resolution.clarification() != null && !isMetaWebFollowUp) {
+            String id = owner > 0 ? conversations.saveStandaloneGlobal(owner, request.sessionId(),
+                    request.clientMessageId(), original, resolution.clarification(), "CLARIFY") : null;
+            return new GlobalAnswer(resolution.clarification(), "CLARIFY", List.of(), "CLARIFY")
+                    .withSessionId(id);
+        }
+        String resolvedQuestion = resolution.question();
+        if (isMetaWebFollowUp && !recentQuestionTexts.isEmpty()) {
+            for (int i = 0; i < recentQuestionTexts.size(); i++) {
+                String prev = recentQuestionTexts.get(i);
+                if (prev != null && !prev.isBlank() && !localAcademicWebSearch.isMetaWebFollowUp(prev)) {
+                    resolvedQuestion = prev.strip();
+                    break;
+                }
+            }
+        }
+        final String question = resolvedQuestion;
+        if (!ConversationalQueryResolver.preservesCapabilities(original, question)) {
+            String clarify = "Bạn hãy nêu rõ thao tác muốn thực hiện. Ngữ cảnh trước không thể bổ sung thao tác ghi, tìm web hoặc xác nhận thay bạn.";
+            return persistDirect(owner, request, new GlobalAnswer(clarify, "CLARIFY", List.of(), "CLARIFY"));
+        }
+        final boolean topicSwitched = resolution.topicSwitched()
+                || taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.SHIFTED;
+
+        var studyRequest = documentContext.usesReferences() ? null : PersonalStudyRequest.parse(
+                new Ask(question, request.clientMessageId(), request.documentId(), request.sessionId(), request.searchMode()));
+        if (studyRequest != null) return personalStudy(owner, request, studyRequest, sessionTaskContext, listener);
+
+        boolean studyTurn = agentOrchestrator != null && agentOrchestrator.routesStudy(owner, question, request.documentId());
         boolean scheduleWriteTurn = com.hieu.edurepo.assistant.agent.AgentTaskPlanner
                 .isCreateStudyScheduleRequest(QueryNormalizationService.fold(original));
         boolean weeklyPlanTurn = !scheduleWriteTurn && isWeeklyPlanRequest(original, recentTurns);
-        if (!studyTurn && weeklyPlanTurn && webResearch != null && webResearch.availableInternalTo(owner)) {
-            return handleWeeklyStudyPlan(owner, request, original, recentTurns, sessionTaskContext, listener);
+        if (!documentContext.usesReferences() && !studyTurn && weeklyPlanTurn && webResearch != null && webResearch.availableInternalTo(owner)) {
+            return handleWeeklyStudyPlan(owner, request, question, recentTurns, sessionTaskContext, listener);
         }
         boolean richVisualRoadmap = isRichVisualRoadmapRequest(original);
-        if (!studyTurn && !richVisualRoadmap && mentorChatOrchestrator != null) {
+        if (!documentContext.usesReferences() && !studyTurn && !richVisualRoadmap && mentorChatOrchestrator != null) {
             try {
-                var mentorResult = mentorChatOrchestrator.tryHandleContextualTurn(owner, request.sessionId(), original, recentTurns);
+                var mentorResult = mentorChatOrchestrator.tryHandleContextualTurn(owner, request.sessionId(), question, recentTurns);
                 if (mentorResult.handled()) {
                     listener.onStage("DONE", "Hoàn tất hướng dẫn từ AI Learning Mentor", 100);
                     String code = mentorResult.intent() != null && mentorResult.intent().startsWith("AI_TUTOR_")
@@ -515,7 +606,6 @@ public class GlobalChatService {
         // ---- Bounded, Permission-Aware AI Agent & Intelligent Tool Calling 6.0 ----
         boolean isAdminPrecheck = isCurrentUserAdmin(owner);
         if (agentOrchestrator != null) {
-            List<com.hieu.edurepo.assistant.dto.DocumentCardDto> priorDocs = recallSessionDocuments(owner, request.sessionId());
             var agentOutcome = agentOrchestrator.execute(
                     owner,
                     resolveCurrentRoles(owner, isAdminPrecheck),
@@ -523,9 +613,9 @@ public class GlobalChatService {
                     request.sessionId(),
                     MDC.get("requestId"),
                     request.clientMessageId(),
-                    original,
+                    question,
                     request.documentId(),
-                    priorDocs,
+                    documentContext.usesReferences() ? documentContext.documents() : priorDocs,
                     listener
             );
             if (agentOutcome.handled()) {
@@ -588,53 +678,14 @@ public class GlobalChatService {
                         agentOutcome.finalState() == com.hieu.edurepo.assistant.agent.AgentModels.AgentState.COMPLETED ? 0.98 : 0.85,
                         ChatScope.GLOBAL.name()
                 ).withStructuredBlocks(blocks);
-                GlobalAnswer persisted = persistDirect(owner, request, agentAnswer);
+                GlobalAnswer persisted = persistDirect(owner, request, agentAnswer, documentContext);
                 agentOrchestrator.bindStudy(owner, agentOutcome,
                         persisted.sessionId() != null ? persisted.sessionId() : request.sessionId());
-                if (agentOutcome.documents() != null && !agentOutcome.documents().isEmpty()) {
-                    rememberSessionDocuments(owner, persisted.sessionId() != null ? persisted.sessionId() : request.sessionId(),
-                            agentOutcome.documents());
-                }
                 return persisted;
             }
         }
 
-        List<String> recentQuestionTexts = List.of();
-        boolean isMetaWebFollowUp = localAcademicWebSearch != null && localAcademicWebSearch.isMetaWebFollowUp(original);
-        if (owner > 0 && request.sessionId() != null && !request.sessionId().isBlank()) {
-            if (conversationalResolver.isFollowUp(original) || isMetaWebFollowUp) {
-                recentQuestionTexts = conversations.globalQuestions(owner, request.sessionId(), request.clientMessageId());
-            } else if (!recentTurns.isEmpty()) {
-                recentQuestionTexts = recentTurns.reversed().stream()
-                        .map(ConversationService.GlobalTurn::userQuestion)
-                        .filter(q -> q != null && !q.isBlank())
-                        .toList();
-            }
-        }
-        var resolution = conversationalResolver.resolve(original, recentQuestionTexts);
-        if (resolution.clarification() != null && !isMetaWebFollowUp) {
-            String id = owner > 0 ? conversations.saveStandaloneGlobal(owner, request.sessionId(),
-                    request.clientMessageId(), original, resolution.clarification(), "CLARIFY") : null;
-            return new GlobalAnswer(resolution.clarification(), "CLARIFY", List.of(), "CLARIFY")
-                    .withSessionId(id);
-        }
-        String resolvedQuestion = resolution.question();
-        if (isMetaWebFollowUp && !recentQuestionTexts.isEmpty()) {
-            for (int i = 0; i < recentQuestionTexts.size(); i++) {
-                String prev = recentQuestionTexts.get(i);
-                if (prev != null && !prev.isBlank() && !localAcademicWebSearch.isMetaWebFollowUp(prev)) {
-                    resolvedQuestion = prev.strip();
-                    break;
-                }
-            }
-        }
-        if (sessionTaskStateService != null && activeTaskState != null && !isMetaWebFollowUp) {
-            resolvedQuestion = sessionTaskStateService.enrichAmbiguousQuestion(activeTaskState, resolvedQuestion, taskGoalShift);
-        }
-        final String question = resolvedQuestion;
-        final boolean topicSwitched = resolution.topicSwitched()
-                || taskGoalShift.kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.SHIFTED;
-        if (!topicSwitched && resolution.followUp() && owner > 0 && request.sessionId() != null
+        if (!documentContext.usesReferences() && !topicSwitched && resolution.followUp() && owner > 0 && request.sessionId() != null
                 && webResearch != null && webResearch.availableInternalTo(owner)) {
             String previousResearch = conversations.latestGlobalResearchAnswer(owner, request.sessionId());
             if (previousResearch != null) {
@@ -696,7 +747,7 @@ public class GlobalChatService {
                     return persistDirect(owner, request, mentorAnswer);
                 }
             } catch (Exception mentorEx) {
-                log.warn("Learning Mentor intent handling fell back to standard pipeline: {}", mentorEx.getMessage(), mentorEx);
+                log.warn("Learning Mentor intent handling fell back to standard pipeline: {}", mentorEx.getClass().getSimpleName());
             }
         }
 
@@ -711,7 +762,7 @@ public class GlobalChatService {
                 || (owner > 0 && request.sessionId() != null && !request.sessionId().isBlank()
                     && conversationalResolver.isFollowUp(original));
 
-        if (aiResponseCache != null) {
+        if (aiResponseCache != null && !documentContext.usesReferences()) {
             var lookupReq = new AiResponseCacheService.LookupRequest(
                     question,
                     effectiveSearchMode,
@@ -742,7 +793,7 @@ public class GlobalChatService {
                     GlobalAnswer generated = executeUncachedPipeline(
                             owner, request, original, question, researchIntent,
                             explicitWebOnly, explicitHybrid, explicitResearch, automaticResearch, topicSwitched,
-                            false, listener);
+                            false, documentContext, sessionTaskContext, listener);
                     long genMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs);
                     aiResponseCache.store(lookupReq, cacheOutcome, generated, genMs);
                     aiResponseCache.recordMissEvent(cacheOutcome, genMs, !"DATABASE".equals(generated.source()));
@@ -774,7 +825,7 @@ public class GlobalChatService {
         return executeUncachedPipeline(
                 owner, request, original, question, researchIntent,
                 explicitWebOnly, explicitHybrid, explicitResearch, automaticResearch, topicSwitched,
-                true, listener);
+                true, documentContext, sessionTaskContext, listener);
     }
 
     private String assembleBudgetedMemoryForRag(
@@ -807,7 +858,7 @@ public class GlobalChatService {
             }
             return assembled.combinedHistoryAndMemory();
         } catch (Exception ex) {
-            log.warn("Memory 3.0 assembly degraded cleanly to short-term history: {}", ex.getMessage());
+            log.warn("Memory 3.0 assembly degraded cleanly to short-term history: {}", ex.getClass().getSimpleName());
             recordMemoryErrorMetricSafely(owner, System.nanoTime() - memStartNs);
             return shortTermHistory;
         }
@@ -912,21 +963,57 @@ public class GlobalChatService {
         return roles;
     }
 
-    private void rememberSessionDocuments(long owner, String sessionId, List<com.hieu.edurepo.assistant.dto.DocumentCardDto> docs) {
-        if (owner <= 0 || docs == null || docs.isEmpty()) return;
-        String sid = (sessionId == null || sessionId.isBlank()) ? "_default" : sessionId.strip();
+    void rememberSessionDocuments(long owner, String sessionId, List<com.hieu.edurepo.assistant.dto.DocumentCardDto> docs) {
+        if (owner <= 0 || sessionId == null || sessionId.isBlank() || docs == null || docs.isEmpty()) return;
+        String sid = sessionId.strip();
         List<com.hieu.edurepo.assistant.dto.DocumentCardDto> copy = List.copyOf(docs.stream().limit(20).toList());
-        recentSessionDocuments.put(owner + ":" + sid, copy);
-        if (!"_default".equals(sid)) {
-            recentSessionDocuments.put(owner + ":_default", copy);
+        if (sessionTaskStateService != null) {
+            var items = new ArrayList<com.hieu.edurepo.assistant.memory.SessionContextData.Item>();
+            for (int i = 0; i < copy.size(); i++) {
+                var card = copy.get(i);
+                if (card.id() == null) continue;
+                Long version = null;
+                try { if (access != null) version = access.document(card.id()).versionId(); }
+                catch (RuntimeException unavailable) { /* preserve position; use-time validation will reject it */ }
+                items.add(new com.hieu.edurepo.assistant.memory.SessionContextData.Item(i + 1, card.id(), version));
+            }
+            sessionTaskStateService.rememberReferences(owner, sid, items, "SEARCH");
         }
+        if (sessionTaskStateService == null) recentSessionDocuments.put(owner + ":" + sid + ":ephemeral", copy);
     }
 
-    private List<com.hieu.edurepo.assistant.dto.DocumentCardDto> recallSessionDocuments(long owner, String sessionId) {
-        if (owner <= 0) return List.of();
-        String sid = (sessionId == null || sessionId.isBlank()) ? "_default" : sessionId.strip();
-        List<com.hieu.edurepo.assistant.dto.DocumentCardDto> found = recentSessionDocuments.getIfPresent(owner + ":" + sid);
+    List<com.hieu.edurepo.assistant.dto.DocumentCardDto> recallSessionDocuments(long owner, String sessionId) {
+        if (owner <= 0 || sessionId == null || sessionId.isBlank()) return List.of();
+        String sid = sessionId.strip();
+        if (sessionTaskStateService != null) {
+            var list = sessionTaskStateService.references(owner, sid).orElse(null);
+            if (list == null) return List.of();
+            return revalidateReferenceList(owner, sid, list);
+        }
+        List<com.hieu.edurepo.assistant.dto.DocumentCardDto> found = recentSessionDocuments.getIfPresent(owner + ":" + sid + ":ephemeral");
         return found != null ? found : List.of();
+    }
+
+    private List<com.hieu.edurepo.assistant.dto.DocumentCardDto> revalidateReferenceList(long owner, String sid,
+            com.hieu.edurepo.assistant.memory.SessionContextData.ReferenceList list) {
+        if (list == null || list.userId() != owner || !Objects.equals(list.sessionId(), sid)) return List.of();
+            var current = new ArrayList<com.hieu.edurepo.assistant.dto.DocumentCardDto>();
+            for (var item : list.items()) {
+                try {
+                    var doc = access.document(item.documentId());
+                    if (!Objects.equals(doc.versionId(), item.versionId())) continue;
+                    if (catalogSearchService != null) current.addAll(catalogSearchService.currentCards(List.of(item.documentId())));
+                    else current.add(new com.hieu.edurepo.assistant.dto.DocumentCardDto(doc.id(), doc.title(), "", "", "", null, null, null, null, "", "/view/" + doc.id(), ""));
+                } catch (RuntimeException unavailable) { /* fail closed; resolver keeps original positions */ }
+            }
+            return List.copyOf(current);
+    }
+
+    void clearSessionDocuments(long owner, String sessionId) {
+        if (owner > 0 && sessionId != null && !sessionId.isBlank()) {
+            recentSessionDocuments.invalidate(owner + ":" + sessionId.strip() + ":ephemeral");
+            if (sessionTaskStateService != null) sessionTaskStateService.clearReferences(owner, sessionId);
+        }
     }
 
     private boolean isCurrentUserAdmin(long owner) {
@@ -951,9 +1038,11 @@ public class GlobalChatService {
             boolean automaticResearch,
             boolean topicSwitched,
             boolean includePersonalProfile,
+            ResolvedTaskContext documentContext,
+            String sessionTaskContext,
             AdminWebResearchService.StreamListener listener
     ) {
-        if (collaborationSupervisor != null && !explicitResearch && !"WEB".equals(request.searchMode()) && !"HYBRID".equals(request.searchMode())) {
+        if (!documentContext.usesReferences() && collaborationSupervisor != null && !explicitResearch && !"WEB".equals(request.searchMode()) && !"HYBRID".equals(request.searchMode())) {
             var collaborative = collaborationSupervisor.tryChat(owner,question,request.sessionId(),request.clientMessageId(),listener::isCancelled);
             if (collaborative.isPresent()) {
                 var outcome = collaborative.get();
@@ -962,15 +1051,15 @@ public class GlobalChatService {
                 var answer = new GlobalAnswer(outcome.answer(),found ? "ANSWER" : "NO_EVIDENCE",outcome.sources(),
                         "AGENT9_"+outcome.verdict().name(),found,"COLLABORATION","REPOSITORY",outcome.answer(),List.of(),outcome.sources().size(),
                         outcome.provider(),"DEEP","agent9:"+outcome.workflowId(),found,found ? 0.5 : 0.0,ChatScope.GLOBAL.name());
-                String savedSession = found ? conversations.saveGlobalEvidence(owner,request.sessionId(),request.clientMessageId(),
-                        original,outcome.answer(),collaborationSupervisor.currentEvidence(outcome),true)
+                String savedSession = found ? saveEvidenceAndContext(owner,request.sessionId(),request.clientMessageId(),
+                        original,outcome.answer(),collaborationSupervisor.currentEvidence(outcome),true, documentContext)
                         : persistGlobalExchange(owner,request,outcome.answer(),answer.code());
                 return answer.withSessionId(savedSession);
             }
         }
         AssistantFailure webResearchFailure = null;
         String effectiveWebQuery = (question != null && !question.isBlank()) ? question : original;
-        boolean explicitLocalAcademicWeb = localAcademicWebSearch != null
+        boolean explicitLocalAcademicWeb = !documentContext.usesReferences() && localAcademicWebSearch != null
                 && localAcademicWebSearch.isEnabled()
                 && (localAcademicWebSearch.isExplicitWebSearchRequest(original) || explicitResearch || explicitWebOnly);
         if (explicitLocalAcademicWeb && (webResearch == null || !webResearch.availableTo(owner))) {
@@ -1011,10 +1100,10 @@ public class GlobalChatService {
                         true, "ACADEMIC_WEB_SEARCH", "POLICY", scopeNotice, List.of(), 0));
             }
         }
-        if (explicitResearch || automaticResearch) {
+        if (!documentContext.usesReferences() && (explicitResearch || automaticResearch)) {
             if (webResearch == null) throw new AssistantFailure(503, "WEB_SEARCH_DISABLED", "Tìm kiếm Internet chưa khả dụng.");
             try {
-                GlobalAnswer researched = research(owner, request, effectiveWebQuery, researchIntent, listener);
+                GlobalAnswer researched = research(owner, request, effectiveWebQuery, researchIntent, sessionTaskContext, listener);
                 if ((!researched.success() || "NO_EVIDENCE".equals(researched.status()))
                         && localAcademicWebSearch != null
                         && localAcademicWebSearch.isEligibleForUser(owner, effectiveWebQuery)) {
@@ -1058,7 +1147,7 @@ public class GlobalChatService {
                         webResearch.activeModel(), researchIntent.scope(), researchIntent.depth(), failure.code, failure.status);
             }
         }
-        boolean shouldTryRepositoryAdvice = webResearch != null
+        boolean shouldTryRepositoryAdvice = !documentContext.usesReferences() && webResearch != null
                 && webResearch.availableInternalTo(owner)
                 && ((webResearchFailure != null && researchIntent.scope() != ResearchIntent.Scope.NONE)
                     || (!explicitResearch
@@ -1089,7 +1178,7 @@ public class GlobalChatService {
                     internalDocuments.addAll(foundDocs);
                     List<AdminWebResearchService.Resource> supplemental = fetchSupplementalAcademicResources(owner, question);
                     var profileContext = buildUserProfileContext(owner, question,
-                            resolveSessionTaskContextForPrompt(owner, request.sessionId(), original));
+                            sessionTaskContext);
                     var roadmapResult = webResearch.adviseRoadmapStreaming(
                             owner, question, internalDocuments, supplemental, profileContext, listener);
                     String roadmapSource = !supplemental.isEmpty() ? "HYBRID"
@@ -1142,7 +1231,7 @@ public class GlobalChatService {
             return fallbackToCatalogOrServiceError(owner, request, question, researchIntent,
                     List.of(), webResearchFailure);
         }
-        boolean study = ChatInput.isStudy(question);
+        boolean study = documentContext.usesReferences() || ChatInput.isStudy(question);
         if (!study && savedLibraryQueries != null && savedLibraryQueries.matches(question)) {
             if (owner <= 0) throw new AssistantFailure(403, "ACCESS_DENIED", "Bạn cần đăng nhập để xem tài liệu đã lưu.");
             String answer = savedLibraryQueries.answer(owner);
@@ -1160,7 +1249,9 @@ public class GlobalChatService {
         String correlationId = AssistantMonitoringService.safeId(MDC.get("requestId"));
 
         // 1. Phân loại ý định câu hỏi bằng Intent Router
-        RoutingResult routing = router.route(question, ChatScope.GLOBAL, null);
+        RoutingResult routing = documentContext.usesReferences()
+                ? new RoutingResult(QueryIntent.RAG_CONTENT_QUESTION, RoutingResult.QueryParameters.builder().build(), "resolved_document_reference")
+                : router.route(question, ChatScope.GLOBAL, null);
         log.info("Assistant routing: requestId={} clientRef={} scope={} intent={} rule={}",
                 correlationId, AssistantMonitoringService.safeId(request.clientMessageId()), ChatScope.GLOBAL, routing.intent(), routing.matchedRule());
 
@@ -1266,7 +1357,7 @@ public class GlobalChatService {
                         question, routing.intent().name(), adaptiveComplexity, adaptiveLang,
                         owner, actorRolesForRag, List.of("rag.retrieve"), correlationId);
             } catch (RuntimeException ex) {
-                log.debug("Adaptive sync guidance skipped: {}", ex.getMessage());
+                log.debug("Adaptive sync guidance skipped: {}", ex.getClass().getSimpleName());
             }
         }
         try (var _ = queryRecovery != null ? queryRecovery.openBudget()
@@ -1275,7 +1366,8 @@ public class GlobalChatService {
             stage = "retrieval";
             listener.onStage("RETRIEVAL_STARTED", "Đang tìm kiếm đoạn tài liệu liên quan trong kho EduRepo…", 0);
             stageStartedNanos = System.nanoTime();
-            var initialContext = retrieval.retrieveAny(question, "");
+            var initialContext = documentContext.usesReferences()
+                    ? retrieval.retrieveReferenced(question, documentContext.documentIds()) : retrieval.retrieveAny(question, "");
             long retrievalMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - stageStartedNanos);
             listener.onStage("RETRIEVAL_COMPLETED",
                     "Đã truy xuất " + initialContext.chunks().size() + " đoạn học liệu liên quan",
@@ -1285,7 +1377,7 @@ public class GlobalChatService {
             }
             stage = "query_recovery";
             stageStartedNanos = System.nanoTime();
-            var recovery = queryRecovery == null ? new AdaptiveQueryRecovery.Outcome(initialContext, null, "FEATURE_DISABLED")
+            var recovery = queryRecovery == null || documentContext.usesReferences() ? new AdaptiveQueryRecovery.Outcome(initialContext, null, "FEATURE_DISABLED")
                     : queryRecovery.recover(question, initialContext);
             if (recovery.clarification() != null) {
                 log.info("Assistant adaptive final: requestId={} status=CLARIFY reason={}", correlationId, recovery.reason());
@@ -1299,6 +1391,10 @@ public class GlobalChatService {
             log.info("Assistant retrieval: requestId={} clientRef={} initialChunks={} initialMode={} initialDurationMs={} finalChunks={} finalMode={}",
                     correlationId, AssistantMonitoringService.safeId(request.clientMessageId()), initialContext.chunks().size(),
                     initialContext.retrievalMode(), retrievalMs, firstContext.chunks().size(), firstContext.retrievalMode());
+            if (firstContext.chunks().isEmpty() && documentContext.usesReferences()) {
+                String missing = "Không có bằng chứng nội dung cho tài liệu được nhắc đến. Bạn hãy tìm lại tài liệu.";
+                return persistDirect(owner, request, new GlobalAnswer(missing, "CLARIFY", List.of(), "CLARIFY"));
+            }
             if (firstContext.chunks().isEmpty()) {
                 log.info("Assistant adaptive final: requestId={} status=NO_EVIDENCE reason={}", correlationId, recovery.reason());
                 reportNoEvidenceSignals(owner, question, adaptiveLang, adaptiveComplexity, adaptiveGuidance, retrievalMs);
@@ -1306,12 +1402,12 @@ public class GlobalChatService {
                 if (webResearch != null && webResearch.availableTo(owner)) {
                     try {
                         GlobalAnswer geminiWeb = research(owner, request, effectiveWebQuery,
-                                new ResearchIntent.Decision(ResearchIntent.Scope.WEB, ResearchIntent.Depth.STANDARD), listener);
+                                new ResearchIntent.Decision(ResearchIntent.Scope.WEB, ResearchIntent.Depth.STANDARD), sessionTaskContext, listener);
                         if (geminiWeb != null && geminiWeb.success() && !"NO_EVIDENCE".equals(geminiWeb.status())) {
                             return geminiWeb;
                         }
                     } catch (AssistantFailure ex) {
-                        log.warn("Gemini web search fallback after empty local RAG failed ({}): {}", ex.code, ex.getMessage());
+                        log.warn("Gemini web search fallback after empty local RAG failed ({}): {}", ex.code, ex.getClass().getSimpleName());
                     }
                 }
                 // Academic Internet fallback (synthesized with Gemini when configured) for logged-in users
@@ -1352,7 +1448,7 @@ public class GlobalChatService {
             final String baseMemoryHistory = includePersonalProfile
                     ? prependLiveUserProfileContext(owner, assembledMemoryHistory)
                     : assembledMemoryHistory;
-            final String ragTaskCtx = resolveSessionTaskContextForPrompt(owner, request.sessionId(), original);
+            final String ragTaskCtx = sessionTaskContext;
             final String memoryEnhancedHistory = !ragTaskCtx.isBlank()
                     ? (baseMemoryHistory.isBlank() ? ragTaskCtx : ragTaskCtx + "\n\n" + baseMemoryHistory)
                     : baseMemoryHistory;
@@ -1408,12 +1504,12 @@ public class GlobalChatService {
                     if (webResearch != null && webResearch.availableTo(owner)) {
                         try {
                             GlobalAnswer geminiWeb = research(owner, request, effectiveWebQuery,
-                                    new ResearchIntent.Decision(ResearchIntent.Scope.WEB, ResearchIntent.Depth.STANDARD), listener);
+                                    new ResearchIntent.Decision(ResearchIntent.Scope.WEB, ResearchIntent.Depth.STANDARD), sessionTaskContext, listener);
                             if (geminiWeb != null && geminiWeb.success() && !"NO_EVIDENCE".equals(geminiWeb.status())) {
                                 return geminiWeb;
                             }
                         } catch (AssistantFailure ex) {
-                            log.warn("Gemini web search fallback after RAG NO_EVIDENCE failed ({}): {}", ex.code, ex.getMessage());
+                            log.warn("Gemini web search fallback after RAG NO_EVIDENCE failed ({}): {}", ex.code, ex.getClass().getSimpleName());
                         }
                     }
                     // Academic Internet fallback (synthesized with Gemini when configured) for logged-in users
@@ -1438,9 +1534,10 @@ public class GlobalChatService {
                 String savedSessionId = request.sessionId();
                 if (owner > 0 && !context.chunks().isEmpty()) {
                     try {
-                        savedSessionId = conversations.saveGlobalEvidence(owner, request.sessionId(),
-                                request.clientMessageId(), original, answer, context.chunks(), false);
+                        savedSessionId = saveEvidenceAndContext(owner, request.sessionId(),
+                                request.clientMessageId(), original, answer, context.chunks(), false, documentContext);
                     } catch (RuntimeException historyError) {
+                        if (sessionTaskStateService != null) throw historyError;
                         log.warn("Unable to persist global assistant history: {}", historyError.getClass().getSimpleName());
                     }
                 }
@@ -1512,8 +1609,8 @@ public class GlobalChatService {
                 List<Source> persisted = List.of();
                 String savedSessionId = request.sessionId();
                 try {
-                    savedSessionId = conversations.saveGlobalEvidence(owner, request.sessionId(),
-                            request.clientMessageId(), original, answer, context.chunks(), true);
+                    savedSessionId = saveEvidenceAndContext(owner, request.sessionId(),
+                            request.clientMessageId(), original, answer, context.chunks(), true, documentContext);
                     persisted = conversations.standaloneSources(owner, request.clientMessageId());
                 } catch (AssistantFailure rejectedSource) {
                     throw rejectedSource;
@@ -1529,7 +1626,6 @@ public class GlobalChatService {
                     retrieval.revalidateGlobal(context);
                 }
                 persistedSessionId = savedSessionId;
-                recordSessionTaskState(owner, savedSessionId, original, answer, "ANSWER", List.of());
             }
             String retrievalCode="KEYWORD_FALLBACK".equals(context.retrievalMode())
                 ?"KEYWORD_FALLBACK":context.partial()?"PARTIAL_CONTEXT":null;
@@ -1570,7 +1666,7 @@ public class GlobalChatService {
                     try {
                         knowledgeAgentService.ingestReflectionSignal(refInput, refOut);
                     } catch (RuntimeException ex) {
-                        log.debug("Knowledge reflection signal skipped: {}", ex.getMessage());
+                        log.debug("Knowledge reflection signal skipped: {}", ex.getClass().getSimpleName());
                     }
                 }
             }
@@ -1657,7 +1753,7 @@ public class GlobalChatService {
                         java.time.Instant.now().toString());
                 knowledgeAgentService.ingestSignal(sig);
             } catch (RuntimeException ex) {
-                log.debug("Knowledge no-evidence signal skipped: {}", ex.getMessage());
+                log.debug("Knowledge no-evidence signal skipped: {}", ex.getClass().getSimpleName());
             }
         }
         if (adaptiveLearningService != null) {
@@ -1669,7 +1765,7 @@ public class GlobalChatService {
                         java.time.Instant.now().toString());
                 adaptiveLearningService.recordTurnOutcomeAsync(null, ragOutcome);
             } catch (RuntimeException ex) {
-                log.debug("Adaptive no-evidence outcome skipped: {}", ex.getMessage());
+                log.debug("Adaptive no-evidence outcome skipped: {}", ex.getClass().getSimpleName());
             }
         }
     }
@@ -1721,7 +1817,7 @@ public class GlobalChatService {
                     totalDurationMs, chunksReturned, java.time.Instant.now().toString());
             adaptiveLearningService.recordTurnOutcomeAsync(expReq, ragOutcome);
         } catch (RuntimeException ex) {
-            log.debug("Adaptive learning async recording skipped: {}", ex.getMessage());
+            log.debug("Adaptive learning async recording skipped: {}", ex.getClass().getSimpleName());
         }
     }
 
@@ -1752,7 +1848,7 @@ public class GlobalChatService {
             try {
                 selfHealingAgentService.reportAndHandle(signal, false, false);
             } catch (RuntimeException ex) {
-                log.debug("Self-Healing chat failure signal ignored: {}", ex.getMessage());
+                log.debug("Self-Healing chat failure signal ignored: {}", ex.getClass().getSimpleName());
             }
         });
     }
@@ -2003,7 +2099,7 @@ public class GlobalChatService {
         };
     }
 
-    private GlobalAnswer personalStudy(long owner, Ask request, PersonalStudyRequest plan,
+    private GlobalAnswer personalStudy(long owner, Ask request, PersonalStudyRequest plan, String sessionTaskContext,
                                        AdminWebResearchService.StreamListener listener) {
         var activeUser = owner <= 0 || userRepository == null
                 ? java.util.Optional.<com.hieu.edurepo.entity.User>empty()
@@ -2026,7 +2122,7 @@ public class GlobalChatService {
         var docs = webOnly ? List.<com.hieu.edurepo.assistant.dto.DocumentCardDto>of()
                 : plan.search(track, catalogSearchService);
         String query = plan.publicQuery(track);
-        String studyTaskCtx = resolveSessionTaskContextForPrompt(owner, request.sessionId(), request.question());
+        String studyTaskCtx = sessionTaskContext;
         var profileContext = new AdminWebResearchService.UserProfileContext(
                 track.getLabel(),
                 affiliation.isBlank() ? null : affiliation,
@@ -2142,7 +2238,7 @@ public class GlobalChatService {
             }
             return List.copyOf(out);
         } catch (Exception ex) {
-            log.debug("Supplemental public academic snippets skipped: {}", ex.getMessage());
+            log.debug("Supplemental public academic snippets skipped: {}", ex.getClass().getSimpleName());
             return List.of();
         }
     }
@@ -2327,7 +2423,7 @@ public class GlobalChatService {
                 }
             }
         } catch (AssistantFailure ex) {
-            log.warn("Weekly study plan web search fell back to adviseRoadmapStreaming ({}): {}", ex.code, ex.getMessage());
+            log.warn("Weekly study plan web search fell back to adviseRoadmapStreaming ({}): {}", ex.code, ex.getClass().getSimpleName());
         }
         List<AdminWebResearchService.Resource> supplemental = fetchSupplementalAcademicResources(owner, catalogQuery);
         var result = webResearch.adviseRoadmapStreaming(owner, enrichedQuestion.toString(),
@@ -2342,11 +2438,11 @@ public class GlobalChatService {
                 true, 0.92, ChatScope.GLOBAL.name()));
     }
 
-    private GlobalAnswer research(long owner, Ask request, String question, ResearchIntent.Decision intent,
+    private GlobalAnswer research(long owner, Ask request, String question, ResearchIntent.Decision intent, String sessionTaskContext,
                                   AdminWebResearchService.StreamListener listener) {
         boolean webOnly = intent.scope() == ResearchIntent.Scope.WEB;
         java.util.List<com.hieu.edurepo.assistant.dto.DocumentCardDto> internalDocuments = new java.util.ArrayList<>();
-        String taskCtx = resolveSessionTaskContextForPrompt(owner, request.sessionId(), request.question());
+        String taskCtx = sessionTaskContext;
         var profileContext = buildUserProfileContext(owner, question, taskCtx);
         var result = webOnly
                 ? webResearch.searchStreaming(owner, question, null, intent.depth(), profileContext, listener)
@@ -2402,6 +2498,16 @@ public class GlobalChatService {
                 question, topics, maxDocuments);
     }
 
+    private String saveEvidenceAndContext(long owner, String sid, String clientId, String question,
+                                          String answer, List<Chunk> evidence, boolean includeSources, ResolvedTaskContext resolved) {
+        if (sessionTaskStateService == null) return conversations.saveGlobalEvidence(owner, sid, clientId, question, answer, evidence, includeSources);
+        return conversations.saveGlobalEvidenceWithContext(owner, sid, clientId, question, answer, evidence, includeSources,
+                effectiveSid -> {
+                    recordSessionTaskState(owner, effectiveSid, question, answer, "ANSWER", List.of());
+                    rememberResolvedFocus(owner, effectiveSid, resolved);
+                });
+    }
+
     private String persistGlobalExchange(long owner, Ask request, String answer, String code) {
         if (owner <= 0) return request.sessionId();
         try {
@@ -2414,37 +2520,36 @@ public class GlobalChatService {
     }
 
     private GlobalAnswer persistCatalog(long owner, Ask request, GlobalAnswer answer) {
-        String sid = persistGlobalExchange(owner, request, answer.answer(), answer.code());
-        if (answer.documents() != null && !answer.documents().isEmpty()) {
-            rememberSessionDocuments(owner, sid != null ? sid : request.sessionId(), answer.documents());
-        }
-        return answer.withSessionId(sid);
+        return persistDirect(owner, request, answer);
+    }
+
+    private void rememberResolvedFocus(long owner, String sid, ResolvedTaskContext context) {
+        if (context != null && context.references().size() == 1 && context.referenceList() != null && sessionTaskStateService != null)
+            sessionTaskStateService.rememberFocus(owner, sid, context.referenceList().listId(), context.references().getFirst().documentId());
     }
 
     private GlobalAnswer persistDirect(long owner, Ask request, GlobalAnswer answer) {
-        if (!answer.success() && !"CONFIRMATION_CANCELLED".equals(answer.code())) return answer;
-        String sid = persistGlobalExchange(owner, request, answer.answer(), answer.code());
-        String effectiveSid = sid != null ? sid : request.sessionId();
-        if (answer.documents() != null && !answer.documents().isEmpty()) {
-            rememberSessionDocuments(owner, effectiveSid, answer.documents());
-        }
-        recordSessionTaskState(owner, effectiveSid, request.question(), answer.answer(), answer.code(), answer.documents());
-        return answer.withSessionId(sid);
+        return persistDirect(owner, request, answer, null);
     }
 
-    private String resolveSessionTaskContextForPrompt(long owner, String sessionId, String rawQuestion) {
-        if (owner <= 0 || sessionTaskStateService == null || sessionId == null || sessionId.isBlank()) {
-            return "";
+    private GlobalAnswer persistDirect(long owner, Ask request, GlobalAnswer answer, ResolvedTaskContext resolved) {
+        if (!answer.success() && !"CONFIRMATION_CANCELLED".equals(answer.code())) return answer;
+        if (owner <= 0) return answer.withSessionId(request.sessionId());
+        if (sessionTaskStateService == null) {
+            String sid = conversations.saveStandaloneGlobal(owner, request.sessionId(), request.clientMessageId(),
+                    request.question(), answer.answer(), answer.code());
+            if (answer.documents() != null && !answer.documents().isEmpty()) rememberSessionDocuments(owner, sid, answer.documents());
+            return answer.withSessionId(sid);
         }
-        try {
-            var state = sessionTaskStateService.load(owner, sessionId).orElse(null);
-            if (state == null) return "";
-            var shift = sessionTaskStateService.detectGoalShift(state, rawQuestion);
-            return sessionTaskStateService.formatPromptContext(state, shift);
-        } catch (RuntimeException ex) {
-            log.debug("Session task context lookup skipped: {}", ex.getMessage());
-            return "";
-        }
+        String sid = conversations.saveStandaloneGlobalWithContext(owner, request.sessionId(), request.clientMessageId(),
+                request.question(), answer.answer(), answer.code(), effectiveSid -> {
+                    recordSessionTaskState(owner, effectiveSid, request.question(), answer.answer(), answer.code(), answer.documents());
+                    if (answer.documents() != null && !answer.documents().isEmpty()) {
+                        rememberSessionDocuments(owner, effectiveSid, answer.documents());
+                    }
+                    rememberResolvedFocus(owner, effectiveSid, resolved);
+                });
+        return answer.withSessionId(sid);
     }
 
     private void recordSessionTaskState(long owner, String sessionId, String userQuestion,
@@ -2460,9 +2565,10 @@ public class GlobalChatService {
                         .map(u -> com.hieu.edurepo.enums.CareerTrack.labelOf(u.getCareerTrack()))
                         .orElse("");
             }
-            sessionTaskStateService.updateAfterTurn(owner, sessionId, userQuestion, assistantAnswer, answerCode, docs, profileTrack);
+            sessionTaskStateService.updateAfterTurnIfCurrent(owner, sessionId, taskTurn.get(), userQuestion, assistantAnswer, answerCode, docs, profileTrack);
         } catch (RuntimeException ex) {
-            log.debug("Session task state update skipped: {}", ex.getMessage());
+            log.warn("Session task state update failed: type={}", ex.getClass().getSimpleName());
+            throw ex;
         }
     }
 

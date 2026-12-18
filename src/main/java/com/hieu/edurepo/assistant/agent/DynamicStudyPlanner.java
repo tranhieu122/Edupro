@@ -209,7 +209,7 @@ public class DynamicStudyPlanner {
         }
 
         AgentOutcome plan(String question, Set<RoleName> roles, boolean admin) {
-            goal = trim(question, 360);
+            goal = question.strip();
             effectiveGoal = goal;
             context.put("goal", goal);
             months = AgentTaskPlanner.studyMonths(goal);
@@ -264,8 +264,7 @@ public class DynamicStudyPlanner {
                     hydrateFromProfile(profile.data());
                 }
             }
-            hydrateFromSessionTaskState();
-            resolveEffectiveGoal();
+            // GlobalChatService supplies the one resolved question; do not reinterpret it here.
 
             int rounds = Math.min(config.getMaxOpenAiCallsPerWorkflow(),
                     Math.min(config.getAgentMaxPlanningIterations() + 1, limit + 1));
@@ -302,7 +301,7 @@ public class DynamicStudyPlanner {
                     continue;
                 }
                 if (!tools.containsKey(decision.action) || decision.args == null) {
-                    log.warn("DynamicStudyPlanner invalid decision: action={} argsPresent={}", decision.action, decision.args != null);
+                    log.warn("DynamicStudyPlanner invalid decision: argsPresent={}", decision.args != null);
                     if (tools.containsKey(decision.action) && calls < rounds && invalidRepairs++ < 1) {
                         context.put("feedback", "Your last reply omitted args. Reply with JSON {\"action\":\"<tool>\",\"args\":{\"query\":\"...\"}} or call finish with verified sources.");
                         continue;
@@ -442,51 +441,6 @@ public class DynamicStudyPlanner {
                 if (!cleanInterests.isEmpty()) {
                     context.put("relevantInterests", cleanInterests);
                 }
-            }
-        }
-
-        private void hydrateFromSessionTaskState() {
-            if (sessionTaskStateService == null || owner <= 0 || session == null || session.isBlank()) {
-                return;
-            }
-            Optional<SessionTaskStateEntity> stateOpt = sessionTaskStateService.load(owner, session);
-            if (stateOpt.isEmpty()) {
-                return;
-            }
-            SessionTaskStateEntity st = stateOpt.get();
-            String sessionGoal = plain(st.getLearningGoal(), 120);
-            String lang = plain(st.getPrimaryLanguage(), 40);
-            String level = plain(st.getLearnerLevel(), 40);
-            String stage = plain(st.getCurrentStage(), 80);
-            if (!sessionGoal.isBlank()) {
-                String combined = (!lang.isBlank() && !QueryNormalizationService.fold(sessionGoal)
-                        .contains(QueryNormalizationService.fold(lang)))
-                        ? (lang + " " + sessionGoal) : sessionGoal;
-                savedGoal = combined;
-                context.put("sessionGoal", combined);
-            }
-            if (!level.isBlank()) {
-                savedLevel = level;
-                context.put("level", level);
-            }
-            if (!stage.isBlank()) {
-                context.put("currentStage", stage);
-            }
-        }
-
-        private void resolveEffectiveGoal() {
-            if (!extractSubjectTokens(goal).isEmpty()) {
-                effectiveGoal = goal;
-                return;
-            }
-            if (!savedGoal.isBlank()) {
-                effectiveGoal = savedGoal;
-                context.put("effectiveGoal", effectiveGoal);
-            } else if (context.get("major") instanceof String major && !major.isBlank()) {
-                effectiveGoal = major;
-                context.put("effectiveGoal", effectiveGoal);
-            } else {
-                context.put("missingGoalContext", true);
             }
         }
 

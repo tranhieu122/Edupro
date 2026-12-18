@@ -85,7 +85,7 @@ public class SessionTaskStateService {
             + "tiep\\s*tuc\\s*(?:tuan\\s*nay|bai\\s*nay|lo\\s*trinh)|hoc\\s*gi\\s*tiep\\s*theo)\\b");
 
     private static final Pattern RETURN_TO_PREVIOUS_SIGNAL = Pattern.compile(
-            "\\b(quay\\s*lai|tro\\s*lai|tiep\\s*tuc\\s*lai|ve\\s*lai|back\\s*to)\\b");
+            "\\b(quay\\s*lai|tro\\s*lai|tiep\\s*tuc\\s*lai|ve\\s*lai|back\\s*to|cai\\s*cu)\\b");
 
     private static final Pattern EXPLICIT_SHIFT_SIGNAL = Pattern.compile(
             "\\b(chuyen\\s*sang|doi\\s*sang|khong\\s*hoc.*nua|gio\\s*(?:toi|minh)\\s*muon\\s*hoc|bay\\s*gio.*hoc|switch\\s*to|change\\s*to)\\b");
@@ -120,6 +120,46 @@ public class SessionTaskStateService {
         this.repository = repository;
     }
 
+    /** Request snapshot only: contains identifiers and a hash, never conversation or document text. */
+    public record TurnStamp(long owner, String session, boolean exists, Long stateId, int turnCount, String fingerprint) {}
+
+    public TurnStamp captureTurn(long owner, String session, SessionTaskStateEntity state) {
+        if (owner <= 0 || session == null || session.isBlank()) return null;
+        return stamp(owner, session.strip(), state != null, state == null ? null : state.getId(),
+                state == null ? 0 : state.getTurnCount(), state == null ? null : state.getLearningGoal(),
+                state == null ? null : state.getSelectedResourcesJson());
+    }
+
+    private TurnStamp stamp(long owner, String session, boolean exists, Long id, int turns, String goal, String json) {
+        String fingerprint = com.hieu.edurepo.assistant.security.AssistantAccessPolicy.hash(
+                Objects.toString(goal, "") + "\n" + Objects.toString(json, ""));
+        return new TurnStamp(owner, session, exists, id, turns, fingerprint);
+    }
+
+    /** Must run inside the answer transaction, after idempotency and before changing any task state. */
+    @Transactional
+    public void requireCurrentTurn(long owner, String session, TurnStamp expected) {
+        if (expected == null) return;
+        TurnStamp actual;
+        if (repository != null) {
+            repository.lockOwner(owner);
+            actual = repository.findTurnRevision(owner, session).map(r -> stamp(owner, session, true, r.getId(),
+                    r.getTurnCount(), r.getLearningGoal(), r.getSelectedResourcesJson()))
+                    .orElseGet(() -> stamp(owner, session, false, null, 0, null, null));
+        } else {
+            actual = captureTurn(owner, session, load(owner, session).orElse(null));
+        }
+        if (!expected.equals(actual)) throw new com.hieu.edurepo.assistant.model.AssistantFailure(409,
+                "STALE_SESSION_CONTEXT", "Ngữ cảnh phiên đã thay đổi trong lúc xử lý. Bạn hãy gửi lại câu hỏi theo mục tiêu hiện tại.");
+    }
+
+    @Transactional
+    public SessionTaskStateEntity updateAfterTurnIfCurrent(long owner, String session, TurnStamp expected,
+            String question, String answer, String code, List<DocumentCardDto> docs, String profileTrack) {
+        requireCurrentTurn(owner, session, expected);
+        return updateAfterTurn(owner, session, question, answer, code, docs, profileTrack);
+    }
+
     /** Loads the persisted task state for this exact owner and session (strict owner isolation). */
     public Optional<SessionTaskStateEntity> load(long ownerId, String sessionId) {
         if (ownerId <= 0 || sessionId == null || sessionId.isBlank()) {
@@ -132,6 +172,7 @@ public class SessionTaskStateService {
             } catch (RuntimeException ex) {
                 log.warn("Unable to load session task state from DB (owner={}, session={}): {}",
                         ownerId, cleanSid, ex.getClass().getSimpleName());
+                throw ex;
             }
         }
         return Optional.ofNullable(fallbackStore.get(cacheKey(ownerId, cleanSid)));
@@ -149,6 +190,9 @@ public class SessionTaskStateService {
         if (ownerId <= 0 || sessionId == null || sessionId.isBlank() || recentTurns == null || recentTurns.isEmpty()) {
             return null;
         }
+        if (repository != null) repository.lockOwner(ownerId);
+        var alreadyInitialized = load(ownerId, sessionId);
+        if (alreadyInitialized.isPresent()) return alreadyInitialized.get();
         SessionTaskStateEntity state = null;
         for (var turn : recentTurns) {
             if (turn == null || turn.userQuestion() == null || turn.userQuestion().isBlank()) continue;
@@ -167,6 +211,17 @@ public class SessionTaskStateService {
         String folded = fold(question);
         String currentGoal = existing.getLearningGoal();
         String previousGoal = existing.getPreviousGoal();
+
+        if (RETURN_TO_PREVIOUS_SIGNAL.matcher(folded).find()) {
+            var parked = SessionContextData.read(existing.getSelectedResourcesJson()).parkedGoals();
+            GoalSignature requested = matchGoalSignature(question);
+            var matches = parked.stream().filter(g -> requested == null || equalsNormalized(g.topic(), requested.goalLabel())).toList();
+            if (matches.size() == 1) {
+                var goal = matches.getFirst();
+                return new GoalShiftResult(GoalShiftKind.RETURNED_TO_PREVIOUS, currentGoal, goal.topic(), goal.language(),
+                        "Khôi phục mục tiêu đã tạm gác.");
+            }
+        }
 
         // 1. Check explicit return to a previously paused goal
         if (previousGoal != null && !previousGoal.isBlank() && RETURN_TO_PREVIOUS_SIGNAL.matcher(folded).find()) {
@@ -217,12 +272,23 @@ public class SessionTaskStateService {
         return GoalShiftResult.none();
     }
 
+    public String goalReturnClarification(SessionTaskStateEntity state, String question) {
+        if (!RETURN_TO_PREVIOUS_SIGNAL.matcher(fold(question)).find()) return null;
+        if (state == null) return "Không còn mục tiêu đã tạm gác trong phiên. Bạn hãy nêu lại mục tiêu.";
+        var parked = SessionContextData.read(state.getSelectedResourcesJson()).parkedGoals();
+        if (parked.isEmpty()) return state.getPreviousGoal() == null ? "Bạn muốn quay lại mục tiêu nào?" : null;
+        var signature = matchGoalSignature(question);
+        long count = parked.stream().filter(g -> signature == null || equalsNormalized(g.topic(), signature.goalLabel())).count();
+        return count == 1 ? null : "Có nhiều mục tiêu hoặc không có mục tiêu phù hợp đã tạm gác. Bạn hãy nêu rõ chủ đề muốn quay lại.";
+    }
+
     /**
      * Disambiguates short, context-dependent queries (e.g., "giới thiệu về Hàm đi", "cho bài tập tuần này")
      * using the persisted session task state so RAG retrieval & LLM stay anchored to the user's active
      * language, stage, and roadmap instead of drifting to unrelated documents.
      */
     public String enrichAmbiguousQuestion(SessionTaskStateEntity state, String question, GoalShiftResult shift) {
+        state = effectiveState(state, shift);
         if (state == null || question == null || question.isBlank()) {
             return question == null ? "" : question.strip();
         }
@@ -238,6 +304,14 @@ public class SessionTaskStateService {
                 ? shift.newLanguage() : state.getPrimaryLanguage();
         String activeStage = state.getCurrentStage();
         String activeTopic = state.getActiveTopic();
+
+        if (matchGoalSignature(trimmed) == null && nonBlank(activeGoal)
+                && folded.matches(".*\\b(dua vao nhung gi|hoc tuan nay|tuan [1-9][0-9]*|tuan tiep theo|lam tiep|tiep tuc)\\b.*")) {
+            String result = trimmed + " (mục tiêu ACTIVE: " + activeGoal;
+            if (nonBlank(state.getDurationPlan())) result += "; thời lượng USER_CONFIRMED: " + state.getDurationPlan();
+            if (nonBlank(state.getLearnerLevel())) result += "; trình độ USER_CONFIRMED: " + state.getLearnerLevel();
+            return result + ")";
+        }
 
         // Case 1: "cho bài tập tuần này", "tuần này học gì", "lịch tháng này"
         if (THIS_WEEK_OR_STAGE_FOLLOWUP.matcher(folded).find()) {
@@ -280,6 +354,7 @@ public class SessionTaskStateService {
 
     /** Formats a compact, injection-safe prompt block describing the active session task state & rolling summary. */
     public String formatPromptContext(SessionTaskStateEntity state, GoalShiftResult shift) {
+        state = effectiveState(state, shift);
         if (state == null && (shift == null || shift.kind() == GoalShiftKind.NONE)) {
             return "";
         }
@@ -297,7 +372,7 @@ public class SessionTaskStateService {
             if (nonBlank(effectiveLang)) {
                 sb.append("\n- Ngôn ngữ / Công nghệ trọng tâm: ").append(sanitizeField(effectiveLang, 80));
             }
-            if (nonBlank(state.getLearnerLevel())) {
+            if (nonBlank(state.getLearnerLevel()) && (shift == null || shift.kind() != GoalShiftKind.SHIFTED)) {
                 sb.append("\n- Trình độ xuất phát: ").append(sanitizeField(state.getLearnerLevel(), 64));
             }
             if (nonBlank(state.getDurationPlan()) && (shift == null || shift.kind() != GoalShiftKind.SHIFTED)) {
@@ -333,7 +408,20 @@ public class SessionTaskStateService {
             }
         }
         String text = sb.toString();
-        return text.length() > 1800 ? text.substring(0, 1800).strip() : text;
+        return (text.length() > 1770 ? text.substring(0, 1770).strip() : text) + "\n[/DỮ LIỆU PHIÊN]";
+    }
+
+    private SessionTaskStateEntity effectiveState(SessionTaskStateEntity state, GoalShiftResult shift) {
+        if (state == null || shift == null || shift.kind() != GoalShiftKind.RETURNED_TO_PREVIOUS) return state;
+        var data = SessionContextData.read(state.getSelectedResourcesJson());
+        var restored = data.parkedGoals().stream().filter(g -> Objects.equals(g.topic(), shift.newGoal())).findFirst().orElse(null);
+        if (restored == null) return state;
+        var preview = new SessionTaskStateEntity();
+        preview.setLearningGoal(restored.topic()); preview.setPrimaryLanguage(restored.language());
+        preview.setLearnerLevel(restored.level()); preview.setDurationPlan(restored.duration());
+        preview.setCurrentStage(restored.stage()); preview.setActiveTopic(restored.activeTopic());
+        preview.setRoadmapOutline(restored.outline());
+        return preview;
     }
 
     /**
@@ -351,6 +439,7 @@ public class SessionTaskStateService {
         if (ownerId <= 0 || sessionId == null || sessionId.isBlank()) {
             return null;
         }
+        if (repository != null) repository.lockOwner(ownerId);
         String cleanSid = sessionId.strip();
         String q = userQuestion == null ? "" : userQuestion.strip();
         String a = assistantAnswer == null ? "" : assistantAnswer.strip();
@@ -365,8 +454,10 @@ public class SessionTaskStateService {
             return created;
         });
 
+        SessionContextData context = SessionContextData.read(state.getSelectedResourcesJson());
         GoalShiftResult shift = detectGoalShift(state, q);
         if (shift.kind() == GoalShiftKind.SHIFTED) {
+            context = context.switchGoal(state, null);
             if (nonBlank(state.getLearningGoal())) {
                 state.setPreviousGoal(state.getLearningGoal());
                 state.setPreviousTopic(state.getActiveTopic());
@@ -375,7 +466,8 @@ public class SessionTaskStateService {
                     .matches(".*(giu nguyen|van giu|nhu cu|cung thoi luong|van trong).*")) state.setDurationPlan(null);
             state.setLearningGoal(shift.newGoal());
             state.setPrimaryLanguage(shift.newLanguage());
-            state.setLearnerLevel(null);
+            if (!fold(q).matches(".*(giu nguyen|van giu|nhu cu|cung trinh do).*")) state.setLearnerLevel(null);
+            state.setActiveTopic(null);
             state.setCurrentStage(null);
             state.setRoadmapOutline(null);
             state.setSelectedResourcesJson(null);
@@ -383,11 +475,13 @@ public class SessionTaskStateService {
         } else if (shift.kind() == GoalShiftKind.RETURNED_TO_PREVIOUS) {
             String pausedGoal = state.getLearningGoal();
             String pausedTopic = state.getActiveTopic();
+            boolean hasSnapshot = context.parkedGoals().stream().anyMatch(g -> Objects.equals(g.topic(), shift.newGoal()));
+            context = context.switchGoal(state, shift.newGoal());
             state.setLearningGoal(shift.newGoal());
             if (nonBlank(shift.newLanguage())) {
                 state.setPrimaryLanguage(shift.newLanguage());
             }
-            if (nonBlank(state.getPreviousTopic())) {
+            if (!hasSnapshot && nonBlank(state.getPreviousTopic())) {
                 state.setActiveTopic(state.getPreviousTopic());
             }
             state.setPreviousGoal(pausedGoal);
@@ -457,19 +551,22 @@ public class SessionTaskStateService {
         }
 
         // Active topic update
-        String topic = extractActiveTopic(q, a);
+        // A return command is control text, not the topic of the restored lesson.
+        String topic = extractActiveTopic(shift.kind() == GoalShiftKind.RETURNED_TO_PREVIOUS ? null : q, a);
         if (nonBlank(topic)) {
             state.setActiveTopic(sanitizeField(topic, 190));
         }
 
         // Merge selected EduRepo docs + ```resources JSON items
         List<ResourceRef> mergedResources = mergeResources(
-                parseResourcesJson(state.getSelectedResourcesJson()), docs, a);
+                context.resources(), docs, a);
         if (!mergedResources.isEmpty()) {
             try {
-                state.setSelectedResourcesJson(JSON.writeValueAsString(mergedResources));
+                context = context.withResources(mergedResources);
             } catch (Exception ignored) {}
         }
+
+        state.setSelectedResourcesJson(context.json());
 
         // Increment turn count & update rolling summary after important turns
         state.setTurnCount(state.getTurnCount() + 1);
@@ -481,16 +578,62 @@ public class SessionTaskStateService {
         return save(state);
     }
 
+    /** Exact displayed order; IDs come only from structured tool output, never answer URLs. */
+    @Transactional
+    public void rememberReferences(long owner, String session, List<SessionContextData.Item> items, String kind) {
+        if (owner <= 0 || session == null || session.isBlank() || items == null || items.isEmpty()) return;
+        if (repository != null) repository.lockOwner(owner);
+        var state = load(owner, session).orElseGet(() -> {
+            var created = new SessionTaskStateEntity(); created.setOwnerId(owner); created.setSessionId(session.strip()); return created;
+        });
+        var data = SessionContextData.read(state.getSelectedResourcesJson());
+        var list = new SessionContextData.ReferenceList(UUID.randomUUID().toString(), owner, session.strip(), data.activeGoalId(),
+                kind, List.copyOf(items.stream().limit(20).toList()), java.time.Instant.now().toString(), null);
+        state.setSelectedResourcesJson(data.replace(list).json());
+        save(state);
+    }
+
+    public Optional<SessionContextData.ReferenceList> references(long owner, String session) {
+        return load(owner, session).map(s -> SessionContextData.read(s.getSelectedResourcesJson()).references())
+                .filter(r -> r.userId() == owner && r.sessionId().equals(session.strip()));
+    }
+
+    /** Only a successful, already-resolved turn can focus an item in the same current list. */
+    @Transactional
+    public void rememberFocus(long owner, String session, String listId, long documentId) {
+        if (owner <= 0 || session == null || session.isBlank() || listId == null) return;
+        if (repository != null) repository.lockOwner(owner);
+        load(owner, session).ifPresent(state -> {
+            var data = SessionContextData.read(state.getSelectedResourcesJson());
+            var current = data.references();
+            if (current == null || !listId.equals(current.listId())
+                    || current.items().stream().noneMatch(i -> i.documentId() == documentId)) return;
+            state.setSelectedResourcesJson(new SessionContextData(1,data.activeGoalId(),current.focused(documentId),
+                    data.superseded(),data.parkedGoals(),data.resources()).json());
+            save(state);
+        });
+    }
+
+    @Transactional
+    public void clearReferences(long owner, String session) {
+        if (owner <= 0 || session == null || session.isBlank()) return;
+        if (repository != null) repository.lockOwner(owner);
+        load(owner, session).ifPresent(state -> {
+            var d = SessionContextData.read(state.getSelectedResourcesJson());
+            state.setSelectedResourcesJson(new SessionContextData(1, d.activeGoalId(), null, d.superseded(), d.parkedGoals(), d.resources()).json());
+            save(state);
+        });
+    }
+
     private SessionTaskStateEntity save(SessionTaskStateEntity state) {
         String key = cacheKey(state.getOwnerId(), state.getSessionId());
         if (repository != null) {
             try {
                 SessionTaskStateEntity saved = repository.save(state);
-                fallbackStore.put(key, saved);
                 return saved;
             } catch (RuntimeException ex) {
-                log.warn("Unable to persist session task state to DB (owner={}, session={}): {}",
-                        state.getOwnerId(), state.getSessionId(), ex.getClass().getSimpleName());
+                log.warn("Unable to persist session task state: type={}", ex.getClass().getSimpleName());
+                throw ex;
             }
         }
         fallbackStore.put(key, state);
@@ -655,6 +798,7 @@ public class SessionTaskStateService {
         if (!nonBlank(raw)) return List.of();
         try {
             JsonNode arr = JSON.readTree(raw);
+            if (arr.isObject()) arr = arr.path("resources");
             if (!arr.isArray()) return List.of();
             List<ResourceRef> out = new ArrayList<>();
             for (JsonNode n : arr) {

@@ -203,6 +203,13 @@ public class ConversationService {
     }
 
     /** Owner and scope are checked even for independent questions and before routing. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.memory.MemoryConsolidationService contextMemories;
+
+    private String currentHistoricalContext(long owner, String text) {
+        return contextMemories == null ? text : contextMemories.filterHistoricalContext(owner, text);
+    }
+
     public List<String> globalQuestions(long owner, String id, String clientMessageId) {
         validateGlobalSession(owner, id);
         var questions = store.query("""
@@ -218,7 +225,8 @@ public class ConversationService {
         int remaining = properties.getConversationalHistoryChars();
         for (var message : questions) {
             if (remaining <= 0) break;
-            String q = message.content();
+            String q = currentHistoricalContext(owner, message.content());
+            if (q.isBlank()) continue;
             int length = Math.min(Math.min(2000, q.length()), remaining);
             bounded.add(q.substring(0, length));
             remaining -= length;
@@ -303,7 +311,9 @@ public class ConversationService {
                     pendingUser = null;
                     continue;
                 }
-                turns.add(new GlobalTurn(pendingUser != null ? pendingUser : "", ans, m.code()));
+                String safeQuestion = currentHistoricalContext(owner, pendingUser != null ? pendingUser : "");
+                String safeAnswer = currentHistoricalContext(owner, ans);
+                if (!safeQuestion.isBlank() && !safeAnswer.isBlank()) turns.add(new GlobalTurn(safeQuestion, safeAnswer, m.code()));
                 pendingUser = null;
             }
         }
@@ -582,6 +592,7 @@ public class ConversationService {
         tx.executeWithoutResult(status -> {
             var s = store.session(id, owner, true);
             requireIdle(s);
+            store.update("delete from assistant_session_task_states where owner_id=? and session_id=?", owner, id);
             store.update("delete from assistant_sessions where id=?", id);
         });
         if (longTermMemoryService != null) {
@@ -670,9 +681,16 @@ public class ConversationService {
     /** Append a grounded global exchange to its actual conversation. */
     public String saveGlobalEvidence(long owner, String existingSessionId, String clientMessageId,
                                      String question, String answer, List<Chunk> evidence, boolean includeSources) {
+        return saveGlobalEvidenceWithContext(owner, existingSessionId, clientMessageId, question, answer, evidence, includeSources, null);
+    }
+
+    public String saveGlobalEvidenceWithContext(long owner, String existingSessionId, String clientMessageId,
+                                     String question, String answer, List<Chunk> evidence, boolean includeSources,
+                                     java.util.function.Consumer<String> contextWriter) {
         if (owner <= 0 || evidence == null || evidence.isEmpty()) return existingSessionId;
         activeUser(owner);
         return tx.execute(status -> {
+            store.jdbc().queryForObject("select id from users where id=? for update", Long.class, owner);
             var firstIndex = store.index(evidence.getFirst().indexId());
             access.document(firstIndex.documentId());
             LocalDateTime now = LocalDateTime.now();
@@ -703,6 +721,7 @@ public class ConversationService {
                 }
             }
             store.update("update assistant_sessions set next_sequence=?,updated_at=? where id=?", sequence + 2, now, id);
+            if (contextWriter != null) contextWriter.accept(id);
             return id;
         });
     }
@@ -732,6 +751,12 @@ public class ConversationService {
      */
     public String saveStandaloneGlobal(long owner, String existingSessionId, String clientMessageId,
                                        String question, String answer, String code) {
+        return saveStandaloneGlobalWithContext(owner, existingSessionId, clientMessageId, question, answer, code, null);
+    }
+
+    /** Context callback executes only for a new exchange, under the same transaction and row locks. */
+    public String saveStandaloneGlobalWithContext(long owner, String existingSessionId, String clientMessageId,
+                                       String question, String answer, String code, java.util.function.Consumer<String> contextWriter) {
         if (owner <= 0) return existingSessionId;
         activeUser(owner);
         String safeClientId = (clientMessageId == null || clientMessageId.isBlank())
@@ -741,6 +766,7 @@ public class ConversationService {
         String safeCode = code == null || code.isBlank() ? "ADMIN_INVENTORY_RESULT" : code;
         record SavedExchange(String sessionId, String userMsgId, String assistantMsgId, LocalDateTime savedAt) {}
         SavedExchange saved = tx.execute(status -> {
+            store.jdbc().queryForObject("select id from users where id=? for update", Long.class, owner);
             LocalDateTime now = LocalDateTime.now();
             if (existingSessionId != null && !existingSessionId.isBlank()) {
                 var existing = store.query(
@@ -761,6 +787,7 @@ public class ConversationService {
                             aId, s.id(), UUID.randomUUID().toString(), "ASSISTANT", seq + 1, "COMPLETED", safeAnswer, null, now, safeCode);
                     store.update("update assistant_sessions set next_sequence=?,updated_at=? where id=?",
                             seq + 2, now, s.id());
+                    if (contextWriter != null) contextWriter.accept(s.id());
                     return new SavedExchange(s.id(), uId, aId, now);
                 }
                 throw AssistantFailure.missing();
@@ -775,6 +802,7 @@ public class ConversationService {
                     uId, sessionId, safeClientId, "USER", 1, "COMPLETED", safeQuestion, null, now, "DIRECT");
             store.update("insert into assistant_messages(id,session_id,client_message_id,role,sequence_number,status,content,index_id,created_at,code) values (?,?,?,?,?,?,?,?,?,?)",
                     aId, sessionId, UUID.randomUUID().toString(), "ASSISTANT", 2, "COMPLETED", safeAnswer, null, now, safeCode);
+            if (contextWriter != null) contextWriter.accept(sessionId);
             return new SavedExchange(sessionId, uId, aId, now);
         });
         if (saved != null && saved.userMsgId() != null && longTermMemoryService != null

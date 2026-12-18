@@ -214,7 +214,10 @@ class AgentDecisionLoopAndMemoryTest {
         });
 
         var doc1 = new DocumentCardDto(1L, "Lập trình Java căn bản", "", "", "", 4.8, 10L, 100L, 50L, "", "/view/1", "");
-        AgentOutcome outcome = planner.run(1L, Set.of(RoleName.ADMIN), true, "sid-5step", promptText,
+        // Dispatch now supplies the single centrally resolved question to every planner.
+        String resolvedPrompt = new SessionTaskStateService(null).enrichAmbiguousQuestion(state, promptText,
+                SessionTaskStateService.GoalShiftResult.none());
+        AgentOutcome outcome = planner.run(1L, Set.of(RoleName.ADMIN), true, "sid-5step", resolvedPrompt,
                 "study_5step", System.nanoTime() + 10_000_000_000L, StreamListener.noop(), step -> {
                     executedTools.add(step.toolId());
                     return switch (step.toolId()) {
@@ -258,7 +261,8 @@ class AgentDecisionLoopAndMemoryTest {
         ), executedTools);
         assertEquals(4, outcome.modelCallsExecuted());
         assertTrue(modelPrompts.get(0).contains("\"hoursPerWeek\":10"));
-        assertTrue(modelPrompts.get(0).contains("\"effectiveGoal\":\"Java Backend Developer\""));
+        assertTrue(modelPrompts.get(0).contains("Java Backend Developer"));
+        assertTrue(modelPrompts.get(0).contains("m\u1ee5c ti\u00eau ACTIVE"));
         assertTrue(outcome.answerMarkdown().contains("Kế hoạch học tuần này"));
         assertTrue(outcome.answerMarkdown().contains("10 giờ/tuần"));
         assertTrue(outcome.answerMarkdown().contains("[Lập trình Java căn bản](/view/1)"));

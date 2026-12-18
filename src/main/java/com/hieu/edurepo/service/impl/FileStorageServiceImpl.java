@@ -208,11 +208,8 @@ public class FileStorageServiceImpl implements FileStorageService {
     public Resource load(String storedFileName) {
         try {
             Path file = safeResolve(storedFileName);
-            if (!Files.exists(file)) {
-                Path localUploads = Paths.get("uploads").toAbsolutePath().resolve(storedFileName).normalize();
-                if (Files.exists(localUploads)) {
-                    file = localUploads;
-                }
+            if (!isStoredFile(file)) {
+                throw new ResourceNotFoundException("Không tìm thấy tệp được yêu cầu");
             }
             Resource resource = new UrlResource(file.toUri());
             if (!resource.exists() || !resource.isReadable()) {
@@ -228,6 +225,7 @@ public class FileStorageServiceImpl implements FileStorageService {
     public String checksum(String storedFileName) {
         Path file = safeResolve(storedFileName);
         try {
+            if (!isStoredFile(file)) throw new FileStorageException("Tệp không hợp lệ");
             BasicFileAttributes attrs = Files.readAttributes(file, BasicFileAttributes.class);
             long size = attrs.size();
             long lastModifiedMillis = attrs.lastModifiedTime().toMillis();
@@ -256,11 +254,24 @@ public class FileStorageServiceImpl implements FileStorageService {
     public void delete(String storedFileName) {
         try {
             Path resolved = safeResolve(storedFileName);
+            if (Files.notExists(resolved, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                checksumCache.remove(resolved);
+                return;
+            }
+            if (!isStoredFile(resolved)) {
+                throw new FileStorageException("Tệp không hợp lệ");
+            }
             checksumCache.remove(resolved);
             Files.deleteIfExists(resolved);
         } catch (IOException exception) {
             throw new FileStorageException("Không thể xóa tệp", exception);
         }
+    }
+
+    private boolean isStoredFile(Path file) {
+        String name = file.getFileName().toString();
+        return !(name.startsWith(".upload-") && name.endsWith(".tmp"))
+                && Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS);
     }
 
     private Path safeResolve(String fileName) {

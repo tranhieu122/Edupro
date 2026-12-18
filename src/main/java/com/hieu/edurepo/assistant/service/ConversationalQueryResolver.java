@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,114 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class ConversationalQueryResolver {
+    private static final Pattern ORDINAL_DOCUMENT = Pattern.compile(
+            "\\b(?:cuon|quyen|tai lieu|bai|cai|muc)\\s+(?:(?:thu|so)\\s*)?(dau tien|dau|cuoi cung|con lai|nhat|hai|ba|tu|bon|nam|sau|bay|tam|chin|muoi|[1-9][0-9]*)\\b|#([1-9][0-9]*)\\b");
+    private static final Pattern PLURAL_DOCUMENT = Pattern.compile(
+            "\\b(?:chung|nhung cuon do|(?:hai|ba|bon|nam|[1-9][0-9]*) cuon do|ca (?:hai|ba|bon|nam|[1-9][0-9]*)|cac tai lieu (?:tren|do|nay)|o tren)\\b");
+    private static final Pattern SINGULAR_DOCUMENT = Pattern.compile("\\b(?:no|cuon do|quyen do|tai lieu (?:nay|do))\\b");
+
+    public static boolean hasDocumentReference(String question) {
+        String q = fold(question);
+        // A self-contained workflow/metadata request already has a document ID.
+        if (q.matches(".*\\btai lieu\\s*#[0-9]+.*")
+                && q.matches(".*\\b(chi muc|trang thai|toi gui|phien ban|ma tai lieu|luot xem|luot tai)\\b.*")) return false;
+        // A self-contained new search may refer to its own future results.
+        if (q.matches("^(?:hay )?(?:tim|liet ke|goi y|cho toi) .*(?:tai lieu|cuon|sach).*")
+                && !q.matches(".*\\b(?:vua tim|o tren|cuon do|tai lieu do)\\b.*")) return false;
+        return ORDINAL_DOCUMENT.matcher(q).find() || PLURAL_DOCUMENT.matcher(q).find()
+                || SINGULAR_DOCUMENT.matcher(q).find();
+    }
+
+    /** Rules only: insufficient evidence never authorizes a model to invent a referent. */
+    public ResolvedTaskContext resolveDocuments(String question,
+            com.hieu.edurepo.assistant.memory.SessionContextData.ReferenceList list,
+            List<com.hieu.edurepo.assistant.dto.DocumentCardDto> validDocuments, List<String> recentQuestions) {
+        String folded = fold(question);
+        // Bare pronouns can name a concept. Do not reinterpret a clear topic as a missing document.
+        if (Pattern.compile("\\bno\\b").matcher(folded).find()
+                && !Pattern.compile("\\b(tai lieu|cuon|quyen|sach|giao trinh|hoc lieu)\\b").matcher(folded).find()
+                && !ORDINAL_DOCUMENT.matcher(folded).find() && !PLURAL_DOCUMENT.matcher(folded).find()
+                && recentQuestions != null && !recentQuestions.isEmpty()) {
+            String subject = findRecentSubject(recentQuestions);
+            if (subject != null && !Pattern.compile("\\b(tai lieu|cuon|quyen|sach|giao trinh|hoc lieu)\\b")
+                    .matcher(fold(subject)).find()) {
+                return new ResolvedTaskContext(question.strip(), question.strip(), ResolvedTaskContext.Type.NONE,
+                        "RULE", null, List.of(), List.of(), List.of());
+            }
+        }
+        return resolveDocuments(question, list, validDocuments);
+    }
+
+    public ResolvedTaskContext resolveDocuments(String question,
+            com.hieu.edurepo.assistant.memory.SessionContextData.ReferenceList list,
+            List<com.hieu.edurepo.assistant.dto.DocumentCardDto> validDocuments) {
+        String raw = question.strip();
+        if (!hasDocumentReference(raw)) return new ResolvedTaskContext(raw, raw,
+                ResolvedTaskContext.Type.NONE, "RULE", null, List.of(), List.of(), List.of());
+        if (list == null || list.items().isEmpty()) return clarifyDocuments(raw, ResolvedTaskContext.Type.EVIDENCE_LOST,
+                "Không còn danh sách tài liệu hợp lệ trong phiên này. Bạn hãy tìm lại tài liệu để tiếp tục.");
+        String q = fold(raw);
+        var ordinal = ORDINAL_DOCUMENT.matcher(q);
+        List<com.hieu.edurepo.assistant.memory.SessionContextData.Item> selected;
+        ResolvedTaskContext.Type type;
+        if (ordinal.find()) {
+            String value = ordinal.group(1) != null ? ordinal.group(1) : ordinal.group(2);
+            int position = switch (value) {
+                case "dau tien", "dau", "nhat" -> 1;
+                case "hai" -> 2; case "ba" -> 3; case "tu", "bon" -> 4; case "nam" -> 5;
+                case "sau" -> 6; case "bay" -> 7; case "tam" -> 8; case "chin" -> 9; case "muoi" -> 10;
+                case "cuoi cung" -> list.items().stream().mapToInt(com.hieu.edurepo.assistant.memory.SessionContextData.Item::position).max().orElse(0);
+                case "con lai" -> list.items().size() == 1 ? list.items().getFirst().position() : 0;
+                default -> value.length() > 4 ? 0 : Integer.parseInt(value);
+            };
+            selected = list.items().stream().filter(i -> i.position() == position).toList();
+            if (selected.size() != 1) return clarifyDocuments(raw, ResolvedTaskContext.Type.AMBIGUOUS,
+                    "Vị trí này không xác định trong danh sách. Bạn muốn chọn tài liệu nào?");
+            type = ResolvedTaskContext.Type.ORDINAL;
+        } else if (PLURAL_DOCUMENT.matcher(q).find()) {
+            var count = Pattern.compile("\\b(?:ca (hai|ba|bon|nam|[1-9][0-9]*)|(hai|ba|bon|nam|[1-9][0-9]*) cuon do)\\b").matcher(q);
+            if (count.find()) {
+                String value = count.group(1) != null ? count.group(1) : count.group(2);
+                int n = switch(value) { case "hai" -> 2; case "ba" -> 3; case "bon" -> 4; case "nam" -> 5;
+                    default -> value.length() > 4 ? 0 : Integer.parseInt(value); };
+                if (n != list.items().size()) return clarifyDocuments(raw, ResolvedTaskContext.Type.AMBIGUOUS,
+                        "Số lượng bạn nhắc không khớp danh sách hiện tại. Bạn muốn dùng những tài liệu nào?");
+            }
+            selected = list.items(); type = ResolvedTaskContext.Type.PLURAL;
+        } else {
+            selected = list.focusedDocumentId() == null ? list.items()
+                    : list.items().stream().filter(i -> Objects.equals(i.documentId(),list.focusedDocumentId())).toList();
+            if (selected.size() != 1) return clarifyDocuments(raw, ResolvedTaskContext.Type.AMBIGUOUS,
+                    "Có nhiều tài liệu có thể được nhắc đến. Bạn hãy nêu vị trí hoặc ID tài liệu.");
+            type = ResolvedTaskContext.Type.ANAPHORA;
+        }
+        var validIds = validDocuments.stream().map(com.hieu.edurepo.assistant.dto.DocumentCardDto::id).toList();
+        // Keep positions stable: losing item 1 must never renumber item 2.
+        if (selected.stream().anyMatch(i -> !validIds.contains(i.documentId()))) return clarifyDocuments(raw,
+                ResolvedTaskContext.Type.EVIDENCE_LOST, "Tài liệu được nhắc đến đã gỡ, đổi phiên bản hoặc không còn quyền xem. Bạn hãy tìm lại tài liệu.");
+        var ids = selected.stream().map(com.hieu.edurepo.assistant.memory.SessionContextData.Item::documentId).toList();
+        var docs = ids.stream().map(id -> validDocuments.stream().filter(d -> id.equals(d.id())).findFirst().orElseThrow()).toList();
+        // No title, URL or historical command can introduce a tool or confirmation token.
+        String resolved = raw + " (tham chiếu tài liệu ID theo thứ tự: " + ids + ")";
+        return new ResolvedTaskContext(raw, resolved, type, "STATE", null, List.copyOf(selected), docs, List.of(), list);
+    }
+
+    private ResolvedTaskContext clarifyDocuments(String raw, ResolvedTaskContext.Type type, String message) {
+        return new ResolvedTaskContext(raw, raw, type, "STATE", message, List.of(), List.of(),
+                type == ResolvedTaskContext.Type.EVIDENCE_LOST ? List.of("REFERENCE_UNAVAILABLE") : List.of());
+    }
+
+    /** A reference may bind an object, never introduce an action or a confirmation credential. */
+    public static boolean preservesCapabilities(String raw, String resolved) {
+        String before = fold(raw), after = fold(resolved);
+        for (String capability : List.of("tao|create|lap lich", "xoa|delete", "cap nhat|update|chinh sua|sua",
+                "luu|save|bookmark|yeu thich", "xac nhan|confirm|agcfm_[a-z0-9_-]+",
+                "duyet|publish|approve|cong bo", "web|internet|online")) {
+            Pattern action = Pattern.compile("\\b(?:" + capability + ")\\b");
+            if (action.matcher(after).find() && !action.matcher(before).find()) return false;
+        }
+        return true;
+    }
     public record Resolution(String question, String clarification, boolean followUp, boolean topicSwitched, String activeTopic) {
         public Resolution(String question, String clarification, boolean followUp) {
             this(question, clarification, followUp, false, null);

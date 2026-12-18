@@ -480,6 +480,21 @@ export function initAdminModeration() {
         }
     };
 
+    const saveChange = async (url, options) => {
+        const status = root.querySelector("[data-mod-status]");
+        try {
+            const res = await fetch(url, options);
+            if (res.ok && !res.redirected && (await res.json())?.ok === true) {
+                if (status) status.textContent = "Đã lưu thay đổi.";
+                return true;
+            }
+        } catch (_) {
+            // A lost response leaves the write outcome unknown.
+        }
+        if (status) status.textContent = "Chưa xác nhận được thay đổi. Hãy tải lại dữ liệu để kiểm tra.";
+        return false;
+    };
+
     root.addEventListener("click", async (ev) => {
         const pBtn = ev.target.closest("[data-mod-period]");
         if (pBtn) {
@@ -494,18 +509,19 @@ export function initAdminModeration() {
         }
         const revBtn = ev.target.closest("[data-mod-rev-act]");
         if (revBtn) {
-            await fetch(`/api/admin/moderation/reviews/${revBtn.dataset.id}/action`, {
+            if (!await saveChange(`/api/admin/moderation/reviews/${revBtn.dataset.id}/action`, {
                 method: "POST", credentials: "same-origin",
                 headers: { "Content-Type": "application/json", ...csrfHeaders() },
                 body: JSON.stringify({ action: revBtn.dataset.modRevAct })
-            });
+            })) return;
             await Promise.all([loadAnalytics(), loadReviews()]);
             return;
         }
         if (ev.target.closest("[data-mod-add-kw]")) {
-            const term = root.querySelector("[data-mod-new-kw]")?.value?.trim();
+            const input = root.querySelector("[data-mod-new-kw]");
+            const term = input?.value?.trim();
             if (!term) return;
-            await fetch("/api/admin/moderation/keywords", {
+            if (!await saveChange("/api/admin/moderation/keywords", {
                 method: "POST", credentials: "same-origin",
                 headers: { "Content-Type": "application/json", ...csrfHeaders() },
                 body: JSON.stringify({
@@ -513,36 +529,37 @@ export function initAdminModeration() {
                     category: root.querySelector("[data-mod-new-kw-cat]")?.value || "PROFANITY",
                     severity: root.querySelector("[data-mod-new-kw-sev]")?.value || "HIGH"
                 })
-            });
-            root.querySelector("[data-mod-new-kw]").value = "";
+            })) return;
+            if (input.value.trim() === term) input.value = "";
             await loadDictionaries();
             return;
         }
         const delKw = ev.target.closest("[data-mod-del-kw]");
         if (delKw) {
-            await fetch(`/api/admin/moderation/keywords/${delKw.dataset.modDelKw}`, {
+            if (!await saveChange(`/api/admin/moderation/keywords/${delKw.dataset.modDelKw}`, {
                 method: "DELETE", credentials: "same-origin", headers: csrfHeaders()
-            });
+            })) return;
             await loadDictionaries();
             return;
         }
         if (ev.target.closest("[data-mod-add-wl]")) {
-            const term = root.querySelector("[data-mod-new-wl]")?.value?.trim();
+            const input = root.querySelector("[data-mod-new-wl]");
+            const term = input?.value?.trim();
             if (!term) return;
-            await fetch("/api/admin/moderation/whitelist", {
+            if (!await saveChange("/api/admin/moderation/whitelist", {
                 method: "POST", credentials: "same-origin",
                 headers: { "Content-Type": "application/json", ...csrfHeaders() },
                 body: JSON.stringify({ term, domainNote: root.querySelector("[data-mod-new-wl-note]")?.value || "Học thuật" })
-            });
-            root.querySelector("[data-mod-new-wl]").value = "";
+            })) return;
+            if (input.value.trim() === term) input.value = "";
             await loadDictionaries();
             return;
         }
         const liftBtn = ev.target.closest("[data-mod-lift]");
         if (liftBtn) {
-            await fetch(`/api/admin/moderation/restrictions/${liftBtn.dataset.modLift}/lift`, {
+            if (!await saveChange(`/api/admin/moderation/restrictions/${liftBtn.dataset.modLift}/lift`, {
                 method: "POST", credentials: "same-origin", headers: csrfHeaders()
-            });
+            })) return;
             await Promise.all([loadAnalytics(), loadRestrictions()]);
         }
     });

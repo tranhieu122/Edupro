@@ -37,6 +37,34 @@ class FileStorageServiceTest {
 
     Path tempDirectory;
 
+    @Test
+    void missingFileCannotFallBackToAnotherStorageRoot() throws Exception {
+        var service = new FileStorageServiceImpl(tempDirectory.resolve("QA_VERIFY_root").toString());
+        service.initialize();
+        Path other = Files.createDirectory(tempDirectory.resolve("QA_VERIFY_other"));
+        Files.writeString(other.resolve("QA_VERIFY_doc.pdf"), "other");
+        try (var paths = org.mockito.Mockito.mockStatic(java.nio.file.Paths.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+            paths.when(() -> java.nio.file.Paths.get("uploads")).thenReturn(other);
+            assertThrows(ResourceNotFoundException.class, () -> service.load("QA_VERIFY_doc.pdf"));
+        }
+    }
+
+    @Test
+    void deleteCannotRemoveDirectory() throws Exception {
+        var service = new FileStorageServiceImpl(tempDirectory.toString());
+        Path directory = Files.createDirectory(tempDirectory.resolve("QA_VERIFY_empty"));
+        assertThrows(FileStorageException.class, () -> service.delete("QA_VERIFY_empty"));
+        assertTrue(Files.isDirectory(directory));
+    }
+
+    @Test
+    void stagingFilesCannotBeServed() throws Exception {
+        var service = new FileStorageServiceImpl(tempDirectory.toString());
+        String name = ".upload-QA_VERIFY_partial.tmp";
+        Files.writeString(tempDirectory.resolve(name), "partial");
+        assertThrows(ResourceNotFoundException.class, () -> service.load(name));
+    }
+
     @BeforeEach
     void createWorkspaceLocalTestDirectory() throws Exception {
         tempDirectory = Path.of("target", "test-work", "file-storage-" + UUID.randomUUID())

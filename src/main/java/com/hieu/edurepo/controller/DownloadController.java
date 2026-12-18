@@ -346,8 +346,10 @@ public class DownloadController {
             lastModified = -1L;
         }
 
+        // UUID storage names change even when size and modification time coincide.
+        var version = java.util.UUID.nameUUIDFromBytes(document.getFilePath().getBytes(StandardCharsets.UTF_8));
         String eTag = contentLength >= 0
-                ? "\"doc-" + (document.getId() != null ? document.getId() : 0L) + "-" + contentLength + "-" + Math.max(0L, lastModified) + "\""
+                ? "\"doc-" + (document.getId() != null ? document.getId() : 0L) + "-" + version + "-" + contentLength + "-" + Math.max(0L, lastModified) + "\""
                 : null;
 
         if (requestHeaders != null && eTag != null) {

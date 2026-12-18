@@ -126,6 +126,8 @@ public class LongTermMemoryService {
     ) {
         if (MemoryConsolidationService.isControlExchange(code)) return;
         if (userId <= 0 || question == null || question.isBlank() || answer == null || answer.isBlank()) return;
+        if (consolidationService != null
+                && "".equals(consolidationService.filterHistoricalContext(userId, question + " " + answer))) return;
         if (consolidationService != null && !consolidationService.isLongTermMemoryEnabled(userId)) {
             return; // User opted out of Long-Term Memory
         }
@@ -221,6 +223,8 @@ public class LongTermMemoryService {
                         ownerId, AiMemoryIndexEntity.STATUS_INDEXED);
         List<AiMemoryIndexEntity> candidates = rawCandidates.stream()
                 .filter(m -> !MemoryConsolidationService.isControlExchange(m.getResponseCode()))
+                .filter(m -> consolidationService == null || !"".equals(consolidationService.filterHistoricalContext(
+                        ownerId, Objects.toString(m.getOriginalQuestion(), "") + " " + Objects.toString(m.getAnswerPreview(), ""))))
                 .filter(m -> m.isValidAt(now) && m.getQualityScore() >= 0.25d)
                 .toList();
 

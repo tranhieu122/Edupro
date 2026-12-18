@@ -1,0 +1,57 @@
+ M src/main/java/com/hieu/edurepo/assistant/agent/AgentTaskPlanner.java
+ M src/main/java/com/hieu/edurepo/assistant/agent/AgentToolResultCache.java
+ M src/main/java/com/hieu/edurepo/assistant/agent/BoundedAgentOrchestrator.java
+ M src/main/java/com/hieu/edurepo/assistant/agent/DynamicStudyPlanner.java
+ M src/main/java/com/hieu/edurepo/assistant/cache/AiResponseCacheService.java
+ M src/main/java/com/hieu/edurepo/assistant/memory/ContextBudgetManager.java
+ M src/main/java/com/hieu/edurepo/assistant/memory/LongTermMemoryService.java
+ M src/main/java/com/hieu/edurepo/assistant/memory/MemoryConsolidationService.java
+ M src/main/java/com/hieu/edurepo/assistant/memory/SessionTaskStateRepository.java
+ M src/main/java/com/hieu/edurepo/assistant/memory/SessionTaskStateService.java
+ M src/main/java/com/hieu/edurepo/assistant/retrieval/AssistantMonitoringService.java
+ M src/main/java/com/hieu/edurepo/assistant/retrieval/CatalogSearchService.java
+ M src/main/java/com/hieu/edurepo/assistant/retrieval/DocumentRetrievalService.java
+ M src/main/java/com/hieu/edurepo/assistant/service/ConversationService.java
+ M src/main/java/com/hieu/edurepo/assistant/service/ConversationalQueryResolver.java
+ M src/main/java/com/hieu/edurepo/assistant/service/GlobalChatService.java
+ M src/main/java/com/hieu/edurepo/controller/DownloadController.java
+ M src/main/java/com/hieu/edurepo/service/impl/FileStorageServiceImpl.java
+ M src/main/resources/static/js/modules/admin-moderation.js
+ M src/test/java/com/hieu/edurepo/assistant/agent/AgentDecisionLoopAndMemoryTest.java
+ M src/test/java/com/hieu/edurepo/assistant/agent/DynamicStudyPlannerTest.java
+ M src/test/java/com/hieu/edurepo/assistant/cache/AiResponseCacheAndSemanticTest.java
+ M src/test/java/com/hieu/edurepo/controller/DownloadRangeStreamingTest.java
+ M src/test/java/com/hieu/edurepo/service/FileStorageServiceTest.java
+ M src/test/resources/application.properties
+?? -
+?? .agents/
+?? .dockerignore
+?? .github/
+?? AGENTS.md
+?? CODE_AUDIT_REPORT.md
+?? Dockerfile
+?? ai-service/
+?? artifacts/
+?? compose.translate.yml
+?? deploy/
+?? docker-compose.yml
+?? docs/
+?? graphify-out/
+?? nbactions.xml
+?? readme5.md
+?? reports/
+?? run-web.bat
+?? scripts/ui-v3-audit.mjs
+?? skill.md
+?? src/main/java/com/hieu/edurepo/assistant/memory/SessionContextData.java
+?? src/main/java/com/hieu/edurepo/assistant/service/ResolvedTaskContext.java
+?? src/test/java/com/hieu/edurepo/assistant/memory/CorrectedMemoryContextTest.java
+?? src/test/java/com/hieu/edurepo/assistant/memory/SessionContextBudgetTest.java
+?? src/test/java/com/hieu/edurepo/assistant/service/ConversationContextAtomicityTest.java
+?? src/test/java/com/hieu/edurepo/assistant/service/DocumentReferenceRulesTest.java
+?? src/test/java/com/hieu/edurepo/assistant/service/GlobalChatSessionDocumentContextTest.java
+?? src/test/java/com/hieu/edurepo/assistant/service/PromptChangeRiskRegressionTest.java
+?? src/test/java/com/hieu/edurepo/assistant/service/SessionReferenceDatabaseTest.java
+?? src/test/java/com/hieu/edurepo/assistant/service/SessionReferenceRegressionTest.java
+?? style.css
+?? "\304\221i\341\273\207u"
