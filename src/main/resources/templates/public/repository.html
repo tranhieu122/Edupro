@@ -22,16 +22,18 @@
             <form class="hero-search repository-intro-search" th:action="@{/repository}" method="get" role="search">
                 <svg class="repository-intro-search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
                 <input type="hidden" name="categoryId" th:value="${selectedCategoryId}" th:if="${selectedCategoryId != null}">
+                <input type="hidden" name="facultyId" th:value="${selectedFacultyId}" th:if="${selectedFacultyId != null}">
+                <input type="hidden" name="departmentId" th:value="${selectedDepartmentId}" th:if="${selectedDepartmentId != null}">
                 <input type="hidden" name="resourceType" th:value="${selectedResourceType}" th:if="${selectedResourceType != null}">
                 <input type="hidden" name="educationLevel" th:value="${selectedEducationLevel}" th:if="${selectedEducationLevel != null}">
                 <input type="hidden" name="languageCode" th:value="${selectedLanguageCode}" th:if="${!#strings.isEmpty(selectedLanguageCode)}">
                 <input type="hidden" name="sort" th:value="${selectedSort}">
                 <input id="repository-keyword" type="search" name="keyword" th:value="${keyword}" placeholder="Tên tài liệu, môn học hoặc tác giả…" autocomplete="off" data-search-input>
-                <a class="repository-intro-clear" th:if="${!#strings.isEmpty(keyword)}" th:href="@{/repository(categoryId=${selectedCategoryId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}" aria-label="Xóa từ khóa tìm kiếm">×</a>
+                <a class="repository-intro-clear" th:if="${!#strings.isEmpty(keyword)}" th:href="@{/repository(categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}" aria-label="Xóa từ khóa tìm kiếm">×</a>
                 <button type="submit">Tìm kiếm <span aria-hidden="true">→</span></button>
             </form>
             <div class="repository-intro-topics" aria-label="Gợi ý tìm kiếm">
-                <span>Gợi ý:</span><a th:href="@{/repository(keyword='Công nghệ',categoryId=${selectedCategoryId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}">Công nghệ</a><a th:href="@{/repository(keyword='Giáo trình',categoryId=${selectedCategoryId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}">Giáo trình</a><a th:href="@{/repository(keyword='Nghiên cứu',categoryId=${selectedCategoryId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}">Nghiên cứu</a>
+                <span>Gợi ý:</span><a th:href="@{/repository(keyword='Công nghệ',categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}">Công nghệ</a><a th:href="@{/repository(keyword='Giáo trình',categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}">Giáo trình</a><a th:href="@{/repository(keyword='Nghiên cứu',categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}">Nghiên cứu</a>
             </div>
             <div class="repository-intro-bottom">
                 <div class="repository-intro-stats" aria-label="Thống kê kho học liệu">
@@ -80,20 +82,26 @@
         </section>
     </div>
     <nav class="repository-active-filters page-container" aria-label="Bộ lọc đang áp dụng"
-         th:if="${!#strings.isEmpty(keyword) or selectedCategoryId != null or selectedResourceType != null or selectedEducationLevel != null or !#strings.isEmpty(selectedLanguageCode) or selectedSort != 'newest'}">
+         th:if="${!#strings.isEmpty(keyword) or selectedCategoryId != null or selectedFacultyId != null or selectedDepartmentId != null or selectedResourceType != null or selectedEducationLevel != null or !#strings.isEmpty(selectedLanguageCode) or selectedSort != 'newest'}">
         <span class="repository-active-filters-label">Đang lọc theo</span>
-        <a th:if="${!#strings.isEmpty(keyword)}" th:href="@{/repository(categoryId=${selectedCategoryId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
+        <a th:if="${!#strings.isEmpty(keyword)}" th:href="@{/repository(categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
            th:aria-label="|Bỏ từ khóa ${keyword}|">Từ khóa: <strong th:text="${keyword}">Từ khóa</strong><span aria-hidden="true">×</span></a>
         <a th:each="item : ${categories}" th:if="${item.id == selectedCategoryId}"
-           th:href="@{/repository(keyword=${keyword},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
+           th:href="@{/repository(keyword=${keyword},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
            th:aria-label="|Bỏ danh mục ${item.name}|">Danh mục: <strong th:text="${item.name}">Danh mục</strong><span aria-hidden="true">×</span></a>
-        <a th:if="${selectedResourceType != null}" th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
+        <a th:if="${selectedFacultyId != null}"
+           th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
+           th:aria-label="|Bỏ khoa ${selectedFacultyName}|">Khoa: <strong th:text="${selectedFacultyName}">Khoa</strong><span aria-hidden="true">×</span></a>
+        <a th:if="${selectedDepartmentId != null}"
+           th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
+           th:aria-label="|Bỏ bộ môn ${selectedDepartmentName}|">Bộ môn: <strong th:text="${selectedDepartmentName}">Bộ môn</strong><span aria-hidden="true">×</span></a>
+        <a th:if="${selectedResourceType != null}" th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
            th:aria-label="|Bỏ loại học liệu ${selectedResourceType.label}|">Loại: <strong th:text="${selectedResourceType.label}">Loại</strong><span aria-hidden="true">×</span></a>
-        <a th:if="${selectedEducationLevel != null}" th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},resourceType=${selectedResourceType},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
+        <a th:if="${selectedEducationLevel != null}" th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
            th:aria-label="|Bỏ trình độ ${selectedEducationLevel.label}|">Trình độ: <strong th:text="${selectedEducationLevel.label}">Trình độ</strong><span aria-hidden="true">×</span></a>
-        <a th:if="${!#strings.isEmpty(selectedLanguageCode)}" th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},sort=${selectedSort})}"
+        <a th:if="${!#strings.isEmpty(selectedLanguageCode)}" th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},sort=${selectedSort})}"
            aria-label="Bỏ bộ lọc ngôn ngữ">Ngôn ngữ: <strong th:text="${selectedLanguageCode == 'vi' ? 'Tiếng Việt' : (selectedLanguageCode == 'en' ? 'Tiếng Anh' : (selectedLanguageCode == 'fr' ? 'Tiếng Pháp' : 'Khác'))}">Tiếng Việt</strong><span aria-hidden="true">×</span></a>
-        <a th:if="${selectedSort != 'newest'}" th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode})}"
+        <a th:if="${selectedSort != 'newest'}" th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode})}"
            aria-label="Bỏ sắp xếp">Sắp xếp: <strong th:text="${selectedSort == 'most-viewed' ? 'Xem nhiều nhất' : (selectedSort == 'most-downloaded' ? 'Tải nhiều nhất' : (selectedSort == 'top-rated' ? 'Đánh giá cao nhất' : (selectedSort == 'title-asc' ? 'Tên A–Z' : 'Tên Z–A')))}">Sắp xếp</strong><span aria-hidden="true">×</span></a>
         <a class="repository-clear-filters" th:href="@{/repository}">Xóa tất cả</a>
     </nav>
@@ -104,6 +112,8 @@
         </div>
         <details class="repository-filter-details" th:attr="open=${hasActiveFilters ? 'open' : null}"><summary>Bộ lọc chi tiết <span aria-hidden="true" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7.5 10 12.5 15 7.5"/></svg></span></summary>
         <form class="advanced-filter-form" th:action="@{/repository}" method="get">
+            <input type="hidden" name="facultyId" th:value="${selectedFacultyId}" th:if="${selectedFacultyId != null}">
+            <input type="hidden" name="departmentId" th:value="${selectedDepartmentId}" th:if="${selectedDepartmentId != null}">
             <label><span>Từ khóa</span><input type="search" name="keyword" th:value="${keyword}" placeholder="Chủ đề, tác giả hoặc từ khóa"></label>
             <label><span>Danh mục</span><select name="categoryId"><option value="">Tất cả danh mục</option><option th:each="item : ${categories}" th:value="${item.id}" th:text="${item.name}" th:selected="${item.id == selectedCategoryId}"></option></select></label>
             <label><span>Loại học liệu</span><select name="resourceType"><option value="">Tất cả loại</option><option th:each="item : ${resourceTypes}" th:value="${item}" th:text="${item.label}" th:selected="${item == selectedResourceType}"></option></select></label>
@@ -155,13 +165,13 @@
 
         <div class="category-scroller" role="group" aria-label="Lọc nhanh theo danh mục">
             <a class="category-chip" th:classappend="${selectedCategoryId == null ? ' active' : ''}"
-               th:href="@{/repository(keyword=${keyword},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
+               th:href="@{/repository(keyword=${keyword},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
                th:attr="aria-pressed=${selectedCategoryId == null ? 'true' : 'false'}">
                 Tất cả
             </a>
             <a class="category-chip" th:each="category : ${categories}"
                th:classappend="${selectedCategoryId == category.id ? ' active' : ''}"
-               th:href="@{/repository(categoryId=${category.id},keyword=${keyword},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
+               th:href="@{/repository(categoryId=${category.id},keyword=${keyword},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort})}"
                th:attr="aria-pressed=${selectedCategoryId == category.id ? 'true' : 'false'}">
                 <span th:text="${category.name}">Danh mục</span>
             </a>
@@ -193,12 +203,15 @@
         <div class="documents-toolbar" th:if="${!documents.empty}">
             <div class="toolbar-context">
                 <span class="live-indicator" aria-hidden="true"></span>
-                <span data-filter-status aria-live="polite">Đang hiển thị tất cả tài liệu</span>
+                <span data-filter-status aria-live="polite"
+                      th:text="${hasActiveFilters ? 'Đang lọc theo tiêu chí đã chọn (' + documents.totalElements + ' kết quả)' : 'Đang hiển thị tất cả tài liệu'}">Đang hiển thị tất cả tài liệu</span>
             </div>
             <div class="toolbar-actions">
                 <form class="sort-control" th:action="@{/repository}" method="get">
                     <input type="hidden" name="keyword" th:value="${keyword}" th:if="${!#strings.isEmpty(keyword)}">
                     <input type="hidden" name="categoryId" th:value="${selectedCategoryId}" th:if="${selectedCategoryId != null}">
+                    <input type="hidden" name="facultyId" th:value="${selectedFacultyId}" th:if="${selectedFacultyId != null}">
+                    <input type="hidden" name="departmentId" th:value="${selectedDepartmentId}" th:if="${selectedDepartmentId != null}">
                     <input type="hidden" name="resourceType" th:value="${selectedResourceType}" th:if="${selectedResourceType != null}">
                     <input type="hidden" name="educationLevel" th:value="${selectedEducationLevel}" th:if="${selectedEducationLevel != null}">
                     <input type="hidden" name="languageCode" th:value="${selectedLanguageCode}" th:if="${!#strings.isEmpty(selectedLanguageCode)}">
@@ -284,7 +297,7 @@
 
         <nav class="pagination" th:if="${documents.totalPages > 1}" aria-label="Phân trang tài liệu">
             <a class="page-control" th:if="${documents.hasPrevious()}"
-               th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort},page=${documents.number - 1})}">
+               th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort},page=${documents.number - 1})}">
                 <span aria-hidden="true">←</span> Trang trước
             </a>
             <span class="page-summary">
@@ -292,7 +305,7 @@
                 trên <strong th:text="${documents.totalPages}">1</strong>
             </span>
             <a class="page-control" th:if="${documents.hasNext()}"
-               th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort},page=${documents.number + 1})}">
+               th:href="@{/repository(keyword=${keyword},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId},resourceType=${selectedResourceType},educationLevel=${selectedEducationLevel},languageCode=${selectedLanguageCode},sort=${selectedSort},page=${documents.number + 1})}">
                 Trang sau <span aria-hidden="true">→</span>
             </a>
         </nav>

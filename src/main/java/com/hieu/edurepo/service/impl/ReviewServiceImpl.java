@@ -137,6 +137,9 @@ public class ReviewServiceImpl implements ReviewService {
             notificationService.reviewed(document, notificationType,
                     "workflow:" + documentId + ":" + action + ":" + history.getId());
         }
+        if (oldStatus == DocumentStatus.PUBLISHED && nextStatus != DocumentStatus.PUBLISHED && assistantIndexes != null) {
+            assistantIndexes.invalidatePublic(document.getId());
+        }
         if (aiResponseCacheService != null) {
             aiResponseCacheService.invalidateByDocumentId(document.getId(), "DOCUMENT_STATUS_" + nextStatus.name());
         }

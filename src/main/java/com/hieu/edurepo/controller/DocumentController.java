@@ -140,16 +140,33 @@ public class DocumentController {
      */
     @GetMapping
     public String myDocuments(@AuthenticationPrincipal CustomUserPrincipal principal, Model model,
-            @RequestParam(defaultValue = "") String keyword, @RequestParam(required = false) DocumentStatus status,
+            @RequestParam(defaultValue = "") String keyword, @RequestParam(defaultValue = "") String status,
             @RequestParam(required = false) Long categoryId, @RequestParam(required = false) Long facultyId,
             @RequestParam(required = false) Long departmentId, @RequestParam(defaultValue = "0") int page) {
-        Page<Document> documentPage = documentService.searchByOwner(requirePrincipal(principal).getId(), keyword,
-                status, categoryId, facultyId, departmentId,
-                PageRequest.of(Math.max(page, 0), 10, Sort.by(Sort.Direction.DESC, "createdAt")));
+        DocumentStatus selectedStatus = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                selectedStatus = DocumentStatus.valueOf(status.trim().toUpperCase(java.util.Locale.ROOT));
+            } catch (IllegalArgumentException ignored) {
+                selectedStatus = null;
+            }
+        }
+        Long ownerId = requirePrincipal(principal).getId();
+        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), 10, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Document> documentPage = documentService.searchByOwner(ownerId, keyword,
+                selectedStatus, categoryId, facultyId, departmentId, pageRequest);
+        int lastPage = Math.max(0, documentPage.getTotalPages() - 1);
+        if (pageRequest.getPageNumber() > lastPage) {
+            documentPage = documentService.searchByOwner(ownerId, keyword,
+                    selectedStatus, categoryId, facultyId, departmentId, pageRequest.withPage(lastPage));
+        }
+        boolean hasActiveFilters = (keyword != null && !keyword.isBlank()) || selectedStatus != null
+                || categoryId != null || facultyId != null || departmentId != null;
         model.addAttribute("documents", documentPage.getContent());
         model.addAttribute("documentPage", documentPage);
+        model.addAttribute("hasActiveFilters", hasActiveFilters);
         model.addAttribute("keyword", keyword);
-        model.addAttribute("selectedStatus", status);
+        model.addAttribute("selectedStatus", selectedStatus);
         model.addAttribute("selectedCategoryId", categoryId);
         model.addAttribute("selectedFacultyId", facultyId);
         model.addAttribute("selectedDepartmentId", departmentId);

@@ -104,7 +104,9 @@
             recent.forEach(kw => {
                 const li = document.createElement("li");
                 const link = document.createElement("a");
-                link.href = `${form.action}?keyword=${encodeURIComponent(kw)}`;
+                const repoUrl = new URL(form.action, location.href);
+                repoUrl.searchParams.set("keyword", kw);
+                link.href = repoUrl.toString();
                 link.className = "autocomplete-link";
 
                 const titleSpan = document.createElement("span");
@@ -280,7 +282,8 @@
                 docs.forEach(doc => {
                     const li = document.createElement("li");
                     const link = document.createElement("a");
-                    link.href = `${form.action}/${encodeURIComponent(doc.id)}`;
+                    const baseAction = form.action.replace(/\/+$/, "");
+                    link.href = `${baseAction}/${encodeURIComponent(doc.id)}`;
                     link.className = "autocomplete-link";
                     const titleSpan = document.createElement("span");
                     titleSpan.className = "autocomplete-item-title";
@@ -296,7 +299,9 @@
                 categories.forEach(cat => {
                     const li = document.createElement("li");
                     const link = document.createElement("a");
-                    link.href = `${form.action}?categoryId=${encodeURIComponent(cat.id)}`;
+                    const catUrl = new URL(form.action, location.href);
+                    catUrl.searchParams.set("categoryId", String(cat.id));
+                    link.href = catUrl.toString();
                     link.className = "autocomplete-link";
                     const titleSpan = document.createElement("span");
                     titleSpan.className = "autocomplete-item-title";
@@ -321,7 +326,13 @@
      */
     function initGlobalShortcuts() {
         document.addEventListener("keydown", (e) => {
-            if (e.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const active = document.activeElement;
+            const editing = active instanceof HTMLInputElement
+                || active instanceof HTMLTextAreaElement
+                || active instanceof HTMLSelectElement
+                || active?.isContentEditable;
+            if (e.key === "/" && !editing) {
                 e.preventDefault();
                 const searchInput = document.querySelector("[data-hero-search-input]");
                 if (searchInput) {

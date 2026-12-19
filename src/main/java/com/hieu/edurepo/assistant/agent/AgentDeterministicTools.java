@@ -267,16 +267,39 @@ public class AgentDeterministicTools {
                     default -> CatalogSortType.SEARCH;
                 };
                 try {
-                    int fetchLimit = ("beginner".equalsIgnoreCase(level) && !keyword.isBlank())
+                    boolean levelRequested = "beginner".equalsIgnoreCase(level)
+                            || "intermediate".equalsIgnoreCase(level)
+                            || "advanced".equalsIgnoreCase(level);
+                    int fetchLimit = levelRequested
                             ? Math.min(20, Math.max(limit * 4, 12))
                             : limit;
                     DocumentSearchResponse resp = catalogSearchService.search(
                             new DocumentSearchRequest(keyword, sortType, fetchLimit, null, dept),
                             "AGENT_SEARCH_DOCUMENTS", ctx.requestId());
                     List<DocumentCardDto> rawDocs = resp.documents() == null ? List.of() : resp.documents();
-                    List<DocumentCardDto> docs = ("beginner".equalsIgnoreCase(level) && !keyword.isBlank())
-                            ? rankBeginnerCandidates(keyword, rawDocs, limit)
-                            : rawDocs.stream().limit(limit).toList();
+                    List<DocumentCardDto> docs;
+                    if ("beginner".equalsIgnoreCase(level) && !keyword.isBlank()) {
+                        docs = rankBeginnerCandidates(keyword, rawDocs, limit);
+                    } else if (levelRequested) {
+                        String targetLevel = level.trim().toUpperCase(Locale.ROOT);
+                        List<DocumentCardDto> exact = rawDocs.stream()
+                                .filter(d -> targetLevel.equalsIgnoreCase(d.educationLevel()))
+                                .toList();
+                        List<DocumentCardDto> allLevels = rawDocs.stream()
+                                .filter(d -> "ALL_LEVELS".equalsIgnoreCase(d.educationLevel()))
+                                .toList();
+                        List<DocumentCardDto> rest = rawDocs.stream()
+                                .filter(d -> !targetLevel.equalsIgnoreCase(d.educationLevel())
+                                        && !"ALL_LEVELS".equalsIgnoreCase(d.educationLevel()))
+                                .toList();
+                        List<DocumentCardDto> ordered = new ArrayList<>(rawDocs.size());
+                        ordered.addAll(exact);
+                        ordered.addAll(allLevels);
+                        ordered.addAll(rest);
+                        docs = ordered.stream().limit(limit).toList();
+                    } else {
+                        docs = rawDocs.stream().limit(limit).toList();
+                    }
                     List<Map<String, Object>> rows = docs.stream().map(AgentDeterministicTools::cardToMap).toList();
                     List<Long> docIds = docs.stream().map(DocumentCardDto::id).filter(Objects::nonNull).toList();
                     Map<String, Object> data = new LinkedHashMap<>();

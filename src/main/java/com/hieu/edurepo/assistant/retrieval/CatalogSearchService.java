@@ -72,26 +72,45 @@ public class CatalogSearchService {
             // Có từ khóa: mở rộng từ đồng nghĩa và truy vấn MySQL
             List<String> searchTerms = expandSearchTerms(rawKeyword);
             Map<Long, Document> candidateMap = new LinkedHashMap<>();
+            int perTermFetch = !departmentFilter.isBlank()
+                    ? Math.min(Math.max(limit * 10, 60), 150)
+                    : limit * 2;
+            int maxCandidates = !departmentFilter.isBlank() ? perTermFetch * 2 : limit * 3;
 
             for (String term : searchTerms.stream().limit(MAX_EXPANDED_SEARCH_TERMS).toList()) {
-                String pattern = "%" + term.toLowerCase(Locale.ROOT) + "%";
-                List<Document> found = documentRepository.searchPublishedByPattern(pattern, PageRequest.of(0, limit * 2));
+                String pattern = "%" + com.hieu.edurepo.util.SearchTextNormalizer.escapeLikeVietnamese(term.toLowerCase(Locale.ROOT)) + "%";
+                List<Document> found = documentRepository.searchPublishedByPattern(pattern, PageRequest.of(0, perTermFetch));
                 for (Document doc : found) {
                     // LIKE '%ai%' cũng khớp sai với "tài", "bài", "tải". Với từ khóa
                     // AI, chỉ giữ tài liệu thực sự có token AI độc lập.
                     if (isAiAcronym(term) && !containsStandaloneAi(doc)) continue;
                     candidateMap.putIfAbsent(doc.getId(), doc);
                 }
-                if (candidateMap.size() >= limit * 3) break;
+                if (candidateMap.size() >= maxCandidates) break;
+            }
+            if (candidateMap.isEmpty()) {
+                List<String> tokens = com.hieu.edurepo.util.SearchTextNormalizer.tokenizeVietnameseLike(rawKeyword, 3);
+                if (tokens.size() >= 2) {
+                    String leadToken = tokens.stream().max(Comparator.comparingInt(String::length)).orElse(tokens.getFirst());
+                    String pattern = "%" + leadToken.toLowerCase(Locale.ROOT) + "%";
+                    for (Document doc : documentRepository.searchPublishedByPattern(pattern, PageRequest.of(0, perTermFetch))) {
+                        candidateMap.putIfAbsent(doc.getId(), doc);
+                    }
+                }
             }
             matchedDocs = new ArrayList<>(candidateMap.values());
         }
 
-        if (!departmentFilter.isBlank() && !matchedDocs.isEmpty()) {
+        if (!departmentFilter.isBlank()) {
             String deptNorm = normalizeDepartmentAlias(departmentFilter);
-            matchedDocs = matchedDocs.stream()
-                    .filter(doc -> matchesDepartmentOrFaculty(doc, deptNorm))
-                    .toList();
+            if (!matchedDocs.isEmpty()) {
+                matchedDocs = matchedDocs.stream()
+                        .filter(doc -> matchesDepartmentOrFaculty(doc, deptNorm))
+                        .toList();
+            }
+            if (matchedDocs.isEmpty() && !rawKeyword.isBlank()) {
+                matchedDocs = fetchDocumentsByDepartment(departmentFilter, 100);
+            }
         }
 
         // Lấy thống kê đánh giá (ratings) từ MySQL cho các tài liệu tìm thấy
@@ -224,12 +243,36 @@ public class CatalogSearchService {
         appendSearchText(searchable, doc.getDescription());
         appendSearchText(searchable, doc.getSummary());
         appendSearchText(searchable, doc.getKeywords());
+        appendSearchText(searchable, doc.getAuthorName());
+        if (doc.getCategory() != null) appendSearchText(searchable, doc.getCategory().getName());
+        if (doc.getDepartment() != null) {
+            appendSearchText(searchable, doc.getDepartment().getName());
+            if (doc.getDepartment().getFaculty() != null) {
+                appendSearchText(searchable, doc.getDepartment().getFaculty().getName());
+            }
+        }
         String normSearchable = removeDiacritics(searchable.toString().toLowerCase(Locale.ROOT));
         for (String term : normalizedTerms) {
             if ("ai".equals(term)) {
                 if (containsStandaloneAi(doc)) return true;
             } else if (normSearchable.contains(term)) {
                 return true;
+            } else if (term.indexOf(' ') > 0) {
+                String[] parts = term.split("\\s+");
+                boolean allMatched = parts.length >= 2;
+                for (String part : parts) {
+                    if (part.isBlank()) continue;
+                    if ("ai".equals(part)) {
+                        if (!containsStandaloneAi(doc)) {
+                            allMatched = false;
+                            break;
+                        }
+                    } else if (!normSearchable.contains(part)) {
+                        allMatched = false;
+                        break;
+                    }
+                }
+                if (allMatched) return true;
             }
         }
         return false;
@@ -380,6 +423,16 @@ public class CatalogSearchService {
                     if (c != 0) yield c;
                     yield Long.compare(d2.getViewCount(), d1.getViewCount());
                 }
+                case LOWEST_RATED -> {
+                    boolean has1 = count1 > 0;
+                    boolean has2 = count2 > 0;
+                    if (has1 != has2) yield has1 ? -1 : 1;
+                    int c = Double.compare(rating1, rating2);
+                    if (c != 0) yield c;
+                    c = Long.compare(count2, count1);
+                    if (c != 0) yield c;
+                    yield Long.compare(d1.getViewCount(), d2.getViewCount());
+                }
                 case LATEST -> {
                     var p1 = d1.getPublishedAt();
                     var p2 = d2.getPublishedAt();
@@ -387,17 +440,38 @@ public class CatalogSearchService {
                         int c = p2.compareTo(p1);
                         if (c != 0) yield c;
                     }
-                    yield Long.compare(d2.getId(), d1.getId());
+                    yield Long.compare(nullSafeId(d2), nullSafeId(d1));
+                }
+                case RECENTLY_UPDATED -> {
+                    int c = compareDateDesc(d1.getUpdatedAt(), d2.getUpdatedAt());
+                    if (c != 0) yield c;
+                    c = compareDateDesc(d1.getPublishedAt(), d2.getPublishedAt());
+                    if (c != 0) yield c;
+                    yield Long.compare(nullSafeId(d2), nullSafeId(d1));
                 }
                 case MOST_VIEWED -> {
                     int c = Long.compare(d2.getViewCount(), d1.getViewCount());
                     if (c != 0) yield c;
                     yield Long.compare(d2.getDownloadCount(), d1.getDownloadCount());
                 }
+                case LEAST_VIEWED -> {
+                    int c = Long.compare(d1.getViewCount(), d2.getViewCount());
+                    if (c != 0) yield c;
+                    c = Long.compare(d1.getDownloadCount(), d2.getDownloadCount());
+                    if (c != 0) yield c;
+                    yield Long.compare(nullSafeId(d1), nullSafeId(d2));
+                }
                 case MOST_DOWNLOADED -> {
                     int c = Long.compare(d2.getDownloadCount(), d1.getDownloadCount());
                     if (c != 0) yield c;
                     yield Long.compare(d2.getViewCount(), d1.getViewCount());
+                }
+                case LEAST_DOWNLOADED -> {
+                    int c = Long.compare(d1.getDownloadCount(), d2.getDownloadCount());
+                    if (c != 0) yield c;
+                    c = Long.compare(d1.getViewCount(), d2.getViewCount());
+                    if (c != 0) yield c;
+                    yield Long.compare(nullSafeId(d1), nullSafeId(d2));
                 }
                 default -> {
                     boolean t1Exact = !lowerKeyword.isBlank() && d1.getTitle().toLowerCase(Locale.ROOT).contains(lowerKeyword);

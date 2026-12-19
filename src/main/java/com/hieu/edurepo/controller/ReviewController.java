@@ -72,12 +72,36 @@ public class ReviewController {
      */
     @GetMapping("/pending")
     public String pending(@RequestParam(defaultValue = "") String keyword,
-                          @RequestParam(required = false) DocumentStatus status,
+                          @RequestParam(defaultValue = "") String status,
                           @RequestParam(defaultValue = "0") int page,
                           Model model) {
-        DocumentStatus selectedStatus = QUEUE_STATUSES.contains(status) ? status : null;
-        var documentPage = documentService.searchPendingReview(keyword, selectedStatus,
-                PageRequest.of(Math.max(0, page), 10));
+        String trimmedStatus = status == null ? "" : status.trim();
+        boolean waitingGroupSelected = "WAITING".equalsIgnoreCase(trimmedStatus);
+        DocumentStatus selectedStatus = null;
+        if (!waitingGroupSelected && !trimmedStatus.isEmpty()) {
+            try {
+                DocumentStatus parsed = DocumentStatus.valueOf(trimmedStatus.toUpperCase(java.util.Locale.ROOT));
+                if (QUEUE_STATUSES.contains(parsed)) {
+                    selectedStatus = parsed;
+                }
+            } catch (IllegalArgumentException ignored) {
+                selectedStatus = null;
+            }
+        }
+        String selectedStatusParam = waitingGroupSelected ? "WAITING" : (selectedStatus != null ? selectedStatus.name() : "");
+        PageRequest pageRequest = PageRequest.of(Math.max(0, page), 10);
+        var documentPage = waitingGroupSelected
+                ? documentService.searchPendingReview(keyword,
+                        java.util.List.of(DocumentStatus.SUBMITTED, DocumentStatus.RESUBMITTED), pageRequest)
+                : documentService.searchPendingReview(keyword, selectedStatus, pageRequest);
+        int lastPage = Math.max(0, documentPage.getTotalPages() - 1);
+        if (pageRequest.getPageNumber() > lastPage) {
+            PageRequest clamped = pageRequest.withPage(lastPage);
+            documentPage = waitingGroupSelected
+                    ? documentService.searchPendingReview(keyword,
+                            java.util.List.of(DocumentStatus.SUBMITTED, DocumentStatus.RESUBMITTED), clamped)
+                    : documentService.searchPendingReview(keyword, selectedStatus, clamped);
+        }
         long submittedOnlyCount = documentService.countPendingReview(DocumentStatus.SUBMITTED);
         long resubmittedCount = documentService.countPendingReview(DocumentStatus.RESUBMITTED);
         long submittedCount = submittedOnlyCount + resubmittedCount;
@@ -93,6 +117,8 @@ public class ReviewController {
         model.addAttribute("approvedCount", approvedCount);
         model.addAttribute("keyword", keyword == null ? "" : keyword.trim());
         model.addAttribute("selectedStatus", selectedStatus);
+        model.addAttribute("selectedStatusParam", selectedStatusParam);
+        model.addAttribute("waitingGroupSelected", waitingGroupSelected);
         auditLogs.record(com.hieu.edurepo.enums.AuditAction.REVIEW_QUEUE_VIEWED,
                 com.hieu.edurepo.enums.AuditTargetType.PAGE, null, "Hàng chờ duyệt",
                 "Xem hàng chờ duyệt tài liệu", com.hieu.edurepo.enums.AuditResult.SUCCESS);

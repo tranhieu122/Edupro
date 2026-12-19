@@ -86,6 +86,7 @@
 
         <!-- Clean 2-Row Filter + Grid/List Switcher -->
         <form class="md3-filter-card" method="get" th:action="@{/documents}">
+            <input type="hidden" name="facultyId" th:value="${selectedFacultyId}" th:if="${selectedFacultyId != null}">
             <div class="md3-filter-top">
                 <div class="aw-search-wrap" style="flex:1 1 280px;">
                     <svg class="aw-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -129,11 +130,11 @@
             <div class="md3-status-pills" aria-label="Lọc nhanh theo trạng thái">
                 <a class="md3-status-link"
                    th:classappend="${selectedStatus == null ? ' is-active' : ''}"
-                   th:href="@{/documents(keyword=${keyword},categoryId=${selectedCategoryId},departmentId=${selectedDepartmentId})}">Tất cả</a>
+                   th:href="@{/documents(keyword=${keyword},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId})}">Tất cả</a>
                 <a class="md3-status-link"
                    th:each="st : ${statuses}"
                    th:classappend="${selectedStatus == st ? ' is-active' : ''}"
-                   th:href="@{/documents(keyword=${keyword},status=${st},categoryId=${selectedCategoryId},departmentId=${selectedDepartmentId})}"
+                   th:href="@{/documents(keyword=${keyword},status=${st},categoryId=${selectedCategoryId},facultyId=${selectedFacultyId},departmentId=${selectedDepartmentId})}"
                    th:text="${st.label}">Trạng thái</a>
             </div>
             <span class="aw-count-badge" th:text="|${documentPage.totalElements} tài liệu|">0 tài liệu</span>
@@ -155,7 +156,7 @@
                             </span>
                             <span class="md3-ext-badge"
                                   th:if="${doc.fileName != null && #strings.contains(doc.fileName, '.')}"
-                                  th:text="${#strings.toUpperCase(#strings.substringAfterLast(doc.fileName, '.'))}">PDF</span>
+                                  th:text="${#strings.toUpperCase(doc.fileName.substring(doc.fileName.lastIndexOf('.') + 1))}">PDF</span>
                         </div>
                         <div class="md3-book-frame">
                             <img class="md3-book-img document-cover-image"
@@ -219,9 +220,11 @@
             <!-- Empty State -->
             <section class="aw-panel" th:if="${#lists.isEmpty(documents)}">
                 <div class="aw-empty" style="padding:3.2rem 1.5rem;">
-                    <h3>Kho cá nhân đang trống</h3>
-                    <p style="margin-bottom:1.15rem;">Nộp tài liệu đầu tiên để bắt đầu quy trình lưu trữ và kiểm duyệt trên EduRepo.</p>
-                    <a class="aw-btn-primary" th:href="@{/documents/new}">+ Tạo hồ sơ tài liệu</a>
+                    <h3 th:text="${hasActiveFilters ? 'Không tìm thấy tài liệu phù hợp bộ lọc' : 'Kho cá nhân đang trống'}">Kho cá nhân đang trống</h3>
+                    <p style="margin-bottom:1.15rem;"
+                       th:text="${hasActiveFilters ? 'Thử thay đổi từ khóa hoặc đặt lại bộ lọc để xem toàn bộ tài liệu của bạn.' : 'Nộp tài liệu đầu tiên để bắt đầu quy trình lưu trữ và kiểm duyệt trên EduRepo.'}">Nộp tài liệu đầu tiên để bắt đầu quy trình lưu trữ và kiểm duyệt trên EduRepo.</p>
+                    <a class="aw-btn-primary" th:if="${hasActiveFilters}" th:href="@{/documents}">Xóa bộ lọc</a>
+                    <a class="aw-btn-primary" th:unless="${hasActiveFilters}" th:href="@{/documents/new}">+ Tạo hồ sơ tài liệu</a>
                 </div>
             </section>
         </div>
@@ -256,8 +259,8 @@
         let published = 0, reviewing = 0, draft = 0;
         cards.forEach((c) => {
             const st = (c.dataset.mdStatus || '').toUpperCase();
-            if (st === 'PUBLISHED' || st === 'APPROVED') published += 1;
-            else if (st === 'SUBMITTED' || st === 'IN_REVIEW' || st === 'UNDER_REVIEW' || st === 'RESUBMITTED') reviewing += 1;
+            if (st === 'PUBLISHED') published += 1;
+            else if (st === 'SUBMITTED' || st === 'IN_REVIEW' || st === 'UNDER_REVIEW' || st === 'RESUBMITTED' || st === 'APPROVED') reviewing += 1;
             else if (st === 'DRAFT' || st === 'REVISION_REQUIRED' || st === 'REVISION_REQUESTED' || st === 'NEEDS_REVISION') draft += 1;
         });
         const set = (k, v) => { const el = document.querySelector(`[data-md-kpi="${k}"]`); if (el) el.textContent = String(v); };
@@ -304,10 +307,20 @@
             if (strip && nextStrip) strip.innerHTML = nextStrip.innerHTML;
             if (curTotalKpi && nextTotalKpi) curTotalKpi.textContent = nextTotalKpi.textContent;
 
-            // Sync status dropdown with URL param
+            // Sync all filter form inputs with URL params (important on Back/Forward navigation)
             const parsedUrl = new URL(url, window.location.origin);
-            const statusSelect = document.querySelector('.md3-filter-card select[name="status"]');
-            if (statusSelect) statusSelect.value = parsedUrl.searchParams.get('status') || '';
+            const filterForm = document.querySelector('.md3-filter-card');
+            if (filterForm) {
+                const syncField = (selector, param) => {
+                    const el = filterForm.querySelector(selector);
+                    if (el) el.value = parsedUrl.searchParams.get(param) || '';
+                };
+                syncField('input[name="keyword"]', 'keyword');
+                syncField('select[name="status"]', 'status');
+                syncField('select[name="categoryId"]', 'categoryId');
+                syncField('select[name="departmentId"]', 'departmentId');
+                syncField('input[name="facultyId"]', 'facultyId');
+            }
 
             if (pushHistory) window.history.pushState({ md3Url: url }, '', url);
             applyView(currentView);

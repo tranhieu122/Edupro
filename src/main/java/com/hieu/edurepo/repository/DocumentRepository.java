@@ -16,6 +16,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -29,7 +30,7 @@ import java.util.Optional;
 /**
  * Kho lưu trữ và truy vấn dữ liệu tài liệu học liệu số của hệ thống EduRepo.
  */
-public interface DocumentRepository extends JpaRepository<Document, Long> {
+public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSpecificationExecutor<Document> {
         // ALL uses the cumulative counters so views/downloads from before event tracking remain visible.
         @Query("select new com.hieu.edurepo.dto.DocumentEventRankingProjection("
                         + "d.id, d.title, c.name, d.authorName, creator.fullName, d.publishedAt, d.viewCount) "
@@ -79,9 +80,9 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
         @Query("select d from Document d left join d.createdBy creator "
                         + "where d.status in :queueStatuses "
                         + "and (:status is null or d.status = :status) "
-                        + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(creator.fullName, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(creator.fullName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
                         + "order by case d.status "
                         + "when com.hieu.edurepo.enums.DocumentStatus.SUBMITTED then 0 "
                         + "when com.hieu.edurepo.enums.DocumentStatus.RESUBMITTED then 1 "
@@ -149,19 +150,21 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
 
         @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         @Query("select d from Document d left join d.category c left join d.department dep left join dep.faculty f where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
-                        + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.summary, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.keywords, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(c.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(dep.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(f.name, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
                         + "and (:categoryId is null or c.id = :categoryId) "
                         + "and (:resourceType is null or d.learningResourceType = :resourceType) "
                         + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
                         + "and (:licenseType is null or d.licenseType = :licenseType) "
-                        + "and (:languageCode = '' or lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode))")
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode)))")
         Page<Document> searchPublishedAdvanced(@Param("keyword") String keyword,
                         @Param("categoryId") Long categoryId,
                         @Param("resourceType") LearningResourceType resourceType,
@@ -173,35 +176,137 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
         @Query(value = "select d from Document d left join d.category c left join d.department dep "
                         + "left join dep.faculty f left join DocumentReview r on r.document = d and r.hidden = false "
                         + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
-                        + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.summary, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.keywords, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(c.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(dep.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(f.name, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
                         + "and (:categoryId is null or c.id = :categoryId) "
                         + "and (:resourceType is null or d.learningResourceType = :resourceType) "
                         + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
-                        + "and (:languageCode = '' or lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode)) "
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode))) "
                         + "group by d order by coalesce(avg(r.rating), 0) desc, count(r.id) desc, d.viewCount desc, d.id desc",
                 countQuery = "select count(d) from Document d left join d.category c left join d.department dep "
                         + "left join dep.faculty f where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
-                        + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.summary, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.keywords, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(c.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(dep.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(f.name, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
                         + "and (:categoryId is null or c.id = :categoryId) "
                         + "and (:resourceType is null or d.learningResourceType = :resourceType) "
                         + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
-                        + "and (:languageCode = '' or lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode))")
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode)))")
         Page<Document> searchPublishedTopRated(@Param("keyword") String keyword,
                         @Param("categoryId") Long categoryId,
+                        @Param("resourceType") LearningResourceType resourceType,
+                        @Param("educationLevel") EducationLevel educationLevel,
+                        @Param("languageCode") String languageCode,
+                        Pageable pageable);
+
+        @Query(value = "select d from Document d left join d.category c left join d.department dep "
+                        + "left join dep.faculty f left join DocumentReview r on r.document = d and r.hidden = false "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:t1 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!') "
+                        + "and (:t2 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!') "
+                        + "and (:t3 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!') "
+                        + "and (:t4 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!') "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:facultyId is null or f.id = :facultyId) "
+                        + "and (:departmentId is null or dep.id = :departmentId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode))) "
+                        + "group by d order by coalesce(avg(r.rating), 0) desc, count(r.id) desc, d.viewCount desc, d.id desc",
+                countQuery = "select count(d) from Document d left join d.category c left join d.department dep "
+                        + "left join dep.faculty f where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:t1 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!') "
+                        + "and (:t2 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!') "
+                        + "and (:t3 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!') "
+                        + "and (:t4 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!') "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:facultyId is null or f.id = :facultyId) "
+                        + "and (:departmentId is null or dep.id = :departmentId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode)))")
+        Page<Document> searchPublishedTopRatedWithOrganization(@Param("t1") String t1,
+                        @Param("t2") String t2,
+                        @Param("t3") String t3,
+                        @Param("t4") String t4,
+                        @Param("categoryId") Long categoryId,
+                        @Param("facultyId") Long facultyId,
+                        @Param("departmentId") Long departmentId,
                         @Param("resourceType") LearningResourceType resourceType,
                         @Param("educationLevel") EducationLevel educationLevel,
                         @Param("languageCode") String languageCode,
@@ -210,14 +315,45 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
         @Query("select new com.hieu.edurepo.dto.DocumentSuggestion(d.id, d.title, c.name, d.authorName, d.fileType) "
                         + "from Document d left join d.category c left join d.department dep left join dep.faculty f "
                         + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
-                        + "and (lower(d.title) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.summary, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.keywords, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(c.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(dep.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(f.name, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:t1 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!') "
+                        + "and (:t2 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!') "
+                        + "and (:t3 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!') "
+                        + "order by d.viewCount desc")
+        List<com.hieu.edurepo.dto.DocumentSuggestion> findPublishedSuggestionsByTokens(
+                        @Param("t1") String t1, @Param("t2") String t2, @Param("t3") String t3, Pageable pageable);
+
+        @Query("select new com.hieu.edurepo.dto.DocumentSuggestion(d.id, d.title, c.name, d.authorName, d.fileType) "
+                        + "from Document d left join d.category c left join d.department dep left join dep.faculty f "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
                         + "order by d.viewCount desc")
         List<com.hieu.edurepo.dto.DocumentSuggestion> findPublishedSuggestions(
                         @Param("keyword") String keyword, Pageable pageable);
@@ -225,14 +361,14 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
         @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         @Query("select distinct d from Document d left join d.category c left join d.department dep left join dep.faculty f "
                         + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
-                        + "and (:pattern = '' or lower(d.title) like :pattern "
-                        + "or lower(coalesce(d.description, '')) like :pattern "
-                        + "or lower(coalesce(d.summary, '')) like :pattern "
-                        + "or lower(coalesce(d.keywords, '')) like :pattern "
-                        + "or lower(coalesce(d.authorName, '')) like :pattern "
-                        + "or lower(coalesce(c.name, '')) like :pattern "
-                        + "or lower(coalesce(dep.name, '')) like :pattern "
-                        + "or lower(coalesce(f.name, '')) like :pattern) "
+                        + "and (:pattern = '' or replace(lower(d.title), 'đ', 'd') like :pattern escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like :pattern escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like :pattern escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like :pattern escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like :pattern escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like :pattern escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like :pattern escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like :pattern escape '!') "
                         + "order by d.viewCount desc, d.downloadCount desc, d.publishedAt desc, d.id desc")
         List<Document> searchPublishedByPattern(@Param("pattern") String pattern, Pageable pageable);
 
@@ -318,9 +454,14 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
                         + "order by d.viewCount desc, d.publishedAt desc")
         List<Document> findPublishedByDepartmentOrFaculty(@Param("deptName") String deptName, Pageable pageable);
 
+        @EntityGraph(attributePaths = { "category", "department", "createdBy" })
         @Query("select d from Document d left join d.category c left join d.department dep "
                         + "left join dep.faculty f where d.createdBy.id = :ownerId "
-                        + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.fileName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
                         + "and (:status is null or d.status = :status) "
                         + "and (:categoryId is null or c.id = :categoryId) "
                         + "and (:facultyId is null or f.id = :facultyId) "
@@ -439,21 +580,80 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
         @EntityGraph(attributePaths = { "category", "department", "department.faculty", "createdBy" })
         @Query("select d from Document d left join d.category c left join d.department dep left join dep.faculty f "
                         + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
-                        + "and (:keyword = '' or lower(d.title) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.description, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.summary, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.keywords, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(d.authorName, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(c.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(dep.name, '')) like lower(concat('%', :keyword, '%')) "
-                        + "or lower(coalesce(f.name, '')) like lower(concat('%', :keyword, '%'))) "
+                        + "and (:t1 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!') "
+                        + "and (:t2 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t2, '%')) escape '!') "
+                        + "and (:t3 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t3, '%')) escape '!') "
+                        + "and (:t4 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :t4, '%')) escape '!') "
                         + "and (:categoryId is null or c.id = :categoryId) "
                         + "and (:facultyId is null or f.id = :facultyId) "
                         + "and (:departmentId is null or dep.id = :departmentId) "
                         + "and (:resourceType is null or d.learningResourceType = :resourceType) "
                         + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
                         + "and (:licenseType is null or d.licenseType = :licenseType) "
-                        + "and (:languageCode = '' or lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode))")
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode)))")
+        Page<Document> searchPublishedByTokens(@Param("t1") String t1,
+                        @Param("t2") String t2,
+                        @Param("t3") String t3,
+                        @Param("t4") String t4,
+                        @Param("categoryId") Long categoryId,
+                        @Param("facultyId") Long facultyId,
+                        @Param("departmentId") Long departmentId,
+                        @Param("resourceType") LearningResourceType resourceType,
+                        @Param("educationLevel") EducationLevel educationLevel,
+                        @Param("licenseType") LicenseType licenseType,
+                        @Param("languageCode") String languageCode,
+                        Pageable pageable);
+
+        @EntityGraph(attributePaths = { "category", "department", "department.faculty", "createdBy" })
+        @Query("select d from Document d left join d.category c left join d.department dep left join dep.faculty f "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:facultyId is null or f.id = :facultyId) "
+                        + "and (:departmentId is null or dep.id = :departmentId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:licenseType is null or d.licenseType = :licenseType) "
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode)))")
         Page<Document> searchPublishedWithOrganization(@Param("keyword") String keyword,
                         @Param("categoryId") Long categoryId,
                         @Param("facultyId") Long facultyId,

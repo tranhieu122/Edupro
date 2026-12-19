@@ -23,6 +23,7 @@ import com.hieu.edurepo.service.FileStorageService;
 import com.hieu.edurepo.service.NotificationService;
 import com.hieu.edurepo.service.RealtimeChangeTracker;
 import com.hieu.edurepo.util.DocumentMetadataNormalizer;
+import com.hieu.edurepo.util.SearchTextNormalizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
@@ -117,7 +118,7 @@ public class DocumentServiceImpl implements DocumentService {
     @Transactional(readOnly = true)
     public Page<Document> searchByOwner(Long userId, String keyword, DocumentStatus status, Long categoryId,
                                         Long facultyId, Long departmentId, Pageable pageable) {
-        return documentRepository.searchByOwner(userId, keyword == null ? "" : keyword.trim(), status,
+        return documentRepository.searchByOwner(userId, SearchTextNormalizer.escapeLikeVietnamese(keyword), status,
                 categoryId, facultyId, departmentId, pageable);
     }
 
@@ -131,7 +132,19 @@ public class DocumentServiceImpl implements DocumentService {
     @Transactional(readOnly = true)
     public Page<Document> searchPendingReview(String keyword, DocumentStatus status, Pageable pageable) {
         DocumentStatus safeStatus = status != null && REVIEW_QUEUE_STATUSES.contains(status) ? status : null;
-        return documentRepository.searchReviewQueue(REVIEW_QUEUE_STATUSES, normalize(keyword), safeStatus, pageable);
+        return documentRepository.searchReviewQueue(REVIEW_QUEUE_STATUSES, SearchTextNormalizer.escapeLikeVietnamese(keyword), safeStatus, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Document> searchPendingReview(String keyword, java.util.Collection<DocumentStatus> statuses, Pageable pageable) {
+        List<DocumentStatus> effectiveStatuses = (statuses == null || statuses.isEmpty())
+                ? REVIEW_QUEUE_STATUSES
+                : statuses.stream().filter(REVIEW_QUEUE_STATUSES::contains).distinct().toList();
+        if (effectiveStatuses.isEmpty()) {
+            effectiveStatuses = REVIEW_QUEUE_STATUSES;
+        }
+        return documentRepository.searchReviewQueue(effectiveStatuses, SearchTextNormalizer.escapeLikeVietnamese(keyword), null, pageable);
     }
 
     @Override
@@ -152,7 +165,16 @@ public class DocumentServiceImpl implements DocumentService {
     public Page<Document> searchPublished(String keyword, Long categoryId, LearningResourceType resourceType,
                                           EducationLevel educationLevel, LicenseType licenseType,
                                           String languageCode, Pageable pageable) {
-        return documentRepository.searchPublishedAdvanced(normalize(keyword), categoryId, resourceType,
+        List<String> tokens = SearchTextNormalizer.tokenizeVietnameseLike(keyword, 4);
+        if (tokens.size() >= 2) {
+            return documentRepository.searchPublishedByTokens(
+                    tokens.get(0),
+                    tokens.size() > 1 ? tokens.get(1) : "",
+                    tokens.size() > 2 ? tokens.get(2) : "",
+                    tokens.size() > 3 ? tokens.get(3) : "",
+                    categoryId, null, null, resourceType, educationLevel, licenseType, normalize(languageCode), pageable);
+        }
+        return documentRepository.searchPublishedAdvanced(SearchTextNormalizer.escapeLikeVietnamese(keyword), categoryId, resourceType,
                 educationLevel, licenseType, normalize(languageCode), pageable);
     }
 
@@ -164,7 +186,16 @@ public class DocumentServiceImpl implements DocumentService {
         if (facultyId == null && departmentId == null) {
             return searchPublished(keyword, categoryId, resourceType, educationLevel, licenseType, languageCode, pageable);
         }
-        return documentRepository.searchPublishedWithOrganization(normalize(keyword), categoryId, facultyId, departmentId,
+        List<String> tokens = SearchTextNormalizer.tokenizeVietnameseLike(keyword, 4);
+        if (tokens.size() >= 2) {
+            return documentRepository.searchPublishedByTokens(
+                    tokens.get(0),
+                    tokens.size() > 1 ? tokens.get(1) : "",
+                    tokens.size() > 2 ? tokens.get(2) : "",
+                    tokens.size() > 3 ? tokens.get(3) : "",
+                    categoryId, facultyId, departmentId, resourceType, educationLevel, licenseType, normalize(languageCode), pageable);
+        }
+        return documentRepository.searchPublishedWithOrganization(SearchTextNormalizer.escapeLikeVietnamese(keyword), categoryId, facultyId, departmentId,
                 resourceType, educationLevel, licenseType, normalize(languageCode), pageable);
     }
 

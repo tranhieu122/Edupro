@@ -71,6 +71,14 @@ public interface DocumentService {
     Page<Document> searchPendingReview(String keyword, DocumentStatus status, Pageable pageable);
 
     /**
+     * Tìm kiếm tài liệu trong hàng đợi duyệt theo tập trạng thái (ví dụ SUBMITTED + RESUBMITTED).
+     */
+    default Page<Document> searchPendingReview(String keyword, java.util.Collection<DocumentStatus> statuses, Pageable pageable) {
+        DocumentStatus single = (statuses != null && statuses.size() == 1) ? statuses.iterator().next() : null;
+        return searchPendingReview(keyword, single, pageable);
+    }
+
+    /**
      * Đếm số tài liệu đang chờ duyệt theo trạng thái.
      *
      * @param status Trạng thái cần đếm.

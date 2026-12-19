@@ -347,8 +347,8 @@ public class AuditLogServiceImpl implements AuditLogService {
         if (criteria.getActorId() != null) specification = specification.and((root, query, cb) -> cb.equal(root.get("actorId"), criteria.getActorId()));
         String actorRole = normalize(criteria.getActorRole(), 50);
         if (actorRole != null) {
-            String rolePattern = "%" + actorRole.toUpperCase(java.util.Locale.ROOT) + "%";
-            specification = specification.and((root, query, cb) -> cb.like(cb.upper(root.get("actorRoles")), rolePattern));
+            String rolePattern = "%" + com.hieu.edurepo.util.SearchTextNormalizer.escapeLike(actorRole.toUpperCase(java.util.Locale.ROOT)) + "%";
+            specification = specification.and((root, query, cb) -> cb.like(cb.upper(root.get("actorRoles")), rolePattern, '!'));
         }
         if (criteria.getTargetType() != null) specification = specification.and((root, query, cb) -> cb.equal(root.get("targetType"), criteria.getTargetType()));
         if (criteria.getResult() != null) specification = specification.and((root, query, cb) -> cb.equal(root.get("result"), criteria.getResult()));
@@ -371,8 +371,13 @@ public class AuditLogServiceImpl implements AuditLogService {
         }
         String keyword = normalize(criteria.getKeyword(), 1000);
         if (keyword != null) {
-            String pattern = "%" + keyword.toLowerCase(java.util.Locale.ROOT) + "%";
-            specification = specification.and((root, query, cb) -> cb.like(cb.lower(root.get("description")), pattern));
+            String pattern = "%" + com.hieu.edurepo.util.SearchTextNormalizer.escapeLike(keyword.toLowerCase(java.util.Locale.ROOT)) + "%";
+            specification = specification.and((root, query, cb) -> cb.or(
+                    cb.like(cb.lower(cb.coalesce(root.get("description"), "")), pattern, '!'),
+                    cb.like(cb.lower(cb.coalesce(root.get("actorName"), "")), pattern, '!'),
+                    cb.like(cb.lower(cb.coalesce(root.get("actorIdentifier"), "")), pattern, '!'),
+                    cb.like(cb.lower(cb.coalesce(root.get("targetName"), "")), pattern, '!')
+            ));
         }
         return specification;
     }

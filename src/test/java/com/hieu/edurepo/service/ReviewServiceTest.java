@@ -180,6 +180,26 @@ class ReviewServiceTest {
         assertEquals(DocumentStatus.UNDER_REVIEW, captor.getValue().getNewStatus());
     }
 
+    @Test
+    @DisplayName("Ẩn hoặc lưu trữ tài liệu PUBLISHED phải thu hồi ngay PUBLIC index của trợ lý AI")
+    void hidingOrArchivingPublishedDocumentInvalidatesPublicAssistantIndex() {
+        Fixture hideFixture = fixture(DocumentStatus.PUBLISHED);
+        var hideIndexes = mock(com.hieu.edurepo.assistant.retrieval.AssistantIndexService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(hideFixture.service, "assistantIndexes", hideIndexes);
+
+        hideFixture.service.review(2L, ReviewAction.HIDDEN_FOR_REVIEW, "Ẩn kiểm tra", admin());
+        assertEquals(DocumentStatus.UNDER_REVIEW, hideFixture.document.getStatus());
+        verify(hideIndexes).invalidatePublic(2L);
+
+        Fixture archiveFixture = fixture(DocumentStatus.PUBLISHED);
+        var archiveIndexes = mock(com.hieu.edurepo.assistant.retrieval.AssistantIndexService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(archiveFixture.service, "assistantIndexes", archiveIndexes);
+
+        archiveFixture.service.review(2L, ReviewAction.ARCHIVED, "Lưu trữ", admin());
+        assertEquals(DocumentStatus.ARCHIVED, archiveFixture.document.getStatus());
+        verify(archiveIndexes).invalidatePublic(2L);
+    }
+
     /**
      * Kiểm thử ngăn chặn người dùng thông thường (USER) thực hiện thẩm định học liệu:
      * <ul>

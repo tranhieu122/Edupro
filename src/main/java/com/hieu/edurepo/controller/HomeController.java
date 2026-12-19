@@ -22,8 +22,11 @@ import com.hieu.edurepo.enums.AuditTargetType;
 import com.hieu.edurepo.enums.DocumentReportReason;
 import com.hieu.edurepo.entity.DocumentViewHistory;
 import com.hieu.edurepo.recommendation.IntelligentRecommendationService;
+import com.hieu.edurepo.repository.DepartmentRepository;
 import com.hieu.edurepo.repository.DocumentReviewRepository;
+import com.hieu.edurepo.repository.FacultyRepository;
 import com.hieu.edurepo.repository.UserRepository;
+import com.hieu.edurepo.util.SearchTextNormalizer;
 import com.hieu.edurepo.security.CustomUserPrincipal;
 import com.hieu.edurepo.service.AuditLogService;
 import com.hieu.edurepo.service.DocumentInteractionService;
@@ -34,6 +37,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.JpaSort;
@@ -85,6 +89,18 @@ public class HomeController {
     private final ObjectProvider<HttpServletRequest> requestProvider;
     @Autowired(required = false)
     private IntelligentRecommendationService intelligentRecommendationService;
+    private FacultyRepository facultyRepository;
+    private DepartmentRepository departmentRepository;
+
+    @Autowired(required = false)
+    public void setFacultyRepository(FacultyRepository facultyRepository) {
+        this.facultyRepository = facultyRepository;
+    }
+
+    @Autowired(required = false)
+    public void setDepartmentRepository(DepartmentRepository departmentRepository) {
+        this.departmentRepository = departmentRepository;
+    }
 
     public HomeController(DocumentService documentService, CategoryService categoryService,
                           DocumentRepository documentRepository, LibraryService libraryService,
@@ -291,10 +307,20 @@ public class HomeController {
             result.put("categories", Collections.emptyList());
             return result;
         }
-        String cleanKeyword = keyword.trim().toLowerCase();
+        String cleanKeyword = keyword.trim().replaceAll("\\s+", " ").toLowerCase();
+        String foldedKeyword = SearchTextNormalizer.fold(cleanKeyword);
+        List<String> tokens = SearchTextNormalizer.tokenizeVietnameseLike(cleanKeyword, 3);
 
-        // 1. Tìm tài liệu đã công bố khớp từ khóa
-        var docList = documentRepository.findPublishedSuggestions(cleanKeyword, PageRequest.of(0, 4)).stream().map(d -> {
+        // 1. Tìm tài liệu đã công bố khớp từ khóa (hỗ trợ nhiều từ & đ/d)
+        var rawSuggestions = tokens.size() >= 2
+                ? documentRepository.findPublishedSuggestionsByTokens(
+                        tokens.get(0),
+                        tokens.size() > 1 ? tokens.get(1) : "",
+                        tokens.size() > 2 ? tokens.get(2) : "",
+                        PageRequest.of(0, 4))
+                : documentRepository.findPublishedSuggestions(
+                        SearchTextNormalizer.escapeLikeVietnamese(cleanKeyword), PageRequest.of(0, 4));
+        var docList = rawSuggestions.stream().map(d -> {
             Map<String, Object> m = new HashMap<>();
             m.put("id", d.id());
             m.put("title", d.title());
@@ -307,9 +333,10 @@ public class HomeController {
         }).toList();
         result.put("documents", docList);
 
-        // 2. Tìm danh mục khớp từ khóa
+        // 2. Tìm danh mục khớp từ khóa (không phân biệt dấu tiếng Việt & đ/d)
         var catList = categoryService.findActive().stream()
-                .filter(c -> c.getName() != null && c.getName().toLowerCase().contains(cleanKeyword))
+                .filter(c -> c.getName() != null && (c.getName().toLowerCase().contains(cleanKeyword)
+                        || (!foldedKeyword.isEmpty() && SearchTextNormalizer.fold(c.getName()).contains(foldedKeyword))))
                 .limit(4)
                 .map(c -> {
                     Map<String, Object> m = new HashMap<>();
@@ -361,7 +388,7 @@ public class HomeController {
                              @RequestParam(required = false) Long facultyId,
                              @RequestParam(required = false) Long departmentId,
                              @RequestParam(defaultValue = "") String resourceType,
-                             @RequestParam(required = false) EducationLevel educationLevel,
+                             @RequestParam(defaultValue = "") String educationLevel,
                              @RequestParam(defaultValue = "") String languageCode,
                              @RequestParam(defaultValue = "newest") String sort,
                              @RequestParam(defaultValue = "0") int page,
@@ -378,6 +405,16 @@ public class HomeController {
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             model.addAttribute("message", "Loại tài liệu không hợp lệ.");
+            return "error/400";
+        }
+
+        EducationLevel selectedLevel;
+        try {
+            String trimmedLevel = educationLevel == null ? "" : educationLevel.trim();
+            selectedLevel = trimmedLevel.isEmpty() ? null : EducationLevel.valueOf(trimmedLevel);
+        } catch (IllegalArgumentException exception) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            model.addAttribute("message", "Trình độ học liệu không hợp lệ.");
             return "error/400";
         }
 
@@ -400,15 +437,15 @@ public class HomeController {
         }
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), 12, order);
         Page<Document> documents = searchRepositoryPage(keyword, categoryId, facultyId, departmentId, selectedType,
-                educationLevel, languageCode, selectedSort, pageRequest);
+                selectedLevel, languageCode, selectedSort, pageRequest);
         int lastPage = Math.max(0, documents.getTotalPages() - 1);
         if (pageRequest.getPageNumber() > lastPage) {
             documents = searchRepositoryPage(keyword, categoryId, facultyId, departmentId, selectedType,
-                    educationLevel, languageCode, selectedSort, pageRequest.withPage(lastPage));
+                    selectedLevel, languageCode, selectedSort, pageRequest.withPage(lastPage));
         }
         boolean hasActiveFilters = (keyword != null && !keyword.isBlank()) || categoryId != null
                 || facultyId != null || departmentId != null
-                || selectedType != null || educationLevel != null
+                || selectedType != null || selectedLevel != null
                 || (languageCode != null && !languageCode.isBlank()) || !"newest".equals(selectedSort);
         List<Document> featuredDocuments = hasActiveFilters ? List.of()
                 : documentRepository.findByStatusOrderByViewCountDesc(DocumentStatus.PUBLISHED,
@@ -434,14 +471,28 @@ public class HomeController {
                     List.copyOf(visibleIds))
                     .forEach(rating -> ratings.put(rating.documentId(), rating));
         }
+        String selectedFacultyName = null;
+        if (facultyId != null) {
+            selectedFacultyName = facultyRepository != null
+                    ? facultyRepository.findById(facultyId).map(f -> f.getName()).orElse("Khoa #" + facultyId)
+                    : "Khoa #" + facultyId;
+        }
+        String selectedDepartmentName = null;
+        if (departmentId != null) {
+            selectedDepartmentName = departmentRepository != null
+                    ? departmentRepository.findById(departmentId).map(d -> d.getName()).orElse("Bộ môn #" + departmentId)
+                    : "Bộ môn #" + departmentId;
+        }
         model.addAttribute("documentRatings", ratings);
         model.addAttribute("categories", categoryService.findActive());
         model.addAttribute("keyword", keyword);
         model.addAttribute("selectedCategoryId", categoryId);
         model.addAttribute("selectedFacultyId", facultyId);
+        model.addAttribute("selectedFacultyName", selectedFacultyName);
         model.addAttribute("selectedDepartmentId", departmentId);
+        model.addAttribute("selectedDepartmentName", selectedDepartmentName);
         model.addAttribute("selectedResourceType", selectedType);
-        model.addAttribute("selectedEducationLevel", educationLevel);
+        model.addAttribute("selectedEducationLevel", selectedLevel);
         model.addAttribute("selectedLanguageCode", languageCode);
         model.addAttribute("selectedSort", selectedSort);
         model.addAttribute("resourceTypes", LearningResourceType.values());
@@ -457,9 +508,29 @@ public class HomeController {
     private Page<Document> searchRepositoryPage(String keyword, Long categoryId, Long facultyId, Long departmentId,
                                                 LearningResourceType resourceType, EducationLevel educationLevel,
                                                 String languageCode, String sort, PageRequest pageRequest) {
-        if ("top-rated".equals(sort) && facultyId == null && departmentId == null) {
-            return documentRepository.searchPublishedTopRated(keyword.trim(), categoryId, resourceType,
-                    educationLevel, languageCode.trim(), pageRequest);
+        if ("top-rated".equals(sort)) {
+            List<String> tokens = SearchTextNormalizer.tokenizeVietnameseLike(keyword, 4);
+            String normalizedLang = languageCode == null ? "" : languageCode.trim();
+            Page<Document> rawPage;
+            if (facultyId == null && departmentId == null && tokens.size() <= 1) {
+                rawPage = documentRepository.searchPublishedTopRated(
+                        SearchTextNormalizer.escapeLikeVietnamese(keyword), categoryId, resourceType,
+                        educationLevel, normalizedLang, pageRequest);
+            } else {
+                String t1 = tokens.isEmpty() ? "" : tokens.get(0);
+                String t2 = tokens.size() > 1 ? tokens.get(1) : "";
+                String t3 = tokens.size() > 2 ? tokens.get(2) : "";
+                String t4 = tokens.size() > 3 ? tokens.get(3) : "";
+                rawPage = documentRepository.searchPublishedTopRatedWithOrganization(
+                        t1, t2, t3, t4, categoryId, facultyId, departmentId, resourceType,
+                        educationLevel, normalizedLang, pageRequest);
+            }
+            if (rawPage.isEmpty()) {
+                return rawPage;
+            }
+            List<Long> orderedIds = rawPage.getContent().stream().map(Document::getId).toList();
+            List<Document> hydrated = hydrateOrderedPublished(orderedIds);
+            return hydrated.isEmpty() ? rawPage : new PageImpl<>(hydrated, rawPage.getPageable(), rawPage.getTotalElements());
         }
         return documentService.searchPublished(keyword, categoryId, facultyId, departmentId, resourceType,
                 educationLevel, null, languageCode, pageRequest);

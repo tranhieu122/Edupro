@@ -380,4 +380,32 @@ class AiIsolationAndQualityPhase2Test {
         assertEquals(1L, snapshot.diagnostics().get("emptyChunkReady"));
         assertEquals(1L, snapshot.diagnostics().get("previousFailed"));
     }
+
+    @Test
+    void invalidatePublicSupersedesAndPrunesUnreferencedPayloadsWhilePreservingReferencedHistory() {
+        var store = mock(AssistantStore.class);
+        var access = mock(AssistantAccessPolicy.class);
+        var props = new AssistantProperties();
+        var indexService = new AssistantIndexService(store, access, props, mock(PlatformTransactionManager.class));
+
+        when(store.query(contains("status in ('SUPERSEDED','FAILED','INDEX_FAILED')"), any(), eq(336L), eq("PUBLIC")))
+                .thenReturn(List.of("idx-unreferenced", "idx-has-citations"));
+        when(store.count(contains("from assistant_chunks"), eq("idx-unreferenced"))).thenReturn(0L);
+        when(store.count(contains("from assistant_messages"), eq("idx-unreferenced"))).thenReturn(0L);
+        when(store.count(contains("from assistant_rubric_drafts"), eq("idx-unreferenced"))).thenReturn(0L);
+        when(store.count(contains("from assistant_chunks"), eq("idx-has-citations"))).thenReturn(2L);
+
+        indexService.invalidatePublic(336L);
+
+        verify(store).update(contains("set status='SUPERSEDED', claim_token=null"), eq(336L));
+        verify(store).update("delete from assistant_terms where index_id=?", "idx-unreferenced");
+        verify(store).update("delete from assistant_chunk_embeddings where index_id=?", "idx-unreferenced");
+        verify(store).update(contains("delete from assistant_chunks where index_id=?"), eq("idx-unreferenced"));
+        verify(store).update(contains("delete from assistant_indexes where id=?"), eq("idx-unreferenced"));
+
+        // Referenced index has search terms/embeddings pruned, but header row is preserved to keep FK history intact
+        verify(store).update("delete from assistant_terms where index_id=?", "idx-has-citations");
+        verify(store).update("delete from assistant_chunk_embeddings where index_id=?", "idx-has-citations");
+        verify(store, never()).update(contains("delete from assistant_indexes where id=?"), eq("idx-has-citations"));
+    }
 }

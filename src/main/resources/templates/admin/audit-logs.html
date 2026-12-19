@@ -24,7 +24,7 @@
             <div class="audit-heading-tools">
                 <span data-audit-updated>Đã cập nhật khi mở trang</span>
                 <button type="button" class="button button-secondary" data-audit-refresh>Làm mới</button>
-                <a class="button button-secondary" data-audit-export th:href="@{/admin/audit-logs/export.csv}">Xuất CSV (tối đa 10.000 dòng)</a>
+                <a class="button button-secondary" data-audit-export th:href="@{/admin/audit-logs/export.csv(action=${filter.action},group=${filter.group},actorId=${filter.actorId},actorRole=${filter.actorRole},targetType=${filter.targetType},result=${filter.result},fromDate=${filter.fromDate},toDate=${filter.toDate},weekday=${filter.weekday},hour=${filter.hour},keyword=${filter.keyword},ipAddress=${filter.ipAddress})}">Xuất CSV (tối đa 10.000 dòng)</a>
                 <label class="audit-live-control"><input type="checkbox" data-audit-live> Tự động kiểm tra bản ghi mới</label>
                 <span data-audit-live-status role="status"></span>
             </div>
@@ -301,7 +301,7 @@
             <!-- Pagination -->
             <nav class="audit-pagination" th:if="${logs.totalPages > 1}" aria-label="Phân trang nhật ký">
                 <a th:if="${logs.hasPrevious()}"
-                   th:href="@{/admin/audit-logs(page=${logs.number - 1},size=${pageSize},sortBy=${sortBy},sortDir=${sortDir},action=${filter.action},group=${filter.group},actorId=${filter.actorId},actorRole=${filter.actorRole},targetType=${filter.targetType},result=${filter.result},fromDate=${filter.fromDate},toDate=${filter.toDate},weekday=${filter.weekday},hour=${filter.hour})}">
+                   th:href="@{/admin/audit-logs(page=${logs.number - 1},size=${pageSize},sortBy=${sortBy},sortDir=${sortDir},action=${filter.action},group=${filter.group},actorId=${filter.actorId},actorRole=${filter.actorRole},targetType=${filter.targetType},result=${filter.result},fromDate=${filter.fromDate},toDate=${filter.toDate},weekday=${filter.weekday},hour=${filter.hour},keyword=${filter.keyword},ipAddress=${filter.ipAddress})}">
                     Trang trước
                 </a>
                 <span th:unless="${logs.hasPrevious()}"></span>
@@ -309,7 +309,7 @@
                 <span th:text="|Trang ${logs.number + 1} / ${logs.totalPages}|">Trang 1 / 1</span>
 
                 <a th:if="${logs.hasNext()}"
-                   th:href="@{/admin/audit-logs(page=${logs.number + 1},size=${pageSize},sortBy=${sortBy},sortDir=${sortDir},action=${filter.action},group=${filter.group},actorId=${filter.actorId},actorRole=${filter.actorRole},targetType=${filter.targetType},result=${filter.result},fromDate=${filter.fromDate},toDate=${filter.toDate},weekday=${filter.weekday},hour=${filter.hour})}">
+                   th:href="@{/admin/audit-logs(page=${logs.number + 1},size=${pageSize},sortBy=${sortBy},sortDir=${sortDir},action=${filter.action},group=${filter.group},actorId=${filter.actorId},actorRole=${filter.actorRole},targetType=${filter.targetType},result=${filter.result},fromDate=${filter.fromDate},toDate=${filter.toDate},weekday=${filter.weekday},hour=${filter.hour},keyword=${filter.keyword},ipAddress=${filter.ipAddress})}">
                     Trang sau
                 </a>
                 <span th:unless="${logs.hasNext()}"></span>

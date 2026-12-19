@@ -69,7 +69,12 @@ const setupRepositoryNavigation = () => {
         const url = new URL(form.action, window.location.href);
         if (!isRepositoryUrl(url)) return;
         event.preventDefault();
-        url.search = new URLSearchParams(new FormData(form)).toString();
+        const params = new URLSearchParams();
+        for (const [key, value] of new FormData(form).entries()) {
+            const text = typeof value === "string" ? value.trim() : "";
+            if (text !== "") params.append(key, text);
+        }
+        url.search = params.toString();
         void refreshRepository(url, { showResults: !form.classList.contains("sort-control") });
     });
 
