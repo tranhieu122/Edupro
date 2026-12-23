@@ -423,7 +423,7 @@ public class HomeController {
             case "newest" -> Sort.by(Sort.Order.desc("publishedAt"), Sort.Order.desc("id"));
             case "most-viewed" -> Sort.by(Sort.Order.desc("viewCount"), Sort.Order.desc("publishedAt"), Sort.Order.desc("id"));
             case "most-downloaded" -> Sort.by(Sort.Order.desc("downloadCount"), Sort.Order.desc("publishedAt"), Sort.Order.desc("id"));
-            case "top-rated" -> Sort.unsorted();
+            case "top-rated", "medium-rated", "low-rated" -> Sort.unsorted();
             case "title-asc" -> JpaSort.unsafe(Sort.Direction.ASC, "lower(trim(d.title))")
                     .and(Sort.by(Sort.Order.asc("id")));
             case "title-desc" -> JpaSort.unsafe(Sort.Direction.DESC, "lower(trim(d.title))")
@@ -508,11 +508,19 @@ public class HomeController {
     private Page<Document> searchRepositoryPage(String keyword, Long categoryId, Long facultyId, Long departmentId,
                                                 LearningResourceType resourceType, EducationLevel educationLevel,
                                                 String languageCode, String sort, PageRequest pageRequest) {
-        if ("top-rated".equals(sort)) {
+        if ("top-rated".equals(sort) || "medium-rated".equals(sort) || "low-rated".equals(sort)) {
             List<String> tokens = SearchTextNormalizer.tokenizeVietnameseLike(keyword, 4);
             String normalizedLang = languageCode == null ? "" : languageCode.trim();
             Page<Document> rawPage;
-            if (facultyId == null && departmentId == null && tokens.size() <= 1) {
+            if ("medium-rated".equals(sort)) {
+                rawPage = documentRepository.searchPublishedMediumRated(
+                        SearchTextNormalizer.escapeLikeVietnamese(keyword), categoryId, resourceType,
+                        educationLevel, normalizedLang, pageRequest);
+            } else if ("low-rated".equals(sort)) {
+                rawPage = documentRepository.searchPublishedLowRated(
+                        SearchTextNormalizer.escapeLikeVietnamese(keyword), categoryId, resourceType,
+                        educationLevel, normalizedLang, pageRequest);
+            } else if (facultyId == null && departmentId == null && tokens.size() <= 1) {
                 rawPage = documentRepository.searchPublishedTopRated(
                         SearchTextNormalizer.escapeLikeVietnamese(keyword), categoryId, resourceType,
                         educationLevel, normalizedLang, pageRequest);

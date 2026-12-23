@@ -26,6 +26,28 @@ import static org.mockito.Mockito.when;
 class VoiceStatusAndWebSocketTest {
 
     @Test
+    void neuralSpeechRequiresAuthenticationKeyAndBoundedInputWithoutCallingProvider() {
+        var assistant = new com.hieu.edurepo.assistant.config.AssistantProperties();
+        assistant.setOpenAiApiKey("");
+        var voice = new VoiceProperties();
+        var controller = new NeuralTtsController(assistant, voice, new ObjectMapper());
+        var principal = mock(com.hieu.edurepo.security.CustomUserPrincipal.class);
+        when(principal.getId()).thenReturn(42L);
+        assertThat(controller.status(null).getStatusCode().value()).isEqualTo(401);
+        assertThat(controller.status(principal).getBody()).containsEntry("available", false);
+        assertThat(controller.stream(principal, new NeuralTtsController.SpeechRequest("Xin chào", "marin"))
+                .getStatusCode().value()).isEqualTo(404);
+        assistant.setOpenAiApiKey("test-key-only");
+        assertThat(controller.status(principal).getBody()).containsEntry("available", true);
+        assertThat(controller.stream(null, new NeuralTtsController.SpeechRequest("Xin chào", "marin"))
+                .getStatusCode().value()).isEqualTo(401);
+        assertThat(controller.stream(principal, new NeuralTtsController.SpeechRequest("Xin chào", "unknown"))
+                .getStatusCode().value()).isEqualTo(400);
+        assertThat(controller.stream(principal, new NeuralTtsController.SpeechRequest("x".repeat(2401), "marin"))
+                .getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
     void voiceStatusReportsWhisperLocalWhenReadyWithoutSecrets() {
         VoiceProperties props = new VoiceProperties();
         props.setEnabled(true);
@@ -147,6 +169,21 @@ class VoiceStatusAndWebSocketTest {
                 .isEqualTo("tìm tài liệu AI Engineer");
         assertThat(processor.normalize("Cảm ơn các bạn đã theo dõi.")).isEmpty();
         assertThat(processor.normalize("Thank you for watching!")).isEmpty();
+        assertThat(processor.normalize("Hãy đăng ký tài khoản")).isEqualTo("Hãy đăng ký tài khoản");
+        assertThat(processor.normalize("Giải thích Java (JVM) [1] [BLANK_AUDIO]"))
+                .isEqualTo("Giải thích Java (JVM) [1]");
+        assertThat(processor.normalize("Tìm một video học mày về tiếng Anh."))
+                .isEqualTo("Tìm một video học máy bằng tiếng Anh.");
+        assertThat(processor.normalize("Tìm một video học máy đi tiếng Anh."))
+                .isEqualTo("Tìm một video học máy bằng tiếng Anh.");
+        assertThat(processor.normalize("Tìm một video về học máy về tiếng Anh."))
+                .isEqualTo("Tìm một video về học máy bằng tiếng Anh.");
+        assertThat(processor.normalize("Tôi muốn bạn ạ YouTube và tìm cho tôi một video về học máy đi tiếng Anh ý. Tìm một video học máy về tiếng Anh."))
+                .isEqualTo("Tôi muốn bạn ạ YouTube và tìm cho tôi một video về học máy bằng tiếng Anh. Tìm một video học máy bằng tiếng Anh.");
+        assertThat(processor.normalize("Tìm video về tiếng Anh."))
+                .isEqualTo("Tìm video về tiếng Anh.");
+        assertThat(processor.normalize("Mở diu túp tìm video về trí tuệ nhân tạo"))
+                .isEqualTo("Mở YouTube tìm video về trí tuệ nhân tạo");
     }
 
     @Test
@@ -243,6 +280,118 @@ class VoiceStatusAndWebSocketTest {
         assertThat(txResp.getBody()).containsEntry("provider", "WHISPER_LOCAL");
         assertThat(telemetry.snapshot()).containsEntry("whisperStarts", 1L);
         assertThat(telemetry.snapshot()).containsEntry("completed", 1L);
+    }
+
+    @Test
+    void openAiSttServiceTranscribesSkydiveAudioAndOpensCircuitAfterThreeFailures() throws Exception {
+        VoiceProperties voiceProps = new VoiceProperties();
+        voiceProps.setEnabled(true);
+        voiceProps.setSkydiveCloudSttEnabled(true);
+        voiceProps.setSkydiveSttModel("gpt-4o-mini-transcribe");
+
+        var assistantProps = new com.hieu.edurepo.assistant.config.AssistantProperties();
+        assistantProps.setOpenAiApiKey("sk-test-only");
+        assistantProps.setOpenAiBaseUrl("https://api.openai.com/v1");
+
+        List<String> capturedPayloads = new ArrayList<>();
+        List<String> capturedEndpoints = new ArrayList<>();
+        OpenAiSttService service = new OpenAiSttService(
+                voiceProps, assistantProps, new ObjectMapper(), new VoiceTranscriptPostProcessor(),
+                (endpoint, apiKey, contentType, body) -> {
+                    capturedEndpoints.add(endpoint.toString());
+                    capturedPayloads.add(new String(body, java.nio.charset.StandardCharsets.UTF_8));
+                    assertThat(apiKey).isEqualTo("sk-test-only");
+                    assertThat(contentType).startsWith("multipart/form-data; boundary=");
+                    return new OpenAiSttService.Reply(200, "{\"text\":\"Mở YouTube tìm khóa học xì pơ ring bút trên edu repo\"}");
+                });
+
+        assertThat(service.available()).isTrue();
+        byte[] speechPcm = new byte[6400];
+        for (int i = 0; i < 3200; i++) {
+            short val = (short) (Math.sin(i * 0.15) * 10000);
+            speechPcm[i * 2] = (byte) (val & 0xFF);
+            speechPcm[i * 2 + 1] = (byte) ((val >> 8) & 0xFF);
+        }
+
+        var result = service.transcribeDetailed(speechPcm, 16000, "vi-VN");
+        assertThat(result.reliable()).isTrue();
+        assertThat(result.text()).isEqualTo("Mở YouTube tìm khóa học Spring Boot trên EduRepo");
+        assertThat(capturedEndpoints).containsExactly("https://api.openai.com/v1/audio/transcriptions");
+        assertThat(capturedPayloads.getFirst()).contains("name=\"model\"\r\n\r\ngpt-4o-mini-transcribe");
+        assertThat(capturedPayloads.getFirst()).contains("name=\"language\"\r\n\r\nvi");
+        assertThat(capturedPayloads.getFirst()).contains("YouTube");
+        assertThat(capturedPayloads.getFirst()).doesNotContain("Mở trang chủ, mở kho học liệu");
+
+        // Silence/noise-only audio must NOT call OpenAI STT (prevents silence hallucinations)
+        byte[] silentPcm = new byte[6400];
+        var silentResult = service.transcribeDetailed(silentPcm, 16000, "vi-VN");
+        assertThat(silentResult.reliable()).isFalse();
+        assertThat(silentResult.text()).isEmpty();
+        assertThat(capturedEndpoints).hasSize(1);
+
+        // Prompt-echo hallucination returned by STT must be stripped safely
+        assertThat(OpenAiSttService.stripPromptHallucination("EduRepo, Skydive.")).isEmpty();
+        assertThat(OpenAiSttService.stripPromptHallucination("EduRepo, Skydive, YouTube, Google, Coursera, GitHub.")).isEmpty();
+        assertThat(OpenAiSttService.stripPromptHallucination(
+                "Mở YouTube và tìm video học máy bằng tiếng Anh. Mở trang chủ, mở kho học liệu, kiểm tra giao diện, bật chế độ tối. "
+                + "Quản lý người dùng, quản trị AI cache, chỉ mục RAG, kiểm duyệt nội dung, báo cáo tài liệu.")).isEmpty();
+        assertThat(OpenAiSttService.stripPromptHallucination("Mở YouTube tìm video thuật toán"))
+                .isEqualTo("Mở YouTube tìm video thuật toán");
+
+        // Circuit breaker opens after 3 consecutive failures
+        OpenAiSttService failingService = new OpenAiSttService(
+                voiceProps, assistantProps, new ObjectMapper(), new VoiceTranscriptPostProcessor(),
+                (endpoint, apiKey, contentType, body) -> new OpenAiSttService.Reply(503, "{\"error\":\"busy\"}"));
+        for (int i = 0; i < 3; i++) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> failingService.transcribeDetailed(speechPcm, 16000, "vi-VN"))
+                    .isInstanceOf(java.io.IOException.class);
+        }
+        assertThat(failingService.isCircuitOpen()).isTrue();
+        assertThat(failingService.available()).isFalse();
+    }
+
+    @Test
+    void openAiSttIsStrictlyScopedToSkydiveRequestsAndPreservesDefaultVoiceProvider() {
+        VoiceProperties props = new VoiceProperties();
+        props.setEnabled(true);
+        props.setPreferredProvider("WHISPER_LOCAL");
+        props.setSkydiveSilenceTimeoutMs(950);
+
+        VoskModelManager models = mock(VoskModelManager.class);
+        when(models.available()).thenReturn(true);
+        when(models.status()).thenReturn("READY");
+
+        WhisperLocalService whisper = mock(WhisperLocalService.class);
+        when(whisper.available()).thenReturn(true);
+        when(whisper.status()).thenReturn("READY");
+
+        OpenAiSttService openAiStt = mock(OpenAiSttService.class);
+        when(openAiStt.available()).thenReturn(true);
+
+        SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+        VoiceTelemetry telemetry = new VoiceTelemetry(metrics, Clock.systemUTC(), "Asia/Ho_Chi_Minh");
+        VoiceWebSocketHandler handler = new VoiceWebSocketHandler(
+                props, models, whisper, new ObjectMapper(), mock(UserRepository.class),
+                metrics, telemetry, new VoiceTranscriptPostProcessor(), openAiStt);
+
+        // Regular Voice requests stay on WHISPER_LOCAL; only explicit OPENAI_STT (Skydive) uses OpenAI
+        assertThat(handler.resolveServerProvider("")).isEqualTo("WHISPER_LOCAL");
+        assertThat(handler.resolveServerProvider("WHISPER_LOCAL")).isEqualTo("WHISPER_LOCAL");
+        assertThat(handler.resolveServerProvider("OPENAI_STT")).isEqualTo("OPENAI_STT");
+
+        // When OpenAI STT is unavailable, Skydive transparently falls back to WHISPER_LOCAL
+        when(openAiStt.available()).thenReturn(false);
+        assertThat(handler.resolveServerProvider("OPENAI_STT")).isEqualTo("WHISPER_LOCAL");
+
+        // Status endpoint exposes Skydive readiness without altering default Voice provider
+        when(openAiStt.available()).thenReturn(true);
+        VoiceStatusController statusController = new VoiceStatusController(
+                props, models, whisper, handler, telemetry, new VoiceTranscriptPostProcessor(), openAiStt);
+        Map<String, Object> body = statusController.status().getBody();
+        assertThat(body).isNotNull();
+        assertThat(body).containsEntry("provider", "WHISPER_LOCAL");
+        assertThat(body).containsEntry("skydiveCloudSttReady", true);
+        assertThat(body).containsEntry("skydiveSilenceTimeoutMs", 950);
     }
 
     private static WebSocketSession mockSocket(String id, Long userId) {

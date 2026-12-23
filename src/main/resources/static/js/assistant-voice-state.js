@@ -11,6 +11,8 @@ export const DEFAULT_VOICE_SETTINGS = Object.freeze({
     engine: 'AUTO',
     deviceId: '',
     voiceUri: '',
+    ttsEngine: 'AUTO',
+    neuralVoice: 'marin',
     rate: 1.0,
     volume: 1.0,
     captions: true,
@@ -37,6 +39,22 @@ export const VOICE_STATES = Object.freeze({
         isRecording: false,
         isBusy: false,
         isError: false
+    }),
+    CHECKING: Object.freeze({
+        id: 'CHECKING', label: 'Đang kiểm tra micro…', hint: 'Đang kiểm tra khả năng nhận dạng trên thiết bị.',
+        icon: 'loader', tone: 'info', orbMode: 'breathing', isBusy: true, isRecording: false, isError: false
+    }),
+    MODEL_LOADING: Object.freeze({
+        id: 'MODEL_LOADING', label: 'Đang tải mô hình nhận dạng…', hint: 'Bạn có thể hủy và nhập bằng bàn phím.',
+        icon: 'loader', tone: 'info', orbMode: 'breathing', isBusy: true, isRecording: false, isError: false
+    }),
+    REVIEW: Object.freeze({
+        id: 'REVIEW', label: 'Kiểm tra câu hỏi', hint: 'Sửa nội dung nếu cần, sau đó bấm Gửi câu hỏi.',
+        icon: 'mic', tone: 'info', orbMode: 'breathing', isBusy: false, isRecording: false, isError: false
+    }),
+    SENDING: Object.freeze({
+        id: 'SENDING', label: 'Đang gửi câu hỏi…', hint: 'Bạn có thể dừng xử lý bất cứ lúc nào.',
+        icon: 'loader', tone: 'info', orbMode: 'breathing', isBusy: true, isRecording: false, isError: false
     }),
     CONNECTING: Object.freeze({
         id: 'CONNECTING',
@@ -193,14 +211,14 @@ export function computeVoiceControlMatrix(stateId, {
 } = {}) {
     const id = isValidVoiceState(stateId) ? stateId : 'IDLE';
     const isMicLive = id === 'LISTENING' || id === 'RECORDING';
-    const isConnecting = id === 'CONNECTING' || id === 'REQUESTING_PERMISSION';
-    const isProcessing = id === 'TRANSCRIBING' || id === 'RETRIEVING' || id === 'THINKING';
+    const isConnecting = isPreparing(id);
+    const isProcessing = id === 'TRANSCRIBING' || isWaitingForAnswer(id);
     const isSpeaking = id === 'SPEAKING';
     const isPaused = id === 'PAUSED';
     const isError = id === 'ERROR' || id === 'DISCONNECTED';
 
     return {
-        micDisabled: !providerAvailable && !isMicLive && !isConnecting,
+        micDisabled: isProcessing || (!providerAvailable && !isMicLive && !isConnecting),
         micActive: isMicLive,
         micMuted: id === 'MUTED',
         micBusy: isConnecting || id === 'TRANSCRIBING',
@@ -208,10 +226,10 @@ export function computeVoiceControlMatrix(stateId, {
         speakerMuted: !speakerEnabled,
         pauseDisabled: !(isSpeaking || isPaused),
         pauseIsResume: isPaused,
-        interruptVisible: isSpeaking || isPaused || id === 'RETRIEVING' || id === 'THINKING',
+        interruptVisible: isSpeaking || isPaused || isWaitingForAnswer(id),
         interruptLabel: (isSpeaking || isPaused) ? 'Ngắt lời AI' : 'Dừng xử lý',
-        sendVisible: Boolean(hasDraft) && (id === 'IDLE' || id === 'MUTED'),
-        replayDisabled: !ttsSupported || !hasSpokenText || isMicLive || isConnecting || isProcessing,
+        sendVisible: Boolean(hasDraft) && id === 'REVIEW',
+        replayDisabled: !ttsSupported || !hasSpokenText || id === 'REVIEW' || isMicLive || isConnecting || isProcessing,
         retryVisible: isError,
         keyboardDisabled: false,
         captionsDisabled: false,
@@ -273,6 +291,8 @@ export function loadVoiceSettings(storage = globalThis.localStorage) {
         if (['AUTO', 'WHISPER_LOCAL', 'VOSK_LOCAL', 'BROWSER_NATIVE'].includes(parsed.engine)) result.engine = parsed.engine;
         if (typeof parsed.deviceId === 'string' && parsed.deviceId.length <= 256) result.deviceId = parsed.deviceId;
         if (typeof parsed.voiceUri === 'string' && parsed.voiceUri.length <= 256) result.voiceUri = parsed.voiceUri;
+        if (['AUTO', 'NEURAL', 'BROWSER'].includes(parsed.ttsEngine)) result.ttsEngine = parsed.ttsEngine;
+        if (['marin', 'coral', 'shimmer', 'cedar'].includes(parsed.neuralVoice)) result.neuralVoice = parsed.neuralVoice;
 
         const rate = Number(parsed.rate);
         if (Number.isFinite(rate) && rate >= 0.7 && rate <= 1.5) result.rate = Math.round(rate * 10) / 10;
@@ -318,6 +338,41 @@ export function resolveVoiceTheme(pref = 'auto') {
     return 'light';
 }
 
+export function isWaitingForAnswer(state) {
+    return ['SENDING', 'RETRIEVING', 'THINKING'].includes(state);
+}
+
+export function isPreparing(state) {
+    return ['CHECKING', 'MODEL_LOADING', 'CONNECTING', 'REQUESTING_PERMISSION'].includes(state);
+}
+
+const allowedNext = {
+    IDLE: ['CHECKING', 'SPEAKING'],
+    CHECKING: ['MODEL_LOADING', 'CONNECTING', 'REQUESTING_PERMISSION'],
+    MODEL_LOADING: ['CONNECTING', 'REQUESTING_PERMISSION', 'TRANSCRIBING'],
+    CONNECTING: ['REQUESTING_PERMISSION', 'TRANSCRIBING'],
+    REQUESTING_PERMISSION: ['LISTENING', 'TRANSCRIBING'],
+    LISTENING: ['RECORDING', 'TRANSCRIBING', 'MUTED', 'REQUESTING_PERMISSION'],
+    RECORDING: ['TRANSCRIBING', 'MUTED', 'REQUESTING_PERMISSION'],
+    TRANSCRIBING: ['REVIEW', 'REQUESTING_PERMISSION'],
+    REVIEW: ['CHECKING', 'SENDING'],
+    SENDING: ['THINKING', 'RETRIEVING', 'REVIEW'],
+    RETRIEVING: ['THINKING', 'REVIEW'],
+    THINKING: ['RETRIEVING', 'REVIEW'],
+    SPEAKING: ['PAUSED', 'CHECKING'],
+    PAUSED: ['SPEAKING', 'CHECKING'],
+    MUTED: ['CHECKING', 'SPEAKING'],
+    ERROR: ['CHECKING', 'REVIEW', 'SPEAKING'],
+    DISCONNECTED: ['CHECKING', 'REVIEW', 'SPEAKING']
+};
+
+// Repeated states update live messages. Cancellation and errors can occur at any stage.
+export function transition(current, next) {
+    if (!isValidVoiceState(current) || !isValidVoiceState(next)) return current;
+    if (['IDLE', 'ERROR', 'DISCONNECTED'].includes(next) || allowedNext[current].includes(next)) return next;
+    return current;
+}
+
 /**
  * Centralized state manager ensuring atomic, non-contradictory transitions.
  */
@@ -334,7 +389,8 @@ export function createVoiceStateManager(onTransition) {
         get error() { return errorInfo; },
         get meta() { return getVoiceStateMeta(current); },
         transition(nextState, customMessage = '', options = {}) {
-            const safeState = isValidVoiceState(nextState) ? nextState : 'IDLE';
+            const safeState = transition(current, nextState);
+            if (safeState !== nextState) return current;
             const meta = getVoiceStateMeta(safeState);
             const prev = current;
             current = safeState;

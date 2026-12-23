@@ -20,23 +20,32 @@ public class VoiceStatusController {
     private final VoiceWebSocketHandler handler;
     private final VoiceTelemetry telemetry;
     private final VoiceTranscriptPostProcessor postProcessor;
+    private final OpenAiSttService openAiStt;
     private final java.util.concurrent.ConcurrentHashMap<Long, Long> fallbackReportAt = new java.util.concurrent.ConcurrentHashMap<>();
 
     public VoiceStatusController(VoiceProperties properties, VoskModelManager models,
             WhisperLocalService whisper, VoiceWebSocketHandler handler, VoiceTelemetry telemetry) {
-        this(properties, models, whisper, handler, telemetry, new VoiceTranscriptPostProcessor());
+        this(properties, models, whisper, handler, telemetry, new VoiceTranscriptPostProcessor(), null);
+    }
+
+    public VoiceStatusController(VoiceProperties properties, VoskModelManager models,
+            WhisperLocalService whisper, VoiceWebSocketHandler handler, VoiceTelemetry telemetry,
+            VoiceTranscriptPostProcessor postProcessor) {
+        this(properties, models, whisper, handler, telemetry, postProcessor, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public VoiceStatusController(VoiceProperties properties, VoskModelManager models,
             WhisperLocalService whisper, VoiceWebSocketHandler handler, VoiceTelemetry telemetry,
-            VoiceTranscriptPostProcessor postProcessor) {
+            VoiceTranscriptPostProcessor postProcessor,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) OpenAiSttService openAiStt) {
         this.properties = properties;
         this.models = models;
         this.whisper = whisper;
         this.handler = handler;
         this.telemetry = telemetry;
         this.postProcessor = postProcessor != null ? postProcessor : new VoiceTranscriptPostProcessor();
+        this.openAiStt = openAiStt;
     }
 
     @GetMapping("/api/assistant/voice/status")
@@ -85,6 +94,9 @@ public class VoiceStatusController {
         body.put("browserFallbackEnabled", properties.isBrowserFallbackEnabled());
         body.put("language", properties.getLanguage());
         body.put("sampleRate", properties.getSampleRate());
+        boolean skydiveCloudSttReady = enabled && openAiStt != null && openAiStt.available();
+        body.put("skydiveCloudSttReady", skydiveCloudSttReady);
+        body.put("skydiveSilenceTimeoutMs", properties.getSkydiveSilenceTimeoutMs());
         body.put("maxRecordingSeconds", properties.getMaxRecordingSeconds());
         body.put("silenceTimeoutMs", properties.getSilenceTimeoutMs());
         body.put("activeSessions", handler.activeCount());

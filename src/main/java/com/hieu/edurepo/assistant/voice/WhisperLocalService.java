@@ -29,7 +29,9 @@ import java.util.UUID;
 public class WhisperLocalService {
     private static final String LOOPBACK = "127.0.0.1";
     private static final String VIETNAMESE_ACADEMIC_PROMPT =
-            "EduRepo, EduRepo AI, Chatbot học liệu, trợ lý học liệu, giáo trình, lộ trình học, roadmap.sh, "
+            "Mở YouTube và tìm khóa học về AI Engineer. Tìm video học máy bằng tiếng Anh. Mở trang chủ. Tìm video trên YouTube. "
+            + "Mở Google, Coursera, Udemy, GitHub. Tìm kiếm trên mạng. "
+            + "EduRepo, EduRepo AI, Chatbot học liệu, trợ lý học liệu, giáo trình, lộ trình học, roadmap.sh, "
             + "Java, Spring Boot, Backend, Frontend, Fullstack, Python, SQL, MySQL, PostgreSQL, REST API, "
             + "AI, AI Engineer, Machine Learning, RAG, Docker, Git, Redis, JWT, JUnit, OOP, cấu trúc dữ liệu, giải thuật, bảo mật.";
     private final VoiceProperties properties;
@@ -37,6 +39,8 @@ public class WhisperLocalService {
     private final HttpClient http;
     private final VoiceTranscriptPostProcessor postProcessor;
     private Process serverProcess;
+    private volatile boolean serverReady;
+    public record Transcription(String text, boolean reliable) {}
     private long serverStartMillis;
     private volatile int consecutiveFailures;
     private volatile long circuitOpenUntilNanos;
@@ -97,7 +101,7 @@ public class WhisperLocalService {
     }
 
     public boolean isServerWarm() {
-        return serverProcess != null && serverProcess.isAlive() && !isCircuitOpen();
+        return serverReady && !isCircuitOpen();
     }
 
     public boolean isCircuitOpen() {
@@ -131,10 +135,14 @@ public class WhisperLocalService {
     }
 
     public String transcribePcm16(byte[] pcm16Mono, int sampleRate, String languageTag) throws IOException {
+        return transcribeDetailed(pcm16Mono, sampleRate, languageTag).text();
+    }
+
+    public Transcription transcribeDetailed(byte[] pcm16Mono, int sampleRate, String languageTag) throws IOException {
         if (!available()) throw new IllegalStateException(status());
-        if (pcm16Mono == null || pcm16Mono.length < 320) return "";
+        if (pcm16Mono == null || pcm16Mono.length < 320) return new Transcription("", false);
         byte[] trimmed = trimSilence(pcm16Mono, sampleRate);
-        if (trimmed.length < 320) return "";
+        if (trimmed.length < 320) return new Transcription("", false);
         byte[] normalized = VoiceAudioProcessor.normalizePcm16Gain(trimmed);
         byte[] wav = wrapPcm16AsWav(normalized, sampleRate);
         String lang = normalizeLang(languageTag);
@@ -142,37 +150,64 @@ public class WhisperLocalService {
         if (Files.isRegularFile(binaryPath()) && !isCircuitOpen()) {
             try {
                 ensureServerRunning();
-                String result = postProcessor.normalize(transcribeViaServer(wav, lang));
+                Transcription result = transcribeViaServer(wav, lang, sampleRate);
                 recordServerSuccess();
-                return result;
+                return new Transcription(postProcessor.normalize(result.text()), result.reliable());
             } catch (Exception serverFailure) {
                 recordServerFailure();
                 if (Files.isRegularFile(cliPath())) {
-                    return postProcessor.normalize(transcribeViaCli(wav, lang));
+                    return new Transcription(postProcessor.normalize(transcribeViaCli(wav, lang)), false);
                 }
                 if (serverFailure instanceof IOException ioe) throw ioe;
                 throw new IOException("Whisper server transcription failed", serverFailure);
             }
         }
-        return postProcessor.normalize(transcribeViaCli(wav, lang));
+        return new Transcription(postProcessor.normalize(transcribeViaCli(wav, lang)), false);
     }
 
     private synchronized void ensureServerRunning() throws IOException {
-        if (serverProcess != null && serverProcess.isAlive() && isServerHealthy()) return;
+        if (isServerHealthy()) { serverReady = true; return; }
+        Path lockPath = Path.of(".data/whisper-startup.lock").toAbsolutePath();
+        Files.createDirectories(lockPath.getParent());
+        try (var channel = java.nio.channels.FileChannel.open(lockPath,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE)) {
+            long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+            while (System.nanoTime() < deadline) {
+                java.nio.channels.FileLock lock = null;
+                try { lock = channel.tryLock(); } catch (java.nio.channels.OverlappingFileLockException ignored) {}
+                if (lock != null) {
+                    try { startOrReuseServer(); return; } finally { lock.release(); }
+                }
+                if (isServerHealthy()) { serverReady = true; return; }
+                try { Thread.sleep(100); } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt(); throw new IOException("Whisper startup interrupted", e);
+                }
+            }
+            throw new IOException("Another Whisper instance is still starting");
+        }
+    }
+
+    private void startOrReuseServer() throws IOException {
+        // A previous JVM can leave a warm local server alive on Windows. Reuse it;
+        // starting another listener on the same port can load multiple large models.
+        if (isServerHealthy()) { serverReady = true; return; }
         stopServer();
         long start = System.nanoTime();
         Path bin = binaryPath();
         Path model = modelPath();
         int threads = Math.max(1, Math.min(properties.getWhisperThreads(), Runtime.getRuntime().availableProcessors()));
-        ProcessBuilder pb = new ProcessBuilder(
+        var args = new java.util.ArrayList<>(List.of(
                 bin.toString(),
                 "--host", LOOPBACK,
                 "--port", String.valueOf(properties.getWhisperPort()),
                 "--model", model.toString(),
                 "--threads", String.valueOf(threads),
                 "--language", normalizeLang(properties.getLanguage()),
-                "--no-timestamps"
-        );
+                "--no-timestamps", "--beam-size", String.valueOf(properties.getWhisperBeamSize()), "--no-fallback"
+        ));
+        Path vad = modelPath().resolveSibling("ggml-silero-v6.2.0.bin");
+        if (Files.isRegularFile(vad)) args.addAll(List.of("--vad", "--vad-model", vad.toString(), "--vad-speech-pad-ms", "200"));
+        ProcessBuilder pb = new ProcessBuilder(args);
         pb.directory(bin.getParent().toFile());
         pb.redirectErrorStream(true);
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
@@ -184,6 +219,7 @@ public class WhisperLocalService {
                 throw new IOException("whisper-server exited with code " + serverProcess.exitValue());
             }
             if (isServerHealthy()) {
+                serverReady = true;
                 serverStartMillis = (System.nanoTime() - start) / 1_000_000;
                 return;
             }
@@ -210,13 +246,24 @@ public class WhisperLocalService {
         }
     }
 
-    private String transcribeViaServer(byte[] wav, String lang) throws IOException, InterruptedException {
+    private Transcription transcribeViaServer(byte[] wav, String lang, int sampleRate) throws IOException, InterruptedException {
         String boundary = "----EduRepoWhisper" + UUID.randomUUID().toString().replace("-", "");
         ByteArrayOutputStream body = new ByteArrayOutputStream(wav.length + 1024);
         writeField(body, boundary, "language", lang);
         writeField(body, boundary, "temperature", "0.0");
+        writeField(body, boundary, "temperature_inc", "0.0");
+        writeField(body, boundary, "beam_size", String.valueOf(properties.getWhisperBeamSize()));
+        writeField(body, boundary, "best_of", "1");
+        // 768 encoder frames cover 15.36 seconds. Keep a margin for short turns,
+        // and restore the model's full window for longer recordings.
+        boolean shortTurn = wav.length - 44L <= sampleRate * 2L * 12;
+        int shortContext = properties.getWhisperShortAudioContext();
+        boolean fitsContext = shortContext >= 768 && shortTurn;
+        writeField(body, boundary, "audio_ctx", String.valueOf(fitsContext ? shortContext : 0));
+        writeField(body, boundary, "translate", "false");
+        writeField(body, boundary, "detect_language", "false");
         writeField(body, boundary, "prompt", VIETNAMESE_ACADEMIC_PROMPT);
-        writeField(body, boundary, "response_format", "json");
+        writeField(body, boundary, "response_format", "verbose_json");
         writeFile(body, boundary, "file", "audio.wav", "audio/wav", wav);
         body.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
 
@@ -230,8 +277,20 @@ public class WhisperLocalService {
         if (resp.statusCode() != 200) {
             throw new IOException("whisper-server returned HTTP " + resp.statusCode());
         }
-        String raw = json.readTree(resp.body()).path("text").asString("");
-        return cleanWhisperTranscript(raw);
+        return parseTranscription(json.readTree(resp.body()), lang);
+    }
+
+    static Transcription parseTranscription(tools.jackson.databind.JsonNode result, String language) {
+        String text = cleanWhisperTranscript(result.path("text").asString(""));
+        boolean reliable = !text.isBlank() && result.path("segments").isArray() && !result.path("segments").isEmpty();
+        String detected = result.path("language").asString("").toLowerCase(java.util.Locale.ROOT);
+        if (!detected.isBlank() && language.equals("vi") && !detected.equals("vi") && !detected.equals("vietnamese")) reliable = false;
+        for (var segment : result.path("segments")) {
+            if (!segment.path("avg_logprob").isNumber() || segment.path("avg_logprob").asDouble(-99) < -1.0
+                    || segment.path("no_speech_prob").asDouble(0) > 0.6
+                    || segment.path("compression_ratio").asDouble(0) > 2.4) reliable = false;
+        }
+        return new Transcription(text, reliable);
     }
 
     private String transcribeViaCli(byte[] wav, String lang) throws IOException {
@@ -320,14 +379,14 @@ public class WhisperLocalService {
                 sumSq += (long) sample * sample;
             }
             double rms = Math.sqrt((double) sumSq / frameSamples);
-            if (rms >= 260.0) { // ~0.008 normalized amplitude
+            if (rms >= 200.0) { // ~0.006 normalized amplitude to preserve soft Vietnamese opening syllables
                 if (firstSpeech < 0) firstSpeech = f;
                 lastSpeech = f;
             }
         }
         if (firstSpeech < 0) return new byte[0];
-        int padBefore = 10; // 200ms
-        int padAfter = 14;  // 280ms
+        int padBefore = 25; // 500ms pre-roll
+        int padAfter = 16;  // 320ms tail
         int startByte = Math.max(0, (firstSpeech - padBefore) * frameBytes);
         int endByte = Math.min(pcm16Mono.length, (lastSpeech + 1 + padAfter) * frameBytes);
         if (endByte <= startByte) return pcm16Mono;
@@ -346,7 +405,29 @@ public class WhisperLocalService {
         if (lower.matches("^(cảm ơn(?: các bạn)? đã (?:xem|theo dõi|lắng nghe)[^.!?]*[.!?]?|hãy (?:đăng ký|subscribe)[^.!?]*[.!?]?|thank you for watching[.!?]?|subtitles by .*|amara\\.org.*)$")) {
             return "";
         }
+        if (looksLikePromptEcho(cleaned)) {
+            return "";
+        }
         return normalizeTechVoiceTranscript(cleaned);
+    }
+
+    /** Detects verbatim Whisper / OpenAI STT prompt-echo hallucinations emitted on silence or noise. */
+    static boolean looksLikePromptEcho(String text) {
+        if (text == null || text.isBlank()) return false;
+        String lower = text.toLowerCase(java.util.Locale.ROOT);
+        int markerHits = 0;
+        for (String marker : List.of(
+                "mở trang chủ, mở kho học liệu",
+                "kiểm tra giao diện, bật chế độ tối",
+                "quản lý người dùng, quản trị ai cache",
+                "chỉ mục rag, kiểm duyệt nội dung",
+                "chatbot học liệu, java, spring boot",
+                "mở google, coursera, udemy, github",
+                "edurepo, edurepo ai, chatbot học liệu",
+                "edurepo, edurepo ai, skydive")) {
+            if (lower.contains(marker)) markerHits++;
+        }
+        return markerHits >= 2;
     }
 
     /** Repairs frequent Vietnamese phonetic STT mishearings of EduRepo and mixed English tech terms. */
@@ -386,6 +467,7 @@ public class WhisperLocalService {
 
     @PreDestroy
     public synchronized void stopServer() {
+        serverReady = false;
         if (serverProcess != null) {
             serverProcess.destroy();
             try {

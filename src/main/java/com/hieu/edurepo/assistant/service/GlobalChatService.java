@@ -402,6 +402,12 @@ public class GlobalChatService {
         if (owner > 0 && request.sessionId() != null && !request.sessionId().isBlank())
             conversations.validateGlobalSession(owner, request.sessionId());
 
+        if (request.documentId() == null && ResearchIntent.isCourseLookup(original)) {
+            var intent = ResearchIntent.classify(original, request.searchMode());
+            if (intent.scope() != ResearchIntent.Scope.NONE)
+                return searchExistingCourses(owner, request, original, intent, listener);
+        }
+
         if (owner > 0 && request.documentId() == null && personalMemory != null) {
             var recalled = personalMemory.answerPersonalRecall(owner, original);
             if (recalled.isPresent()) {
@@ -490,6 +496,13 @@ public class GlobalChatService {
                                 : "";
         final String sessionTaskContext = personalMemory == null ? rawSessionTaskContext
                 : personalMemory.filterHistoricalContext(owner, rawSessionTaskContext);
+        var studyClarification = request.documentId() == null
+                ? new StudyPlanClarifier().resolve(original, recentTurns)
+                : new StudyPlanClarifier.Result(original, null);
+        if (studyClarification.clarification() != null) {
+            return persistDirect(owner, request, new GlobalAnswer(studyClarification.clarification(),
+                    "CLARIFY", List.of(), "CLARIFY"));
+        }
         if (request.documentId() == null && activeTaskState != null
                 && taskGoalShift
                         .kind() == com.hieu.edurepo.assistant.memory.SessionTaskStateService.GoalShiftKind.SHIFTED
@@ -555,7 +568,9 @@ public class GlobalChatService {
                     : null;
             return new GlobalAnswer(documentContext.clarification(), "CLARIFY", List.of(), "CLARIFY").withSessionId(id);
         }
-        String taskAnchoredQuestion = sessionTaskStateService == null || activeTaskState == null || isMetaWebFollowUp
+        String taskAnchoredQuestion = !original.equals(studyClarification.question())
+                ? studyClarification.question()
+                : sessionTaskStateService == null || activeTaskState == null || isMetaWebFollowUp
                 ? original
                 : sessionTaskStateService.enrichAmbiguousQuestion(activeTaskState, original, taskGoalShift);
         if (personalMemory != null && !original.equals(taskAnchoredQuestion)
@@ -1007,7 +1022,8 @@ public class GlobalChatService {
             if (question.isEmpty())
                 continue;
             String entry = "User: " + question.substring(0, Math.min(400, question.length()))
-                    + "\nAssistant: " + answer.substring(0, Math.min(550, answer.length())) + "\n";
+                    + "\nAssistant: " + (answer.length() <= 550 ? answer
+                            : answer.substring(0, 340) + "\n...\n" + answer.substring(answer.length() - 200)) + "\n";
             if (history.length() + entry.length() > 4000)
                 break;
             history.insert(0, entry);
@@ -2349,21 +2365,7 @@ public class GlobalChatService {
     }
 
     static String publicStudyKeyword(String question, String routedKeyword) {
-        var subject = java.util.regex.Pattern.compile(
-                "(?iuU)(?:muốn học tốt|học tốt|muốn học về|học về|muốn học|trở thành|liên quan đến|lộ trình|so sánh|cuốn sách|sách|khóa học|giáo trình|tài liệu|về)\\s+"
-                        + "(.{2,100}?)(?=\\s*(?:[,?.!]|\\s+(?:thì|nên|như thế nào|như nào|ra sao|ra làm sao|để|từ|trong\\s+\\d+|hãy|tốt|hay nhất)\\b|\\s+cho\\s+(?:tôi|người)\\b|$))")
-                .matcher(question);
-        while (subject.find()) {
-            String keyword = subject.group(1)
-                    .replaceFirst("(?iuU)^(?:học|về|các|những|một số|cuốn|lập trình\\s+với)\\s+", "")
-                    .replaceFirst("(?iuU)\\s+(?:phù hợp|liên quan|tốt|cơ bản|nâng cao)$", "")
-                    .strip();
-            if (keyword.length() >= 2 && keyword.length() <= 80)
-                return keyword;
-        }
-        return routedKeyword != null && !routedKeyword.isBlank() && routedKeyword.length() <= 100
-                ? routedKeyword
-                : question;
+        return StudyIntentRules.publicStudyKeyword(question, routedKeyword);
     }
 
     private GlobalAnswer fallbackToCatalogOrServiceError(
@@ -2618,110 +2620,19 @@ public class GlobalChatService {
     }
 
     static String detectExplicitCareerTrackLabel(String foldedQuestion) {
-        if (foldedQuestion == null || foldedQuestion.isBlank())
-            return null;
-        if (foldedQuestion.matches(
-                ".*\\b(ai\\s*engineer|ky\\s*su\\s*ai|applied\\s*ai|llm\\s*engineer|ml\\s*engineer|machine\\s*learning\\s*engineer)\\b.*")) {
-            return "AI Engineer";
-        }
-        if (foldedQuestion.matches(".*\\b(data\\s*scientist|khoa\\s*hoc\\s*du\\s*lieu)\\b.*")) {
-            return "Data Scientist";
-        }
-        if (foldedQuestion.matches(".*\\b(data\\s*engineer|ky\\s*su\\s*du\\s*lieu)\\b.*")) {
-            return "Data Engineer";
-        }
-        if (foldedQuestion.matches(".*\\b(front[ -]?end(\\s+developer|\\s+engineer)?)\\b.*")
-                && !foldedQuestion.matches(".*\\bback[ -]?end\\b.*")) {
-            return "Frontend Developer";
-        }
-        if (foldedQuestion.matches(".*\\b(full[ -]?stack(\\s+developer|\\s+engineer)?)\\b.*")) {
-            return "Fullstack Developer";
-        }
-        if (foldedQuestion.matches(".*\\b(devops(\\s+engineer)?|sre|site\\s*reliability)\\b.*")) {
-            return "DevOps Engineer";
-        }
-        if (foldedQuestion.matches(".*\\b(cyber\\s*security|an\\s*toan\\s*thong\\s*tin|security\\s*engineer)\\b.*")) {
-            return "Cybersecurity Engineer";
-        }
-        if (foldedQuestion.matches(
-                ".*\\b(mobile\\s*(developer|engineer)|android\\s*developer|ios\\s*developer|flutter\\s*developer)\\b.*")) {
-            return "Mobile Developer";
-        }
-        return null;
+        return StudyIntentRules.detectExplicitCareerTrackLabel(foldedQuestion);
     }
 
     static boolean isRichVisualRoadmapRequest(String text) {
-        if (text == null || text.isBlank())
-            return false;
-        String q = QueryNormalizationService.fold(text);
-        if (q.matches(".*\\b(tiep tuc|tien do|bai hoc dau tien|bai hoc tiep theo|continue lesson|"
-                + "kiem tra trinh do|danh gia trinh do|skill gap|khoang trong ky nang|dieu chinh.*gio)\\b.*")) {
-            return false;
-        }
-        // Never hijack concept / syntax / code explanation follow-ups (e.g., "ý tôi là
-        // hàm trong lộ trình học ấy, cú pháp lập trình ấy")
-        boolean conceptOrSyntaxAsk = q.matches(
-                ".*\\b(cu phap|giai thich|la gi|vi du|khai niem|so sanh|phan biet|cach dung|cach viet|y toi la|gioi thieu.*ve)\\b.*");
-        boolean explicitDurationPlan = q.matches(
-                ".*\\b(lo trinh|roadmap|ke hoach hoc|study plan|lich hoc)\\b.*\\b([1-9]|[12]\\d|3[0-6])\\s*(thang|tuan|nam)\\b.*");
-        if (conceptOrSyntaxAsk && !explicitDurationPlan) {
-            return false;
-        }
-        boolean roadmapSignal = q.matches(".*\\b(lo trinh|roadmap|learning plan|ke hoach hoc|study plan|"
-                + "lich hoc|lich thang|lich tuan|de cuong|syllabus|curriculum|tu van.*hoc|hoc nhu the nao|hoc nhu nao|tro thanh|de thanh)\\b.*");
-        if (!roadmapSignal)
-            return false;
-        boolean multiMonthOrDuration = q.matches(".*\\b([1-9]|[12]\\d|3[0-6])\\s*(thang|tuan|nam)\\b.*");
-        boolean targetYearOrCareer = q.matches(".*\\bnam\\s*20[2-9]\\d\\b.*")
-                || q.matches(".*\\b(len|lap|xay dung|tao|thiet ke|de xuat)\\s+(?:giup\\s+)?lo\\s+trinh\\b.*")
-                || q.matches(
-                        ".*\\b(ai\\s*engineer|ky\\s*su\\s*ai|machine\\s*learning|data\\s*scientist|data\\s*engineer|back[ -]?end|front[ -]?end|full[ -]?stack|devops|mobile|cybersecurity|software\\s*engineer|developer)\\b.*");
-        boolean weekOrStage = q
-                .matches(".*\\b(tuan|thang|giai doan|phase|week|month)\\s*([1-9]\\d*|nay|dau|tiep theo)\\b.*");
-        boolean courseOrCurriculum = q
-                .matches(".*\\b(khoa hoc|giao trinh|sach|tai lieu|nguon hoc|course|book|resource)\\b.*");
-        boolean beginnerOrSchedule = q
-                .matches(".*\\b(nguoi moi|moi bat dau|mat goc|tu dau|chua biet|moi ngay|tieng/ngay|gio/ngay)\\b.*");
-        return multiMonthOrDuration || targetYearOrCareer || weekOrStage || courseOrCurriculum || beginnerOrSchedule;
+        return StudyIntentRules.isRichVisualRoadmapRequest(text);
     }
 
     static boolean isWeeklyPlanRequest(String text, List<ConversationService.GlobalTurn> recentTurns) {
-        if (text == null || text.isBlank())
-            return false;
-        String q = QueryNormalizationService.fold(text);
-        if (q.matches(
-                ".*\\b(tiep tuc|bai hoc tiep theo|continue lesson|kiem tra trinh do|danh gia trinh do|cham bai|sua bai)\\b.*")) {
-            return false;
-        }
-        boolean explicitWeek = q.matches(".*\\b(?:(?:tuan|week)\\s*[1-9]\\d*|tuan dau(?: tien)?|first week)\\b.*");
-        if (!explicitWeek)
-            return false;
-        // Avoid matching multi-month overview requests like "lộ trình 7 tháng từ tuần
-        // 1"
-        if (q.matches(".*\\b(?:[2-9]|[1-9]\\d)\\s*(?:thang|nam)\\b.*"))
-            return false;
-        boolean planWord = q.matches(
-                ".*\\b(lo trinh|lich hoc|ke hoach|chi tiet|hoc gi|nen hoc|hoc nhung gi|noi dung|bat dau|xem|goi y|de xuat|plan|schedule|roadmap)\\b.*");
-        boolean shortWeekOnly = q.length() <= 24;
-        boolean followsRoadmap = recentTurns != null && recentTurns.stream()
-                .anyMatch(t -> t.assistantAnswer() != null
-                        && (t.assistantAnswer().contains("```roadmap")
-                                || t.assistantAnswer().contains("Tổng quan lộ trình")
-                                || t.assistantAnswer().contains("```week-plan")));
-        return planWord || shortWeekOnly || followsRoadmap;
+        return StudyIntentRules.isWeeklyPlanRequest(text, recentTurns);
     }
 
     static String recentRoadmap(List<ConversationService.GlobalTurn> turns) {
-        for (var turn : turns.reversed()) {
-            String answer = java.util.Objects.toString(turn.assistantAnswer(), "");
-            String folded = QueryNormalizationService.fold(answer);
-            if ("PERSONAL_STUDY".equals(turn.assistantCode()) || answer.contains("```roadmap")
-                    || answer.contains("```week-plan") || folded.contains("thang 1")
-                    || folded.contains("tuan 1") || folded.contains("lo trinh")) {
-                return compactHistory(List.of(turn));
-            }
-        }
-        return "";
+        return StudyIntentRules.recentRoadmap(turns);
     }
 
     private GlobalAnswer handleWeeklyStudyPlan(long owner, Ask request, String original,
@@ -2817,6 +2728,45 @@ public class GlobalChatService {
                 List.of(), internalDocuments.size() + result.resources().size(),
                 webResearch.activeModel(), intent.depth().name(), "hybrid_research",
                 found, found ? 0.95 : 0.0, ChatScope.GLOBAL.name()));
+    }
+
+    private GlobalAnswer searchExistingCourses(long owner, Ask request, String question,
+            ResearchIntent.Decision intent, AdminWebResearchService.StreamListener listener) {
+        if (intent.scope() == ResearchIntent.Scope.INTERNAL) {
+            String keyword = publicStudyKeyword(question, question);
+            var documents = searchLearningCatalog(keyword, List.of(), intent.depth());
+            String heading = documents.isEmpty() ? "Chưa tìm thấy học liệu phù hợp trong EduRepo."
+                    : "Các học liệu phù hợp trong EduRepo:";
+            return persistCatalog(owner, request, GlobalAnswer.fromCatalog(
+                    AssistantResponseBuilder.buildMarkdownAnswer(heading, documents),
+                    "COURSE_LOOKUP", heading, documents));
+        }
+
+        String notice = "Tìm kiếm khóa học trên web hiện không khả dụng.";
+        if (webResearch != null && webResearch.availableTo(owner)) {
+            try {
+                String courseContext = "";
+                if (request.sessionId() != null && !request.sessionId().isBlank()) {
+                    var turns = conversations.recentGlobalTurns(owner, request.sessionId(), 4);
+                    if (turns != null) courseContext = compactHistory(turns);
+                    if (personalMemory != null)
+                        courseContext = personalMemory.filterHistoricalContext(owner, courseContext);
+                }
+                var answer = research(owner, request, question, intent, courseContext, listener, false);
+                if (answer.success()) return answer;
+                notice = "Chưa tìm thấy khóa học phù hợp có thể xác minh.";
+            } catch (AssistantFailure failure) {
+                if (listener.isCancelled() || "WEB_QUERY_UNSAFE".equals(failure.code)) throw failure;
+                webResearch.recordFallback(failure.code);
+            }
+        }
+        String query = java.net.URLEncoder.encode(publicStudyKeyword(question, question),
+                java.nio.charset.StandardCharsets.UTF_8);
+        String reply = notice + " Bạn có thể mở trang kết quả của các nền tảng sau:\n\n"
+                + "- [Tìm trên Coursera](https://www.coursera.org/search?query=" + query + ")\n"
+                + "- [Tìm trên edX](https://www.edx.org/search?q=" + query + ")\n"
+                + "- [Tìm trên Udemy](https://www.udemy.com/courses/search/?q=" + query + ")";
+        return persistDirect(owner, request, new GlobalAnswer(reply, "ANSWER", List.of(), "COURSE_SEARCH_LINKS"));
     }
 
     private List<com.hieu.edurepo.assistant.dto.DocumentCardDto> searchLearningCatalog(

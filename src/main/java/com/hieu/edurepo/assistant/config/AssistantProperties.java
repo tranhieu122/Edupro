@@ -30,12 +30,13 @@ public class AssistantProperties {
     private String geminiApiKeys = "";
     private final java.util.concurrent.ConcurrentHashMap<String, Long> geminiKeyCooldownUntilMs = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.concurrent.atomic.AtomicInteger geminiKeyCursor = new java.util.concurrent.atomic.AtomicInteger();
-    private String geminiModel = "gemini-3.5-flash-lite";
+    private String geminiModel = "gemini-3.5-flash";
     private String geminiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai";
     private String openAiApiKey = "";
     private volatile long lastDotEnvModifiedMs = currentDotEnvMaxModifiedMs();
     private volatile long lastDotEnvCheckAtMs = System.currentTimeMillis();
     private String openAiModel = "gpt-6-luna";
+    private boolean openAiFallbackEnabled = true;
     private String openAiBaseUrl = "https://api.openai.com/v1";
     private int timeoutSeconds = 45;
     private int maxConcurrent = 5;
@@ -269,8 +270,10 @@ public class AssistantProperties {
     }
 
     public boolean canFallbackFromGeminiToOpenAi() {
-        return "auto".equalsIgnoreCase(chatProvider) && isGeminiConfigured() && isOpenAiConfigured();
+        return openAiFallbackEnabled && "auto".equalsIgnoreCase(chatProvider) && isGeminiConfigured() && isOpenAiConfigured();
     }
+    public boolean isOpenAiFallbackEnabled() { return openAiFallbackEnabled; }
+    public void setOpenAiFallbackEnabled(boolean enabled) { this.openAiFallbackEnabled = enabled; }
 
     public String getActiveChatApiKey() {
         return useGeminiForChat() ? pickGeminiKey() : openAiApiKey;
@@ -403,6 +406,11 @@ public class AssistantProperties {
                 }
             }
             String rawGeminiModel = props.getProperty("GEMINI_MODEL");
+            String rawOpenAiModel = props.getProperty("OPENAI_MODEL");
+            if (rawOpenAiModel != null && !stripQuotes(rawOpenAiModel).isBlank()) {
+                String cleaned = stripQuotes(rawOpenAiModel);
+                if (!cleaned.equals(this.openAiModel)) { this.openAiModel = cleaned; updated = true; }
+            }
             if (rawGeminiModel != null) {
                 String cleaned = stripQuotes(rawGeminiModel);
                 if (!cleaned.isBlank() && !cleaned.equals(this.geminiModel)) {

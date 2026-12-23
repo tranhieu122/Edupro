@@ -2,7 +2,8 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
 <body>
-    <header class="site-header coursera-header" th:fragment="header">
+    <header class="site-header coursera-header" th:fragment="header"
+            th:attr="data-admin=${#authorization.expression('hasRole(''ADMIN'')')}">
         <a class="skip-link" href="#main-content">Bỏ qua điều hướng</a>
 
         <div class="topbar coursera-topbar">
@@ -411,7 +412,7 @@
 
         <button class="nav-backdrop" type="button" aria-label="Đóng menu" data-nav-backdrop></button>
         <script type="module" th:src="@{/js/main.js(v='11.1')}"></script>
-<script type="module" th:src="@{/js/assistant-widget.js(v='10.14')}"></script>
+<script type="module" th:src="@{/js/assistant-widget.js(v='10.68')}"></script>
     </header>
 </body>
 

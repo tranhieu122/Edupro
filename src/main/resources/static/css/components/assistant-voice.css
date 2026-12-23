@@ -1304,8 +1304,9 @@
     letter-spacing: -0.02em;
 }
 
-.edurepo-voice-provider-chip,
-.edurepo-voice-mic-live-badge {
+.edurepo-voice-modal [hidden],
+[data-no-voice].mode-voice-wave,
+[data-no-voice].mode-voice {
     display: none !important;
 }
 
@@ -1501,3 +1502,194 @@
         animation: none !important;
     }
 }
+
+/* Keep the active engine, recovery actions and editable transcript visible. */
+.edurepo-voice-modal .edurepo-voice-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    align-items: safe center;
+}
+.edurepo-voice-modal .edurepo-voice-stage {
+    overflow: visible;
+    flex: 0 0 100%;
+}
+.edurepo-voice-modal .edurepo-voice-provider-chip {
+    display: block;
+    white-space: normal;
+    line-height: 1.4;
+}
+.edurepo-voice-modal:is([data-voice-state="REVIEW"], [data-voice-state="ERROR"], [data-voice-state="DISCONNECTED"])
+    :is(.edurepo-voice-orb-wrap, .edurepo-voice-visualizer-wrap) {
+    display: none;
+}
+.edurepo-voice-review {
+    display: grid;
+    gap: 8px;
+    width: min(100%, 480px);
+    color: var(--vm-text);
+    font-size: .875rem;
+    font-weight: 600;
+    text-align: left;
+}
+.edurepo-voice-review textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 96px;
+    max-height: 35dvh;
+    padding: 12px 14px;
+    resize: vertical;
+    background: var(--vm-surface-card);
+    color: var(--vm-text);
+    border: 1px solid var(--vm-border-strong);
+    border-radius: 14px;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.55;
+}
+.edurepo-voice-review textarea:focus-visible {
+    outline: 2px solid var(--vm-accent);
+    outline-offset: 2px;
+}
+.edurepo-voice-speech-note {
+    margin: 0;
+    color: var(--vm-text-secondary);
+    font-size: .8125rem;
+    line-height: 1.5;
+    max-width: 48ch;
+}
+.edurepo-voice-modal .edurepo-voice-pill-btn { min-height: 40px; }
+.edurepo-voice-modal .edurepo-voice-error-actions { flex-wrap: wrap; }
+.edurepo-voice-modal .edurepo-voice-pill-btn:disabled { opacity: .55; cursor: default; }
+@media (max-width: 480px) {
+    .edurepo-voice-modal .edurepo-voice-brand-mark { display: none; }
+    .edurepo-voice-modal .edurepo-voice-brand { flex-wrap: wrap; gap: 4px; }
+    .edurepo-voice-modal .edurepo-voice-pill-btn { min-height: 44px; }
+}
+
+.edurepo-voice-auto {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--vm-text-secondary);
+    font-size: .8125rem;
+    cursor: pointer;
+    min-height: 32px;
+}
+.edurepo-voice-auto input { width: 17px; height: 17px; accent-color: var(--vm-accent); }
+.edurepo-voice-modal[data-voice-state="REVIEW"] .edurepo-voice-stage { gap: 8px; padding-block: 10px; }
+.edurepo-voice-modal[data-voice-state="REVIEW"] .edurepo-voice-status-hint { max-width: 100%; }
+.edurepo-voice-modal .edurepo-voice-interim { max-height: 18dvh; overflow: auto; overflow-wrap: anywhere; }
+
+.edurepo-reading {
+    width: min(100%, 420px);
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--vm-text-secondary);
+}
+.edurepo-reading summary {
+    cursor: pointer;
+    color: var(--vm-accent);
+    font-weight: 600;
+    padding: 8px 4px;
+    text-align: center;
+}
+.edurepo-reading[open] {
+    padding: 0 12px 10px;
+    background: var(--vm-surface-elevated);
+    border: 1px solid var(--vm-border);
+    border-radius: 14px;
+}
+.edurepo-reading-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 86px;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.edurepo-reading-options label:first-child { grid-column: 1 / -1; }
+.edurepo-voice-site-action {
+    width: min(100%, 480px);
+    padding: 10px 12px;
+    border: 1px solid var(--vm-border);
+    border-radius: 12px;
+    background: var(--vm-surface-elevated);
+    color: var(--vm-text-secondary);
+    font-size: 13px;
+    text-align: left;
+}
+.edurepo-voice-site-action label { display: block; margin-bottom: 5px; font-weight: 600; }
+.edurepo-voice-site-action select {
+    width: 100%; min-height: 38px; padding: 6px 9px;
+    border: 1px solid var(--vm-border-strong); border-radius: 8px;
+    background: var(--vm-surface-solid); color: var(--vm-text); font: inherit;
+}
+.edurepo-voice-site-action select:focus-visible { outline: 2px solid var(--vm-accent); outline-offset: 2px; }
+.edurepo-voice-site-action p { margin: 6px 0 0; overflow-wrap: anywhere; }
+.edurepo-voice-context { width: min(100%, 480px); padding: 8px 12px; text-align: left; color: var(--vm-text-secondary); font-size: 13px; }
+.edurepo-voice-context label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.edurepo-voice-context input { width: 17px; height: 17px; accent-color: var(--vm-accent); }
+.edurepo-voice-context details { margin-top: 8px; }
+.edurepo-voice-context summary { cursor: pointer; color: var(--vm-accent); }
+.edurepo-voice-context [data-voice-page-preview] { max-height: 140px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+.edurepo-voice-context [data-voice-image-review] { display: grid; justify-items: start; gap: 6px; margin-top: 8px; }
+.edurepo-voice-context [data-voice-image-review][hidden] { display: none; }
+.edurepo-voice-context [data-voice-image-preview] { max-width: 140px; max-height: 110px; object-fit: contain; border-radius: 8px; }
+.edurepo-voice-image-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.edurepo-voice-modal [data-voice-transcript-toggle] { width: auto; min-width: 34px; padding-inline: 11px; font-size: 12px; font-weight: 650; }
+.edurepo-voice-modal .edurepo-voice-shell:has(.edurepo-voice-transcript-pane:not([hidden])) {
+    width: min(860px, calc(100vw - 24px));
+    height: min(640px, calc(100dvh - 32px));
+}
+.edurepo-voice-modal .edurepo-voice-body:has(.edurepo-voice-transcript-pane:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: stretch;
+    overflow: hidden;
+}
+.edurepo-voice-modal .edurepo-voice-body:has(.edurepo-voice-transcript-pane:not([hidden])) .edurepo-voice-stage {
+    width: auto;
+    height: 100%;
+    flex: none;
+    min-width: 0;
+    justify-content: flex-start;
+    overflow-y: auto;
+}
+.edurepo-voice-modal .edurepo-voice-transcript-pane { min-width: 0; }
+@media (max-width: 720px) {
+    .edurepo-voice-modal .edurepo-voice-shell:has(.edurepo-voice-transcript-pane:not([hidden])) {
+        width: 100%; height: 100dvh; max-height: 100dvh;
+    }
+    .edurepo-voice-modal .edurepo-voice-body:has(.edurepo-voice-transcript-pane:not([hidden])) {
+        display: flex; flex-direction: column;
+    }
+    .edurepo-voice-modal .edurepo-voice-body:has(.edurepo-voice-transcript-pane:not([hidden])) .edurepo-voice-stage {
+        width: 100%; height: auto; max-height: 54%; flex: 0 1 auto;
+    }
+    .edurepo-voice-modal .edurepo-voice-transcript-pane {
+        flex: 1 1 auto; min-height: 120px; border-left: 0; border-top: 1px solid var(--vm-border);
+    }
+}
+.edurepo-reading-options select {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    min-height: 38px;
+    padding: 6px;
+    border-radius: 9px;
+    border: 1px solid var(--vm-border-strong);
+    background: var(--vm-surface-solid);
+    color: var(--vm-text);
+    font: inherit;
+    text-overflow: ellipsis;
+}
+.edurepo-reading :is(summary, select, button):focus-visible {
+    outline: 2px solid var(--vm-accent);
+    outline-offset: 2px;
+}
+.edurepo-voice-stage:has(.edurepo-reading[open]) :is(.edurepo-voice-orb-wrap, .edurepo-voice-visualizer-wrap) {
+    display: none;
+}
+
+/* The Skydive command bar owns all voice controls; no separate panel. */
+.edurepo-voice-modal[data-voice-surface="skydive"] { display: none; }

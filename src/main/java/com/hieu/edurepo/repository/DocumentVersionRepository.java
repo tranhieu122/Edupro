@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +24,7 @@ public interface DocumentVersionRepository extends JpaRepository<DocumentVersion
     Optional<DocumentVersion> findTopByDocumentIdOrderByVersionNumberDesc(Long documentId);
     Optional<DocumentVersion> findByIdAndDocumentId(Long id, Long documentId);
     Optional<DocumentVersion> findByDocumentIdAndCurrentVersionTrue(Long documentId);
+    List<DocumentVersion> findByDocumentIdInAndCurrentVersionTrue(Collection<Long> documentIds);
     @Modifying(flushAutomatically = true)
     @Query("update DocumentVersion v set v.currentVersion = false where v.document.id = :documentId and v.currentVersion = true")
     int clearCurrentVersion(@Param("documentId") Long documentId);

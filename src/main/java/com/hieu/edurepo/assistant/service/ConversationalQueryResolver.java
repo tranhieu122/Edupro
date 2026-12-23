@@ -164,6 +164,14 @@ public class ConversationalQueryResolver {
             + "(?:cho )?(?:minh |toi )?(?:them )?(?:mot )?vi du(?: nua| thuc te| khac)?|"
             + "co (?:ung dung|tac dung|loi ich) gi|dung de lam gi|(?:tom tat|rut gon|viet lai)(?: lai)?)"
             + "(?: di| nhe| a| duoc khong)?[?!.]*$");
+    private static final Pattern CONTEXT_TRANSFORM = Pattern.compile(
+            "^(?:giai thich (?:sau|ki|ky|ro) hon|"
+            + "(?:cho (?:toi |minh )?)?vi du (?:bang |voi |dung )?(?:java|python|javascript|c\\+\\+|c#)|"
+            + "(?:viet|trinh bay|dien dat) (?:lai )?(?:bang|sang) (?:tieng anh|tieng viet)|"
+            + "explain (?:in more detail|more simply)|(?:show|give me) an example in (?:java|python|javascript))"
+            + "(?: di| nhe)?[?!.]*$");
+    private static final Pattern PREVIOUS_COMPARISON = Pattern.compile(
+            "^(?:so sanh |so )?voi (?:cai|phan|vi du) (?:truoc|vua roi)(?: thi sao)?[?!.]*$");
     private static final Pattern STUDY_STEP = Pattern.compile(
             "^(?:(?:lo trinh|lich hoc|ke hoach|chi tiet|con|bat dau|hoc) )?"
             + "(?:tuan|thang|ngay|bai|chuong|giai doan) *(?:thu )?(?:[1-9]\\d*|dau tien|tiep theo)"
@@ -210,6 +218,17 @@ public class ConversationalQueryResolver {
         }
         if (recentQuestions == null || recentQuestions.isEmpty()) {
             return new Resolution(null, "Bạn muốn hỏi thêm về chủ đề nào?", true);
+        }
+        if (PREVIOUS_COMPARISON.matcher(fold(original)).matches()) {
+            String[] pair = null;
+            for (String recent : recentQuestions) {
+                if (recent == null || recent.isBlank()) continue;
+                pair = findRecentComparisonPair(List.of(recent));
+                if (pair != null || subject(recent) != null) break;
+            }
+            if (pair == null) return new Resolution(null,
+                    "Bạn muốn so sánh hai nội dung nào? Hãy nêu tên hoặc trích lại hai phần cần so sánh.", true);
+            return new Resolution("So sánh " + pair[0] + " và " + pair[1], null, true);
         }
         if (RESOURCE_CONTINUATION.matcher(original).find())
             return new Resolution(original, null, true);
@@ -287,6 +306,8 @@ public class ConversationalQueryResolver {
         if (folded.matches("^cho (?:toi |minh )?(?:mot )?vi du ve .+")
                 && !REFERENCE.matcher(clean).find()) return false;
         return SHORT_REPLY.matcher(folded).matches()
+                || CONTEXT_TRANSFORM.matcher(folded).matches()
+                || PREVIOUS_COMPARISON.matcher(folded).matches()
                 || folded.matches(".*\\b(khai niem do|buoc [0-9]+|phuong phap thu|vi du nua|vi du them|phan tren|vua neu)\\b.*")
                 || STUDY_STEP.matcher(folded).matches()
                 || VI_REFERENCE.matcher(clean).find()

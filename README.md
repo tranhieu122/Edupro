@@ -80,8 +80,40 @@
 
 ## 📁 Cấu Trúc Dự Án
 
-- `src/main/java/` — Mã nguồn Spring Boot (Controller, Service, Security, Assistant RAG, MCP).
-- `src/main/resources/` — Thymeleaf templates, CSS/JS, `application.properties`, Flyway migrations (`db/migration/`).
-- `src/test/` — Unit test & Integration test (Java + JS).
-- `ai-service/` — Dịch vụ AI phụ trợ viết bằng Python FastAPI.
-- `scripts/` — Các script hỗ trợ build CSS, đồng bộ vendor và cài model giọng nói Vosk.
+```text
+EduRepo/
+├── pom.xml · package.json · mvnw.cmd · run-web.bat · .env.example
+├── README.md · readme5.md · CODE_AUDIT_REPORT.md
+├── src/
+│   ├── main/
+│   │   ├── java/com/hieu/edurepo/               # Backend Spring Boot (641 files)
+│   │   │   ├── EduRepoApplication.java          # Điểm khởi chạy ứng dụng
+│   │   │   ├── config/ & security/       (20)   # Bảo mật RBAC, OTP, Rate Limit, Flyway
+│   │   │   ├── controller/ (+ admin/)    (33)   # 22 MVC/REST + 11 Admin Controller
+│   │   │   ├── service/ (+ impl/)        (42)   # Document, Review, Library, SSE, AuditLog
+│   │   │   ├── repository/ & entity/     (42)   # 21 JPA Repository & 21 thực thể MySQL
+│   │   │   ├── dto/ & enums/             (66)   # 45 Request/Response DTO & 21 Enum
+│   │   │   ├── moderation/ & upload/     (31)   # Kiểm duyệt tự động & Smart Upload (SHA-256)
+│   │   │   ├── recommendation/ · governance/ · observability/ · exception/ · util/ (19)
+│   │   │   └── assistant/                (387)  # Phân hệ Trợ lý AI (29 gói con)
+│   │   │       ├── controller/ · service/ · orchestration/   # Chat SSE, Web Research, Routing
+│   │   │       ├── retrieval/ · provider/ · cache/ · python/ # Hybrid RAG, LLM, Cache 3 tầng
+│   │   │       ├── agent/ · mcp/ · collaboration/ · skydive/ # Agent 6.0, MCP, Co-Pilot UI
+│   │   │       ├── memory/ · mentor/ · metadata/ · rubric/   # Bộ nhớ, Gia sư, Rubric AI
+│   │   │       ├── automation/ · maintenance/ · selfhealing/ # Night Agent & Tự phục hồi RAG
+│   │   │       ├── reflection/ · knowledge/ · learning/      # Kiểm chứng & Học thích ứng
+│   │   │       └── voice/ · security/ · governance/ · scheduler/ # Giọng nói, Bảo mật & GPU
+│   │   └── resources/                           # Tài nguyên & Giao diện (485 files)
+│   │       ├── application*.properties   (4)    # Cấu hình mặc định, dev, local, prod
+│   │       ├── db/migration/             (61)   # Flyway SQL (V1__initial_schema → V66)
+│   │       ├── templates/                (58)   # Thymeleaf SSR (public, admin, assistant...)
+│   │       └── static/                   (362)  # css/ (112), js/ (226), images/ (23)
+│   └── test/                                    # Kiểm thử tự động (232 files)
+│       ├── java/com/hieu/edurepo/        (196)  # Unit & Integration Tests (JUnit 5, H2)
+│       └── js/ & resources/              (36)   # 32 Frontend JS tests + 4 cấu hình test
+├── ai-service/                                  # Python FastAPI (chunking, embedding, rerank)
+├── scripts/                                     # build-css, sync-vendor, install-vosk-model
+├── deploy/                                      # Cấu hình Reverse Proxy Nginx (edurepo.conf)
+├── docs/                                        # Sơ đồ kiến trúc (.drawio) & tài liệu dự án
+└── models/ · tools/ · uploads/                  # Model Vosk/Whisper, OCR & kho tệp tải lên
+```

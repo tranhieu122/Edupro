@@ -36,6 +36,27 @@ class ConversationChecklistTest {
     }
 
     @Test
+    void togglesSequentialTaskIndexAcrossQuarterAndMonthChecklistStages() {
+        String staged = """
+                ## 4. Checklist mục tiêu theo quý & tháng (12 tháng)
+
+                ### Quý 1 (Tháng 1–3): Nền tảng cốt lõi
+                - [ ] **Tháng 1:** Hoàn thành Python & OOP
+                - [ ] **Tháng 2:** Thiết kế schema PostgreSQL
+
+                ### Quý 2 (Tháng 4–6): Thực chiến hệ thống
+                - [ ] **Tháng 4:** Xây dựng CRUD API FastAPI
+                - [ ] **Tháng 6:** Hoàn thiện dự án Backend có JWT & Docker
+                """;
+        String updated = ConversationService.toggleChecklistItem(staged, 2, true);
+        assertNotNull(updated);
+        assertTrue(updated.contains("- [ ] **Tháng 1:** Hoàn thành Python & OOP"));
+        assertTrue(updated.contains("- [ ] **Tháng 2:** Thiết kế schema PostgreSQL"));
+        assertTrue(updated.contains("- [x] **Tháng 4:** Xây dựng CRUD API FastAPI"));
+        assertTrue(updated.contains("- [ ] **Tháng 6:** Hoàn thiện dự án Backend có JWT & Docker"));
+    }
+
+    @Test
     void rejectsChecklistUpdateWhenSessionDoesNotBelongToUser() {
         AssistantStore store = mock(AssistantStore.class);
         UserRepository users = mock(UserRepository.class);

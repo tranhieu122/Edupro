@@ -11,6 +11,16 @@ final class ResearchIntent {
 
     private ResearchIntent() {}
 
+    static boolean isCourseLookup(String question) {
+        String q = QueryNormalizationService.fold(question);
+        return q.matches("^(?:(?:skydive(?: oi)?|hay|vui long|ban hay|ban co the)[, ]+)*"
+                + "(?:tim(?: kiem)?|tra cuu|goi y|de xuat|gioi thieu|find|recommend)"
+                + "(?:\\s+(?:giup (?:toi|minh|em)|cho (?:toi|minh|em)|tren (?:internet|web|mang)))?"
+                + "(?:\\s+(?:cac|nhung|mot|mot so|[1-9][0-9]?))?"
+                + "\\s+(?:khoa hoc|courses?)\\b.*")
+                || q.matches("^(?:co|nen hoc) (?:nhung |cac )?(?:khoa hoc|courses?)\\b.*");
+    }
+
     static Decision classify(String question, String requestedMode) {
         if (question == null || question.isBlank()) return new Decision(Scope.NONE, Depth.QUICK);
         String rawLower = Normalizer.normalize(question.toLowerCase(Locale.ROOT), Normalizer.Form.NFC)
@@ -87,7 +97,9 @@ final class ResearchIntent {
                 "danh muc nao", "nhung danh muc", "cac danh muc", "thuoc khoa",
                 "co nhung tai lieu nao", "trang co", "website co", "kho co");
         if (explicitBoth || (internal && external)) return new Decision(Scope.HYBRID, depth);
-        if (internal || siteCatalogQuery) return new Decision(Scope.INTERNAL, depth);
+        if (internal) return new Decision(Scope.INTERNAL, depth);
+        if (isCourseLookup(question)) return new Decision(Scope.WEB, depth);
+        if (siteCatalogQuery) return new Decision(Scope.INTERNAL, depth);
         if (external) return new Decision(Scope.WEB, depth);
         if (contains(q, "bao nhieu tai lieu", "tong so tai lieu", "so luong tai lieu", "edurepo co"))
             return new Decision(Scope.NONE, Depth.QUICK);

@@ -6,10 +6,12 @@ import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDia
 import { readAssistantResponse, requestWithFreshSession } from './assistant-widget-response.js';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.3';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
-import { mountAssistantVoice } from './assistant-voice.js?v=22.1';
+import { toggleAnswerSpeech } from './assistant-speech.js?v=2';
+import { mountAssistantVoice } from './assistant-voice.js?v=24.13';
 import { Toast } from './modules/toast.js?v=1.1';
-import { insertResourceCard } from './assistant-resource-layout.js?v=11.0';
+import { insertResourceCard, decodeResourceText } from './assistant-resource-layout.js?v=11.1';
 import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './assistant-roadmap-cards.js?v=12.8';
+import { mountSkydiveCopilot, skydiveChatHooks } from './assistant-skydive.js?v=5.17';
 
 (() => {
     // ----------------------------------------------------------------------
@@ -55,17 +57,58 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
     const questionTextarea = panel.querySelector('#assistant-widget-question');
     const sendBtn = panel.querySelector('[data-assistant-send-btn]');
     const bodyContainer = panel.querySelector('.chatgpt-popover-body');
+    const skydiveCopilot = typeof mountSkydiveCopilot === 'function'
+        ? mountSkydiveCopilot({
+            priority: 1,
+            ...skydiveChatHooks({
+                form, textarea: questionTextarea, getVoice: () => voiceMode,
+                showChat: () => { if (panel.hidden) openWidget(); },
+                blocked: () => isWaitingAnswer ? 'AI đang trả lời câu trước. Hãy đợi một chút.'
+                    : widgetPendingImage ? 'Bạn có ảnh chờ gửi. Hãy gửi hoặc gỡ ảnh trong khung chat trước.' : ''
+            }),
+            getCsrf: () => getCsrf(),
+            onAttachImage: (file) => {
+                if (panel.hidden) triggerBtn?.click();
+                setWidgetPendingImage(file, { focus: true });
+            },
+            onInsertReport: (reportMd) => {
+                if (panel.hidden) triggerBtn?.click();
+                if (questionTextarea) {
+                    questionTextarea.value = `Đây là báo cáo kiểm tra giao diện từ EduRepo Skydive, hãy phân tích và đề xuất cải thiện:\n\n${reportMd}`;
+                    questionTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+                    questionTextarea.focus();
+                }
+            }
+        })
+        : null;
+    const widgetHeaderActions = panel.querySelector('.chatgpt-header-actions');
+    if (skydiveCopilot && widgetHeaderActions && !widgetHeaderActions.querySelector('.skydive-trigger-btn')) {
+        widgetHeaderActions.prepend(skydiveCopilot.createTriggerButton({ compact: true }));
+    }
+    // Mount 1-click Skydive trigger in the global site header on pages outside /assistant for Admin
+    const isAssistantWorkspace = document.body.classList.contains('edurepo-assistant-page');
+    const siteHeaderActions = !isAssistantWorkspace
+        ? document.querySelector('.site-header .header-actions, .coursera-header-actions')
+        : null;
+    if (skydiveCopilot && siteHeaderActions && document.querySelector('[data-admin="true"]')
+            && !siteHeaderActions.querySelector('.skydive-trigger-btn')) {
+        siteHeaderActions.prepend(skydiveCopilot.createTriggerButton({ compact: true }));
+    }
     const voiceMode = mountAssistantVoice({
         host: panel.querySelector('.chatgpt-footer-container'),
         trigger: sendBtn,
         textarea: questionTextarea,
         form,
         scope: 'widget',
-        autoSendOnSilence: true,
+        canSubmit: () => !isWaitingAnswer,
+        onAvailabilityChange: available => sendBtn?.toggleAttribute('data-no-voice', !available),
         getLatestAnswer: () => {
             const answers = messagesContainer?.querySelectorAll('.assistant-msg-bot .chatgpt-msg-content, .chatgpt-message-assistant .chatgpt-msg-content');
             return answers?.length ? answers[answers.length - 1].textContent || '' : '';
         },
+        getPendingImage: () => widgetPendingImageUrl,
+        attachImage: file => setWidgetPendingImage(file, { focus: false }),
+        removePendingImage: () => clearWidgetPendingImage(true),
         getConversationHistory: () => {
             if (!messagesContainer) return [];
             const items = [];
@@ -94,10 +137,8 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
     // 2. State
     // ----------------------------------------------------------------------
     let isWaitingAnswer = false;
-    let lastQuestion = '';
-    let lastClientMsgId = '';
+    let conversationVersion = 0;
     let messageCount = 0;
-    let retryCount = 0;
     let restoredWidgetSession = false;
     let activeChatController = null;
     let activeCancelId = null;
@@ -120,9 +161,10 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
         const headers = { Accept: 'application/json' };
         const { token, header } = getCsrf();
 
+        const multipart = body instanceof FormData;
         if (method !== 'GET') {
             if (token && header) headers[header] = token;
-            headers['Content-Type'] = 'application/json';
+            if (!multipart) headers['Content-Type'] = 'application/json';
         }
 
         const controller = new AbortController();
@@ -136,10 +178,8 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                 credentials: 'same-origin',
                 cache: 'no-store',
                 signal: controller.signal,
-                body: body === null ? undefined : JSON.stringify(body)
+                body: body === null ? undefined : multipart ? body : JSON.stringify(body)
             });
-
-            clearTimeout(timeoutId);
 
             if (response.status === 401 || response.redirected && response.url.includes('/login')) {
                 const authErr = new Error('Bạn cần đăng nhập để sử dụng tính năng này.');
@@ -161,10 +201,11 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                 throw quotaErr;
             }
 
-            return await readAssistantResponse(response);
+            const data = await readAssistantResponse(response);
+            controller.signal.throwIfAborted();
+            return data;
         } catch (error) {
-            clearTimeout(timeoutId);
-            if (error.name === 'AbortError') {
+            if (controller.signal.aborted || error?.name === 'AbortError') {
                 if (controller.signal.reason === 'user-stop') {
                     const cancelled = new Error('Đã dừng phản hồi.');
                     cancelled.isCancelled = true;
@@ -176,6 +217,7 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
             }
             throw error;
         } finally {
+            clearTimeout(timeoutId);
             if (activeChatController === controller) activeChatController = null;
         }
     }
@@ -205,11 +247,13 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
     // ----------------------------------------------------------------------
     async function restoreWidgetSessionIfNeeded() {
         if (restoredWidgetSession || messageCount > 0) return;
+        const version = conversationVersion;
         restoredWidgetSession = true;
         const storedSessionId = safeSessionGet('edurepo_widget_session_id');
         if (!storedSessionId) return;
         try {
             const page = await api(`/api/assistant/sessions/${encodeURIComponent(storedSessionId)}/messages`, 'GET', null, 15000);
+            if (version !== conversationVersion) return;
             const messages = Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : []);
             if (messages.length === 0) return;
             if (heroView) heroView.hidden = true;
@@ -227,6 +271,8 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                 messageCount++;
             }
         } catch (error) {
+            if (version !== conversationVersion) return;
+            restoredWidgetSession = false;
             if (error?.status === 404 || error?.status === 403) {
                 safeSessionRemove('edurepo_widget_session_id');
             }
@@ -270,6 +316,12 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
         closeWidget();
     });
 
+    function clearWidgetMessages() {
+        conversationVersion++;
+        messagesContainer?.querySelectorAll('.widget-user-image-preview').forEach(img => URL.revokeObjectURL(img.src));
+        messagesContainer?.replaceChildren();
+    }
+
     function startNewWidgetChat() {
         if (activeCancelId) {
             const { token, header } = getCsrf();
@@ -287,13 +339,10 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
         if (typeof disposeAllAssistantCharts === 'function') disposeAllAssistantCharts(messagesContainer);
         if (typeof disposeAllAssistantDiagrams === 'function') disposeAllAssistantDiagrams(messagesContainer);
         if (typeof disposeAllAssistantEditors === 'function') disposeAllAssistantEditors();
-        messagesContainer?.replaceChildren();
+        clearWidgetMessages();
         messageCount = 0;
         if (heroView) heroView.hidden = false;
         if (suggestionsContainer) suggestionsContainer.hidden = false;
-        lastQuestion = '';
-        lastClientMsgId = '';
-        retryCount = 0;
         restoredWidgetSession = true;
         isWaitingAnswer = false;
         form?.removeAttribute('aria-busy');
@@ -336,36 +385,58 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
     widgetPreviewChip.hidden = true;
     const widgetPreviewThumb = document.createElement('img');
     widgetPreviewThumb.className = 'widget-pasted-image-thumb';
-    widgetPreviewThumb.alt = 'Ảnh đã dán';
+    widgetPreviewThumb.alt = 'Ảnh đã chọn';
     const widgetPreviewRemove = document.createElement('button');
     widgetPreviewRemove.type = 'button';
     widgetPreviewRemove.className = 'widget-pasted-image-remove';
-    widgetPreviewRemove.setAttribute('aria-label', 'Bỏ ảnh đã dán');
+    widgetPreviewRemove.setAttribute('aria-label', 'Bỏ ảnh');
     widgetPreviewRemove.textContent = '✕';
     widgetPreviewChip.append(widgetPreviewThumb, widgetPreviewRemove);
     if (form && form.parentElement) {
         form.parentElement.insertBefore(widgetPreviewChip, form);
     }
+    const imageInput = document.createElement('input');
+    imageInput.type = 'file';
+    imageInput.accept = 'image/png,image/jpeg,image/webp,image/gif';
+    imageInput.hidden = true;
+    imageInput.setAttribute('aria-label', 'Chọn ảnh cho câu hỏi');
+    const imageButton = document.createElement('button');
+    imageButton.type = 'button';
+    imageButton.className = 'chatgpt-image-attach-btn';
+    imageButton.textContent = 'Ảnh';
+    imageButton.setAttribute('aria-label', 'Đính kèm ảnh vào cuộc trò chuyện');
+    imageButton.title = 'Chọn ảnh để hỏi EduRepo AI';
+    imageButton.addEventListener('click', () => imageInput.click());
+    imageInput.addEventListener('change', () => {
+        const file = imageInput.files?.[0];
+        if (file) setWidgetPendingImage(file);
+        imageInput.value = '';
+    });
+    form?.querySelector('.chatgpt-capsule-box')?.insertBefore(imageButton, questionTextarea);
+    form?.append(imageInput);
 
-    function setWidgetPendingImage(file) {
-        if (!file || !file.type || !file.type.startsWith('image/')) return;
+    function setWidgetPendingImage(file, { focus = true } = {}) {
+        if (!file || !file.type || !file.type.startsWith('image/')) return false;
         if (file.size > 10 * 1024 * 1024) {
             setStatus('Ảnh vượt quá giới hạn 10 MB.', 'error');
-            return;
+            return false;
         }
         if (widgetPendingImageUrl) URL.revokeObjectURL(widgetPendingImageUrl);
         widgetPendingImage = file;
+        questionTextarea.required = false;
         widgetPendingImageUrl = URL.createObjectURL(file);
         widgetPreviewThumb.src = widgetPendingImageUrl;
         widgetPreviewChip.hidden = false;
-        setStatus('Đã dán ảnh. Nhấn Enter để AI đọc và trả lời.', 'normal');
-        questionTextarea?.focus();
+        setStatus('Đã chọn ảnh. Bạn có thể nói câu hỏi bằng Voice hoặc nhập rồi gửi.', 'normal');
+        if (focus) questionTextarea?.focus();
         updateComposerState();
+        return true;
     }
 
     function clearWidgetPendingImage(revoke = true) {
         if (revoke && widgetPendingImageUrl) URL.revokeObjectURL(widgetPendingImageUrl);
         widgetPendingImage = null;
+        questionTextarea.required = true;
         widgetPendingImageUrl = null;
         widgetPreviewThumb.removeAttribute('src');
         widgetPreviewChip.hidden = true;
@@ -443,7 +514,7 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
     });
 
     questionTextarea?.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
             event.preventDefault();
             const hasText = (questionTextarea.value.trim().length > 0) || Boolean(widgetPendingImage);
             if (hasText && !isWaitingAnswer) {
@@ -488,15 +559,153 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
         }
     });
 
-    async function submitQuestion() {
-        const question = questionTextarea.value.trim();
-        const imageFile = widgetPendingImage;
-        const imagePreviewUrl = widgetPendingImageUrl;
-        if ((!question && !imageFile) || isWaitingAnswer) return;
+    async function streamWidgetChat(question, clientMessageId, sessionId, { onStage, onDelta } = {}) {
+        const headers = {
+            Accept: 'text/event-stream, application/json',
+            'Content-Type': 'application/json'
+        };
+        const { token, header } = getCsrf();
+        if (token && header) headers[header] = token;
 
-        lastQuestion = question;
-        lastClientMsgId = 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-        activeCancelId = lastClientMsgId;
+        const controller = new AbortController();
+        activeChatController = controller;
+        const timeoutId = setTimeout(() => controller.abort(), 165000);
+        try {
+            const response = await fetch('/api/assistant/chat/stream', {
+                method: 'POST',
+                headers,
+                credentials: 'same-origin',
+                cache: 'no-store',
+                signal: controller.signal,
+                body: JSON.stringify({ question, clientMessageId, sessionId })
+            });
+            if (response.status === 401 || (response.redirected && response.url.includes('/login'))) {
+                const authErr = new Error('Bạn cần đăng nhập để sử dụng tính năng này.');
+                authErr.isAuth = true;
+                throw authErr;
+            }
+            if (!response.ok || !response.body || !(response.headers.get('content-type') || '').includes('text/event-stream')) {
+                const fallbackErr = new Error('STREAM_UNAVAILABLE');
+                fallbackErr.status = response.status;
+                fallbackErr.fallbackToJson = response.status === 404 || response.status === 405 || response.status === 406;
+                if (!fallbackErr.fallbackToJson) {
+                    const data = await readAssistantResponse(response);
+                    return data;
+                }
+                throw fallbackErr;
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
+            let currentEvent = 'message';
+            let dataLines = [];
+            let streamedText = '';
+            let finalDone = null;
+            let streamError = null;
+            let streamCancelled = false;
+
+            const flushEvent = () => {
+                if (!dataLines.length) { currentEvent = 'message'; return; }
+                const raw = dataLines.join('\n').trim();
+                const ev = currentEvent;
+                currentEvent = 'message';
+                dataLines = [];
+                if (!raw) return;
+                let payload = null;
+                try { payload = JSON.parse(raw); } catch (_) { return; }
+                if (ev === 'status') {
+                    onStage?.(payload);
+                } else if (ev === 'delta') {
+                    const delta = typeof payload?.delta === 'string' ? payload.delta : '';
+                    if (delta) {
+                        streamedText += delta;
+                        onDelta?.(delta, streamedText);
+                    }
+                } else if (ev === 'done') {
+                    finalDone = payload;
+                } else if (ev === 'cancelled') {
+                    streamCancelled = true;
+                } else if (ev === 'error') {
+                    streamError = payload;
+                }
+            };
+
+            const consumeLines = (chunkStr) => {
+                buffer += chunkStr;
+                const lines = buffer.split(/\r?\n/);
+                buffer = lines.pop() ?? '';
+                for (const line of lines) {
+                    if (line === '') {
+                        flushEvent();
+                    } else if (line.startsWith(':')) {
+                        // keepalive comment
+                    } else if (line.startsWith('event:')) {
+                        currentEvent = line.slice(6).trim() || 'message';
+                    } else if (line.startsWith('data:')) {
+                        dataLines.push(line.slice(5).trimStart());
+                    }
+                }
+            };
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                consumeLines(decoder.decode(value, { stream: true }));
+            }
+            const tail = decoder.decode();
+            if (tail) consumeLines(tail);
+            if (buffer) {
+                consumeLines('\n');
+            }
+            flushEvent();
+
+            if (streamCancelled) {
+                const err = new Error('Đã dừng phản hồi.');
+                err.isCancelled = true;
+                throw err;
+            }
+            if (finalDone) return finalDone;
+            if (streamedText.trim()) {
+                return { answer: streamedText, sessionId, scope: 'GLOBAL', status: 'COMPLETED', sources: [], documents: [] };
+            }
+            if (streamError) {
+                const err = new Error(streamError.message || 'Không thể hoàn tất phản hồi AI.');
+                err.code = streamError.code || 'STREAM_ERROR';
+                if (streamError.code === 'STREAM_TIMEOUT' || streamError.code === 'PROVIDER_TIMEOUT') err.isTimeout = true;
+                throw err;
+            }
+            const incomplete = new Error('STREAM_INCOMPLETE');
+            incomplete.fallbackToJson = true;
+            throw incomplete;
+        } catch (error) {
+            if (controller.signal.aborted || error?.name === 'AbortError') {
+                if (controller.signal.reason === 'user-stop') {
+                    const cancelled = new Error('Đã dừng phản hồi.');
+                    cancelled.isCancelled = true;
+                    throw cancelled;
+                }
+                const timeoutErr = new Error('Phản hồi đang mất nhiều thời gian. Bạn có thể thử lại sau.');
+                timeoutErr.isTimeout = true;
+                throw timeoutErr;
+            }
+            throw error;
+        } finally {
+            clearTimeout(timeoutId);
+            if (activeChatController === controller) activeChatController = null;
+        }
+    }
+
+    async function submitQuestion(retry = null) {
+        const question = retry?.question ?? questionTextarea.value.trim();
+        const imageFile = retry ? retry.imageFile : widgetPendingImage;
+        if ((!question && !imageFile) || isWaitingAnswer) return;
+        if (panel.hidden) openWidget();
+
+        const version = ++conversationVersion;
+        const clientMessageId = retry?.clientMessageId ?? ('msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
+        activeCancelId = clientMessageId;
+        messagesContainer.querySelector('.assistant-error-retry-btn')?.remove();
 
         isWaitingAnswer = true;
         form.setAttribute('aria-busy', 'true');
@@ -506,24 +715,32 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
         if (heroView) heroView.hidden = true;
         if (suggestionsContainer) suggestionsContainer.hidden = true;
 
-        // Thêm câu hỏi của user
-        appendUserMessage(question || 'Đọc câu hỏi trong ảnh này và giải đáp giúp tôi.', imagePreviewUrl);
-        messageCount++;
-        if (imageFile) clearWidgetPendingImage(false);
+        if (!retry) {
+            appendUserMessage(question || 'Đọc câu hỏi trong ảnh này và giải đáp giúp tôi.', widgetPendingImageUrl);
+            messageCount++;
+            if (imageFile) clearWidgetPendingImage(false);
+        }
 
-        // Dọn input
-        questionTextarea.value = '';
-        questionTextarea.style.height = '22px';
-        const box = questionTextarea.closest('.chatgpt-capsule-box');
-        if (box) {
-            box.style.borderRadius = '22px';
-            box.style.height = '42px';
-            box.style.maxHeight = '46px';
+        // Preserve a new draft while retrying the previous question.
+        if (!retry || questionTextarea.value.trim() === question) {
+            questionTextarea.value = '';
+            questionTextarea.dispatchEvent(new Event('input'));
         }
         updateComposerState();
 
-        // Hiển thị trạng thái typing
+        // Hiển thị trạng thái typing + khung stream trực tiếp
         const typingEl = appendTypingIndicator();
+        let streamingWrapper = null;
+        let streamingContent = null;
+        let streamRenderTimer = null;
+        let latestStreamMd = '';
+        const paintStreamDelta = () => {
+            streamRenderTimer = null;
+            if (!streamingContent || !latestStreamMd) return;
+            const follow = isNearBottom();
+            renderMarkdown(document, streamingContent, latestStreamMd, new Set());
+            smartScrollToBottom(follow);
+        };
         smartScrollToBottom();
 
         try {
@@ -534,63 +751,88 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                 formData.append('image', imageFile, imageFile.name || 'screenshot.png');
                 if (question) formData.append('question', question);
                 if (storedSessionId) formData.append('sessionId', storedSessionId);
-                formData.append('clientMessageId', lastClientMsgId);
+                formData.append('clientMessageId', clientMessageId);
 
-                const headers = { Accept: 'application/json' };
-                const { token, header } = getCsrf();
-                if (token && header) headers[header] = token;
-                const controller = new AbortController();
-                activeChatController = controller;
-                const response = await fetch('/api/assistant/chat/image', {
-                    method: 'POST',
-                    headers,
-                    credentials: 'same-origin',
-                    cache: 'no-store',
-                    signal: controller.signal,
-                    body: formData
-                });
-                activeChatController = null;
-                if (response.status === 401 || (response.redirected && response.url.includes('/login'))) {
-                    const authErr = new Error('Bạn cần đăng nhập để sử dụng tính năng này.');
-                    authErr.isAuth = true;
-                    throw authErr;
-                }
-                answerData = await readAssistantResponse(response);
+                answerData = await api('/api/assistant/chat/image', 'POST', formData, 155000, true);
             } else {
+                const askViaStreamOrJson = async (sessionId) => {
+                    try {
+                        return await streamWidgetChat(question, clientMessageId, sessionId, {
+                            onStage: (st) => {
+                                if (version !== conversationVersion) return;
+                                document.dispatchEvent(new CustomEvent('edurepo:voice-stage', {
+                                    detail: {
+                                        scope: 'widget',
+                                        stage: st?.stage || 'THINKING',
+                                        message: st?.message || ''
+                                    }
+                                }));
+                            },
+                            onDelta: (delta, fullMd) => {
+                                if (version !== conversationVersion) return;
+                                latestStreamMd = fullMd;
+                                document.dispatchEvent(new CustomEvent('edurepo:voice-delta', {
+                                    detail: { scope: 'widget', delta }
+                                }));
+                                if (!streamingWrapper) {
+                                    typingEl.remove();
+                                    streamingWrapper = document.createElement('div');
+                                    streamingWrapper.className = 'assistant-msg-bot is-streaming';
+                                    streamingWrapper.innerHTML = '<div class="assistant-msg-bot-header"><span class="assistant-msg-bot-avatar"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 2.75l1.45 5.8L19.25 10l-5.8 1.45L12 17.25l-1.45-5.8L4.75 10l5.8-1.45L12 2.75Z"/></svg></span><span>EduRepo AI</span></div><div class="assistant-msg-bot-content assistant-response"></div>';
+                                    streamingContent = streamingWrapper.querySelector('.assistant-msg-bot-content');
+                                    messagesContainer.append(streamingWrapper);
+                                }
+                                if (!streamRenderTimer) {
+                                    streamRenderTimer = setTimeout(paintStreamDelta, 80);
+                                }
+                            }
+                        });
+                    } catch (streamErr) {
+                        if (streamErr?.fallbackToJson && !latestStreamMd) {
+                            return api('/api/assistant/chat', 'POST',
+                                { question, clientMessageId, sessionId }, 155000, true);
+                        }
+                        throw streamErr;
+                    }
+                };
                 answerData = await requestWithFreshSession(
-                    sessionId => api('/api/assistant/chat', 'POST',
-                        { question, clientMessageId: lastClientMsgId, sessionId }, 155000, true),
+                    askViaStreamOrJson,
                     storedSessionId,
-                    () => safeSessionRemove('edurepo_widget_session_id')
+                    () => {
+                        if (version !== conversationVersion) throw new DOMException('Cancelled', 'AbortError');
+                        safeSessionRemove('edurepo_widget_session_id');
+                    }
                 );
             }
 
+            if (version !== conversationVersion) return;
+            clearTimeout(streamRenderTimer);
             typingEl.remove();
+            streamingWrapper?.remove();
 
             if (answerData && answerData.sessionId) {
                 safeSessionSet('edurepo_widget_session_id', answerData.sessionId);
             }
 
             if (answerData && answerData.answer) {
-                const answerWrapper = appendAssistantMessage(answerData.answer, answerData.sources || [], answerData.documents || [],
-                    answerData.message || '', answerData.scope || 'GLOBAL', answerData.inventory || null,
-                    null, null, answerData.status || 'COMPLETED', question);
-                if (answerData.sessionId && lastClientMsgId) {
-                    void attachPersistedWidgetActions(answerWrapper, answerData.sessionId, lastClientMsgId);
-                }
                 if (answerData.status !== 'ERROR') {
                     document.dispatchEvent(new CustomEvent('edurepo:voice-answer', {
-                        detail: { scope: 'widget', text: answerData.answer, messageId: answerData.id || lastClientMsgId }
+                        detail: { scope: 'widget', text: answerData.answer, messageId: answerData.id || clientMessageId }
                     }));
                 } else {
                     document.dispatchEvent(new CustomEvent('edurepo:voice-error', {
                         detail: { scope: 'widget', code: answerData.code || 'AI_ERROR', message: answerData.answer || 'Không xử lý được yêu cầu.' }
                     }));
                 }
+                const answerWrapper = appendAssistantMessage(answerData.answer, answerData.sources || [], answerData.documents || [],
+                    answerData.message || '', answerData.scope || 'GLOBAL', answerData.inventory || null,
+                    null, null, answerData.status || 'COMPLETED', question);
+                if (answerData.sessionId && clientMessageId) {
+                    void attachPersistedWidgetActions(answerWrapper, answerData.sessionId, clientMessageId);
+                }
                 setStatus(answerData.status === 'ERROR' ? answerData.answer : '', answerData.status === 'ERROR' ? 'error' : 'normal');
                 if (answerData.status === 'ERROR' && !questionTextarea.value.trim()) questionTextarea.value = question;
                 messageCount++;
-                retryCount = 0;
             } else {
                 if (!questionTextarea.value.trim()) questionTextarea.value = question;
                 setStatus('Không nhận được phản hồi. Hãy thử lại.', 'error');
@@ -599,7 +841,10 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                 }));
             }
         } catch (error) {
+            if (version !== conversationVersion) return;
+            clearTimeout(streamRenderTimer);
             typingEl.remove();
+            streamingWrapper?.remove();
             if (error.isCancelled) {
                 setStatus('Đã dừng phản hồi. Bạn có thể hỏi lại.', 'normal');
                 document.dispatchEvent(new CustomEvent('edurepo:voice-cancelled', { detail: { scope: 'widget' } }));
@@ -607,7 +852,9 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
             }
             setStatus('', 'normal');
             if (!questionTextarea.value.trim()) questionTextarea.value = question;
-            const canRetry = retryCount < 1;
+            const retryRequest = retry ? null : () => {
+                if (version === conversationVersion) submitQuestion({ question, imageFile, clientMessageId });
+            };
             const voiceErrMsg = error.isAuth
                 ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
                 : (error.isTimeout || error.status === 504)
@@ -627,26 +874,20 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
             if (error.isAuth) {
                 appendErrorCard('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', () => { window.location.href = '/login'; });
             } else if (error.isTimeout || error.status === 504) {
-                appendErrorCard('Hệ thống xử lý quá lâu. Vui lòng thử lại sau.', canRetry ? () => retryLastQuestion() : null);
+                appendErrorCard('Hệ thống xử lý quá lâu. Vui lòng thử lại sau.', retryRequest);
             } else if (error.status === 429) {
-                appendErrorCard('Hệ thống AI đang tạm thời đạt giới hạn yêu cầu (429). Vui lòng đợi giây lát rồi thử lại.', canRetry ? () => retryLastQuestion() : null);
+                appendErrorCard('Hệ thống AI đang tạm thời đạt giới hạn yêu cầu (429). Vui lòng đợi giây lát rồi thử lại.', retryRequest);
             } else {
-                appendErrorCard(error instanceof TypeError ? 'Mất kết nối. Hãy kiểm tra mạng rồi thử lại.' : error.message, canRetry ? () => retryLastQuestion() : null);
+                appendErrorCard(error instanceof TypeError ? 'Mất kết nối. Hãy kiểm tra mạng rồi thử lại.' : error.message, retryRequest);
             }
         } finally {
-            if (activeCancelId === lastClientMsgId) activeCancelId = null;
-            isWaitingAnswer = false;
-            form.removeAttribute('aria-busy');
-            updateComposerState();
+            if (version === conversationVersion) {
+                activeCancelId = null;
+                isWaitingAnswer = false;
+                form.removeAttribute('aria-busy');
+                updateComposerState();
+            }
         }
-    }
-
-    function retryLastQuestion() {
-        if (!lastQuestion || retryCount >= 1) return;
-        retryCount++;
-        questionTextarea.value = lastQuestion;
-        updateComposerState();
-        submitQuestion();
     }
 
     // ----------------------------------------------------------------------
@@ -790,12 +1031,12 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                     infoCol.className = 'assistant-widget-research-info';
                     const type = document.createElement('span');
                     type.className = 'assistant-widget-resource-type';
-                    type.textContent = ({ INTERNAL_DOCUMENT: 'Học liệu EduRepo', BOOK: 'Sách · Internet', COURSE: 'Khóa học · Internet',
-                        VIDEO: 'Video · Internet', ARTICLE: 'Bài viết · Internet', DOCUMENTATION: 'Tài liệu chính thức · Internet', WEBSITE: 'Internet' })
+                    type.textContent = ({ INTERNAL_DOCUMENT: 'Học liệu EduRepo', BOOK: 'Sách', COURSE: 'Khóa học',
+                        VIDEO: 'Video', ARTICLE: 'Bài viết', DOCUMENTATION: 'Tài liệu chính thức', WEBSITE: 'Tham khảo' })
                         [link.dataset.resourceType] || 'Internet';
                     const titleEl = document.createElement('strong');
                     titleEl.className = 'assistant-widget-resource-title';
-                    titleEl.textContent = sourceTitle;
+                    titleEl.textContent = decodeResourceText(sourceTitle);
                     const subParts = [];
                     if (sourceFields[1]) subParts.push(sourceFields[1]);
                     if (sourceFields.length === 9 && sourceFields[6]) subParts.push(sourceFields[6]);
@@ -922,22 +1163,8 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
                 speakBtn.className = 'assistant-widget-action-btn';
                 speakBtn.textContent = 'Đọc';
                 speakBtn.title = 'Đọc câu trả lời bằng giọng nói';
-                speakBtn.addEventListener('click', () => {
-                    if (speakBtn.dataset.speaking === '1') {
-                        window.speechSynthesis.cancel();
-                        speakBtn.dataset.speaking = '0';
-                        speakBtn.textContent = 'Đọc';
-                        return;
-                    }
-                    window.speechSynthesis.cancel();
-                    const plain = typeof stripMarkdownToPlainText === 'function' ? stripMarkdownToPlainText(text) : text;
-                    const u = new SpeechSynthesisUtterance(plain.slice(0, 3000));
-                    u.lang = 'vi-VN';
-                    u.onend = u.onerror = () => { speakBtn.dataset.speaking = '0'; speakBtn.textContent = 'Đọc'; };
-                    speakBtn.dataset.speaking = '1';
-                    speakBtn.textContent = 'Dừng đọc';
-                    window.speechSynthesis.speak(u);
-                });
+                speakBtn.setAttribute('aria-pressed', 'false');
+                speakBtn.addEventListener('click', () => toggleAnswerSpeech(text, speakBtn, msg => setStatus(msg, 'error')));
                 bar.append(speakBtn);
             }
             msgWrapper.append(bar);
@@ -983,11 +1210,12 @@ import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './a
     }
 
     async function reloadWidgetMessages() {
+        if (isWaitingAnswer) return;
         if (typeof closeActiveRichModal === 'function') closeActiveRichModal();
         if (typeof disposeAllAssistantCharts === 'function') disposeAllAssistantCharts(messagesContainer);
         if (typeof disposeAllAssistantDiagrams === 'function') disposeAllAssistantDiagrams(messagesContainer);
         if (typeof disposeAllAssistantEditors === 'function') disposeAllAssistantEditors();
-        messagesContainer.replaceChildren();
+        clearWidgetMessages();
         messageCount = 0;
         restoredWidgetSession = false;
         await restoreWidgetSessionIfNeeded();

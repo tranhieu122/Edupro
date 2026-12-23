@@ -45,6 +45,7 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
     private final MeterRegistry metrics;
     private final VoiceTelemetry telemetry;
     private final VoiceTranscriptPostProcessor postProcessor;
+    private final OpenAiSttService openAiStt;
     private final Semaphore slots;
     private final ExecutorService workers;
     private final ConcurrentHashMap<Long, VoiceSession> sessionsByUser = new ConcurrentHashMap<>();
@@ -53,14 +54,22 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
     public VoiceWebSocketHandler(VoiceProperties properties, VoskModelManager models,
             WhisperLocalService whisper, ObjectMapper json, UserRepository users,
             MeterRegistry metrics, VoiceTelemetry telemetry) {
-        this(properties, models, whisper, json, users, metrics, telemetry, new VoiceTranscriptPostProcessor());
+        this(properties, models, whisper, json, users, metrics, telemetry, new VoiceTranscriptPostProcessor(), null);
+    }
+
+    public VoiceWebSocketHandler(VoiceProperties properties, VoskModelManager models,
+            WhisperLocalService whisper, ObjectMapper json, UserRepository users,
+            MeterRegistry metrics, VoiceTelemetry telemetry,
+            VoiceTranscriptPostProcessor postProcessor) {
+        this(properties, models, whisper, json, users, metrics, telemetry, postProcessor, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public VoiceWebSocketHandler(VoiceProperties properties, VoskModelManager models,
             WhisperLocalService whisper, ObjectMapper json, UserRepository users,
             MeterRegistry metrics, VoiceTelemetry telemetry,
-            VoiceTranscriptPostProcessor postProcessor) {
+            VoiceTranscriptPostProcessor postProcessor,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) OpenAiSttService openAiStt) {
         this.properties = properties;
         this.models = models;
         this.whisper = whisper;
@@ -69,6 +78,7 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         this.metrics = metrics;
         this.telemetry = telemetry;
         this.postProcessor = postProcessor != null ? postProcessor : new VoiceTranscriptPostProcessor();
+        this.openAiStt = openAiStt;
         this.slots = new Semaphore(properties.getMaxConcurrentSessions());
         this.workers = Executors.newFixedThreadPool(properties.getMaxConcurrentSessions(), task -> {
             Thread thread = new Thread(task, "edurepo-voice-recognition");
@@ -183,8 +193,10 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         telemetry.start(chosenProvider);
         active.incrementAndGet();
         try {
-            if ("WHISPER_LOCAL".equals(chosenProvider)) {
-                workers.execute(() -> recognizeWithWhisper(context));
+            if ("OPENAI_STT".equals(chosenProvider)) {
+                workers.execute(() -> recognizeBuffered(context, "OPENAI_STT"));
+            } else if ("WHISPER_LOCAL".equals(chosenProvider)) {
+                workers.execute(() -> recognizeBuffered(context, "WHISPER_LOCAL"));
             } else {
                 workers.execute(() -> recognize(context));
             }
@@ -194,7 +206,11 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         }
     }
 
-    private String resolveServerProvider(String requestedProvider) {
+    String resolveServerProvider(String requestedProvider) {
+        // Cloud OpenAI STT is strictly opt-in for Skydive inline voice requests.
+        if ("OPENAI_STT".equalsIgnoreCase(requestedProvider) && openAiStt != null && openAiStt.available()) {
+            return "OPENAI_STT";
+        }
         if ("VOSK_LOCAL".equalsIgnoreCase(requestedProvider)) {
             return "VOSK_LOCAL";
         }
@@ -207,19 +223,30 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         return "VOSK_LOCAL";
     }
 
-    private void recognizeWithWhisper(VoiceSession context) {
+    private void recognizeBuffered(VoiceSession context, String primaryProvider) {
         String id = context.recognitionId;
+        boolean useOpenAi = "OPENAI_STT".equals(primaryProvider);
         int maxAudioBytes = properties.getMaxRecordingSeconds() * properties.getSampleRate() * 2;
         java.io.ByteArrayOutputStream pcmBuffer = new java.io.ByteArrayOutputStream(Math.min(maxAudioBytes, 160_000));
-        VoiceAudioProcessor.AdaptiveVad vad = new VoiceAudioProcessor.AdaptiveVad(properties.getSilenceTimeoutMs());
+        long silenceMs = useOpenAi ? properties.getSkydiveSilenceTimeoutMs() : properties.getSilenceTimeoutMs();
+        VoiceAudioProcessor.AdaptiveVad vad = new VoiceAudioProcessor.AdaptiveVad(silenceMs);
         long processedBytes = 0;
         boolean autoEndpointed = false;
         try {
-            if (!whisper.available()) {
+            if (useOpenAi) {
+                if (openAiStt == null || !openAiStt.available()) {
+                    if (!whisper.available()) {
+                        sendError(context, "WHISPER_UNAVAILABLE");
+                        return;
+                    }
+                    useOpenAi = false;
+                    primaryProvider = "WHISPER_LOCAL";
+                }
+            } else if (!whisper.available()) {
                 sendError(context, "WHISPER_UNAVAILABLE");
                 return;
             }
-            send(context, "RECOGNITION_STARTED", id, Map.of("provider", "WHISPER_LOCAL", "vadEnabled", true));
+            send(context, "RECOGNITION_STARTED", id, Map.of("provider", primaryProvider, "vadEnabled", true));
             boolean shouldTranscribe = false;
             while (context.recording.get()) {
                 if (!validSession(context)) {
@@ -271,23 +298,57 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             }
             if (shouldTranscribe) {
                 byte[] rawAudio = pcmBuffer.toByteArray();
-                String usedProvider = "WHISPER_LOCAL";
-                String text;
-                try {
-                    text = whisper.transcribePcm16(rawAudio, properties.getSampleRate(), context.language);
-                } catch (Exception whisperErr) {
-                    if (models.available() && rawAudio.length >= 320) {
+                String usedProvider = primaryProvider;
+                String text = "";
+                boolean reliable = false;
+                if (useOpenAi) {
+                    try {
+                        var transcription = openAiStt.transcribeDetailed(rawAudio, properties.getSampleRate(), context.language);
+                        text = transcription.text();
+                        reliable = transcription.reliable();
+                    } catch (Exception cloudErr) {
                         telemetry.failover();
-                        usedProvider = "VOSK_LOCAL";
-                        text = transcribeBufferWithVosk(rawAudio);
-                    } else {
-                        throw whisperErr;
+                        if (whisper.available() && rawAudio.length >= 320) {
+                            usedProvider = "WHISPER_LOCAL";
+                            try {
+                                var transcription = whisper.transcribeDetailed(rawAudio, properties.getSampleRate(), context.language);
+                                text = transcription.text();
+                                reliable = transcription.reliable();
+                            } catch (Exception whisperErr) {
+                                if (models.available()) {
+                                    usedProvider = "VOSK_LOCAL";
+                                    text = transcribeBufferWithVosk(rawAudio);
+                                } else {
+                                    throw whisperErr;
+                                }
+                            }
+                        } else if (models.available() && rawAudio.length >= 320) {
+                            usedProvider = "VOSK_LOCAL";
+                            text = transcribeBufferWithVosk(rawAudio);
+                        } else {
+                            throw cloudErr;
+                        }
+                    }
+                } else {
+                    try {
+                        var transcription = whisper.transcribeDetailed(rawAudio, properties.getSampleRate(), context.language);
+                        text = transcription.text();
+                        reliable = transcription.reliable();
+                    } catch (Exception whisperErr) {
+                        if (models.available() && rawAudio.length >= 320) {
+                            telemetry.failover();
+                            usedProvider = "VOSK_LOCAL";
+                            text = transcribeBufferWithVosk(rawAudio);
+                        } else {
+                            throw whisperErr;
+                        }
                     }
                 }
                 String normalized = postProcessor.normalize(text);
                 send(context, "FINAL_TRANSCRIPT", id, Map.of(
                         "text", normalized,
                         "provider", usedProvider,
+                        "requiresReview", !reliable,
                         "autoEndpointed", autoEndpointed));
                 send(context, "RECOGNITION_STOPPED", id, Map.of("autoEndpointed", autoEndpointed));
                 metrics.counter("edurepo.voice.recognitions", "result", "completed").increment();

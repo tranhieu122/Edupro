@@ -217,6 +217,90 @@ public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSp
         @Query(value = "select d from Document d left join d.category c left join d.department dep "
                         + "left join dep.faculty f left join DocumentReview r on r.document = d and r.hidden = false "
                         + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode))) "
+                        + "group by d order by case when count(r.id) > 0 and avg(r.rating) >= 2.5 and avg(r.rating) < 4.0 then 0 else 1 end asc, "
+                        + "abs(coalesce(avg(r.rating), 3.0) - 3.0) asc, count(r.id) desc, d.viewCount desc, d.id desc",
+                countQuery = "select count(d) from Document d left join d.category c left join d.department dep "
+                        + "left join dep.faculty f where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode)))")
+        Page<Document> searchPublishedMediumRated(@Param("keyword") String keyword,
+                        @Param("categoryId") Long categoryId,
+                        @Param("resourceType") LearningResourceType resourceType,
+                        @Param("educationLevel") EducationLevel educationLevel,
+                        @Param("languageCode") String languageCode,
+                        Pageable pageable);
+
+        @Query(value = "select d from Document d left join d.category c left join d.department dep "
+                        + "left join dep.faculty f left join DocumentReview r on r.document = d and r.hidden = false "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode))) "
+                        + "group by d order by case when count(r.id) > 0 then 0 else 1 end asc, "
+                        + "coalesce(avg(r.rating), 0) asc, count(r.id) desc, d.id desc",
+                countQuery = "select count(d) from Document d left join d.category c left join d.department dep "
+                        + "left join dep.faculty f where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
+                        + "and (:keyword = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.keywords, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(d.authorName, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(c.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(dep.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!' "
+                        + "or replace(lower(coalesce(f.name, '')), 'đ', 'd') like lower(concat('%', :keyword, '%')) escape '!') "
+                        + "and (:categoryId is null or c.id = :categoryId) "
+                        + "and (:resourceType is null or d.learningResourceType = :resourceType) "
+                        + "and (:educationLevel is null or d.educationLevel = :educationLevel) "
+                        + "and (:languageCode = '' "
+                        + "or (lower(:languageCode) = 'other' and lower(coalesce(d.languageCode, 'vi')) not in ('vi', 'en', 'fr')) "
+                        + "or (lower(:languageCode) <> 'other' and lower(coalesce(d.languageCode, 'vi')) = lower(:languageCode)))")
+        Page<Document> searchPublishedLowRated(@Param("keyword") String keyword,
+                        @Param("categoryId") Long categoryId,
+                        @Param("resourceType") LearningResourceType resourceType,
+                        @Param("educationLevel") EducationLevel educationLevel,
+                        @Param("languageCode") String languageCode,
+                        Pageable pageable);
+
+        @Query(value = "select d from Document d left join d.category c left join d.department dep "
+                        + "left join dep.faculty f left join DocumentReview r on r.document = d and r.hidden = false "
+                        + "where d.status = com.hieu.edurepo.enums.DocumentStatus.PUBLISHED "
                         + "and (:t1 = '' or replace(lower(d.title), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
                         + "or replace(lower(coalesce(d.description, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "
                         + "or replace(lower(coalesce(d.summary, '')), 'đ', 'd') like lower(concat('%', :t1, '%')) escape '!' "

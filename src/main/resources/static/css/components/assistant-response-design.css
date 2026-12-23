@@ -882,7 +882,7 @@
     margin: auto;
     object-fit: contain;
 }
-.assistant-image-modal-panel button {
+.assistant-image-modal-panel .assistant-image-close {
     position: sticky;
     top: 0;
     float: right;
@@ -896,6 +896,91 @@
     cursor: pointer;
 }
 .assistant-image-modal-panel p { font-size: 13px; text-align: center; }
+
+/* Image viewer and readable response media, shared by workspace and widget. */
+.assistant-image-modal-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(1100px, 100%);
+    padding: 16px;
+    border-radius: 16px;
+    background: #fff;
+    color: #09090b;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+.assistant-image-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 12px;
+}
+.assistant-image-toolbar > :is(button,a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid #d4d4d8;
+    border-radius: 8px;
+    color: #18181b;
+    background: #fafafa;
+    font: inherit;
+    font-size: 13px;
+    text-decoration: none;
+    cursor: pointer;
+}
+.assistant-image-toolbar > button:disabled { opacity: .45; cursor: default; }
+.assistant-image-modal-panel .assistant-image-close {
+    position: static;
+    float: none;
+    margin-left: auto;
+    min-width: 44px;
+    height: 44px;
+    font-size: 24px;
+}
+.assistant-image-toolbar > span { font-size: 13px; flex: 1; min-width: 48px; }
+.assistant-image-viewport {
+    min-height: 160px;
+    max-height: 70vh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: #f4f4f5;
+    border-radius: 8px;
+}
+.assistant-image-viewport img {
+    max-width: none;
+    max-height: none;
+    height: auto;
+    margin: auto;
+}
+.assistant-image-viewport img[hidden] { display: none; }
+.assistant-image-modal :focus-visible,
+.assistant-response-image-trigger:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 3px;
+}
+.assistant-response .assistant-media-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+    margin: 16px 0 20px;
+}
+.assistant-response :is(h1,h2,h3,h4,h5,h6) { text-wrap: balance; }
+.assistant-response :is(p,li) { overflow-wrap: anywhere; }
+.assistant-response-image-caption { font-size: 13px; font-weight: 500; }
+.assistant-response-image-source:hover { text-decoration: underline; }
+@media (max-width: 600px) {
+    .assistant-image-modal { padding: 8px; }
+    .assistant-image-modal-panel { padding: 12px; max-height: 95dvh; }
+    .assistant-image-toolbar { gap: 6px; }
+    .assistant-image-toolbar > :is(button,a) { padding-inline: 8px; }
+    .assistant-image-viewport { max-height: 65dvh; }
+    .assistant-response .assistant-media-gallery { gap: 12px; }
+    .assistant-response-image:not(.assistant-response-doc-cover-only) { width: 100%; }
+}
 
 @keyframes edurepoShimmer {
     0% { background-position: 200% 0; }
@@ -982,3 +1067,46 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* Resource previews keep a book-like frame without stretching the source image. */
+.assistant-response .assistant-web-resource-card[data-card-variant] .assistant-web-resource-image {
+    align-self: start;
+    min-height: 0;
+    max-height: 132px;
+}
+.assistant-response .assistant-web-resource-card[data-card-variant] .assistant-web-resource-image img {
+    min-height: 0;
+    max-height: 100%;
+    aspect-ratio: auto;
+    object-fit: contain;
+}
+.assistant-response .assistant-web-resources > h4 { margin: 1.5rem 0 .75rem; }
+.assistant-response .assistant-web-resource-grid + .assistant-web-resource-grid { margin-top: .75rem; }
+
+.edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant] .assistant-web-resource-image {
+    height: 120px;
+    min-height: 0;
+    max-height: 120px;
+    padding: 8px;
+    box-sizing: border-box;
+}
+.edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant] .assistant-web-resource-image img {
+    width: 100%;
+    height: 100%;
+    max-height: 104px;
+    min-height: 0;
+    object-fit: contain;
+}
+.edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant="docs"] {
+    grid-template-columns: 48px minmax(0, 1fr);
+}
+.edurepo-assistant-page .assistant-response .assistant-web-resource-card[data-card-variant="docs"] .assistant-web-resource-image {
+    width: 48px;
+    height: 48px;
+    padding: 6px;
+}
+
+/* Keep long answers easy to scan without adding a navigation block. */
+.edurepo-assistant-page .assistant-response > h2 { margin-top: 32px; }
+.edurepo-assistant-page .assistant-response > h3 { margin-top: 26px; }
+.edurepo-assistant-page .assistant-response > :is(ul, ol) > li + li { margin-top: 8px; }

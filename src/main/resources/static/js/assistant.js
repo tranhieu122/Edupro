@@ -3,13 +3,15 @@
 import { closeActiveRichModal, disposeAllAssistantCharts, disposeAllAssistantDiagrams, disposeAllAssistantEditors, prepareStreamingMarkdown, renderDocumentCards, renderMarkdown, renderMermaidDiagrams, updateStreamingMarkdown } from './assistant-markdown.js?v=12.7';
 import { CHAT_SCOPES, isDocumentScope, numericDocumentId, requiresDocumentSession, resolveChatScope, scopeDescription } from './assistant-scope.js';
 import { Toast } from './modules/toast.js?v=1.1';
-import { mountAssistantVoice } from './assistant-voice.js?v=22.4';
+import { cancelSpeech, toggleAnswerSpeech } from './assistant-speech.js?v=2';
+import { mountAssistantVoice } from './assistant-voice.js?v=24.13';
 import { buildFollowUpSuggestions } from './assistant-suggestions.js?v=1.3';
 import { stripMarkdownToPlainText } from './assistant-export.js?v=1.0';
 import { renderStructuredBlocks } from './assistant-mentor.js?v=10.1';
-import { insertResourceCard } from './assistant-resource-layout.js?v=11.0';
+import { insertResourceCard, decodeResourceText } from './assistant-resource-layout.js?v=11.3';
 import { extractAgentConfirmationActions, renderAgentConfirmationBar } from './assistant-roadmap-cards.js?v=12.8';
 import { classifyResponseLayout, deduplicateSources, polishNaturalOpeningText, sanitizeSafeImageUrl, sanitizeSafeUrl } from './assistant-adaptive-layout.js?v=11.0';
+import { mountSkydiveCopilot, skydiveChatHooks } from './assistant-skydive.js?v=5.17';
 
 const $ = id => document.getElementById(id);
 const base = $('main-content').dataset.base.replace(/\/$/, '');
@@ -18,6 +20,7 @@ const csrfHeader = document.querySelector('meta[name="csrf-header"]').content;
 
 let session = null, configured = false, ready = false, busy = false, sessionPage = 0, messagePage = 0;
 let voiceMode = null;
+let skydiveCopilot = null;
 let indexTimer, historyTimer, documentsTimer, generation = 0;
 let sessionListRequest = 0, messageListRequest = 0;
 let closeOpenSessionMenu = null;
@@ -33,7 +36,7 @@ let activeCancelId = null;
 let liveProcessTimer = null;
 let liveProcessStartedAt = 0;
 let liveProcessPhase = '';
-let activeSpeechButton = null;
+
 let lastUserQuestionText = '';
 let renderedConversationMessages = [];
 let closeOpenActionMenu = null;
@@ -203,42 +206,7 @@ function syncConversationToolbar() {
 }
 
 function stopSpeechIfActive() {
-    try {
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
-        }
-    } catch {}
-    if (activeSpeechButton) {
-        activeSpeechButton.classList.remove('is-active');
-        activeSpeechButton.setAttribute('aria-pressed', 'false');
-        activeSpeechButton.title = 'Đọc câu trả lời bằng giọng nói';
-        activeSpeechButton = null;
-    }
-}
-
-function toggleReadAloud(text, btn) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        notifyToast('info', 'Trình duyệt hiện không hỗ trợ đọc giọng nói.');
-        return;
-    }
-    if (activeSpeechButton === btn) {
-        stopSpeechIfActive();
-        return;
-    }
-    stopSpeechIfActive();
-    const clean = typeof stripMarkdownToPlainText === 'function'
-        ? stripMarkdownToPlainText(text)
-        : String(text || '').trim();
-    if (!clean) return;
-    const utterance = new SpeechSynthesisUtterance(clean.slice(0, 4000));
-    utterance.lang = 'vi-VN';
-    utterance.onend = () => stopSpeechIfActive();
-    utterance.onerror = () => stopSpeechIfActive();
-    activeSpeechButton = btn;
-    btn.classList.add('is-active');
-    btn.setAttribute('aria-pressed', 'true');
-    btn.title = 'Dừng đọc giọng nói';
-    window.speechSynthesis.speak(utterance);
+    if (typeof cancelSpeech === 'function') cancelSpeech();
 }
 
 const state = (text, error = false) => {
@@ -386,15 +354,17 @@ function setDocumentPickerVisibility() {
 
 async function api(path, method = 'GET', data, options = {}) {
     const headers = { Accept: 'application/json' };
+    const multipart = data instanceof FormData;
     if (method !== 'GET') {
         headers[csrfHeader] = csrf;
-        headers['Content-Type'] = 'application/json';
+        if (!multipart) headers['Content-Type'] = 'application/json';
     }
     let controller = null;
     if (options.stoppable && typeof AbortController === 'function') {
         controller = new AbortController();
         activeRequestController = controller;
     }
+    const timeoutId = controller && typeof setTimeout === 'function' ? setTimeout(() => controller.abort('timeout'), options.timeoutMs ?? 155000) : null;
     let response, result;
     try {
         response = await fetch(base + path, {
@@ -403,12 +373,19 @@ async function api(path, method = 'GET', data, options = {}) {
             credentials: 'same-origin',
             cache: 'no-store',
             signal: controller ? controller.signal : undefined,
-            body: data === undefined ? undefined : JSON.stringify(data)
+            body: data === undefined ? undefined : multipart ? data : JSON.stringify(data)
         });
         const type = response.headers.get('Content-Type') || '';
         result = type.includes('json') ? await response.json() : null;
         controller?.signal.throwIfAborted();
     } catch (error) {
+        if (controller?.signal.reason === 'timeout') {
+            const timeout = new Error('Phản hồi mất quá nhiều thời gian. Hãy thử lại sau.');
+            timeout.status = 504;
+            timeout.code = 'REQUEST_TIMEOUT';
+            timeout.retryable = true;
+            throw timeout;
+        }
         if (error?.name === 'AbortError' || controller?.signal?.aborted) {
             const cancelled = new Error('Đã dừng tạo câu trả lời.');
             cancelled.isCancelled = true;
@@ -417,6 +394,7 @@ async function api(path, method = 'GET', data, options = {}) {
         if (response) throw error;
         throw new Error('Không kết nối được máy chủ. Kiểm tra kết nối rồi thử lại.', {cause: error});
     } finally {
+        if (timeoutId !== null) clearTimeout(timeoutId);
         if (controller && activeRequestController === controller) {
             activeRequestController = null;
         }
@@ -486,46 +464,61 @@ async function streamGlobalChat(data, onStatus, onDelta) {
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
     let finalAnswer = null;
+    let streamedText = '';
+
+    function processBlock(block) {
+        if (!block || !block.trim()) return;
+        let eventName = 'message';
+        const dataLines = [];
+        for (const line of block.split(/\r?\n/)) {
+            if (line.startsWith(':')) continue;
+            if (line.startsWith('event:')) eventName = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+        }
+        if (!dataLines.length) return;
+        let payload;
+        try {
+            payload = JSON.parse(dataLines.join('\n'));
+        } catch {
+            return;
+        }
+        if (eventName === 'started') {
+            onStatus?.({ stage: 'STARTED', message: 'Đang kết nối luồng phản hồi AI…', sourceCount: 0 });
+        } else if (eventName === 'status') {
+            onStatus?.(payload);
+        } else if (eventName === 'delta') {
+            const chunk = payload.delta || '';
+            if (chunk) streamedText += chunk;
+            onDelta?.(chunk);
+        } else if (eventName === 'done' || eventName === 'completed') {
+            finalAnswer = payload;
+        } else if (eventName === 'cancelled') {
+            const cancelled = new Error(payload.message || 'Đã dừng tạo câu trả lời.');
+            cancelled.isCancelled = true;
+            throw cancelled;
+        } else if (eventName === 'error') {
+            const err = new Error(payload.message || 'Không xử lý được yêu cầu.');
+            err.code = payload.code || 'STREAM_ERROR';
+            throw err;
+        }
+    }
 
     try {
         while (true) {
             const { value, done } = await reader.read();
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
-            let sep;
-            while ((sep = buffer.indexOf('\n\n')) >= 0) {
-                const block = buffer.slice(0, sep);
-                buffer = buffer.slice(sep + 2);
-                let eventName = 'message';
-                const dataLines = [];
-                for (const line of block.split(/\r?\n/)) {
-                    if (line.startsWith('event:')) eventName = line.slice(6).trim();
-                    else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
-                }
-                if (!dataLines.length) continue;
-                let payload;
-                try {
-                    payload = JSON.parse(dataLines.join('\n'));
-                } catch {
-                    continue;
-                }
-                if (eventName === 'started') {
-                    onStatus?.({ stage: 'STARTED', message: 'Đang kết nối luồng phản hồi AI…', sourceCount: 0 });
-                } else if (eventName === 'status') {
-                    onStatus?.(payload);
-                } else if (eventName === 'delta') {
-                    onDelta?.(payload.delta || '');
-                } else if (eventName === 'done' || eventName === 'completed') {
-                    finalAnswer = payload;
-                } else if (eventName === 'cancelled') {
-                    const cancelled = new Error(payload.message || 'Đã dừng tạo câu trả lời.');
-                    cancelled.isCancelled = true;
-                    throw cancelled;
-                } else if (eventName === 'error') {
-                    const err = new Error(payload.message || 'Không xử lý được yêu cầu.');
-                    err.code = payload.code || 'STREAM_ERROR';
-                    throw err;
-                }
+            let separator;
+            while ((separator = /\r?\n\r?\n/.exec(buffer))) {
+                const block = buffer.slice(0, separator.index);
+                buffer = buffer.slice(separator.index + separator[0].length);
+                processBlock(block);
+            }
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) {
+            for (const tailBlock of buffer.split(/\r?\n\r?\n/)) {
+                processBlock(tailBlock);
             }
         }
     } catch (error) {
@@ -541,6 +534,31 @@ async function streamGlobalChat(data, onStatus, onDelta) {
         }
     }
     if (!finalAnswer) {
+        if (streamedText.trim().length >= 80) {
+            return {
+                answer: streamedText.trim(),
+                message: streamedText.trim(),
+                status: 'ANSWER',
+                sources: [],
+                documents: [],
+                code: 'STREAM_RECOVERED',
+                scope: 'GLOBAL'
+            };
+        }
+        // Stream dropped before producing an answer (e.g. proxy idle cut); fall back cleanly to JSON endpoint once.
+        const fallbackResp = await fetch(base + '/api/assistant/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', [csrfHeader]: csrf, Accept: 'application/json' },
+            credentials: 'same-origin',
+            cache: 'no-store',
+            body: JSON.stringify(data)
+        }).catch(() => null);
+        if (fallbackResp?.ok) {
+            const fallbackJson = await fallbackResp.json().catch(() => null);
+            if (fallbackJson && (fallbackJson.answer || fallbackJson.message)) {
+                return fallbackJson;
+            }
+        }
         throw new Error('Luồng phản hồi kết thúc trước khi hoàn tất.');
     }
     return finalAnswer;
@@ -764,6 +782,7 @@ async function renameSession(id, currentTitle) {
 async function deleteSession(id) {
     if (busy || !confirm('Xóa hội thoại này và các tin nhắn?')) return;
     await api('/api/assistant/sessions/' + id, 'DELETE');
+    saveComposerDraft('', id);
     if (session?.id === id) $('new-session').click();
     await loadSessions();
     Toast.success('Đã xóa cuộc trò chuyện.');
@@ -829,6 +848,7 @@ async function selectSession(id, expectedDocumentId = null, duringSend = false) 
         throw new Error('Phiên hỏi đáp không thuộc tài liệu đã chọn.');
     }
     session = selected;
+    if (!duringSend) restoreComposerDraft();
     rememberSession(selected.id);
     currentDocumentId = selected.scopeType === 'GLOBAL_CORPUS' ? null : numericDocumentId(selected.documentId);
     setDocumentPickerVisibility(false);
@@ -1430,7 +1450,7 @@ function appendMessageActions(article, message) {
         speakBtn.setAttribute('aria-label', 'Đọc bằng giọng nói');
         speakBtn.setAttribute('aria-pressed', 'false');
         speakBtn.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg><span>Đọc</span>';
-        speakBtn.addEventListener('click', () => toggleReadAloud(message.content, speakBtn));
+        speakBtn.addEventListener('click', () => toggleAnswerSpeech(message.content, speakBtn, msg => notifyToast('info', msg)));
         actions.append(speakBtn);
     }
 
@@ -1945,7 +1965,7 @@ function renderWebResourceCards(body, content) {
             card.target = '_blank';
             card.rel = 'noopener noreferrer';
         }
-        card.title = `${resource.title} (${resource.domain})`;
+        card.title = `${decodeResourceText(resource.title)} (${resource.domain})`;
         const preview = document.createElement('span');
         preview.className = 'assistant-web-resource-image is-img-loading';
         if (resource.internal) preview.classList.add('assistant-web-resource-internal');
@@ -2067,7 +2087,7 @@ function renderWebResourceCards(body, content) {
 
         const title = document.createElement('strong');
         title.className = 'assistant-web-resource-title';
-        title.textContent = resource.title;
+        title.textContent = decodeResourceText(resource.title);
         contentCol.append(title);
 
         const subtitleParts = [];
@@ -2178,17 +2198,13 @@ function renderWebResourceCards(body, content) {
         const section = document.createElement('section');
         section.className = 'assistant-web-resources';
         section.setAttribute('aria-label', 'Tài liệu và khóa học đề xuất');
-        if (internalList.children.length) {
-            applySmartGridMetadata(internalList);
-            const h = document.createElement('h4');
-            h.textContent = 'Học liệu trong EduRepo';
-            section.append(h, internalList);
-        }
-        if (webList.children.length) {
-            applySmartGridMetadata(webList);
-            const h = document.createElement('h4');
-            h.textContent = 'Tài liệu tìm thấy trên Internet';
-            section.append(h, webList);
+        const h = document.createElement('h4');
+        h.textContent = 'Tài liệu tham khảo';
+        section.append(h);
+        for (const list of [internalList, webList]) {
+            if (!list.children.length) continue;
+            applySmartGridMetadata(list);
+            section.append(list);
         }
         body.append(section);
     } else {
@@ -2600,17 +2616,26 @@ async function loadMessages(reset = true, preserveReading = false) {
 }
 
 function clearComposerInput() {
+    saveComposerDraft('');
     const q = $('question');
     if (q) {
         q.value = '';
-        q.style.height = '24px';
+        q.style.setProperty('height', '24px', 'important');
+        q.scrollTop = 0;
     }
     const box = document.querySelector('.edurepo-capsule-input-box');
+    const expandBtn = $('composer-expand-btn');
     if (box) {
-        box.classList?.remove?.('is-multiline');
+        box.classList?.remove?.('is-multiline', 'is-expanded', 'can-expand', 'has-scroll-top', 'is-scrollable');
         box.style.removeProperty('border-radius');
         box.style.removeProperty('height');
         box.style.removeProperty('max-height');
+    }
+    if (expandBtn) {
+        expandBtn.hidden = true;
+        expandBtn.setAttribute('aria-pressed', 'false');
+        expandBtn.title = 'Mở rộng khung nhập';
+        expandBtn.setAttribute('aria-label', 'Mở rộng khung nhập');
     }
     updateSendBtnState();
 }
@@ -2656,11 +2681,11 @@ function formatBytes(bytes) {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
-function setPendingImage(file) {
-    if (!file || !file.type || !file.type.startsWith('image/')) return;
+function setPendingImage(file, { focus = true } = {}) {
+    if (!file || !file.type || !file.type.startsWith('image/')) return false;
     if (file.size > 10 * 1024 * 1024) {
         state('Ảnh vượt quá giới hạn 10 MB. Vui lòng chọn ảnh nhỏ hơn.', true);
-        return;
+        return false;
     }
     if (pendingImageUrl) URL.revokeObjectURL(pendingImageUrl);
     pendingImageFile = file;
@@ -2669,9 +2694,10 @@ function setPendingImage(file) {
     const thumb = $('pasted-image-thumb');
     if (thumb) thumb.src = pendingImageUrl;
     if (chip) chip.hidden = false;
-    state('Đã dán ảnh. Nhấn Enter để AI đọc câu hỏi trong ảnh và trả lời.');
-    $('question')?.focus();
+    state(focus ? 'Đã dán ảnh. Nhấn Enter để AI đọc câu hỏi trong ảnh và trả lời.' : 'Đã chọn ảnh cho câu hỏi.');
+    if (focus) $('question')?.focus();
     updateSendBtnState();
+    return true;
 }
 
 function clearPendingImage(revoke = true) {
@@ -2766,8 +2792,6 @@ async function sendQuestion(question, clientMessageId) {
         $('messages').append(loadingMsg);
         if (followQuestion) scrollToLatest(true);
 
-        const imageController = new AbortController();
-        activeRequestController = imageController;
         try {
             const formData = new FormData();
             formData.append('image', imageFile, imageFile.name || 'screenshot.png');
@@ -2776,27 +2800,16 @@ async function sendQuestion(question, clientMessageId) {
             if (activeGlobalSessionId) formData.append('sessionId', activeGlobalSessionId);
             if (clientMessageId) formData.append('clientMessageId', clientMessageId);
 
-            const headers = { Accept: 'application/json' };
-            headers[csrfHeader] = csrf;
-            const response = await fetch(base + '/api/assistant/chat/image', {
-                method: 'POST',
-                headers,
-                credentials: 'same-origin',
-                signal: imageController.signal,
-                body: formData
-            });
-            const contentType = response.headers.get('Content-Type') || '';
-            const answer = contentType.includes('json') ? await response.json() : null;
-            if (!response.ok || response.redirected) {
-                const msg = response.status === 401 || response.redirected
-                    ? 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'
-                    : (answer?.detail || answer?.message || 'Không thể phân tích hình ảnh (' + response.status + ').');
-                throw new Error(msg);
-            }
+            const answer = await api('/api/assistant/chat/image', 'POST', formData, { stoppable: true });
+            if (!answer?.answer) throw new Error('Không nhận được câu trả lời cho ảnh. Hãy thử lại.');
 
             const followAnswer = isNearBottom($('messages'));
             loadingMsg.remove();
             if (answer.sessionId) {
+                if (session?.id !== answer.sessionId) {
+                    saveComposerDraft('');
+                    saveComposerDraft($('question').value, answer.sessionId);
+                }
                 session = {
                     id: answer.sessionId,
                     documentId: 0,
@@ -2808,6 +2821,7 @@ async function sendQuestion(question, clientMessageId) {
                 rememberSession(answer.sessionId);
                 controls();
             }
+            document.dispatchEvent(new CustomEvent('edurepo:voice-answer', { detail: { scope: 'workspace', text: answer.answer } }));
             renderMessage({
                 role: 'ASSISTANT',
                 content: answer.answer,
@@ -2817,7 +2831,6 @@ async function sendQuestion(question, clientMessageId) {
                 documents: [],
                 scope: answer.scope || CHAT_SCOPES.GLOBAL
             }, $('messages'));
-            document.dispatchEvent(new CustomEvent('edurepo:voice-answer', { detail: { scope: 'workspace', text: answer.answer } }));
             resetComposerIfEmpty();
             updateSendBtnState();
             state('Đã phân tích ảnh và trả lời xong.');
@@ -2825,24 +2838,26 @@ async function sendQuestion(question, clientMessageId) {
             if (followAnswer) scrollToLatest(true);
         } catch (error) {
             loadingMsg.remove();
-            if (imageController.signal.aborted) {
+            if (error?.isCancelled) {
                 renderMessage({ role: 'ASSISTANT', content: '_Đã dừng đọc hình ảnh._',
                     status: 'INCOMPLETE', showFollowUps: false }, $('messages'));
                 return;
             }
             userArticle.remove();
             // Khôi phục lại ảnh vừa dán để người dùng gửi lại dễ dàng
-            pendingImageFile = imageFile;
-            pendingImageUrl = previewUrl;
-            const chip = $('pasted-image-chip');
-            const thumb = $('pasted-image-thumb');
-            if (thumb) thumb.src = previewUrl;
-            if (chip) chip.hidden = false;
+            if (!pendingImageFile) {
+                pendingImageFile = imageFile;
+                pendingImageUrl = previewUrl;
+                const chip = $('pasted-image-chip');
+                const thumb = $('pasted-image-thumb');
+                if (thumb) thumb.src = previewUrl;
+                if (chip) chip.hidden = false;
+            } else {
+                URL.revokeObjectURL(previewUrl);
+            }
             showError(error);
             restoreQuestionIfEmpty(question);
             updateSendBtnState();
-        } finally {
-            if (activeRequestController === imageController) activeRequestController = null;
         }
         return;
     }
@@ -2888,9 +2903,6 @@ async function sendQuestion(question, clientMessageId) {
             const botMsg = { role: 'MODEL', content: answer.answer, status: answer.status,
                 scope: answer.scope || CHAT_SCOPES.PRIVATE_FILE, privateFileName, questionText: question, showFollowUps: true };
             renderedConversationMessages.push({ role: 'USER', content: question }, botMsg);
-            renderMessage(botMsg, $('messages'));
-            syncConversationToolbar();
-            finishLiveProcess(answer.status !== 'ERROR');
             if (answer.status !== 'ERROR') {
                 document.dispatchEvent(new CustomEvent('edurepo:voice-answer', {
                     detail: { scope: 'workspace', text: answer.answer, messageId: answer.id || clientMessageId }
@@ -2900,6 +2912,9 @@ async function sendQuestion(question, clientMessageId) {
                     detail: { scope: 'workspace', code: answer.code || 'AI_ERROR', message: answer.answer || 'Không xử lý được yêu cầu.' }
                 }));
             }
+            renderMessage(botMsg, $('messages'));
+            syncConversationToolbar();
+            finishLiveProcess(answer.status !== 'ERROR');
             resetComposerIfEmpty();
             updateSendBtnState();
             if (answer.autoPublished) {
@@ -3011,6 +3026,10 @@ async function sendQuestion(question, clientMessageId) {
             const followAnswer = isNearBottom($('messages'));
             loadingMsg.remove();
             if (answer.sessionId) {
+                if (session?.id !== answer.sessionId) {
+                    saveComposerDraft('');
+                    saveComposerDraft($('question').value, answer.sessionId);
+                }
                 session = {
                     id: answer.sessionId,
                     documentId: 0,
@@ -3051,9 +3070,6 @@ async function sendQuestion(question, clientMessageId) {
                 }
             }
             renderedConversationMessages.push({ role: 'USER', content: question }, botMsg);
-            renderMessage(botMsg, $('messages'));
-            syncConversationToolbar();
-            finishLiveProcess(answer.status !== 'ERROR');
             if (answer.status !== 'ERROR') {
                 document.dispatchEvent(new CustomEvent('edurepo:voice-answer', {
                     detail: { scope: 'workspace', text: answer.answer, messageId: answer.id || clientMessageId }
@@ -3063,6 +3079,9 @@ async function sendQuestion(question, clientMessageId) {
                     detail: { scope: 'workspace', code: answer.code || 'AI_ERROR', message: answer.answer || 'Không xử lý được yêu cầu.' }
                 }));
             }
+            renderMessage(botMsg, $('messages'));
+            syncConversationToolbar();
+            finishLiveProcess(answer.status !== 'ERROR');
             resetComposerIfEmpty();
             updateSendBtnState();
             if (answer.status === 'ERROR') restoreQuestionIfEmpty(question);
@@ -3143,8 +3162,10 @@ async function sendQuestion(question, clientMessageId) {
     }, 1500);
 
     const retry = button('Kiểm tra / thử lại lượt hỏi', () => {
+        if (busy) return;
         retry.remove();
-        send(question, clientMessageId);
+        if (currentGen !== generation || session?.id !== currentSession) return;
+        send(question, clientMessageId).catch(showError);
     });
     try {
         if ($('welcome')) $('welcome').hidden = true;
@@ -3157,8 +3178,6 @@ async function sendQuestion(question, clientMessageId) {
         } else {
             resetComposerIfEmpty();
             updateSendBtnState();
-            await loadMessages(true, true);
-            finishLiveProcess(answer.status !== 'FAILED');
             if (answer.status === 'COMPLETED') {
                 document.dispatchEvent(new CustomEvent('edurepo:voice-answer', {
                     detail: { scope: 'workspace', text: answer.answer, messageId: answer.id || clientMessageId }
@@ -3168,6 +3187,8 @@ async function sendQuestion(question, clientMessageId) {
                     detail: { scope: 'workspace', code: answer.code || 'AI_FAILED', message: answer.answer || 'Không xử lý được câu hỏi.' }
                 }));
             }
+            await loadMessages(true, true);
+            finishLiveProcess(answer.status !== 'FAILED');
             if (answer.status === 'FAILED') restoreQuestionIfEmpty(question);
             state(answer.status === 'FAILED' ? answer.answer : 'Đã trả lời. Chọn trích dẫn để xem nguồn.', answer.status === 'FAILED');
         }
@@ -3260,39 +3281,27 @@ document.addEventListener('click', () => {
     closeOpenActionMenu?.();
 });
 
-const DRAFT_STORAGE_PREFIX = 'edurepo_assistant_draft:';
-let draftSaveTimer = null;
-
-function draftKey() {
-    return DRAFT_STORAGE_PREFIX + (typeof activeSessionId === 'string' && activeSessionId ? activeSessionId : 'new');
+const draftOwner = $('main-content')?.dataset.draftOwner;
+function draftKey(id = session?.id) {
+    return 'edurepo_assistant_draft:' + draftOwner + ':' + (id ?? 'new');
 }
 
-function saveComposerDraft(val) {
+function saveComposerDraft(value, id = session?.id) {
+    if (!draftOwner) return;
     try {
-        const clean = String(val || '');
-        if (!clean.trim()) {
-            localStorage.removeItem(draftKey());
-        } else {
-            localStorage.setItem(draftKey(), clean.slice(0, 2000));
-        }
-    } catch (_) { /* ignore storage quota/privacy errors */ }
-}
-
-function clearComposerDraft() {
-    if (draftSaveTimer) { clearTimeout(draftSaveTimer); draftSaveTimer = null; }
-    try { localStorage.removeItem(draftKey()); } catch (_) {}
+        if (value.trim()) sessionStorage.setItem(draftKey(id), value.slice(0, 2000));
+        else sessionStorage.removeItem(draftKey(id));
+    } catch (_) { /* Storage may be unavailable in private browsing. */ }
 }
 
 function restoreComposerDraft() {
     const q = $('question');
-    if (!q || q.value.trim()) return;
-    try {
-        const saved = localStorage.getItem(draftKey());
-        if (saved && saved.trim()) {
-            q.value = saved;
-            q.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-    } catch (_) {}
+    if (!q) return;
+    q.value = '';
+    if (draftOwner && (!session || session.accessible)) {
+        try { q.value = sessionStorage.getItem(draftKey()) || ''; } catch (_) {}
+    }
+    q.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 $('question-form')?.addEventListener('submit', event => {
@@ -3306,8 +3315,13 @@ $('question-form')?.addEventListener('submit', event => {
         return;
     }
     const q = $('question').value.trim();
+    if (/^\/skydive\b/i.test(q)) {
+        const cmd = q.replace(/^\/skydive\s*/i, '').trim();
+        clearComposerInput();
+        skydiveCopilot?.openSheet(cmd);
+        return;
+    }
     if (q || pendingImageFile) {
-        clearComposerDraft();
         send(q).catch(showError);
     }
 });
@@ -3318,19 +3332,31 @@ if (typeof mountAssistantVoice === 'function') {
         textarea: $('question'),
         form: $('question-form'),
         scope: 'workspace',
-        autoSendOnSilence: true,
+        canSubmit: () => !busy && !privateFileBlockReason(),
+        onAvailabilityChange: available => {
+            $('send-question')?.toggleAttribute('data-no-voice', !available);
+        },
         getLatestAnswer: () => {
             const answers = $('messages')?.querySelectorAll(
                 'article.assistant-message[data-role="ASSISTANT"] .assistant-msg-body, article.assistant-message[data-role="MODEL"] .assistant-msg-body'
             );
             return answers?.length ? answers[answers.length - 1].textContent || '' : '';
         },
+        getPendingImage: () => pendingImageUrl,
+        attachImage: file => setPendingImage(file, { focus: false }),
+        removePendingImage: () => clearPendingImage(true),
         getConversationHistory: () => renderedConversationMessages.map((m, idx) => ({
             id: m.id || `hist-${idx}`,
             role: m.role,
             content: m.content || ''
         })),
         cancelActiveRequest: () => stopActiveGeneration()
+    });
+}
+const skydiveButton = $('open-skydive');
+if (skydiveButton) {
+    skydiveButton.addEventListener('click', () => {
+        skydiveCopilot?.toggleSheet?.();
     });
 }
 
@@ -3347,21 +3373,91 @@ $('question')?.addEventListener('keydown', event => {
     }
 });
 
-$('question')?.addEventListener('input', () => {
+function syncComposerScrollState() {
     const q = $('question');
     const box = document.querySelector('.edurepo-capsule-input-box');
-    q.style.height = 'auto';
-    const newHeight = Math.min(q.scrollHeight, 200);
-    q.style.height = (newHeight > 24 ? newHeight : 24) + 'px';
-    if (box) {
-        box.classList?.toggle?.('is-multiline', newHeight > 34);
+    if (!q || !box) return;
+    box.classList?.toggle?.('has-scroll-top', q.scrollTop > 6);
+}
+
+function syncComposerSize() {
+    const q = $('question');
+    const box = document.querySelector('.edurepo-capsule-input-box');
+    const expandBtn = $('composer-expand-btn');
+    if (!q) return;
+
+    const val = q.value || '';
+    const hasNewline = val.includes('\n');
+    const isExpanded = Boolean(box?.classList?.contains('is-expanded'));
+
+    if (!val.length) {
+        q.style.setProperty('height', '24px', 'important');
+        q.scrollTop = 0;
+        if (box) box.classList?.remove?.('is-multiline', 'is-expanded', 'can-expand', 'has-scroll-top', 'is-scrollable');
+        if (expandBtn) {
+            expandBtn.hidden = true;
+            expandBtn.setAttribute('aria-pressed', 'false');
+            expandBtn.title = 'Mở rộng khung nhập';
+            expandBtn.setAttribute('aria-label', 'Mở rộng khung nhập');
+        }
+        return;
     }
-    updateSendBtnState();
-    if (draftSaveTimer) clearTimeout(draftSaveTimer);
-    draftSaveTimer = setTimeout(() => saveComposerDraft(q.value), 180);
+
+    q.style.setProperty('height', 'auto', 'important');
+    const rawHeight = q.scrollHeight;
+    const isMultiline = hasNewline || rawHeight > 38;
+    if (box) box.classList?.toggle?.('is-multiline', isMultiline);
+
+    // Re-measure after switching between single-row pill and full-width multiline grid
+    q.style.setProperty('height', 'auto', 'important');
+    const naturalHeight = q.scrollHeight;
+    const maxHeight = isExpanded
+        ? Math.min(Math.round(window.innerHeight * 0.5), 480)
+        : 256;
+    const targetHeight = Math.max(isMultiline ? 56 : 24, Math.min(naturalHeight, maxHeight));
+    q.style.setProperty('height', targetHeight + 'px', 'important');
+    if (box) box.classList?.toggle?.('is-scrollable', naturalHeight > maxHeight + 2);
+
+    const canExpand = isExpanded || naturalHeight >= 110 || (val.match(/\n/g) || []).length >= 3;
+    if (box) {
+        box.classList?.toggle?.('can-expand', canExpand);
+        if (!canExpand) box.classList?.remove?.('is-expanded');
+    }
+    if (expandBtn) {
+        expandBtn.hidden = !canExpand;
+        const pressed = Boolean(box?.classList?.contains('is-expanded'));
+        expandBtn.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        expandBtn.title = pressed ? 'Thu gọn khung nhập' : 'Mở rộng khung nhập';
+        expandBtn.setAttribute('aria-label', pressed ? 'Thu gọn khung nhập' : 'Mở rộng khung nhập');
+    }
+    syncComposerScrollState();
+}
+
+$('composer-expand-btn')?.addEventListener('click', () => {
+    const box = document.querySelector('.edurepo-capsule-input-box');
+    if (!box) return;
+    box.classList.toggle('is-expanded');
+    syncComposerSize();
+    $('question')?.focus();
 });
 
-restoreComposerDraft();
+$('question')?.addEventListener('scroll', syncComposerScrollState, { passive: true });
+$('question')?.addEventListener('paste', () => {
+    requestAnimationFrame(() => {
+        syncComposerSize();
+        updateSendBtnState();
+    });
+});
+
+$('question')?.addEventListener('input', () => {
+    const q = $('question');
+    syncComposerSize();
+    updateSendBtnState();
+    saveComposerDraft(q.value);
+});
+
+const draftParams = new URLSearchParams(location.search);
+if (!draftParams.get('sessionId') && !draftParams.get('documentId')) restoreComposerDraft();
 
 document.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key || '').toLowerCase() === 'o') {
@@ -3377,6 +3473,7 @@ $('new-session')?.addEventListener('click', () => {
     rememberSession();
     generation++;
     session = null;
+    restoreComposerDraft();
     currentDocumentId = null;
     ready = false;
     clearPrivateFile();
@@ -3421,6 +3518,7 @@ $('clear-scope-btn')?.addEventListener('click', () => {
     generation++;
     clearTimeout(indexTimer);
     session = null;
+    restoreComposerDraft();
     currentDocumentId = null;
     ready = false;
     clearPrivateFile();
@@ -3607,8 +3705,7 @@ document.querySelectorAll('.edurepo-sugg-chip').forEach(btn => {
         const qInput = $('question');
         if (qInput) {
             qInput.value = promptText;
-            qInput.style.height = 'auto';
-            qInput.style.height = Math.min(qInput.scrollHeight, 120) + 'px';
+            syncComposerSize();
             qInput.focus();
             updateSendBtnState();
             if (btn.dataset.autoSend === 'true') {
@@ -4830,7 +4927,10 @@ function resolveTimeOfDayGreeting(now = new Date(), fullName = '') {
         subLine = 'Hỏi nhanh về học liệu, kiến thức chuyên ngành hoặc bài tập.';
     }
     const cleanName = String(fullName || '').trim();
-    const shortName = cleanName ? cleanName.split(/\s+/).pop() : '';
+    const rawShortName = cleanName ? cleanName.split(/\s+/).pop() : '';
+    const shortName = rawShortName && rawShortName === rawShortName.toUpperCase() && rawShortName.length > 2
+        ? rawShortName.charAt(0).toUpperCase() + rawShortName.slice(1).toLowerCase()
+        : rawShortName;
     const greeting = shortName ? `${periodGreeting}, ${shortName}` : periodGreeting;
     return { periodKey, greeting, prompt: promptLine, sub: subLine };
 }
@@ -4884,6 +4984,36 @@ function updateWelcomeGreeting() {
 }
 
 updateWelcomeGreeting();
+
+if (typeof mountSkydiveCopilot === 'function') {
+    skydiveCopilot = mountSkydiveCopilot({
+        priority: 10,
+        ...skydiveChatHooks({
+            form: $('question-form'), textarea: $('question'), getVoice: () => voiceMode,
+            blocked: () => busy ? 'AI đang trả lời câu trước. Hãy đợi một chút.'
+                : pendingImageFile ? 'Bạn có ảnh chờ gửi. Hãy gửi hoặc gỡ ảnh trong khung chat trước.'
+                : privateFileBlockReason()
+        }),
+        getCsrf: () => ({ token: csrf, header: csrfHeader }),
+        onAttachImage: (file) => setPendingImage(file, { focus: true }),
+        onInsertReport: (reportMd) => {
+            const qInput = $('question');
+            if (!qInput) return;
+            qInput.value = `Đây là báo cáo kiểm tra giao diện từ EduRepo Skydive, hãy phân tích và đề xuất cải thiện:\n\n${reportMd}`;
+            syncComposerSize();
+            updateSendBtnState();
+            qInput.focus();
+        }
+    });
+    const topbar = document.querySelector('.edurepo-chat-topbar');
+    if (topbar && !topbar.querySelector('.skydive-trigger-btn')) {
+        const rightWrap = document.createElement('div');
+        rightWrap.className = 'edurepo-chat-topbar-right';
+        rightWrap.style.marginLeft = 'auto';
+        rightWrap.append(skydiveCopilot.createTriggerButton({ compact: false }));
+        topbar.append(rightWrap);
+    }
+}
 
 // Document Detail Panel (UI/UX 11.0 — đóng theo yêu cầu bằng nút hoặc phím Escape)
 $('close-doc-detail')?.addEventListener('click', closeDocumentDetailPanel);

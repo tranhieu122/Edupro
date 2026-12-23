@@ -73,6 +73,10 @@ final class AdaptiveWebSearchRouter {
             strategy = SearchStrategy.BALANCED_SEARCH;
             reason = "LEARNING_ROADMAP";
             recommendedMaxQueries = Math.clamp(Math.min(props.getRoadmapMaxQueries(), props.getBalanced().getMaxQueries()), 1, 3);
+        } else if (ResearchIntent.isCourseLookup(question)) {
+            strategy = SearchStrategy.FAST_SEARCH;
+            reason = "DIRECT_COURSE_LOOKUP";
+            recommendedMaxQueries = 1;
         } else if (isBookOrCourse) {
             strategy = SearchStrategy.BALANCED_SEARCH;
             reason = "BOOK_COURSE_ADVISORY";

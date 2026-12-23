@@ -65,6 +65,17 @@ public class AssistantApiController {
     private final AdminAssistantQueryService adminInventoryService;
     private final AssistantVisionService visionService;
     private final AssistantRequestCancellation cancellation = new AssistantRequestCancellation();
+    private final java.util.concurrent.ScheduledExecutorService sseHeartbeatExecutor =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "edurepo-sse-heartbeat");
+                t.setDaemon(true);
+                return t;
+            });
+
+    @jakarta.annotation.PreDestroy
+    public void shutdownSseHeartbeat() {
+        sseHeartbeatExecutor.shutdownNow();
+    }
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private WebSearchResilience webSearchResilience;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -73,6 +84,10 @@ public class AssistantApiController {
     private com.hieu.edurepo.assistant.agent.AgentToolRegistry agentToolRegistry;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.hieu.edurepo.assistant.learning.FeedbackLearningService feedbackLearningService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.skydive.SkydiveCopilotService skydiveCopilotService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hieu.edurepo.assistant.skydive.SkydiveIntentReasoningService skydiveIntentReasoningService;
     private com.hieu.edurepo.assistant.retrieval.EmbeddingService embeddingService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -352,14 +367,56 @@ public class AssistantApiController {
     @PostMapping(value = "/api/assistant/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter chatStream(@AuthenticationPrincipal CustomUserPrincipal p, @RequestBody @Valid Ask request) {
         long userId = owner(p);
-        SseEmitter emitter = new SseEmitter(120_000L);
+        SseEmitter emitter = new SseEmitter(180_000L);
         AtomicBoolean closed = new AtomicBoolean(false);
-        emitter.onCompletion(() -> closed.set(true));
-        emitter.onTimeout(() -> {
+        Object emitterLock = new Object();
+        java.util.concurrent.atomic.AtomicReference<java.util.concurrent.ScheduledFuture<?>> heartbeatRef =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Runnable stopHeartbeat = () -> {
+            var fut = heartbeatRef.getAndSet(null);
+            if (fut != null) fut.cancel(false);
+        };
+        emitter.onCompletion(() -> {
             closed.set(true);
-            emitter.complete();
+            stopHeartbeat.run();
         });
-        emitter.onError(ex -> closed.set(true));
+        emitter.onTimeout(() -> {
+            stopHeartbeat.run();
+            synchronized (emitterLock) {
+                if (closed.compareAndSet(false, true)) {
+                    try {
+                        emitter.send(SseEmitter.event().name("error")
+                                .data(Map.of("code", "STREAM_TIMEOUT",
+                                        "message", "Phản hồi AI mất nhiều thời gian hơn dự kiến. Vui lòng thử lại.")));
+                    } catch (IOException | IllegalStateException ignored) {
+                    }
+                    try {
+                        emitter.complete();
+                    } catch (IllegalStateException ignored) {
+                    }
+                }
+            }
+        });
+        emitter.onError(ex -> {
+            closed.set(true);
+            stopHeartbeat.run();
+        });
+
+        heartbeatRef.set(sseHeartbeatExecutor.scheduleAtFixedRate(() -> {
+            if (closed.get()) {
+                stopHeartbeat.run();
+                return;
+            }
+            synchronized (emitterLock) {
+                if (closed.get()) return;
+                try {
+                    emitter.send(SseEmitter.event().comment("keepalive"));
+                } catch (Exception e) {
+                    closed.set(true);
+                    stopHeartbeat.run();
+                }
+            }
+        }, 10L, 10L, java.util.concurrent.TimeUnit.SECONDS));
 
         SecurityContext capturedContext = SecurityContextHolder.getContext();
         Authentication auth = capturedContext.getAuthentication();
@@ -370,39 +427,44 @@ public class AssistantApiController {
             long streamStartedNanos = System.nanoTime();
             java.util.concurrent.atomic.AtomicLong firstDeltaNanos = new java.util.concurrent.atomic.AtomicLong(0L);
             try {
-                if (!closed.get()) {
-                    try {
-                        emitter.send(SseEmitter.event().name("started")
-                                .data(Map.of(
-                                        "requestId", request.clientMessageId() != null ? request.clientMessageId() : "",
-                                        "timestamp", java.time.Instant.now().toString())));
-                    } catch (IOException e) {
-                        closed.set(true);
+                synchronized (emitterLock) {
+                    if (!closed.get()) {
+                        try {
+                            emitter.send(SseEmitter.event().name("started")
+                                    .data(Map.of(
+                                            "requestId", request.clientMessageId() != null ? request.clientMessageId() : "",
+                                            "timestamp", java.time.Instant.now().toString())));
+                        } catch (IOException | IllegalStateException e) {
+                            closed.set(true);
+                        }
                     }
                 }
                 AdminWebResearchService.StreamListener listener = new AdminWebResearchService.StreamListener() {
                     @Override
                     public void onStage(String stage, String message, int sourceCount) {
-                        if (closed.get())
-                            return;
-                        try {
-                            emitter.send(SseEmitter.event().name("status")
-                                    .data(Map.of("stage", stage, "message", message, "sourceCount", sourceCount)));
-                        } catch (IOException e) {
-                            closed.set(true);
+                        synchronized (emitterLock) {
+                            if (closed.get()) return;
+                            try {
+                                emitter.send(SseEmitter.event().name("status")
+                                        .data(Map.of("stage", stage, "message", message, "sourceCount", sourceCount)));
+                            } catch (Exception e) {
+                                closed.set(true);
+                            }
                         }
                     }
 
                     @Override
                     public void onDelta(String textChunk) {
-                        if (closed.get() || textChunk == null || textChunk.isEmpty())
-                            return;
-                        firstDeltaNanos.compareAndSet(0L, System.nanoTime());
-                        try {
-                            emitter.send(SseEmitter.event().name("delta")
-                                    .data(Map.of("delta", textChunk)));
-                        } catch (IOException e) {
-                            closed.set(true);
+                        if (textChunk == null || textChunk.isEmpty()) return;
+                        synchronized (emitterLock) {
+                            if (closed.get()) return;
+                            firstDeltaNanos.compareAndSet(0L, System.nanoTime());
+                            try {
+                                emitter.send(SseEmitter.event().name("delta")
+                                        .data(Map.of("delta", textChunk)));
+                            } catch (Exception e) {
+                                closed.set(true);
+                            }
                         }
                     }
 
@@ -413,64 +475,82 @@ public class AssistantApiController {
                 };
                 GlobalAnswer answer = cancellation.run(userId, request.clientMessageId(),
                         () -> globalChat.askStreaming(userId, request, listener));
-                if (!closed.get()) {
-                    long totalLatencyMs = java.util.concurrent.TimeUnit.NANOSECONDS
-                            .toMillis(System.nanoTime() - streamStartedNanos);
-                    long firstNanos = firstDeltaNanos.get();
-                    long ttftMs = firstNanos > 0L
-                            ? java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(firstNanos - streamStartedNanos)
-                            : totalLatencyMs;
-                    if (answer.sources() != null && !answer.sources().isEmpty()) {
-                        emitter.send(SseEmitter.event().name("citation").data(answer.sources()));
+                stopHeartbeat.run();
+                synchronized (emitterLock) {
+                    if (!closed.get()) {
+                        long totalLatencyMs = java.util.concurrent.TimeUnit.NANOSECONDS
+                                .toMillis(System.nanoTime() - streamStartedNanos);
+                        long firstNanos = firstDeltaNanos.get();
+                        long ttftMs = firstNanos > 0L
+                                ? java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(firstNanos - streamStartedNanos)
+                                : totalLatencyMs;
+                        if (answer.sources() != null && !answer.sources().isEmpty()) {
+                            emitter.send(SseEmitter.event().name("citation").data(answer.sources()));
+                        }
+                        emitter.send(SseEmitter.event().name("metadata").data(Map.of(
+                                "provider", answer.provider() != null ? answer.provider() : "",
+                                "intent", answer.intent() != null ? answer.intent() : "",
+                                "scope", answer.scope() != null ? answer.scope() : ChatScope.GLOBAL.name(),
+                                "grounded", answer.grounded(),
+                                "confidence", answer.confidence(),
+                                "ttftMs", ttftMs,
+                                "totalLatencyMs", totalLatencyMs)));
+                        if (answer.structuredBlocks() != null && !answer.structuredBlocks().isEmpty()) {
+                            emitter.send(SseEmitter.event().name("structured").data(answer.structuredBlocks()));
+                        }
+                        emitter.send(SseEmitter.event().name("done").data(answer));
+                        closed.set(true);
+                        emitter.complete();
                     }
-                    emitter.send(SseEmitter.event().name("metadata").data(Map.of(
-                            "provider", answer.provider() != null ? answer.provider() : "",
-                            "intent", answer.intent() != null ? answer.intent() : "",
-                            "scope", answer.scope() != null ? answer.scope() : ChatScope.GLOBAL.name(),
-                            "grounded", answer.grounded(),
-                            "confidence", answer.confidence(),
-                            "ttftMs", ttftMs,
-                            "totalLatencyMs", totalLatencyMs)));
-                    if (answer.structuredBlocks() != null && !answer.structuredBlocks().isEmpty()) {
-                        emitter.send(SseEmitter.event().name("structured").data(answer.structuredBlocks()));
-                    }
-                    emitter.send(SseEmitter.event().name("done").data(answer));
-                    emitter.complete();
                 }
             } catch (ModerationRejectedException mre) {
-                if (!closed.get()) {
-                    try {
-                        emitter.send(SseEmitter.event().name("error")
-                                .data(Map.of(
-                                        "code",
-                                        mre.getReasonCode() != null ? mre.getReasonCode() : "MODERATION_REJECTED",
-                                        "message", mre.getMessage() != null ? mre.getMessage()
-                                                : "Nội dung không thể gửi lúc này.")));
-                    } catch (IOException ignored) {
+                stopHeartbeat.run();
+                synchronized (emitterLock) {
+                    if (closed.compareAndSet(false, true)) {
+                        try {
+                            emitter.send(SseEmitter.event().name("error")
+                                    .data(Map.of(
+                                            "code",
+                                            mre.getReasonCode() != null ? mre.getReasonCode() : "MODERATION_REJECTED",
+                                            "message", mre.getMessage() != null ? mre.getMessage()
+                                                    : "Nội dung không thể gửi lúc này.")));
+                        } catch (IOException | IllegalStateException ignored) {
+                        }
+                        try { emitter.complete(); } catch (IllegalStateException ignored) {}
                     }
-                    emitter.complete();
                 }
             } catch (AssistantFailure failure) {
-                if (!closed.get()) {
-                    try {
-                        String eventType = "CANCELLED".equals(failure.code) ? "cancelled" : "error";
-                        emitter.send(SseEmitter.event().name(eventType)
-                                .data(Map.of("code", failure.code, "message", failure.getMessage())));
-                    } catch (IOException ignored) {
+                stopHeartbeat.run();
+                synchronized (emitterLock) {
+                    if (closed.compareAndSet(false, true)) {
+                        try {
+                            String eventType = "CANCELLED".equals(failure.code) ? "cancelled" : "error";
+                            emitter.send(SseEmitter.event().name(eventType)
+                                    .data(Map.of("code", failure.code, "message", failure.getMessage())));
+                        } catch (IOException | IllegalStateException ignored) {
+                        }
+                        try { emitter.complete(); } catch (IllegalStateException ignored) {}
                     }
-                    emitter.complete();
                 }
             } catch (Exception ex) {
-                log.error("SSE chatStream failed for userId={}", userId, ex);
-                if (!closed.get()) {
-                    try {
-                        emitter.send(SseEmitter.event().name("error")
-                                .data(Map.of("code", "STREAM_ERROR", "message", "Không thể hoàn tất phản hồi AI.")));
-                    } catch (IOException ignored) {
+                if (closed.get() || isSseClientDisconnect(ex)) {
+                    log.debug("SSE chatStream disconnected by client for userId={}", userId);
+                } else {
+                    log.error("SSE chatStream failed for userId={}", userId, ex);
+                }
+                stopHeartbeat.run();
+                synchronized (emitterLock) {
+                    if (closed.compareAndSet(false, true)) {
+                        try {
+                            emitter.send(SseEmitter.event().name("error")
+                                    .data(Map.of("code", "STREAM_ERROR", "message", "Không thể hoàn tất phản hồi AI.")));
+                        } catch (Exception ignored) {
+                        }
+                        try { emitter.complete(); } catch (IllegalStateException ignored) {}
                     }
-                    emitter.complete();
                 }
             } finally {
+                stopHeartbeat.run();
                 SecurityContextHolder.clearContext();
             }
         };
@@ -481,6 +561,26 @@ public class AssistantApiController {
             Thread.ofVirtual().start(task);
         }
         return emitter;
+    }
+
+    private static boolean isSseClientDisconnect(Throwable ex) {
+        Throwable cur = ex;
+        for (int depth = 0; cur != null && depth < 8; depth++, cur = cur.getCause()) {
+            if (cur instanceof org.springframework.web.context.request.async.AsyncRequestNotUsableException
+                    || cur instanceof InterruptedException) {
+                return true;
+            }
+            String name = cur.getClass().getSimpleName();
+            if ("ClientAbortException".equals(name) || "EOFException".equals(name)) return true;
+            if (cur instanceof IOException && cur.getMessage() != null) {
+                String msg = cur.getMessage().toLowerCase(java.util.Locale.ROOT);
+                if (msg.contains("aborted by the software") || msg.contains("broken pipe")
+                        || msg.contains("connection reset") || msg.contains("closed by interrupt")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @PostMapping(value = "/api/assistant/chat/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -708,6 +808,28 @@ public class AssistantApiController {
             return ResponseEntity.badRequest().body(body);
         }
         return ResponseEntity.ok(body);
+    }
+
+    @PostMapping("/api/assistant/skydive/plan")
+    public com.hieu.edurepo.assistant.skydive.SkydiveDtos.PlanResponse planSkydiveAction(
+            @AuthenticationPrincipal CustomUserPrincipal p,
+            @RequestBody @Valid com.hieu.edurepo.assistant.skydive.SkydiveDtos.PlanRequest request) {
+        long actorId = owner(p);
+        if (skydiveCopilotService == null) {
+            throw new AssistantFailure(503, "SKYDIVE_UNAVAILABLE", "Tính năng EduRepo Skydive hiện chưa sẵn sàng.");
+        }
+        return skydiveCopilotService.plan(actorId, request);
+    }
+
+    @PostMapping("/api/assistant/skydive/understand")
+    public com.hieu.edurepo.assistant.skydive.SkydiveDtos.UnderstandResponse understandSkydiveUtterance(
+            @AuthenticationPrincipal CustomUserPrincipal p,
+            @RequestBody @Valid com.hieu.edurepo.assistant.skydive.SkydiveDtos.UnderstandRequest request) {
+        long actorId = owner(p);
+        if (skydiveIntentReasoningService == null) {
+            throw new AssistantFailure(503, "SKYDIVE_UNAVAILABLE", "Tính năng hiểu ngữ cảnh Skydive hiện chưa sẵn sàng.");
+        }
+        return skydiveIntentReasoningService.understand(actorId, request);
     }
 
     private Set<RoleName> resolvePrincipalRoles() {

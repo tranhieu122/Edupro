@@ -11,6 +11,7 @@ public class AssistantPageController {
     @GetMapping("/assistant")
     public String page(@RequestParam(required = false) String sessionId,
                        @AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
+        model.addAttribute("draftOwnerId", principal == null ? null : principal.getId());
         model.addAttribute("restoringSession", sessionId != null && !sessionId.isBlank());
         model.addAttribute("assistantRoles", principal == null ? java.util.Set.of() : principal.getAuthorities().stream()
                 .map(authority -> authority.getAuthority()).collect(java.util.stream.Collectors.toSet()));

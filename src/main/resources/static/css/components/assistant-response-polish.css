@@ -4144,7 +4144,7 @@
 }
 
 /* Elevated Roadmap, Time-Split, Week-Plan & Checklist Cards */
-:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-roadmap-card, .assistant-timesplit-card, .assistant-checklist-card, .assistant-weekplan-card, .assistant-kpi-strip) {
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-roadmap-card, .assistant-timesplit-card, .assistant-checklist-card:not(.assistant-checklist-stage), .assistant-weekplan-card, .assistant-kpi-strip) {
     border: 1px solid rgba(15, 23, 42, 0.09) !important;
     border-radius: 16px !important;
     background: #ffffff !important;
@@ -4208,7 +4208,7 @@
 }
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-resource-item,
-:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-roadmap-card, .assistant-timesplit-card, .assistant-checklist-card, .assistant-weekplan-card, .assistant-kpi-strip) {
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-roadmap-card, .assistant-timesplit-card, .assistant-checklist-card:not(.assistant-checklist-stage), .assistant-weekplan-card, .assistant-kpi-strip) {
     background: #171a24 !important;
     border-color: rgba(255, 255, 255, 0.1) !important;
     box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.45) !important;
@@ -4245,4 +4245,823 @@
 
 :is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-followup-list .assistant-followup-chip:is(:hover, :focus-visible)::after {
     color: #60a5fa;
+}
+
+/* ==========================================================================
+   18. Minimal Staged Milestone Checklist Board (Quý & Tháng)
+   Clean White Card · Emerald Green Progress Pill · Circular Checkboxes
+   ========================================================================== */
+.assistant-response .assistant-checklist-board {
+    display: grid;
+    gap: 0;
+    margin: 14px 0 18px;
+    padding: 20px 24px 22px;
+    border-radius: 16px;
+    border: 1px solid #ebedf0;
+    background: #ffffff;
+    box-shadow: 0 2px 10px -6px rgba(15, 23, 42, 0.08);
+    animation: erCardReveal 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.assistant-response .assistant-checklist-board-head {
+    display: grid;
+    gap: 11px;
+    margin-bottom: 4px;
+}
+
+.assistant-response .assistant-checklist-board-top,
+.assistant-response .assistant-checklist-card:not(.assistant-checklist-stage) .assistant-checklist-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.assistant-response .assistant-checklist-board-title,
+.assistant-response .assistant-checklist-card:not(.assistant-checklist-stage) .assistant-checklist-count {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: #0f172a;
+    letter-spacing: -0.01em;
+}
+
+.assistant-response .assistant-checklist-board-pct,
+.assistant-response .assistant-checklist-card:not(.assistant-checklist-stage) .assistant-checklist-pct {
+    font-size: 15px;
+    font-weight: 600;
+    color: #0f172a;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.assistant-response .assistant-checklist-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: #f1f3f5;
+    overflow: hidden;
+}
+
+.assistant-response .assistant-checklist-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: #16a34a;
+    transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.assistant-response .assistant-checklist-board-stages {
+    display: grid;
+    gap: 18px;
+    margin-top: 18px;
+}
+
+/* Flatten inner stage cards inside the unified board — no nested boxes */
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-checklist-board .assistant-checklist-card.assistant-checklist-stage,
+.assistant-response .assistant-checklist-board .assistant-checklist-card.assistant-checklist-stage {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.assistant-response .assistant-checklist-board .assistant-checklist-stage + .assistant-checklist-stage {
+    padding-top: 16px !important;
+    border-top: 1px solid #f1f3f5 !important;
+}
+
+.assistant-response .assistant-checklist-stage .assistant-checklist-progress {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px !important;
+    margin: 0 0 10px !important;
+    padding: 0 !important;
+    border: 0 !important;
+}
+
+.assistant-response .assistant-checklist-stage-heading {
+    margin: 0 !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    color: #0f172a !important;
+    line-height: 1.4 !important;
+    letter-spacing: -0.01em;
+}
+
+.assistant-response .assistant-checklist-stage-intro {
+    flex: 1 0 100%;
+    margin: 0 !important;
+    font-size: 13.25px !important;
+    color: #64748b !important;
+    line-height: 1.45 !important;
+}
+
+.assistant-response .assistant-checklist-save-status {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+/* Circular Minimalist Checkbox & Row Typography (Board + Standalone) */
+.assistant-response .assistant-checklist {
+    display: grid;
+    gap: 4px;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 11px !important;
+    padding: 6px 8px !important;
+    margin: 0 -8px !important;
+    border-radius: 10px !important;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item:hover {
+    background: #f8fafc !important;
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 20px !important;
+    height: 20px !important;
+    min-width: 20px;
+    min-height: 20px;
+    flex: 0 0 20px !important;
+    margin: 2px 0 0 0 !important;
+    border-radius: 999px !important;
+    border: 1.5px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item input[type="checkbox"]:hover {
+    border-color: #64748b !important;
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item input[type="checkbox"]:focus-visible {
+    outline: 2px solid rgba(15, 23, 42, 0.25);
+    outline-offset: 2px;
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item input[type="checkbox"]:checked {
+    background: #111827 !important;
+    border-color: #111827 !important;
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 3px;
+    width: 5px;
+    height: 9px;
+    border: solid #ffffff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.assistant-response .assistant-checklist-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: #1f2937;
+    transition: color 150ms ease;
+}
+
+.assistant-response .assistant-checklist-text > p {
+    margin: 0 !important;
+    line-height: 1.55 !important;
+}
+
+.assistant-response .assistant-checklist-card .assistant-checklist-item[data-checked="true"] .assistant-checklist-text,
+.assistant-response .assistant-checklist-card .assistant-checklist-item[data-checked="true"] .assistant-checklist-text * {
+    color: #6b7280 !important;
+    text-decoration: line-through;
+    text-decoration-color: #6b7280;
+    text-decoration-thickness: 1.25px;
+}
+
+/* Standalone single checklist card inherits same clean white & green look */
+.assistant-response .assistant-checklist-card:not(.assistant-checklist-stage) {
+    padding: 18px 22px !important;
+    border-radius: 16px !important;
+    border: 1px solid #ebedf0 !important;
+    background: #ffffff !important;
+    box-shadow: 0 2px 10px -6px rgba(15, 23, 42, 0.08) !important;
+}
+
+.assistant-response .assistant-checklist-card:not(.assistant-checklist-stage) .assistant-checklist-progress {
+    display: grid !important;
+    gap: 10px !important;
+    margin: 0 0 14px !important;
+}
+
+/* Dark Mode Parity */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-board,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card:not(.assistant-checklist-stage) {
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    background: #171a24 !important;
+    box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.45) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-board-title,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-board-pct,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-stage-heading,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card:not(.assistant-checklist-stage) .assistant-checklist-count,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card:not(.assistant-checklist-stage) .assistant-checklist-pct {
+    color: #f8fafc !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-track {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-fill {
+    background: #22c55e;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-board .assistant-checklist-stage + .assistant-checklist-stage {
+    border-top-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card .assistant-checklist-item:hover {
+    background: rgba(255, 255, 255, 0.04) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card .assistant-checklist-item input[type="checkbox"] {
+    border-color: #475569 !important;
+    background: transparent !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card .assistant-checklist-item input[type="checkbox"]:checked {
+    background: #f8fafc !important;
+    border-color: #f8fafc !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card .assistant-checklist-item input[type="checkbox"]:checked::after {
+    border-color: #0f172a;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-text {
+    color: #e2e8f0;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card .assistant-checklist-item[data-checked="true"] .assistant-checklist-text,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .assistant-response .assistant-checklist-card .assistant-checklist-item[data-checked="true"] .assistant-checklist-text * {
+    color: #64748b !important;
+    text-decoration-color: #64748b;
+}
+
+@media (max-width: 640px) {
+    .assistant-response .assistant-checklist-board {
+        padding: 15px 16px 16px;
+        border-radius: 14px;
+    }
+    .assistant-response .assistant-checklist-text {
+        font-size: 14px;
+    }
+}
+
+/* ==========================================================================
+   19. Crisp High-Contrast Editorial Response Typography
+   Fuller Ink Weight · Clear Hierarchy · Sharp Vietnamese Diacritics
+   ========================================================================== */
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response {
+    font-size: 15.75px !important;
+    font-weight: 480;
+    line-height: 1.74 !important;
+    letter-spacing: -0.006em;
+    color: #09090b !important;
+    font-optical-sizing: auto;
+    text-rendering: optimizeLegibility;
+}
+
+.edurepo-assistant-page .assistant-message[data-role="USER"] .assistant-msg-body,
+.edurepo-assistant-page .assistant-msg.is-user .assistant-msg-body {
+    font-size: 15.25px !important;
+    font-weight: 490 !important;
+    color: #09090b !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(p, li) {
+    color: #09090b;
+    font-weight: 480;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response p {
+    margin: 0 0 14px;
+    line-height: 1.74;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) {
+    margin: 0 0 15px;
+    padding-left: 1.4em;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) > li {
+    margin-bottom: 7px;
+    line-height: 1.72;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) > li::marker {
+    color: #1e293b;
+    font-weight: 700;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(strong, b) {
+    color: #020617;
+    font-weight: 700 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h1 {
+    margin: 26px 0 14px;
+    font-size: 1.38rem !important;
+    font-weight: 780 !important;
+    letter-spacing: -0.025em;
+    line-height: 1.32;
+    color: #020617 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h2 {
+    margin: 30px 0 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 1.2rem !important;
+    font-weight: 760 !important;
+    letter-spacing: -0.022em;
+    line-height: 1.36;
+    color: #020617 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h3 {
+    margin: 22px 0 10px;
+    padding: 3px 0 3px 12px;
+    border-left: 3px solid #2563eb;
+    font-size: 1.06rem !important;
+    font-weight: 720 !important;
+    letter-spacing: -0.015em;
+    line-height: 1.4;
+    color: #09090b !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h4 {
+    margin: 18px 0 8px;
+    font-size: 0.985rem !important;
+    font-weight: 700 !important;
+    color: #09090b !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote {
+    color: #0f172a !important;
+    font-weight: 480;
+    border-left: 3px solid #2563eb;
+    background: #f8fafc;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :not(pre) > code {
+    font-weight: 600 !important;
+    color: #1e3a8a !important;
+    background: #eff6ff !important;
+    border: 1px solid rgba(37, 99, 235, 0.2) !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(p, li, blockquote, td) a:not(.assistant-resource-link):not(.assistant-upload-action):not(.assistant-citation-chip) {
+    color: #1d4ed8;
+    font-weight: 560;
+    text-decoration-thickness: 1.4px;
+    text-underline-offset: 3px;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response table th {
+    color: #020617 !important;
+    font-weight: 700 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response table td {
+    color: #0f172a !important;
+    font-weight: 470;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-resource-title, .assistant-roadmap-title, .assistant-weekplan-title) {
+    color: #020617 !important;
+    font-weight: 700 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-resource-desc, .assistant-roadmap-subtitle) {
+    color: #1e293b !important;
+    font-weight: 470;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-checklist-text {
+    color: #09090b;
+    font-weight: 500;
+}
+
+/* Dark Mode High-Contrast Typography Parity */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(p, li, table td) {
+    color: #f1f5f9 !important;
+    font-weight: 460;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(strong, b, h1, h2, h3, h4, table th, .assistant-resource-title, .assistant-roadmap-title, .assistant-weekplan-title) {
+    color: #ffffff !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) > li::marker {
+    color: #cbd5e1;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-resource-desc, .assistant-roadmap-subtitle, blockquote) {
+    color: #e2e8f0 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :not(pre) > code {
+    color: #93c5fd !important;
+    background: rgba(59, 130, 246, 0.16) !important;
+    border-color: rgba(96, 165, 250, 0.28) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-checklist-text {
+    color: #f1f5f9;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-message[data-role="USER"] .assistant-msg-body,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-msg.is-user .assistant-msg-body {
+    color: #f8fafc !important;
+}
+
+@media (max-width: 640px) {
+    :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response {
+        font-size: 15px !important;
+        line-height: 1.68 !important;
+    }
+}
+
+/* ==========================================================================
+   19. Crisp High-Contrast Editorial Response Typography
+   Fuller Ink Weight · Clear Hierarchy · Sharp Vietnamese Diacritics
+   ========================================================================== */
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response {
+    font-size: 15.75px !important;
+    font-weight: 480;
+    line-height: 1.74 !important;
+    letter-spacing: -0.006em;
+    color: #09090b !important;
+    font-optical-sizing: auto;
+    text-rendering: optimizeLegibility;
+}
+
+.edurepo-assistant-page .assistant-message[data-role="USER"] .assistant-msg-body,
+.edurepo-assistant-page .assistant-msg.is-user .assistant-msg-body {
+    font-size: 15.25px !important;
+    font-weight: 490 !important;
+    color: #09090b !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(p, li) {
+    color: #09090b;
+    font-weight: 480;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response p {
+    margin: 0 0 14px;
+    line-height: 1.74;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) {
+    margin: 0 0 15px;
+    padding-left: 1.4em;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) > li {
+    margin-bottom: 7px;
+    line-height: 1.72;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) > li::marker {
+    color: #1e293b;
+    font-weight: 700;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(strong, b) {
+    color: #020617;
+    font-weight: 700 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h1 {
+    margin: 26px 0 14px;
+    font-size: 1.38rem !important;
+    font-weight: 780 !important;
+    letter-spacing: -0.025em;
+    line-height: 1.32;
+    color: #020617 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h2 {
+    margin: 30px 0 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 1.2rem !important;
+    font-weight: 760 !important;
+    letter-spacing: -0.022em;
+    line-height: 1.36;
+    color: #020617 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h3 {
+    margin: 22px 0 10px;
+    padding: 3px 0 3px 12px;
+    border-left: 3px solid #2563eb;
+    font-size: 1.06rem !important;
+    font-weight: 720 !important;
+    letter-spacing: -0.015em;
+    line-height: 1.4;
+    color: #09090b !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h4 {
+    margin: 18px 0 8px;
+    font-size: 0.985rem !important;
+    font-weight: 700 !important;
+    color: #09090b !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote {
+    color: #0f172a !important;
+    font-weight: 480;
+    border-left: 3px solid #2563eb;
+    background: #f8fafc;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :not(pre) > code {
+    font-weight: 600 !important;
+    color: #1e3a8a !important;
+    background: #eff6ff !important;
+    border: 1px solid rgba(37, 99, 235, 0.2) !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(p, li, blockquote, td) a:not(.assistant-resource-link):not(.assistant-upload-action):not(.assistant-citation-chip) {
+    color: #1d4ed8;
+    font-weight: 560;
+    text-decoration-thickness: 1.4px;
+    text-underline-offset: 3px;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response table th {
+    color: #020617 !important;
+    font-weight: 700 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response table td {
+    color: #0f172a !important;
+    font-weight: 470;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-resource-title, .assistant-roadmap-title, .assistant-weekplan-title) {
+    color: #020617 !important;
+    font-weight: 700 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-resource-desc, .assistant-roadmap-subtitle) {
+    color: #1e293b !important;
+    font-weight: 470;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-checklist-text {
+    color: #09090b;
+    font-weight: 500;
+}
+
+/* Dark Mode High-Contrast Typography Parity */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(p, li, table td) {
+    color: #f1f5f9 !important;
+    font-weight: 460;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(strong, b, h1, h2, h3, h4, table th, .assistant-resource-title, .assistant-roadmap-title, .assistant-weekplan-title) {
+    color: #ffffff !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) > li::marker {
+    color: #cbd5e1;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-resource-desc, .assistant-roadmap-subtitle, blockquote) {
+    color: #e2e8f0 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :not(pre) > code {
+    color: #93c5fd !important;
+    background: rgba(59, 130, 246, 0.16) !important;
+    border-color: rgba(96, 165, 250, 0.28) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-checklist-text {
+    color: #f1f5f9;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-message[data-role="USER"] .assistant-msg-body,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-msg.is-user .assistant-msg-body {
+    color: #f8fafc !important;
+}
+
+@media (max-width: 640px) {
+    :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response {
+        font-size: 15px !important;
+        line-height: 1.68 !important;
+    }
+}
+
+/* ==========================================================================
+   19. Crisp High-Contrast Editorial Response Typography
+   Fuller Ink Weight · Clear Hierarchy · Sharp Vietnamese Diacritics
+   ========================================================================== */
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response {
+    font-size: 15.75px !important;
+    font-weight: 480;
+    line-height: 1.74 !important;
+    letter-spacing: -0.006em;
+    color: #09090b !important;
+    font-optical-sizing: auto;
+    text-rendering: optimizeLegibility;
+}
+
+.edurepo-assistant-page .assistant-message[data-role="USER"] .assistant-msg-body,
+.edurepo-assistant-page .assistant-msg.is-user .assistant-msg-body {
+    font-size: 15.25px !important;
+    font-weight: 490 !important;
+    color: #09090b !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(p, li) {
+    color: #09090b;
+    font-weight: 480;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response p {
+    margin: 0 0 14px;
+    line-height: 1.74;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) {
+    margin: 0 0 15px;
+    padding-left: 1.4em;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) > li {
+    margin-bottom: 7px;
+    line-height: 1.72;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) > li::marker {
+    color: #1e293b;
+    font-weight: 700;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(strong, b) {
+    color: #020617;
+    font-weight: 700 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h1 {
+    margin: 26px 0 14px;
+    font-size: 1.38rem !important;
+    font-weight: 780 !important;
+    letter-spacing: -0.025em;
+    line-height: 1.32;
+    color: #020617 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h2 {
+    margin: 30px 0 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 1.2rem !important;
+    font-weight: 760 !important;
+    letter-spacing: -0.022em;
+    line-height: 1.36;
+    color: #020617 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h3 {
+    margin: 22px 0 10px;
+    padding: 3px 0 3px 12px;
+    border-left: 3px solid #2563eb;
+    font-size: 1.06rem !important;
+    font-weight: 720 !important;
+    letter-spacing: -0.015em;
+    line-height: 1.4;
+    color: #09090b !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response h4 {
+    margin: 18px 0 8px;
+    font-size: 0.985rem !important;
+    font-weight: 700 !important;
+    color: #09090b !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response blockquote {
+    color: #0f172a !important;
+    font-weight: 480;
+    border-left: 3px solid #2563eb;
+    background: #f8fafc;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :not(pre) > code {
+    font-weight: 600 !important;
+    color: #1e3a8a !important;
+    background: #eff6ff !important;
+    border: 1px solid rgba(37, 99, 235, 0.2) !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(p, li, blockquote, td) a:not(.assistant-resource-link):not(.assistant-upload-action):not(.assistant-citation-chip) {
+    color: #1d4ed8;
+    font-weight: 560;
+    text-decoration-thickness: 1.4px;
+    text-underline-offset: 3px;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response table th {
+    color: #020617 !important;
+    font-weight: 700 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response table td {
+    color: #0f172a !important;
+    font-weight: 470;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-resource-title, .assistant-roadmap-title, .assistant-weekplan-title) {
+    color: #020617 !important;
+    font-weight: 700 !important;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-resource-desc, .assistant-roadmap-subtitle) {
+    color: #1e293b !important;
+    font-weight: 470;
+}
+
+:is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-checklist-text {
+    color: #09090b;
+    font-weight: 500;
+}
+
+/* Dark Mode High-Contrast Typography Parity */
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(p, li, table td) {
+    color: #f1f5f9 !important;
+    font-weight: 460;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(strong, b, h1, h2, h3, h4, table th, .assistant-resource-title, .assistant-roadmap-title, .assistant-weekplan-title) {
+    color: #ffffff !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(ul, ol):not(.assistant-checklist) > li::marker {
+    color: #cbd5e1;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :is(.assistant-resource-desc, .assistant-roadmap-subtitle, blockquote) {
+    color: #e2e8f0 !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response :not(pre) > code {
+    color: #93c5fd !important;
+    background: rgba(59, 130, 246, 0.16) !important;
+    border-color: rgba(96, 165, 250, 0.28) !important;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response .assistant-checklist-text {
+    color: #f1f5f9;
+}
+
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-message[data-role="USER"] .assistant-msg-body,
+:is([data-theme="dark"], [data-bs-theme="dark"], .dark, .dark-mode) .edurepo-assistant-page .assistant-msg.is-user .assistant-msg-body {
+    color: #f8fafc !important;
+}
+
+@media (max-width: 640px) {
+    :is(.edurepo-assistant-page .edurepo-assistant-layout .assistant-msg-body, .assistant-msg-bot-content).assistant-response {
+        font-size: 15px !important;
+        line-height: 1.68 !important;
+    }
 }

@@ -1,5 +1,5 @@
 import { Marked } from './vendor/marked.esm.js';
-import { createResponseImage } from './assistant-images.js?v=11.0';
+import { createResponseImage } from './assistant-images.js?v=12.0';
 import { chooseDocumentLayoutMode } from './assistant-adaptive-layout.js?v=11.0';
 import { detectStructuredTable, prepareStreamingMarkdown, registerTableChartBridge, registerTableDiagramBridge, renderEnhancedTable } from './assistant-table.js?v=12.1';
 import { analyzeTableForChart, createTableToChartPanel, disposeAllAssistantCharts, parseChartJsonBlock, renderChartCard } from './assistant-chart.js?v=10.0';
@@ -350,11 +350,21 @@ function renderMarkedBlocks(document, container, tokens, sourceNumbers, onSource
                     checkbox.checked = !!item.checked;
                     checkbox.setAttribute('aria-label', item.text.replace(/^\[[ xX]\]\s*/, '').slice(0, 180));
                     li.setAttribute('data-checked', checkbox.checked ? 'true' : 'false');
-                    li.append(checkbox);
+                    const textWrap = document.createElement('span');
+                    textWrap.className = 'assistant-checklist-text';
+                    renderMarkedBlocks(document, textWrap, item.tokens, sourceNumbers, onSource, mathCounter);
+                    li.append(checkbox, textWrap);
+                    li.addEventListener('click', (event) => {
+                        if (event.target === checkbox || event.target.closest('a, button, input, label')) return;
+                        const sel = document.defaultView?.getSelection?.();
+                        if (sel && String(sel).trim().length > 0) return;
+                        checkbox.click();
+                    });
                     tasks.push(checkbox);
                     taskRows.push({ li, checkbox });
+                } else {
+                    renderMarkedBlocks(document, li, item.tokens, sourceNumbers, onSource, mathCounter);
                 }
-                renderMarkedBlocks(document, li, item.tokens, sourceNumbers, onSource, mathCounter);
                 list.append(li);
             }
             if (tasks.length) {
@@ -371,9 +381,14 @@ function renderMarkedBlocks(document, container, tokens, sourceNumbers, onSource
                 const pctEl = document.createElement('span');
                 pctEl.className = 'assistant-checklist-pct';
                 header.append(label, pctEl);
-                const progress = document.createElement('progress');
-                progress.className = 'assistant-checklist-bar';
-                progress.max = tasks.length;
+                const progressTrack = document.createElement('div');
+                progressTrack.className = 'assistant-checklist-track';
+                progressTrack.setAttribute('role', 'progressbar');
+                progressTrack.setAttribute('aria-valuemin', '0');
+                progressTrack.setAttribute('aria-valuemax', '100');
+                const progressFill = document.createElement('div');
+                progressFill.className = 'assistant-checklist-fill';
+                progressTrack.append(progressFill);
                 const update = () => {
                     let done = 0;
                     for (const row of taskRows) {
@@ -382,12 +397,13 @@ function renderMarkedBlocks(document, container, tokens, sourceNumbers, onSource
                         row.li.setAttribute('data-checked', checked ? 'true' : 'false');
                     }
                     const pct = Math.round(done * 100 / tasks.length);
-                    label.textContent = `${done}/${tasks.length} mục tiêu`;
+                    label.textContent = `Tiến độ mục tiêu (${done}/${tasks.length})`;
                     pctEl.textContent = `${pct}%`;
-                    progress.value = done;
+                    progressTrack.setAttribute('aria-valuenow', String(pct));
+                    progressFill.style.width = `${pct}%`;
                 };
                 update();
-                summary.append(header, progress);
+                summary.append(header, progressTrack);
                 list.addEventListener('change', update);
                 // Keep summary as immediate previousElementSibling of list for checklist persistence status hook
                 card.append(summary, list);
@@ -450,7 +466,8 @@ function normalizeMarkdownForDisplay(rawText) {
     pre = pre.replace(/(```+)(roadmap|resources|time-split|timesplit|kpi-strip|week-plan)[ \t]+\1\2\b/gi, '$1$2');
     pre = pre.replace(/(```+)(roadmap|resources|time-split|timesplit|kpi-strip|week-plan)[ \t]+(\{[^\n]+\})(?:[ \t]*```+)?/gi,
         (_, _ticks, lang, jsonPayload) => `\n\`\`\`${lang.toLowerCase()}\n${jsonPayload.trim()}\n\`\`\`\n`);
-    pre = pre.replace(/([^\n#])[ \t]+(#{2,4}[ \t]+(?:\d+\.|Tháng|Tuần|Giai đoạn|Dự án|Định hướng|Checklist|Phân bổ|Tổng quan|Khóa học))/g, '$1\n\n$2');
+    pre = pre.replace(/([^\n#])[ \t]+(#{2,4}[ \t]+(?:\d+\.|Quý|Tháng|Tuần|Giai đoạn|Dự án|Định hướng|Checklist|Phân bổ|Tổng quan|Khóa học))/g, '$1\n\n$2');
+    pre = pre.replace(/^(#{2,4}[ \t]+\d+\.\s*Checklist mục tiêu)\s+sau\s+(theo từng giai đoạn\b)/gim, '$1 $2');
     const lines = pre.split('\n');
     let inFence = false;
     let inMathBlock = false;
@@ -655,6 +672,193 @@ export function renderMarkdown(document, container, text, sourceNumbers = new Se
     if (catalog && renderDocumentCards(document, container, catalog.documents, catalog.message)) return;
     const normalized = normalizeMarkdownForDisplay(text);
     renderMarkedBlocks(document, container, mathMarked.lexer(normalized), sourceNumbers, onSource, { count: 0 }, { isStreaming: Boolean(options?._innerStreaming) });
+    if (!options?._innerStreaming) {
+        groupStagedChecklistCards(document, container);
+    }
+}
+
+function parseChecklistStageLabel(rawText, index) {
+    const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+    const compactMonths = (range) => range
+        .replace(/Tháng\s*/gi, 'T')
+        .replace(/\s*[–—-]\s*/g, '–')
+        .trim();
+
+    // e.g. "Quý 1 (Tháng 1–3): Nền tảng" or "Giai đoạn 1 (Tháng 1–3) — Nền tảng"
+    let m = clean.match(/^(Quý\s*\d+|Q\d+|Giai đoạn\s*\d+)\s*(?:\(([^)]+)\))?\s*(?:[:–—-]\s*(.*))?$/i);
+    if (m) {
+        const badge = m[1].replace(/^Q(\d+)$/i, 'Quý $1').replace(/\s+/g, ' ').trim();
+        const periodRange = (m[2] || '').trim();
+        const title = (m[3] || '').trim() || badge;
+        const tabLabel = periodRange ? `${badge} · ${compactMonths(periodRange)}` : badge;
+        return { badge, periodRange, title, tabLabel };
+    }
+
+    // e.g. "Tháng 1: Nền tảng Python" or "Tháng 1–2: Nền tảng"
+    m = clean.match(/^(Tháng\s*\d+(?:\s*[–—-]\s*\d+)?|Tuần\s*\d+(?:\s*[–—-]\s*\d+)?)\s*(?:[:–—-]\s*(.*))?$/i);
+    if (m) {
+        const badge = m[1].replace(/\s*[–—-]\s*/g, '–').replace(/\s+/g, ' ').trim();
+        const title = (m[2] || '').trim() || badge;
+        return { badge, periodRange: '', title, tabLabel: badge };
+    }
+
+    const fallbackBadge = `Giai đoạn ${index + 1}`;
+    const shortTab = clean.length > 22 ? `${clean.slice(0, 21).trim()}…` : clean;
+    return { badge: fallbackBadge, periodRange: '', title: clean || fallbackBadge, tabLabel: shortTab || fallbackBadge };
+}
+
+function isStageHeadingCandidate(node) {
+    if (!node) return false;
+    const tag = node.tagName;
+    if (tag === 'H3' || tag === 'H4') return true;
+    if (tag === 'P') {
+        const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
+        return text.length > 0 && text.length <= 120
+            && /^(?:Quý\s*\d+|Q\d+|Tháng\s*\d+|Giai đoạn\s*\d+|Tuần\s*\d+)\b/i.test(text);
+    }
+    return false;
+}
+
+function formatChecklistStageHeading(rawText, index) {
+    const parsed = parseChecklistStageLabel(rawText, index);
+    const hasDistinctTitle = parsed.title && parsed.title.toLowerCase() !== parsed.badge.toLowerCase();
+    if (parsed.periodRange) {
+        return hasDistinctTitle
+            ? `${parsed.badge} (${parsed.periodRange}) — ${parsed.title}`
+            : `${parsed.badge} — ${parsed.periodRange}`;
+    }
+    return hasDistinctTitle ? `${parsed.badge} — ${parsed.title}` : parsed.badge;
+}
+
+function inferChecklistBoardTitle(firstHeadingEl, container) {
+    const prev = firstHeadingEl?.previousElementSibling;
+    const prevText = prev && /^H[1-3]$/.test(prev.tagName) ? (prev.textContent || '').trim() : '';
+    const scopeText = `${prevText} ${(container?.textContent || '').slice(0, 260)}`;
+    const yearMatch = prevText.match(/năm\s*(20\d{2})/i) || scopeText.match(/năm\s*(20\d{2})/i);
+    if (yearMatch) return `Tiến độ mục tiêu năm ${yearMatch[1]}`;
+    const monthsMatch = prevText.match(/(\d+)\s*tháng/i);
+    if (monthsMatch) return `Tiến độ mục tiêu ${monthsMatch[1]} tháng`;
+    return 'Tiến độ mục tiêu';
+}
+
+/**
+ * Group consecutive `[stage heading + checklist card]` runs (e.g. Quý 1..4 / Tháng 1..12)
+ * into a single clean minimal milestone board with one unified green progress bar at top
+ * and flat quarter/month sub-sections underneath.
+ * Preserves DOM checkbox order and `.assistant-checklist` previousElementSibling contract
+ * so checklist persistence (`PATCH .../checklist/{taskIndex}`) continues to work identically.
+ */
+function groupStagedChecklistCards(document, container) {
+    if (!container || !container.children || container.children.length < 4) return;
+    const children = [...container.children];
+    let i = 0;
+    while (i < children.length) {
+        const run = [];
+        let cursor = i;
+        while (cursor < children.length) {
+            const head = children[cursor];
+            if (!isStageHeadingCandidate(head)) break;
+            let nextIdx = cursor + 1;
+            let introEl = null;
+            if (nextIdx < children.length
+                && children[nextIdx].tagName === 'P'
+                && !isStageHeadingCandidate(children[nextIdx])
+                && nextIdx + 1 < children.length
+                && children[nextIdx + 1].classList?.contains('assistant-checklist-card')) {
+                introEl = children[nextIdx];
+                nextIdx += 1;
+            }
+            const cardEl = children[nextIdx];
+            if (!cardEl || !cardEl.classList?.contains('assistant-checklist-card')) break;
+            run.push({ head, introEl, cardEl });
+            cursor = nextIdx + 1;
+        }
+
+        if (run.length < 2) {
+            i += 1;
+            continue;
+        }
+
+        const board = document.createElement('section');
+        board.className = 'assistant-checklist-board';
+        board.setAttribute('aria-label', 'Tiến độ mục tiêu theo từng giai đoạn');
+
+        const boardHead = document.createElement('div');
+        boardHead.className = 'assistant-checklist-board-head';
+
+        const headTop = document.createElement('div');
+        headTop.className = 'assistant-checklist-board-top';
+        const boardTitle = document.createElement('span');
+        boardTitle.className = 'assistant-checklist-board-title';
+        boardTitle.textContent = inferChecklistBoardTitle(run[0].head, container);
+
+        const totalPct = document.createElement('span');
+        totalPct.className = 'assistant-checklist-board-pct';
+        headTop.append(boardTitle, totalPct);
+
+        const totalTrack = document.createElement('div');
+        totalTrack.className = 'assistant-checklist-track';
+        totalTrack.setAttribute('role', 'progressbar');
+        totalTrack.setAttribute('aria-valuemin', '0');
+        totalTrack.setAttribute('aria-valuemax', '100');
+        const totalFill = document.createElement('div');
+        totalFill.className = 'assistant-checklist-fill';
+        totalTrack.append(totalFill);
+
+        const stagesWrap = document.createElement('div');
+        stagesWrap.className = 'assistant-checklist-board-stages';
+
+        const allCheckboxes = [];
+
+        run.forEach(({ head, introEl, cardEl }, stageIdx) => {
+            cardEl.classList.add('assistant-checklist-stage');
+            cardEl.setAttribute('data-stage-index', String(stageIdx));
+
+            const summary = cardEl.querySelector('.assistant-checklist-progress');
+            if (summary) {
+                summary.replaceChildren();
+                const stageHeading = document.createElement('h4');
+                stageHeading.className = 'assistant-checklist-stage-heading';
+                stageHeading.textContent = formatChecklistStageHeading(head.textContent, stageIdx);
+                summary.append(stageHeading);
+                if (introEl) {
+                    introEl.classList.add('assistant-checklist-stage-intro');
+                    summary.append(introEl);
+                }
+            }
+
+            const checkboxes = [...cardEl.querySelectorAll('.assistant-checklist-item input[type="checkbox"]')];
+            allCheckboxes.push(...checkboxes);
+        });
+
+        const updateBoardSummary = () => {
+            const grandTotal = allCheckboxes.length;
+            let grandDone = 0;
+            for (const cb of allCheckboxes) {
+                if (cb.checked) grandDone += 1;
+            }
+            const pct = grandTotal > 0 ? Math.round((grandDone * 100) / grandTotal) : 0;
+            totalPct.textContent = `${pct}%`;
+            totalTrack.setAttribute('aria-valuenow', String(pct));
+            totalFill.style.width = `${pct}%`;
+            board.classList.toggle('is-all-complete', grandTotal > 0 && grandDone === grandTotal);
+        };
+
+        boardHead.append(headTop, totalTrack);
+        board.append(boardHead, stagesWrap);
+
+        // Insert board in place of the first heading, then move each stage section into stagesWrap
+        container.insertBefore(board, run[0].head);
+        for (const { head, cardEl } of run) {
+            head.remove();
+            stagesWrap.append(cardEl);
+        }
+
+        updateBoardSummary();
+        board.addEventListener('change', updateBoardSummary);
+
+        i = cursor;
+    }
 }
 
 export { prepareStreamingMarkdown };

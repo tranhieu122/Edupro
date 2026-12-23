@@ -19,6 +19,8 @@ public class VoiceProperties {
     @NotBlank private String whisperModelPath = "models/whisper/ggml-large-v3-turbo-q5_0.bin";
     @Min(1024) @Max(65535) private int whisperPort = 18181;
     @Min(1) @Max(32) private int whisperThreads = 6;
+    @Min(1) @Max(8) private int whisperBeamSize = 1;
+    @Min(0) @Max(1500) private int whisperShortAudioContext = 768;
     @Min(8000) @Max(48000) private int sampleRate = 16000;
     @Min(1) @Max(16) private int maxConcurrentSessions = 3;
     @Min(10) @Max(600) private int maxRecordingSeconds = 120;
@@ -26,6 +28,11 @@ public class VoiceProperties {
     @Min(4) @Max(512) private int maxQueuedFrames = 256;
     @Min(16000) @Max(1048576) private int maxBytesPerSecond = 65536;
     @Min(500) @Max(10000) private int silenceTimeoutMs = 2000;
+    private boolean skydiveCloudSttEnabled = true;
+    @NotBlank private String skydiveSttModel = "gpt-4o-mini-transcribe";
+    private String skydiveSttBaseUrl = "";
+    private String skydiveSttApiKey = "";
+    @Min(400) @Max(5000) private int skydiveSilenceTimeoutMs = 1400;
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -47,6 +54,10 @@ public class VoiceProperties {
     public void setWhisperPort(int value) { whisperPort = value; }
     public int getWhisperThreads() { return whisperThreads; }
     public void setWhisperThreads(int value) { whisperThreads = value; }
+    public int getWhisperBeamSize() { return whisperBeamSize; }
+    public void setWhisperBeamSize(int value) { whisperBeamSize = value; }
+    public int getWhisperShortAudioContext() { return whisperShortAudioContext; }
+    public void setWhisperShortAudioContext(int value) { whisperShortAudioContext = value; }
     public int getSampleRate() { return sampleRate; }
     public void setSampleRate(int value) { sampleRate = value; }
     public int getMaxConcurrentSessions() { return maxConcurrentSessions; }
@@ -61,4 +72,14 @@ public class VoiceProperties {
     public void setMaxBytesPerSecond(int value) { maxBytesPerSecond = value; }
     public int getSilenceTimeoutMs() { return silenceTimeoutMs; }
     public void setSilenceTimeoutMs(int value) { silenceTimeoutMs = value; }
+    public boolean isSkydiveCloudSttEnabled() { return skydiveCloudSttEnabled; }
+    public void setSkydiveCloudSttEnabled(boolean value) { skydiveCloudSttEnabled = value; }
+    public String getSkydiveSttModel() { return skydiveSttModel; }
+    public void setSkydiveSttModel(String value) { skydiveSttModel = value; }
+    public String getSkydiveSttBaseUrl() { return skydiveSttBaseUrl; }
+    public void setSkydiveSttBaseUrl(String value) { skydiveSttBaseUrl = value; }
+    public String getSkydiveSttApiKey() { return skydiveSttApiKey; }
+    public void setSkydiveSttApiKey(String value) { skydiveSttApiKey = value; }
+    public int getSkydiveSilenceTimeoutMs() { return skydiveSilenceTimeoutMs; }
+    public void setSkydiveSilenceTimeoutMs(int value) { skydiveSilenceTimeoutMs = value; }
 }

@@ -14,6 +14,25 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class DelegatingChatProviderTest {
+    @Test
+    void streamingFailureAfterTextNeverAppendsALocalReplacement() {
+        var properties = new AssistantProperties(); properties.setOpenAiApiKey("mock-openai");
+        var openAi = mock(OpenAiChatProvider.class);
+        var policy = mock(com.hieu.edurepo.assistant.provider.AiProcessingPolicyService.class);
+        when(policy.currentMode()).thenReturn(com.hieu.edurepo.assistant.model.AiProcessingMode.ADVANCED);
+        var local = mock(com.hieu.edurepo.assistant.provider.LocalExtractiveAnswerEngine.class);
+        var provider = new DelegatingChatProvider(properties, openAi,
+                new AiRouterService(new QuestionClassificationService()), policy, local);
+        doAnswer(invocation -> {
+            java.util.function.Consumer<String> consumer = invocation.getArgument(4);
+            consumer.accept("Đã xuất một phần.");
+            throw new AssistantFailure(504, "PROVIDER_TIMEOUT", "mock timeout");
+        }).when(openAi).generateStreaming(anyString(),anyString(),anyString(),nullable(Long.class),any(),any());
+        var chunks = new java.util.ArrayList<String>();
+        assertThrows(AssistantFailure.class, () -> provider.generateStreaming("Spring Boot là gì?", "", "[S1] Spring Boot", 7L,chunks::add,()->false));
+        assertEquals(java.util.List.of("Đã xuất một phần."),chunks);
+        verifyNoInteractions(local);
+    }
     private DelegatingChatProvider provider(AssistantProperties properties, OpenAiChatProvider openAi) {
         return new DelegatingChatProvider(properties, openAi,
                 new AiRouterService(new QuestionClassificationService()));

@@ -180,7 +180,7 @@ class MaintenanceAgentTest {
         assertEquals(1, res.metrics().get("scannedOcrNeeded"));
         assertTrue(res.findings().stream().anyMatch(f -> "SCANNED_PDF_NEEDS_OCR".equals(f.category())));
         verify(documentRepository, never()).save(any());
-        verify(documentRepository, never()).delete(any());
+        verify(documentRepository, never()).delete(any(com.hieu.edurepo.entity.Document.class));
     }
 
     @Test

@@ -86,3 +86,15 @@ export function insertResourceCard(citation, card, placements) {
     }
     return true;
 }
+
+// Decode labels as text only. Never turn resource metadata into HTML.
+export function decodeResourceText(value) {
+    const named = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', ndash: '\u2013', mdash: '\u2014', rsquo: '\u2019', lsquo: '\u2018', hellip: '\u2026' };
+    return String(value ?? '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, code) => {
+        if (code[0] !== '#') return named[code.toLowerCase()] ?? entity;
+        const hex = /^#x/i.test(code);
+        const point = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10);
+        return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+            ? String.fromCodePoint(point) : entity;
+    });
+}

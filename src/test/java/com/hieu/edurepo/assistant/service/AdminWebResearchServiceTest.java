@@ -13,6 +13,15 @@ import static org.mockito.Mockito.*;
 
 class AdminWebResearchServiceTest {
     @Test
+    void courseAdviceRequiresComparativeGuidanceAndGroundedCosts() {
+        String instructions = AdminWebResearchService.courseRecommendationInstructions();
+        assertTrue(instructions.contains("Thời gian / Khóa học / Chi phí"));
+        assertTrue(instructions.contains("ngữ cảnh hội thoại cùng phiên"));
+        assertTrue(instructions.contains("Không tự gán mục tiêu 1 năm"));
+        assertTrue(instructions.contains("chứng chỉ trả phí"));
+        assertTrue(instructions.contains("Chỉ dùng tên khóa và URL đã cấp"));
+    }
+    @Test
     void webCacheSeparatesOwnerModelDepthAndFreshness() {
         String quick = AdminWebResearchService.cacheKey(7, "web-model", ResearchIntent.Depth.QUICK,
                 "Spring Boot là gì?");
@@ -540,6 +549,183 @@ class AdminWebResearchServiceTest {
         assertTrue(clean.contains("https://docs.pytorch.org/tutorials/"), "docs.pytorch.org must be trusted:\n" + clean);
         assertTrue(clean.contains("\n## 3. Phân bổ thời gian học mỗi ngày"), "Inline section heading must be detached:\n" + clean);
         assertTrue(clean.contains("```time-split\n{\"total\":\"2 giờ/ngày\""), "Inline time-split must be properly fenced:\n" + clean);
+    }
+
+    @Test
+    void geminiGenerationConfigUsesThinkingSettingsForEachModelFamily() {
+        java.util.Map<String, Object> synthCfg = AdminWebResearchService.buildGeminiGenerationConfig(
+                "gemini-3.5-flash", 3200, 0.35, false, false, null, true);
+        assertEquals(java.util.Map.of("thinkingLevel", "LOW"), synthCfg.get("thinkingConfig"));
+        assertTrue(((Integer) synthCfg.get("maxOutputTokens")) >= 4608,
+                "Gemini 3 synthesis needs headroom for a complete response");
+
+        java.util.Map<String, Object> searchCfg = AdminWebResearchService.buildGeminiGenerationConfig(
+                "gemini-3.5-flash", 1800, 0.35, false, true, null, false);
+        assertEquals(java.util.Map.of("thinkingLevel", "LOW"), searchCfg.get("thinkingConfig"));
+        assertEquals(1800, searchCfg.get("maxOutputTokens"));
+
+        var gemini25Cfg = AdminWebResearchService.buildGeminiGenerationConfig(
+                "models/gemini-2.5-flash", 1800, 0.35, false, true, null, false);
+        assertEquals(java.util.Map.of("thinkingBudget", 128), gemini25Cfg.get("thinkingConfig"));
+        assertEquals(1928, gemini25Cfg.get("maxOutputTokens"));
+
+        java.util.Map<String, Object> legacyCfg = AdminWebResearchService.buildGeminiGenerationConfig(
+                "gemini-2.0-flash", 2000, 0.35, false, false, null, true);
+        assertFalse(legacyCfg.containsKey("thinkingConfig"));
+        assertEquals(2000, legacyCfg.get("maxOutputTokens"));
+    }
+
+    @Test
+    void outputTextExtractsOpenAiChatFallbackAndExceptionHandlerSuppressesSseDisconnect() {
+        var mapper = JsonMapper.builder().build();
+        var chatJson = mapper.readTree("""
+                {"choices":[{"message":{"content":"```json\\n{\\"goal\\":\\"AI\\",\\"queries\\":[\\"AI roadmap\\"]}\\n```"}}]}
+                """);
+        assertEquals("{\"goal\":\"AI\",\"queries\":[\"AI roadmap\"]}",
+                AdminWebResearchService.outputText(chatJson));
+
+        var handler = new com.hieu.edurepo.assistant.exception.AssistantExceptionHandler();
+        var disconnect = new org.springframework.web.context.request.async.AsyncRequestNotUsableException(
+                "Servlet container error notification for disconnected client");
+        assertNull(handler.asyncClientDisconnected(disconnect));
+
+        var sseResponse = new org.springframework.mock.web.MockHttpServletResponse();
+        sseResponse.setContentType("text/event-stream;charset=UTF-8");
+        assertNull(handler.unexpected(disconnect, sseResponse));
+        assertNull(handler.unexpected(new RuntimeException("late error"), sseResponse));
+        assertNull(handler.failure(new AssistantFailure(503, "WEB_SEARCH_UPSTREAM", "busy"), sseResponse));
+
+        var jsonResponse = new org.springframework.mock.web.MockHttpServletResponse();
+        jsonResponse.setContentType("application/json");
+        var pdResp = handler.unexpected(new RuntimeException("real error"), jsonResponse);
+        assertNotNull(pdResp);
+        assertEquals(503, pdResp.getStatusCode().value());
+    }
+
+
+    @Test
+    void gemini503UsesVerifiedRepositorySourcesWithoutRotatingOrCallingAgainDuringCooldown() throws Exception {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            calls.incrementAndGet();
+            exchange.sendResponseHeaders(503, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            var service = geminiService(server);
+            for (int i = 0; i < 2; i++) {
+                String answer = service.adviseFromRepository(7L, "Tôi muốn học Java",
+                        topics -> java.util.List.of(javaGuide()), ResearchIntent.Depth.QUICK);
+                assertEquals("ADVICE_INCOMPLETE", AdminWebResearchService.adviceCode(answer, "OK"));
+                assertTrue(answer.contains("/view/12"));
+            }
+            assertEquals(1, calls.get(), "503 should skip the other keys and start cooldown");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void geminiMaxTokensRetriesEvenWhenPartialAnswerIsLong() throws Exception {
+        var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var mapper = JsonMapper.builder().build();
+        String partial = "Mở đầu tư vấn bị cắt. ".repeat(40);
+        String complete = "## Học Java\n\nĐọc giáo trình Java [D1] rồi viết một ứng dụng console nhỏ. "
+                + "Sau mỗi phần, làm bài tập để ôn lại cú pháp và kiểm tra xem bạn có thể tự giải thích kết quả. ".repeat(4);
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            boolean stream = exchange.getRequestURI().getPath().endsWith(":streamGenerateContent");
+            String text = stream ? partial : mapper.writeValueAsString(java.util.Map.of("answer", complete));
+            String response = mapper.writeValueAsString(java.util.Map.of("candidates", java.util.List.of(
+                    java.util.Map.of("finishReason", stream ? "MAX_TOKENS" : "STOP", "content",
+                            java.util.Map.of("parts", java.util.List.of(java.util.Map.of("text", text)))))));
+            if (stream) {
+                exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+                response = "data: " + response + "\n\n";
+            }
+            byte[] bytes = response.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var body = exchange.getResponseBody()) {
+                body.write(bytes);
+            }
+        });
+        server.start();
+        try {
+            var service = geminiService(server);
+            var listener = new AdminWebResearchService.StreamListener() {
+                public void onStage(String stage, String message, int count) {}
+                public void onDelta(String chunk) {}
+            };
+            var result = service.adviseRoadmapStreaming(7L, "Lộ trình học Java",
+                    java.util.List.of(javaGuide()), java.util.List.of(), null, listener);
+            assertTrue(result.answer().contains("ứng dụng console"));
+            assertFalse(result.answer().contains("Mở đầu tư vấn bị cắt"));
+            assertEquals(2, requests.size());
+            var recovery = mapper.readTree(requests.getLast()).path("generationConfig");
+            assertTrue(recovery.path("maxOutputTokens").asInt() >= 8192);
+            assertEquals("application/json", recovery.path("responseMimeType").asString());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void groundingQuotaAndSynthesisTimeoutReturnTheCatalogWithoutRepeatingCalls() throws Exception {
+        var groundingCalls = new java.util.concurrent.atomic.AtomicInteger();
+        var synthesisCalls = new java.util.concurrent.atomic.AtomicInteger();
+        var mapper = JsonMapper.builder().build();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            var request = mapper.readTree(exchange.getRequestBody());
+            if (request.has("tools")) {
+                groundingCalls.incrementAndGet();
+                exchange.sendResponseHeaders(429, -1);
+            } else {
+                synthesisCalls.incrementAndGet();
+                exchange.sendResponseHeaders(504, -1);
+            }
+            exchange.close();
+        });
+        server.start();
+        try {
+            var service = geminiService(server);
+            for (String query : java.util.List.of("Tìm khóa học Java trên Coursera", "Tìm khóa học Python trên Coursera")) {
+                var result = service.searchStreaming(7L, query, topics -> java.util.List.of(javaGuide()),
+                        ResearchIntent.Depth.QUICK, AdminWebResearchService.StreamListener.noop());
+                assertEquals("ADVICE_INCOMPLETE", AdminWebResearchService.adviceCode(result.answer(), "OK"));
+                assertTrue(result.answer().contains("/view/12"));
+                assertTrue(result.resources().isEmpty());
+            }
+            assertEquals(2, groundingCalls.get(), "Each grounding key should be tried only once during cooldown");
+            assertEquals(1, synthesisCalls.get(), "Only the first synthesis should call a timing-out provider");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+
+    private static AdminWebResearchService geminiService(com.sun.net.httpserver.HttpServer server) {
+        UserRepository users = mock(UserRepository.class);
+        var admin = new com.hieu.edurepo.entity.User();
+        var role = new com.hieu.edurepo.entity.Role();
+        role.setName(com.hieu.edurepo.enums.RoleName.ADMIN);
+        admin.setRoles(java.util.Set.of(role));
+        when(users.findById(7L)).thenReturn(Optional.of(admin));
+        AssistantProperties props = new AssistantProperties();
+        props.setChatProvider("gemini");
+        props.setGeminiApiKey("test-gemini-primary");
+        props.setGeminiApiKeys("test-gemini-secondary");
+        props.setGeminiModel("gemini-3.5-flash");
+        props.setGeminiBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
+        return new AdminWebResearchService(users, props, JsonMapper.builder().build());
+    }
+
+    private static DocumentCardDto javaGuide() {
+        return new DocumentCardDto(12L, "Giáo trình Java", "Tổng quan Java", "Lập trình",
+                "Giảng viên", null, null, 0L, 0L, "2026-01-01", "/view/12", "/download/12");
     }
 
     private static String extractFence(String markdown, String lang) {

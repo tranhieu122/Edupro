@@ -132,7 +132,7 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
         } catch (RuntimeException ex) {
             String errCode = extractErrorCode(ex);
             policyService.recordOpenAiFailure(errCode);
-            if (!gracefulFallbackOnError || "PROVIDER_INVALID_RESPONSE".equals(errCode)) {
+            if (!gracefulFallbackOnError || !transientFailure(errCode)) {
                 throw ex;
             }
             policyService.recordFallback(errCode);
@@ -174,8 +174,12 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
         String model = properties.getActiveChatModel();
         log.info("Assistant streaming route: requestId={} mode={} provider={} model={} difficulty={} reason={}",
                 MDC.get("requestId"), mode, activeProvider, model, decision.difficulty(), decision.reason());
+        var emitted = new java.util.concurrent.atomic.AtomicBoolean();
         try {
-            ProviderAnswer answer = openAiProvider.generateStreaming(question, history, context, ownerId, deltaConsumer, cancelled);
+            ProviderAnswer answer = openAiProvider.generateStreaming(question, history, context, ownerId, delta -> {
+                if (delta != null && !delta.isEmpty()) emitted.set(true);
+                if (deltaConsumer != null) deltaConsumer.accept(delta);
+            }, cancelled);
             policyService.recordOpenAiSuccess();
             policyService.recordQueryHandled(ProcessingSource.OPENAI, elapsedMs(startedNs));
             return answer.withRoute(activeProvider, decision.difficulty().name(), decision.reason() + ";stream",
@@ -183,6 +187,7 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
                     "ANSWER".equals(answer.status()) ? 0.82 : 0.35);
         } catch (RuntimeException ex) {
             String errCode = extractErrorCode(ex);
+            if (emitted.get() || !gracefulFallbackOnError || !transientFailure(errCode)) throw ex;
             policyService.recordOpenAiFailure(errCode);
             policyService.recordFallback(errCode);
             log.warn("OpenAI streaming failed ({}); degrading gracefully to local extractive engine.", errCode);
@@ -197,6 +202,11 @@ public class DelegatingChatProvider implements ChatGenerationProvider {
 
     private static long elapsedMs(long startedNs) {
         return Math.max(0L, (System.nanoTime() - startedNs) / 1_000_000L);
+    }
+
+    private static boolean transientFailure(String code) {
+        return java.util.Set.of("PROVIDER_TIMEOUT", "PROVIDER_CONNECT_TIMEOUT", "PROVIDER_NETWORK_ERROR",
+                "PROVIDER_RATE_LIMIT", "PROVIDER_QUOTA", "PROVIDER_SERVER_ERROR", "PROVIDER_UNAVAILABLE").contains(code);
     }
 
     private static String extractErrorCode(Throwable ex) {

@@ -1,4 +1,4 @@
-import { collectVoiceDiagnostics, microphoneErrorMessage, selectSpeechVoice, ttsErrorMessage } from '../assistant-voice.js?v=22.1';
+import { collectVoiceDiagnostics, microphoneErrorMessage, selectSpeechVoice, ttsErrorMessage } from '../assistant-voice.js?v=22.5';
 
 const root = document.querySelector('[data-voice-admin]');
 if (root) {
